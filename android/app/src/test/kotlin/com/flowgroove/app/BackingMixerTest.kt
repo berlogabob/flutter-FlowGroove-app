@@ -148,6 +148,28 @@ class BackingMixerTest {
     }
 
     @Test
+    fun endSessionDropsLeftoverTransportAndKeepsTheStems() {
+        val backing = mixer(mapOf("drums" to shortArrayOf(16384, 16384)))
+        launch(backing)
+        render(backing, doubleArrayOf(0.0, 0.0), 0L)
+        // A stop the render thread never reached before the session ended.
+        backing.command("s:9", "stop", 0, 0, false, 5)
+        backing.endSession()
+
+        val seen = mutableListOf<String>()
+        backing.onState = { token, state, _ -> seen += "$token:$state" }
+        val silent = doubleArrayOf(0.0, 0.0)
+        render(backing, silent, 0L)
+        assertArrayEquals(doubleArrayOf(0.0, 0.0), silent, 0.0)
+        assertTrue(seen.isEmpty())
+
+        launch(backing)
+        val out = doubleArrayOf(0.0, 0.0)
+        render(backing, out, 0L)
+        assertArrayEquals(doubleArrayOf(0.5, 0.5), out, 0.0)
+    }
+
+    @Test
     fun cancelDropsAQueuedLaunchBeforeItStarts() {
         val backing = mixer(mapOf("drums" to shortArrayOf(16384, 16384)))
         backing.command("n:1", "launch", 0, 2, true, 0)
