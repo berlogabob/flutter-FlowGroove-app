@@ -46,6 +46,10 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
 
 const _unchanged = Object();
 
+class _Superseded implements Exception {
+  const _Superseded();
+}
+
 class BackingTransportState {
   const BackingTransportState({
     this.spans = const [],
@@ -346,15 +350,27 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     final sampleRate = await _engine.engineSampleRate();
     final ticks = metro.beatsPerMeasure * metro.regularBeats;
     final interval = (60000000 / bpm / metro.regularBeats).round();
-    final stems = await buildBackingStems(
-      song: song,
-      meta: entry.midiSong,
-      renderBpm: bpm,
-      sampleRate: sampleRate,
-      ticksPerBar: ticks,
-      intervalMicros: interval.toDouble(),
-      perTrack: true,
-    );
+    final Map<String, Int16List> stems;
+    try {
+      stems = await buildBackingStems(
+        song: song,
+        meta: entry.midiSong,
+        renderBpm: bpm,
+        sampleRate: sampleRate,
+        ticksPerBar: ticks,
+        intervalMicros: interval.toDouble(),
+        perTrack: true,
+        yieldHook: () async {
+          await Future<void>.delayed(Duration.zero);
+          // A newer render replaced this one: stop paying for it.
+          if (!ref.mounted || generation != _generation) {
+            throw const _Superseded();
+          }
+        },
+      );
+    } on _Superseded {
+      return;
+    }
     if (!ref.mounted || generation != _generation) return;
     await _serialize(() async {
       if (!ref.mounted || generation != _generation) return;
