@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
 
+import '../../soloud_host.dart';
 import '../audio_sink.dart';
 
 /// [AudioSink] implementation backed by `flutter_soloud`'s buffer-stream API.
@@ -10,12 +11,11 @@ import '../audio_sink.dart';
 /// Mirrors the buffer-stream usage already proven in
 /// `PcmTimelineMetronomePlaybackClient` (see
 /// `lib/providers/metronome_runtime_providers.dart`), but implements the
-/// `AudioSink` contract (Task 1) and adds [recover], which rebuilds the
-/// SoLoud engine and stream from scratch at the current device sample rate.
-/// This is the mechanism that survives Bluetooth device switches: SoLoud
-/// does not currently expose a way to rebind an existing buffer stream to a
-/// new output device, so `recover()` tears the engine down with `deinit()`
-/// and re-initializes it, which re-binds to whatever device is now default.
+/// `AudioSink` contract (Task 1) and adds [recover], which moves SoLoud to the
+/// current default output device and rebuilds this sink's stream.
+///
+/// The SoLoud engine is shared with the tuner tone, drums and MIDI, so this
+/// sink never calls `deinit()`: it only stops and frees its own stream.
 ///
 /// `pushFrames` converts the renderer's Float32 PCM to 16-bit signed PCM
 /// (the format `setBufferStream` defaults to: `BufferType.s16le`) and feeds
@@ -52,12 +52,7 @@ class NativeSoLoudSink implements AudioSink {
     // A new stream restarts SoLoud's consumed-time counter at 0.
     _pushedFrames = 0;
     try {
-      if (!SoLoud.instance.isInitialized) {
-        await SoLoud.instance.init(
-          sampleRate: sampleRate,
-          channels: channels > 1 ? Channels.stereo : Channels.mono,
-        );
-      }
+      await SoLoudHost.ensureInit();
       _stream = SoLoud.instance.setBufferStream(
         maxBufferSizeDuration: const Duration(seconds: 30),
         // `released` frees already-played samples so the buffer stays bounded
@@ -124,14 +119,11 @@ class NativeSoLoudSink implements AudioSink {
       if (stream != null && SoLoud.instance.isInitialized) {
         await SoLoud.instance.disposeSource(stream);
       }
-      // Re-init at the CURRENT device's native rate. The scheduler re-pumps
-      // from `atFrame`, so this sink only needs to rebuild cleanly; it does
-      // not replay any audio itself.
-      // `deinit()` tears down the SoLoud singleton process-wide, so this sink
-      // and the legacy MetronomeAudioEngine must never be active at the same
-      // time (deinit() here would yank the audio out from under the other).
+      // Follow the system's current default output, keeping every other
+      // player's sources alive. The scheduler re-pumps from `atFrame`, so this
+      // sink only needs a fresh stream; it does not replay any audio itself.
       if (SoLoud.instance.isInitialized) {
-        SoLoud.instance.deinit();
+        await SoLoud.instance.changeDevice();
       }
       await open(sampleRate: _sampleRate, channels: _channels);
       // `open()` swallows its own failures (sets `_open = false` and emits
@@ -165,12 +157,10 @@ class NativeSoLoudSink implements AudioSink {
       if (stream != null && SoLoud.instance.isInitialized) {
         await SoLoud.instance.disposeSource(stream);
       }
-      if (SoLoud.instance.isInitialized) {
-        SoLoud.instance.deinit();
-      }
     } catch (_) {
       // Best-effort teardown; nothing left to recover into on close().
     }
-    await _events.close();
+    // `_events` stays open: the metronome client reuses this sink for the
+    // next start, and a closed controller would throw on its first event.
   }
 }

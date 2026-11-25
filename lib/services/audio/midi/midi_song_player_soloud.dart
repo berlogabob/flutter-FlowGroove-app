@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
 
+import '../soloud_host.dart';
 import 'drum_player.dart';
 import 'midi_song_player.dart';
 
@@ -50,9 +51,7 @@ class _SoLoudMidiSongPlayer implements MidiSongPlayer {
     if (operationId != _operationId) return;
     _trackBuffers = trackBuffers;
     _sampleRate = sampleRate;
-    if (!_soloud.isInitialized) {
-      await _soloud.init(bufferSize: 512, channels: Channels.mono);
-    }
+    await SoLoudHost.ensureInit();
     final loaded = <AudioSource>[];
     try {
       for (var index = 0; index < trackBuffers.length; index++) {
@@ -99,8 +98,6 @@ class _SoLoudMidiSongPlayer implements MidiSongPlayer {
         if (operationId != _operationId || !_loaded) return;
       }
       if (_stopwatch.isRunning) return;
-      // SoLoud's 1024-voice pool accepts at most 1023 active voices.
-      _soloud.setMaxActiveVoiceCount((_sources.length + 8).clamp(16, 1023));
       // No awaits between tracks: enqueue all voices in the same call.
       for (var index = 0; index < _sources.length; index++) {
         _handles[index] = _soloud.play(

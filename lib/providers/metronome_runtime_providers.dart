@@ -19,6 +19,7 @@ import '../models/metronome_state.dart';
 import '../services/audio/backing_engine.dart';
 import '../services/audio/engine/unified_engine_playback_client.dart';
 import '../services/audio/metronome_audio_engine.dart';
+import '../services/audio/soloud_host.dart';
 import '../services/audio/wall_clock_scheduler.dart';
 import '../services/audio/web_audio_engine.dart';
 
@@ -1098,15 +1099,15 @@ final metronomePlaybackClientProvider = Provider<MetronomePlaybackClient>((
     return client;
   }
 
-  // Unified engine branch: built BEFORE the legacy chain so we never init the
-  // legacy SoLoud-backed MetronomeAudioEngine alongside the unified sink (whose
-  // recover()/close() call a process-wide SoLoud.deinit()). Mutually exclusive.
-  // Checked first (even ahead of the web branch's fallback construction)
+  // Unified engine branch. Checked first (even ahead of the web branch's
+  // fallback construction)
   // so the legacy `FlutterMetronomePlaybackClient` fallback is never
   // needlessly allocated when the unified engine is active.
   if (!kIsWeb && MetronomeFeatureFlags.enableUnifiedEngine) {
     final c = UnifiedEnginePlaybackClient(
       haptics: ref.read(metronomeHapticsProvider),
+      // Same rate as the shared engine, so the click is not resampled.
+      sampleRate: SoLoudHost.sampleRate,
     );
     ref.onDispose(c.dispose);
     return c;

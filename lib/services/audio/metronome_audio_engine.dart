@@ -15,6 +15,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
 
+import 'soloud_host.dart';
+
 /// Low-latency metronome audio engine backed by SoLoud.
 ///
 /// Call [init] once before using [playClick]. The engine pre-generates
@@ -75,8 +77,8 @@ class MetronomeAudioEngine {
   }) async {
     if (_initialized) return;
 
-    // Initialize SoLoud engine with low-latency settings.
-    await SoLoud.instance.init(bufferSize: bufferSize, channels: Channels.mono);
+    // The shared engine has one fixed format; [bufferSize] no longer applies.
+    await SoLoudHost.ensureInit();
 
     // Pre-generate PCM samples at init time — zero allocation during playback.
     _accentSample = _generateClickWav(accentFrequency);
@@ -209,7 +211,7 @@ class MetronomeAudioEngine {
     return byteData.buffer.asUint8List();
   }
 
-  /// Disposes all audio resources and shuts down the SoLoud engine.
+  /// Frees this engine's click sources.
   ///
   /// After calling this, [init] must be called again before using
   /// [playClick].
@@ -228,7 +230,7 @@ class MetronomeAudioEngine {
     _accentSample = null;
     _regularSample = null;
 
-    SoLoud.instance.deinit();
+    // SoLoud itself stays up: the tuner tone, drums and MIDI share it.
     _initialized = false;
   }
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 
+import 'soloud_host.dart';
+
 /// Click-free reference tone generator backed by SoLoud's native oscillator.
 class ToneGenerator {
   AudioSource? _source;
@@ -14,10 +16,7 @@ class ToneGenerator {
 
   bool get isPlaying => _handle != null;
 
-  Future<void> _ensureInitialized() async {
-    if (SoLoud.instance.isInitialized) return;
-    await SoLoud.instance.init(bufferSize: 512, channels: Channels.mono);
-  }
+  Future<void> _ensureInitialized() => SoLoudHost.ensureInit();
 
   Future<AudioSource> _ensureSource() async {
     await _ensureInitialized();

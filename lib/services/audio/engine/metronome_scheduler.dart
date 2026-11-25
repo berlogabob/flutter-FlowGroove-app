@@ -50,7 +50,7 @@ class MetronomeScheduler {
   /// 1.2s in one callback.
   static const int _maxChunksPerPump = 6;
 
-  /// A recover() is a process-wide SoLoud deinit()+init(). Retry a transient
+  /// A recover() switches the output device and rebuilds the stream. Retry a transient
   /// failure a few times, then stop; the budget is restored by a `recovered`
   /// event (i.e. proof that a recovery actually worked).
   static const int _maxRecoverAttempts = 3;

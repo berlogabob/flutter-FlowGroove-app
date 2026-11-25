@@ -23,10 +23,8 @@ class MetronomeFeatureFlags {
 
   /// Route metronome playback through the new unified sample-accurate engine
   /// ([UnifiedEnginePlaybackClient]: MetronomeScheduler + PcmClickRenderer +
-  /// NativeSoLoudSink + AudioRouteMonitor). This is mutually exclusive with the
-  /// legacy SoLoud chain (the unified sink calls a process-wide SoLoud.deinit()
-  /// on recover/close), so when true the provider must NOT also build the legacy
-  /// clients. Default false; flipped after review.
+  /// NativeSoLoudSink + AudioRouteMonitor). When true the provider does not
+  /// build the legacy clients.
   static const bool enableUnifiedEngine = true;
 
   /// Enable audio pre-initialization and pre-warm
