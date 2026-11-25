@@ -188,7 +188,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _solo = null;
     final generation = _beginRender();
     final metro = ref.read(metronomeProvider);
-    final ticks = metro.timeSignature.numerator * metro.regularBeats;
+    final ticks = metro.beatsPerMeasure * metro.regularBeats;
     final interval = (60000000 / metro.bpm / metro.regularBeats).round();
     final sampleRate = await _engine.engineSampleRate();
     await preloadDrumSamples();
@@ -197,7 +197,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         pattern.bars *
         pattern.beatsPerBar *
         metro.bpm /
-        (bpm * metro.timeSignature.numerator);
+        (bpm * metro.beatsPerMeasure);
     final nearestBar = patternBars.round();
     final bars = (patternBars - nearestBar).abs() < 1e-9
         ? nearestBar
@@ -255,7 +255,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _solo = null;
     final generation = _beginRender();
     final metro = ref.read(metronomeProvider);
-    final ticks = metro.timeSignature.numerator * metro.regularBeats;
+    final ticks = metro.beatsPerMeasure * metro.regularBeats;
     final interval = (60000000 / metro.bpm / metro.regularBeats).round();
     final sampleRate = await _engine.engineSampleRate();
     if (drums != null) await preloadDrumSamples();
@@ -344,7 +344,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     final metro = ref.read(metronomeProvider);
     final bpm = metro.bpm.toDouble();
     final sampleRate = await _engine.engineSampleRate();
-    final ticks = metro.timeSignature.numerator * metro.regularBeats;
+    final ticks = metro.beatsPerMeasure * metro.regularBeats;
     final interval = (60000000 / bpm / metro.regularBeats).round();
     final stems = await buildBackingStems(
       song: song,
@@ -442,7 +442,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   int _nextBar(Quantize quantize) {
     final metro = ref.read(metronomeProvider);
     final current = metro.completedBars > _bar ? metro.completedBars : _bar;
-    final ticks = metro.timeSignature.numerator * metro.regularBeats;
+    final ticks = metro.beatsPerMeasure * metro.regularBeats;
     // Commands use whole bars; round beat/now boundaries up to an engine bar.
     final frame = barStartFrame(
       bar: current,
@@ -476,7 +476,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     final stems = diagnosticStems(
       sampleRate: sampleRate,
       intervalMicros: (60000000 / metro.bpm / metro.regularBeats).round(),
-      ticksPerBar: metro.timeSignature.numerator * metro.regularBeats,
+      ticksPerBar: metro.beatsPerMeasure * metro.regularBeats,
       renderBpm: metro.bpm.toDouble(),
       bars: bars,
     );

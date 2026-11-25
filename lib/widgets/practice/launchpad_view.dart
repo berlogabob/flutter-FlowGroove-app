@@ -154,7 +154,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
     try {
       final song = await ref.read(midiSongProvider(entry).future);
       if (!mounted || widget.entry != entry) return;
-      final beats = ref.read(metronomeProvider).timeSignature.numerator;
+      final beats = ref.read(metronomeProvider).beatsPerMeasure;
       final bars = _songBars(song, beats) ?? 0;
       await ref
           .read(backingTransportProvider.notifier)
@@ -183,7 +183,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
     if (loaded != null) _lastSong = loaded;
     final song = loaded ?? _lastSong;
     final sections = {for (final s in widget.sections) s.id: s};
-    final bars = _songBars(song, metro.timeSignature.numerator);
+    final bars = _songBars(song, metro.beatsPerMeasure);
     final spans = state.spans.isEmpty
         ? [SectionSpan(sectionId: 'song', startBar: 0, bars: bars ?? 0)]
         : state.spans;
@@ -202,7 +202,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
     // Play starts where the music starts, not on a silent lead-in section.
     var firstId = spans.first.sectionId;
     if (song != null) {
-      final ticksPerBar = song.ppq * metro.timeSignature.numerator;
+      final ticksPerBar = song.ppq * metro.beatsPerMeasure;
       final firstTick = song.tracks
           .expand((t) => t.notes)
           .fold<int?>(
@@ -324,10 +324,10 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                               ? notesFromFlat(track.editedNotes!)
                               : fileTrack?.notes ?? [],
                           ppq: song.ppq,
+                          // The click's bar length, not the time signature.
                           beatsPerBar: ref
                               .read(metronomeProvider)
-                              .timeSignature
-                              .numerator,
+                              .beatsPerMeasure,
                           sections: [
                             for (final span in state.spans)
                               (
