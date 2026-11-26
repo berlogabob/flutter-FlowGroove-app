@@ -1,0 +1,187 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter_soloud/flutter_soloud.dart';
+
+import '../soloud_host.dart';
+import 'voice_backend.dart';
+
+/// [VoiceBackend] on the shared SoLoud engine: a sample is a SoLoud source
+/// held in memory, a voice is scheduled on the engine clock.
+///
+/// Bus 0 is the engine itself and has no gain; buses from 1 up are mixing
+/// buses, created when first used.
+class SoLoudBackend implements VoiceBackend {
+  final _sources = <int, ({AudioSource source, double seconds})>{};
+  final _voices = <int, ({SoundHandle handle, double end})>{};
+  final _buses = <int, Bus>{};
+  final _latencyAge = Stopwatch();
+  var _nextSample = 1;
+  var _hardwareLatency = 0.0;
+
+  /// Voices the engine refused to start (its voice limit, a freed sample).
+  int failedPlays = 0;
+
+  SoLoud get _soloud => SoLoud.instance;
+
+  @override
+  Future<void> ensureReady() => SoLoudHost.ensureInit();
+
+  @override
+  double get now => _seconds(_soloud.getEngineTime());
+
+  @override
+  double get outputLatency {
+    // Read rarely: the call takes the mixer's lock, and the value only moves
+    // when the output route does.
+    // shortcut: 0 where the platform cannot tell (Android 10 and older, web);
+    // add the per-route LatencyCalibration when this backend goes live there.
+    if (!_latencyAge.isRunning || _latencyAge.elapsedMilliseconds > 2000) {
+      _latencyAge
+        ..reset()
+        ..start();
+      if (_soloud.isInitialized) {
+        _hardwareLatency = _seconds(_soloud.getHardwareOutputLatency());
+      }
+    }
+    // The engine clock is the start of the buffer being mixed, which the
+    // device plays one buffer later.
+    return SoLoudHost.bufferSize / SoLoudHost.sampleRate + _hardwareLatency;
+  }
+
+  @override
+  Future<int> loadPcm(
+    Float32List pcm, {
+    required int sampleRate,
+    int channels = 1,
+  }) async {
+    final id = _nextSample++;
+    final source = await _soloud.loadMem(
+      'seq-${identityHashCode(this)}-$id.wav',
+      floatWav(pcm, sampleRate: sampleRate, channels: channels),
+    );
+    _sources[id] = (
+      source: source,
+      seconds: pcm.length / channels / sampleRate,
+    );
+    return id;
+  }
+
+  @override
+  void unload(int sample) {
+    final loaded = _sources.remove(sample);
+    if (loaded == null || !_soloud.isInitialized) return;
+    unawaited(_soloud.disposeSource(loaded.source).catchError((_) {}));
+  }
+
+  @override
+  void schedule(List<VoiceEvent> batch) {
+    final now = this.now;
+    _voices.removeWhere((_, voice) => voice.end < now);
+    for (final event in batch) {
+      switch (event) {
+        case PlayVoice():
+          _play(event);
+        case StopVoice():
+          final voice = _voices[event.voice];
+          if (voice == null) break;
+          if (event.fade > 0) {
+            _soloud.fadeScheduled(
+              voice.handle,
+              _time(event.at),
+              0,
+              _time(event.fade),
+              thenStop: true,
+            );
+          } else {
+            _soloud.stopScheduled(voice.handle, _time(event.at));
+          }
+          _voices[event.voice] = (
+            handle: voice.handle,
+            end: event.at + event.fade,
+          );
+        case CancelVoice():
+          final voice = _voices.remove(event.voice);
+          // Not awaited: stop() waits for the voice-ended event.
+          if (voice != null) {
+            unawaited(_soloud.stop(voice.handle).catchError((_) {}));
+          }
+      }
+    }
+  }
+
+  void _play(PlayVoice event) {
+    final sample = _sources[event.sample];
+    if (sample == null) {
+      failedPlays++;
+      return;
+    }
+    final duration = event.duration;
+    try {
+      final handle = _soloud.playScheduled(
+        sample.source,
+        _time(event.at),
+        duration: duration == null ? null : _time(duration),
+        busId: _busId(event.bus),
+        volume: event.gain,
+      );
+      // While the voice still waits for its start time, a seek is exact.
+      if (event.offset > 0) _soloud.seek(handle, _time(event.offset));
+      _voices[event.voice] = (
+        handle: handle,
+        end: event.at + (duration ?? sample.seconds - event.offset),
+      );
+    } on Exception catch (error) {
+      // One missing click must not stop the pump.
+      failedPlays++;
+      debugPrint('[SoLoudBackend] voice not started: $error');
+    }
+  }
+
+  int _busId(int bus) => bus == 0
+      ? 0
+      : (_buses[bus] ??= _soloud.createMixingBus()..playOnEngine()).busId;
+
+  @override
+  void setBusGain(int bus, double gain) {
+    if (bus == 0) throw ArgumentError.value(bus, 'bus', 'bus 0 has no gain');
+    _busId(bus);
+    _soloud.setVolume(_buses[bus]!.soundHandle!, gain);
+  }
+
+  static double _seconds(Duration duration) => duration.inMicroseconds / 1e6;
+
+  static Duration _time(double seconds) =>
+      Duration(microseconds: (seconds * 1e6).round());
+}
+
+/// [pcm] as a 32-bit float WAV file, the form SoLoud loads from memory
+/// without changing a sample.
+@visibleForTesting
+Uint8List floatWav(
+  Float32List pcm, {
+  required int sampleRate,
+  required int channels,
+}) {
+  final data = pcm.buffer.asUint8List(pcm.offsetInBytes, pcm.lengthInBytes);
+  int tag(String text) => text.codeUnits.reversed.fold(0, (v, c) => v << 8 | c);
+  final header = ByteData(44)
+    ..setUint32(0, tag('RIFF'), Endian.little)
+    ..setUint32(4, 36 + data.length, Endian.little)
+    ..setUint32(8, tag('WAVE'), Endian.little)
+    ..setUint32(12, tag('fmt '), Endian.little)
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 3, Endian.little) // IEEE float
+    ..setUint16(22, channels, Endian.little)
+    ..setUint32(24, sampleRate, Endian.little)
+    ..setUint32(28, sampleRate * channels * 4, Endian.little)
+    ..setUint16(32, channels * 4, Endian.little)
+    ..setUint16(34, 32, Endian.little)
+    ..setUint32(36, tag('data'), Endian.little)
+    ..setUint32(40, data.length, Endian.little);
+  return (BytesBuilder(copy: false)
+        ..add(header.buffer.asUint8List())
+        ..add(data))
+      .takeBytes();
+}
