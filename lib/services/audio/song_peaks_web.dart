@@ -33,7 +33,21 @@ Future<Int16List?> decodeSongPcm(
     final buffer = await context
         .decodeAudioData(Uint8List.fromList(bytes).buffer.toJS)
         .toDart;
+    // The decoded buffer keeps the file's channels. All of them go into the
+    // mono mix: the left one alone loses whatever is panned right.
+    final channels = buffer.numberOfChannels;
     final samples = buffer.getChannelData(0).toDart;
+    for (var channel = 1; channel < channels; channel++) {
+      final more = buffer.getChannelData(channel).toDart;
+      for (var i = 0; i < samples.length; i++) {
+        samples[i] += more[i];
+      }
+    }
+    if (channels > 1) {
+      for (var i = 0; i < samples.length; i++) {
+        samples[i] /= channels;
+      }
+    }
     return samples.isEmpty ? null : pcm16FromFloats(samples);
   } catch (_) {
     return null;
