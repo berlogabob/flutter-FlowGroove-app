@@ -12,9 +12,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flowgroove/models/beat_mode.dart';
+import 'package:flowgroove/models/midi_pattern.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart';
 import 'package:flowgroove/services/audio/seq/sequencer.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_driver.dart';
+import 'package:flowgroove/services/audio/seq/sequencer_drum_player.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_metronome_client.dart';
 import 'package:flowgroove/services/audio/seq/soloud_backend.dart';
 import 'package:flowgroove/services/audio/seq/voice_backend.dart';
@@ -118,6 +120,21 @@ typedef _Result = ({
 Future<_Result> _play(
   MetronomePlaybackConfig first,
   Future<void> Function(SequencerMetronomeClient client) during,
+) => _capture((driver, heard) async {
+  final client = SequencerMetronomeClient(driver);
+  await client.start(first, onTick: (_) => heard());
+  await during(client);
+  return client.stop;
+});
+
+/// Records the mixer while [body] plays something on a fresh sequencer, then
+/// calls the stop function it returned and compares plan and output.
+Future<_Result> _capture(
+  Future<Future<void> Function()> Function(
+    SequencerDriver driver,
+    void Function() heard,
+  )
+  body,
 ) async {
   final soloud = SoLoudBackend();
   await soloud.ensureReady();
@@ -129,18 +146,15 @@ Future<_Result> _play(
   final backend = _Planned(soloud);
   // The host's voice limit is 64 for now; stay well under it.
   final sequencer = Sequencer(backend, maxLive: 48);
-  final client = SequencerMetronomeClient(SequencerDriver(sequencer));
   var heard = 0;
-
-  await client.start(first, onTick: (_) => heard++);
-  await during(client);
+  final stop = await body(SequencerDriver(sequencer), () => heard++);
 
   // Compare only clicks that have surely sounded before the stop.
   final until = backend.now - 0.2;
   final planned = backend.times.values.where((at) => at < until).toList()
     ..sort();
   await Future<void>.delayed(const Duration(milliseconds: 400));
-  await client.stop();
+  await stop();
   await Future<void>.delayed(const Duration(milliseconds: 300));
   SoLoud.instance.stopMixerOutputStream();
   await capture.cancel();
@@ -218,6 +232,44 @@ void main() {
       await _wait(1);
     });
     expect(run.planned, greaterThan(15));
+    _expectOnGrid(run);
+  }, timeout: timeout);
+
+  testWidgets('the recorded drum kit plays on the grid', (tester) async {
+    // A quiet kick every two beats at 60 bpm, from the app's own samples.
+    final pattern = MidiPattern(
+      name: 'kick',
+      bars: 1,
+      beatsPerBar: 4,
+      stepsPerBeat: 4,
+      hits: [
+        for (final step in [0, 8]) MidiHit(step: step, note: 36, vel: 1),
+      ],
+    );
+    final run = await _capture((driver, heard) async {
+      final drums = SequencerDrumPlayer(
+        driver,
+        clickBpm: () => 60,
+        firstBar: () => 0,
+        // No click in this run: the drums start the transport themselves.
+        startTransport: () {
+          driver.sequencer.start(bpm: 60, beatsPerBar: 4);
+          driver.start();
+        },
+      );
+      final steps = drums.stepStream.listen((_) => heard());
+      await drums.load(pattern, 60);
+      await drums.start();
+      await _wait(12);
+      return () async {
+        await steps.cancel();
+        await drums.dispose();
+        driver.sequencer.stop();
+        driver.stop();
+      };
+    });
+    expect(run.planned, greaterThanOrEqualTo(5));
+    expect(run.heard, greaterThan(40));
     _expectOnGrid(run);
   }, timeout: timeout);
 
