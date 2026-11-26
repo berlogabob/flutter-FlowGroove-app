@@ -41,6 +41,7 @@ void main() {
           offset: (7 + k) * bar,
           duration: bar,
         ),
+        late: SoLoudBackend.mixerDelay,
         engineRate: rate,
         sampleRate: rate,
       );

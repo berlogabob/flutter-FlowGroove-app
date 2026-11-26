@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
@@ -21,6 +20,13 @@ class SoLoudBackend implements VoiceBackend {
   final _latencyAge = Stopwatch();
   var _nextSample = 1;
   var _hardwareLatency = 0.0;
+
+  /// Frames by which a voice leaves SoLoud's resampler late: its first
+  /// frame out is the resampler's memory, which is silence.
+  // shortcut: SoLoud takes a seek as a 32-bit float, which is coarser than a
+  // frame past 256 s: there about one join in four skips or repeats a frame
+  // (no hole). Load long stems in chunks if that is ever heard.
+  static const mixerDelay = 1;
 
   /// Voices the engine refused to start (its voice limit, a freed sample).
   int failedPlays = 0;
@@ -157,6 +163,7 @@ class SoLoudBackend implements VoiceBackend {
       event,
       engineRate: SoLoudHost.sampleRate,
       sampleRate: sample.rate,
+      late: mixerDelay,
     );
     final start = _atFrame(frames.start, SoLoudHost.sampleRate);
     final stop = frames.stop;
@@ -217,42 +224,6 @@ class SoLoudBackend implements VoiceBackend {
   // the mixer's own rounding of this time gives the same frame back.
   static Duration _atFrame(int frame, int rate) =>
       Duration(microseconds: (frame * 1e6 / rate).round());
-}
-
-/// The frames the mixer is asked for: where [event] starts and is cut, on
-/// the engine's clock, and where it starts in its sample.
-///
-/// The mixer rounds a time to a whole frame by itself. Rounding here, once,
-/// is what lets voices follow each other without a seam, as the bars of a
-/// stem do:
-/// - the end of one and the start of the next are the same instant, so they
-///   get the same frame, never one apart;
-/// - a voice leaves the mixer's resampler one frame late, so it is cut one
-///   frame later than its length, or its last frame would be lost and the
-///   next voice would begin with a hole;
-/// - the place in the sample moves by what the start was rounded by, so the
-///   next voice reads on from the frame where this one stopped.
-// shortcut: seamless only for a sample at the engine's own rate; at another
-// rate a join keeps one frame at half level. Stems are loaded at that rate.
-// shortcut: SoLoud takes the seek as a 32-bit float, which is coarser than a
-// frame past 256 s: there about one join in four skips or repeats a frame
-// (no hole). Load long stems in chunks if that is ever heard.
-@visibleForTesting
-({int start, int? stop, int seek}) voiceFrames(
-  PlayVoice event, {
-  required int engineRate,
-  required int sampleRate,
-}) {
-  final duration = event.duration;
-  final start = (event.at * engineRate).round();
-  final rounded = start / engineRate - event.at;
-  return (
-    start: start,
-    stop: duration == null
-        ? null
-        : ((event.at + duration) * engineRate).round() + 1,
-    seek: math.max(0, ((event.offset + rounded) * sampleRate).round()),
-  );
 }
 
 /// [pcm] as a 32-bit float WAV file, the form SoLoud loads from memory

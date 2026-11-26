@@ -208,7 +208,12 @@ void main() {
 
     final frames = [
       for (final voice in bass())
-        voiceFrames(voice, engineRate: 44100, sampleRate: 44100),
+        voiceFrames(
+          voice,
+          engineRate: 44100,
+          sampleRate: 44100,
+          late: SoLoudBackend.mixerDelay,
+        ),
     ];
     expect(frames.length, 30);
     for (var k = 0; k + 1 < frames.length; k++) {

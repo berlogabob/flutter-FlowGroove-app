@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// One instruction for a [VoiceBackend]. Times are seconds on
@@ -87,4 +88,36 @@ abstract class VoiceBackend {
   void schedule(List<VoiceEvent> batch);
 
   void setBusGain(int bus, double gain);
+}
+
+/// The whole frames a mixer is asked for: where [event] starts and is cut,
+/// on the engine's clock, and where it starts in its sample.
+///
+/// A mixer rounds a time to a frame by itself. Rounding here, once, is what
+/// lets voices follow each other without a seam, as the bars of a stem do:
+/// - the end of one and the start of the next are the same instant, so they
+///   get the same frame, never one apart;
+/// - the place in the sample moves by what the start was rounded by, so the
+///   next voice reads on from the frame where this one stopped;
+/// - a mixer that hands a voice out [late] frames after its start cuts it
+///   that much later, or the voice would lose its last frames and the next
+///   one would begin with a hole.
+// shortcut: seamless only for a sample at the engine's own rate; at another
+// rate a join is resampled across. Stems are loaded at the engine's rate.
+({int start, int? stop, int seek}) voiceFrames(
+  PlayVoice event, {
+  required int engineRate,
+  required int sampleRate,
+  int late = 0,
+}) {
+  final duration = event.duration;
+  final start = (event.at * engineRate).round();
+  final rounded = start / engineRate - event.at;
+  return (
+    start: start,
+    stop: duration == null
+        ? null
+        : ((event.at + duration) * engineRate).round() + late,
+    seek: math.max(0, ((event.offset + rounded) * sampleRate).round()),
+  );
 }
