@@ -23,9 +23,15 @@ class Transport {
   double get bpm => _bpm;
   int get beatsPerBar => _beatsPerBar;
 
+  /// How many times [start] has run. Bar numbers begin again at 0 with each
+  /// one, so a bar number only means something within the run it came from.
+  int get runs => _runs;
+  int _runs = 0;
+
   /// Beat 0, the first downbeat, sounds at [at].
   void start(double at, {required double bpm, required int beatsPerBar}) {
     _check(bpm, beatsPerBar);
+    _runs++;
     _anchorTime = at;
     _anchorBeat = 0;
     _bpm = bpm;
