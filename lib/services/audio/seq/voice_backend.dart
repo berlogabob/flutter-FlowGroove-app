@@ -75,7 +75,13 @@ abstract class VoiceBackend {
     int channels = 1,
   });
 
+  /// Frees [sample] once the voices already scheduled with it have ended.
   void unload(int sample);
+
+  /// While [on], the device keeps running through silence, and so the clock
+  /// keeps moving. A mixer that stops an idle device freezes its clock, and a
+  /// frozen clock never reaches the next hit.
+  void keepRunning({required bool on});
 
   /// Applies [batch] in order.
   void schedule(List<VoiceEvent> batch);

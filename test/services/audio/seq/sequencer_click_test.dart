@@ -211,6 +211,60 @@ void main() {
     expect(backend.startTimes[2], closeTo(1.06, 1e-9));
   });
 
+  test('a second change in a bar that is playing out keeps its pattern', () {
+    start(config());
+    backend.now = 0.2;
+    sequencer.edit((_, beat) {
+      sequencer.transport.setBeatsPerBar(3, fromBeat: beat);
+      click.config = config(beats: 3);
+    });
+    // Still inside the four-beat bar: a tempo nudge, same three beats.
+    backend.now = 0.5;
+    sequencer.edit((at, _) {
+      sequencer.transport.setTempo(121, at: at);
+      click.config = config(beats: 3);
+    });
+
+    run(5);
+    expect(heard().map((tick) => tick.index).take(10), [
+      0, 1, 2, 3, // not 0, 1, 2, 0: beat 4 is not a second downbeat
+      0, 1, 2,
+      0, 1, 2,
+    ]);
+  });
+
+  test('two tracks on one beat are placed once when voices run out', () {
+    backend = FakeVoiceBackend();
+    sequencer = Sequencer(backend, maxLive: 3);
+    sequencer.tracks
+      ..add(ClickTrack(config(), (_, tick) => 1))
+      ..add(ClickTrack(config(), (_, tick) => 2));
+    sequencer.start(bpm: 120, beatsPerBar: 4);
+    run(10);
+
+    final perTime = <double, List<int>>{};
+    for (final voice in backend.live.values) {
+      perTime.putIfAbsent(voice.at, () => []).add(voice.sample);
+    }
+    expect(perTime.length, greaterThan(18));
+    // One voice of each track on every beat: never a third, never a lone one.
+    expect(
+      perTime.values.map((samples) => samples..sort()),
+      everyElement([1, 2]),
+    );
+    expect(sequencer.lateDropped, 0);
+    // Each beat that has sounded reports its two ticks once.
+    final sounded = perTime.keys.where((at) => at <= backend.now).length;
+    expect(sequencer.takeDue(backend.now), hasLength(sounded * 2));
+  });
+
+  test('the device is held running from start to stop', () {
+    start(config());
+    expect(backend.holds, [true]);
+    sequencer.stop();
+    expect(backend.holds, [true, false]);
+  });
+
   test('stop takes back everything that has not played', () {
     start(config());
     sequencer.stop();

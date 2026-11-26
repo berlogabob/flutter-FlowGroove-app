@@ -49,6 +49,11 @@ MetronomePlaybackConfig config({
   countInBars: countInBars,
 );
 
+class _NoDevice extends FakeVoiceBackend {
+  @override
+  Future<void> ensureReady() async => throw StateError('no output device');
+}
+
 void main() {
   late FakeVoiceBackend backend;
   late RecordingHaptics haptics;
@@ -125,11 +130,10 @@ void main() {
       isEmpty,
     );
 
-    // The clicks before last are let go; the previous ones stay for a bar
-    // that may still be playing out.
-    await client.update(config(volume: 0.3));
+    // Only the sounds of the config in use stay loaded. (A real backend
+    // frees a sample only after the voices already using it have ended.)
     expect(backend.loaded.keys.toSet().intersection(first), isEmpty);
-    expect(backend.loaded, hasLength(4));
+    expect(backend.loaded, hasLength(2));
     await client.stop();
   });
 
@@ -146,6 +150,46 @@ void main() {
 
     // 2 at start, 2 for 0.6 (already loading), 2 for 0.9; none for 0.7.
     expect(backend.loadCount, 6);
+    await client.stop();
+  });
+
+  testWidgets('a change made while the start is still loading is applied', (
+    tester,
+  ) async {
+    final starting = start(config());
+    final changing = client.update(config(bpm: 60));
+    await starting;
+    await changing;
+    await run(tester, 2.5);
+
+    final times = backend.startTimes;
+    expect(times[2] - times[1], closeTo(1, 1e-9));
+    await client.stop();
+  });
+
+  testWidgets('a start that fails reports stopped instead of silence', (
+    tester,
+  ) async {
+    final broken = SequencerMetronomeClient(
+      SequencerDriver(Sequencer(_NoDevice()), micros: () => micros),
+    );
+    var stopped = 0;
+    await broken.start(config(), onTick: ticks.add, onStopped: () => stopped++);
+    expect(stopped, 1);
+    await run(tester, 0.5);
+    expect(ticks, isEmpty);
+  });
+
+  testWidgets('ticks reported together after a stall give one buzz', (
+    tester,
+  ) async {
+    await start(config(haptics: true));
+    // The app hangs for 1.2 s: clicks at 0.05, 0.55 and 1.05 s have sounded.
+    backend.now += 1.2;
+    micros += 1200000;
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(indexes(), [0, 1, 2]);
+    expect(haptics.calls, hasLength(1));
     await client.stop();
   });
 

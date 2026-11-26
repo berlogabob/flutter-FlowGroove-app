@@ -83,6 +83,7 @@ class Sequencer {
     double lead = 0.05,
   }) {
     _clear();
+    backend.keepRunning(on: true);
     final now = backend.now;
     transport.start(now + lead, bpm: bpm, beatsPerBar: beatsPerBar);
     _filledToBeat = 0;
@@ -91,6 +92,7 @@ class Sequencer {
   }
 
   void stop() {
+    if (_running) backend.keepRunning(on: false);
     _running = false;
     _clear();
   }
@@ -114,16 +116,32 @@ class Sequencer {
     ]..sort((a, b) => a.beat.compareTo(b.beat));
     final batch = <VoiceEvent>[];
     var filledTo = toBeat;
+    // Where the hits of the beat being placed begin, to take them back.
+    var beat = double.nan;
+    var batchMark = 0;
+    var dueMark = 0;
     for (final hit in hits) {
       final at = transport.timeOfBeat(hit.beat);
       if (at < now + minLead - _slack) {
         lateDropped++;
         continue;
       }
+      if (hit.beat != beat) {
+        beat = hit.beat;
+        batchMark = batch.length;
+        dueMark = _due.length;
+      }
       final sample = hit.sample;
       if (sample != null) {
         if (_live.length >= maxLive) {
-          // Out of voices: stop here and take the rest on a later pump.
+          // Out of voices: stop here and take the rest on a later pump. The
+          // next fill starts at this beat again, so what this pass already
+          // placed on it goes back, or it would be placed twice.
+          for (final event in batch.skip(batchMark)) {
+            _live.remove((event as PlayVoice).voice);
+          }
+          batch.removeRange(batchMark, batch.length);
+          _due.removeRange(dueMark, _due.length);
           filledTo = hit.beat;
           break;
         }

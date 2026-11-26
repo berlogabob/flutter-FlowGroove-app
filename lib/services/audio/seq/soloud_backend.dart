@@ -14,7 +14,7 @@ import 'voice_backend.dart';
 /// buses, created when first used.
 class SoLoudBackend implements VoiceBackend {
   final _sources = <int, ({AudioSource source, double seconds})>{};
-  final _voices = <int, ({SoundHandle handle, double end})>{};
+  final _voices = <int, ({SoundHandle handle, double end, int sample})>{};
   final _buses = <int, Bus>{};
   final _latencyAge = Stopwatch();
   var _nextSample = 1;
@@ -37,7 +37,9 @@ class SoLoudBackend implements VoiceBackend {
     // when the output route does.
     // shortcut: 0 where the platform cannot tell (Android 10 and older, web);
     // add the per-route LatencyCalibration when this backend goes live there.
-    if (!_latencyAge.isRunning || _latencyAge.elapsedMilliseconds > 2000) {
+    // A device that has not started yet reports 0: ask again soon.
+    final maxAge = _hardwareLatency > 0 ? 2000 : 250;
+    if (!_latencyAge.isRunning || _latencyAge.elapsedMilliseconds > maxAge) {
       _latencyAge
         ..reset()
         ..start();
@@ -72,8 +74,26 @@ class SoLoudBackend implements VoiceBackend {
   void unload(int sample) {
     final loaded = _sources.remove(sample);
     if (loaded == null || !_soloud.isInitialized) return;
-    unawaited(_soloud.disposeSource(loaded.source).catchError((_) {}));
+    void dispose() {
+      if (!_soloud.isInitialized) return;
+      unawaited(_soloud.disposeSource(loaded.source).catchError((_) {}));
+    }
+
+    // Disposing a source stops every voice of it, waiting ones included, so
+    // it waits for the last voice already scheduled with this sample.
+    final now = this.now;
+    var last = now;
+    for (final voice in _voices.values) {
+      if (voice.sample == sample && voice.end > last) last = voice.end;
+    }
+    if (last <= now) return dispose();
+    Timer(Duration(milliseconds: ((last - now) * 1e3).ceil() + 50), dispose);
   }
+
+  @override
+  void keepRunning({required bool on}) => _soloud.setAudioDeviceIdleTimeout(
+    on ? null : const Duration(milliseconds: 500),
+  );
 
   @override
   void schedule(List<VoiceEvent> batch) {
@@ -100,6 +120,7 @@ class SoLoudBackend implements VoiceBackend {
           _voices[event.voice] = (
             handle: voice.handle,
             end: event.at + event.fade,
+            sample: voice.sample,
           );
         case CancelVoice():
           final voice = _voices.remove(event.voice);
@@ -126,11 +147,18 @@ class SoLoudBackend implements VoiceBackend {
         busId: _busId(event.bus),
         volume: event.gain,
       );
+      // At its voice limit the engine does not throw: it hands back no
+      // handle (or steals an older voice of the same sample).
+      if (handle.id <= 0) {
+        failedPlays++;
+        return;
+      }
       // While the voice still waits for its start time, a seek is exact.
       if (event.offset > 0) _soloud.seek(handle, _time(event.offset));
       _voices[event.voice] = (
         handle: handle,
         end: event.at + (duration ?? sample.seconds - event.offset),
+        sample: event.sample,
       );
     } on Exception catch (error) {
       // One missing click must not stop the pump.

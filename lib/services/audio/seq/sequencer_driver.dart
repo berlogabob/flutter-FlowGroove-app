@@ -64,14 +64,16 @@ class SequencerDriver {
   void _deliver() {
     sequencer.takeDue(now).forEach(_heard.add);
     _due?.cancel();
+    _due = null;
     final next = sequencer.nextDueTime;
-    if (next == null) {
-      _due = null;
-      return;
-    }
+    // While the clock stands still, waiting brings nothing nearer; the next
+    // pump arms the timer again once the clock moves.
+    if (next == null || _micros() - _microsAt >= _maxCoast * 1e6) return;
     // Aimed at the hit itself, so the display is not quantised to the pump.
-    final wait = math.max(0, ((next - now) * 1e6).ceil());
-    _due = Timer(Duration(microseconds: wait), _deliver);
+    // Whole milliseconds, rounded up: that is a timer's resolution, and one
+    // that fires early would only arm itself again.
+    final wait = math.max(0, ((next - now) * 1e3).ceil());
+    _due = Timer(Duration(milliseconds: wait), _deliver);
   }
 
   static int Function() _stopwatchMicros() {

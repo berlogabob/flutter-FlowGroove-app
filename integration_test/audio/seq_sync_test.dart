@@ -7,6 +7,7 @@
 // click's first sample and compares it with the time the sequencer asked for.
 // The clicks are rendered almost silent; nothing audible should play.
 // ignore_for_file: avoid_print
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -53,22 +54,29 @@ class _Planned implements VoiceBackend {
   @override
   void unload(int sample) => inner.unload(sample);
   @override
+  void keepRunning({required bool on}) => inner.keepRunning(on: on);
+  @override
   void setBusGain(int bus, double gain) => inner.setBusGain(bus, gain);
 }
 
-MetronomePlaybackConfig _config(int bpm) => MetronomePlaybackConfig(
+MetronomePlaybackConfig _config(
+  int bpm, {
+  double volume = 0.002,
+  bool onlyDownbeat = false,
+}) => MetronomePlaybackConfig(
   bpm: bpm,
   accentBeats: 4,
   regularBeats: 2,
-  beatModes: const [
-    [BeatMode.accent, BeatMode.normal],
-    [BeatMode.normal, BeatMode.normal],
-    [BeatMode.normal, BeatMode.normal],
-    [BeatMode.normal, BeatMode.normal],
+  beatModes: [
+    const [BeatMode.accent, BeatMode.normal],
+    for (var beat = 1; beat < 4; beat++)
+      onlyDownbeat
+          ? const [BeatMode.silent, BeatMode.silent]
+          : const [BeatMode.normal, BeatMode.normal],
   ],
   waveType: 'sine',
   // About -47 dBFS at the peak: found in the capture, not heard in the room.
-  volume: 0.002,
+  volume: volume,
   accentEnabled: true,
   accentFrequency: 1600,
   beatFrequency: 800,
@@ -94,75 +102,134 @@ List<int> _onsets(Float32List pcm, int channels, int sampleRate) {
   return onsets;
 }
 
+/// What one run of the real client produced.
+typedef _Result = ({
+  int planned,
+  int onsets,
+  int heard,
+  double worstFrames,
+  int failedPlays,
+  int lateDropped,
+});
+
+/// Plays [first] through the real client, sequencer and SoLoud backend, lets
+/// [during] change things, and compares every click that was planned with
+/// what the mixer put out.
+Future<_Result> _play(
+  MetronomePlaybackConfig first,
+  Future<void> Function(SequencerMetronomeClient client) during,
+) async {
+  final soloud = SoLoudBackend();
+  await soloud.ensureReady();
+  final captured = BytesBuilder(copy: false);
+  final capture = SoLoud.instance
+      .startMixerOutputStream(bufferSizeBytes: 32 << 20)
+      .listen(captured.add);
+
+  final backend = _Planned(soloud);
+  // The host's voice limit is 64 for now; stay well under it.
+  final sequencer = Sequencer(backend, maxLive: 48);
+  final client = SequencerMetronomeClient(SequencerDriver(sequencer));
+  var heard = 0;
+
+  await client.start(first, onTick: (_) => heard++);
+  await during(client);
+
+  // Compare only clicks that have surely sounded before the stop.
+  final until = backend.now - 0.2;
+  final planned = backend.times.values.where((at) => at < until).toList()
+    ..sort();
+  await Future<void>.delayed(const Duration(milliseconds: 400));
+  await client.stop();
+  await Future<void>.delayed(const Duration(milliseconds: 300));
+  SoLoud.instance.stopMixerOutputStream();
+  await capture.cancel();
+
+  final bytes = captured.takeBytes();
+  final pcm = Float32List.sublistView(
+    bytes,
+    0,
+    bytes.length - bytes.length % 4,
+  );
+  const rate = SoLoudHost.sampleRate;
+  final onsets = _onsets(pcm, 2, rate);
+
+  var worst = 0.0;
+  for (var k = 0; k < math.min(planned.length, onsets.length); k++) {
+    final wanted = (planned[k] - planned.first) * rate;
+    worst = math.max(worst, ((onsets[k] - onsets.first) - wanted).abs());
+  }
+  final result = (
+    planned: planned.length,
+    onsets: onsets.length,
+    heard: heard,
+    worstFrames: worst,
+    failedPlays: soloud.failedPlays,
+    lateDropped: sequencer.lateDropped,
+  );
+  print('SYNC $result');
+  return result;
+}
+
+/// Every planned click sounded, on its sample.
+void _expectOnGrid(_Result run) {
+  expect(run.onsets, greaterThanOrEqualTo(run.planned));
+  expect(run.failedPlays, 0);
+  expect(run.lateDropped, 0);
+  // Each start is rounded to a whole frame, so two of them can differ from
+  // the plan by one frame; anything more is a scheduling error, and a click
+  // that never sounded shifts every later one by a whole tick.
+  expect(run.worstFrames, lessThanOrEqualTo(1.5));
+}
+
+Future<void> _wait(double seconds) =>
+    Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  const timeout = Timeout(Duration(minutes: 3));
 
-  testWidgets(
-    'clicks land on the sample the sequencer asked for, across a tempo change',
-    (tester) async {
-      final soloud = SoLoudBackend();
-      await soloud.ensureReady();
-      final captured = BytesBuilder(copy: false);
-      final capture = SoLoud.instance
-          .startMixerOutputStream(bufferSizeBytes: 32 << 20)
-          .listen(captured.add);
-
-      final backend = _Planned(soloud);
-      // The host's voice limit is 64 for now; stay well under it.
-      final sequencer = Sequencer(backend, maxLive: 48);
-      final client = SequencerMetronomeClient(SequencerDriver(sequencer));
-      var heard = 0;
-
-      await client.start(_config(121), onTick: (_) => heard++);
-      await Future<void>.delayed(const Duration(seconds: 8));
+  testWidgets('clicks land on their sample, across a tempo change', (
+    tester,
+  ) async {
+    final run = await _play(_config(121), (client) async {
+      await _wait(8);
       await client.update(_config(97));
-      await Future<void>.delayed(const Duration(seconds: 8));
+      await _wait(8);
+    });
+    // 8 s at 121 bpm and 8 s at 97 bpm, two ticks per beat.
+    expect(run.planned, greaterThan(50));
+    expect(run.heard, greaterThan(50));
+    _expectOnGrid(run);
+  }, timeout: timeout);
 
-      // Compare only clicks that have surely sounded before the stop.
-      final until = backend.now - 0.2;
-      final planned = backend.times.values.where((at) => at < until).toList()
-        ..sort();
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      await client.stop();
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      SoLoud.instance.stopMixerOutputStream();
-      await capture.cancel();
-
-      final bytes = captured.takeBytes();
-      final pcm = Float32List.sublistView(
-        bytes,
-        0,
-        bytes.length - bytes.length % 4,
-      );
-      const rate = SoLoudHost.sampleRate;
-      final onsets = _onsets(pcm, 2, rate);
-
-      var worst = 0.0;
-      var sum = 0.0;
-      final count = math.min(planned.length, onsets.length);
-      for (var k = 0; k < count; k++) {
-        final wanted = (planned[k] - planned.first) * rate;
-        final error = (onsets[k] - onsets.first) - wanted;
-        worst = math.max(worst, error.abs());
-        sum += error;
+  testWidgets('a dragged volume slider costs no click', (tester) async {
+    final run = await _play(_config(120), (client) async {
+      await _wait(1);
+      // A new volume every 20 ms for 3 s: each one is a new set of samples,
+      // and the ones before must not be freed under a click that still
+      // waits to sound.
+      for (var step = 0; step < 150; step++) {
+        unawaited(
+          client.update(_config(120, volume: 0.002 + (step % 10) * 0.0002)),
+        );
+        await _wait(0.02);
       }
-      print(
-        'SYNC planned=${planned.length} onsets=${onsets.length} heard=$heard '
-        'frames=${pcm.length ~/ 2} worstErrorFrames=${worst.toStringAsFixed(2)} '
-        'meanErrorFrames=${(sum / math.max(1, count)).toStringAsFixed(3)} '
-        'failedPlays=${soloud.failedPlays} lateDropped=${sequencer.lateDropped}',
-      );
+      await _wait(1);
+    });
+    expect(run.planned, greaterThan(15));
+    _expectOnGrid(run);
+  }, timeout: timeout);
 
-      // 8 s at 121 bpm and 8 s at 97 bpm, two ticks per beat.
-      expect(planned.length, greaterThan(50));
-      expect(onsets.length, greaterThanOrEqualTo(planned.length));
-      expect(soloud.failedPlays, 0);
-      expect(sequencer.lateDropped, 0);
-      // Each start is rounded to a whole frame, so two of them can differ
-      // from the plan by one frame; anything more is a scheduling error.
-      expect(worst, lessThanOrEqualTo(1.5));
-      expect(heard, greaterThan(50));
-    },
-    timeout: const Timeout(Duration(minutes: 3)),
-  );
+  testWidgets('a silence longer than the horizon does not stop the clock', (
+    tester,
+  ) async {
+    // At 40 bpm only the downbeat and its off-beat sound: then 5.25 s of
+    // silence until the next bar, more than twice the scheduling horizon.
+    final run = await _play(_config(40, onlyDownbeat: true), (client) async {
+      await _wait(14);
+    });
+    expect(run.planned, 6);
+    _expectOnGrid(run);
+  }, timeout: timeout);
 }

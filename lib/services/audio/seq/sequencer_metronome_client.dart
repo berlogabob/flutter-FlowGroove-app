@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
 
 import '../../../models/beat_mode.dart';
 import '../../../providers/metronome_runtime_providers.dart'
@@ -44,6 +44,8 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
 
   // Bumped by start and stop, so work that awaited across one of them stops.
   int _session = 0;
+  bool _disposed = false;
+  double _lastHaptic = double.negativeInfinity;
 
   Sequencer get _sequencer => _driver.sequencer;
 
@@ -56,17 +58,32 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
     int initialTick = -1,
   }) async {
     final session = ++_session;
-    await _sequencer.backend.ensureReady();
-    await _load(config);
+    // A change that arrives while this start is still loading must survive.
+    _wanted = config;
+    try {
+      await _sequencer.backend.ensureReady();
+      await _load(config);
+    } on Object catch (error) {
+      // Tell the owner, or it shows a playing metronome that makes no sound.
+      debugPrint('[SequencerMetronomeClient] start failed: $error');
+      if (session == _session) {
+        await stop();
+        onStopped?.call();
+      }
+      return;
+    }
     if (session != _session) return;
-    _config = _wanted = config;
+    _config = config;
     _onTick = onTick;
+    _lastHaptic = double.negativeInfinity;
     _sequencer.tracks.remove(_click);
     _sequencer.tracks.add(_click = ClickTrack(config, _sampleFor));
     unawaited(_heard?.cancel());
     _heard = _driver.heard.listen(_onHeard);
     _sequencer.start(bpm: config.bpm.toDouble(), beatsPerBar: _beats(config));
     _driver.start();
+    final wanted = _wanted;
+    if (wanted != null && !identical(wanted, config)) unawaited(update(wanted));
   }
 
   @override
@@ -83,13 +100,13 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
       final current = _config;
       final click = _click;
       if (next == null || identical(next, current)) return;
-      if (current == null || click == null || !_sequencer.running) {
-        _config = next;
-        return;
-      }
+      // Not playing: [_wanted] keeps it for a start that is still loading.
+      if (current == null || click == null || !_sequencer.running) return;
       final session = _session;
       await _load(next);
       if (session != _session) return;
+      // A phase reset got in first: start over from what is true now.
+      if (!identical(_config, current)) continue;
       _sequencer.edit((at, beat) {
         if (next.bpm != current.bpm) {
           _sequencer.transport.setTempo(next.bpm.toDouble(), at: at);
@@ -101,7 +118,7 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
       });
       _config = next;
       _driver.poke();
-      _unloadAllBut(next, current);
+      _unloadUnused(click);
     }
   }
 
@@ -109,11 +126,17 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
   @override
   Future<void> resetPhase(MetronomePlaybackConfig config) async {
     final click = _click;
+    _wanted = config;
     if (click == null || !_sequencer.running) return;
     final session = _session;
-    await _load(config);
+    try {
+      await _load(config);
+    } on Object catch (error) {
+      debugPrint('[SequencerMetronomeClient] phase reset failed: $error');
+      return;
+    }
     if (session != _session) return;
-    _config = _wanted = config;
+    _config = config;
     click
       ..config = config
       ..countIn = false;
@@ -138,6 +161,7 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
 
   @override
   void dispose() {
+    _disposed = true;
     unawaited(stop());
     _samples.values.forEach(_sequencer.backend.unload);
     _samples.clear();
@@ -158,6 +182,10 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
   void _vibrate(MetronomePlaybackConfig config, MetronomePlaybackTick tick) {
     final client = haptics;
     if (client == null || !config.hapticsEnabled || !tick.shouldPlay) return;
+    // After a stall several ticks are reported at once; one buzz is enough.
+    final now = _driver.now;
+    if (now - _lastHaptic < 0.02) return;
+    _lastHaptic = now;
     if (tick.subdivisionIndex > 0) return client.tick();
     final modes = config.beatModes;
     final mode =
@@ -206,7 +234,7 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
         for (final tick in _audible(config)) {
           final key = _key(config, tick);
           if (_samples.containsKey(key)) continue;
-          _samples[key] = await _sequencer.backend.loadPcm(
+          final sample = await _sequencer.backend.loadPcm(
             _renderer.renderClick(
               frequency: tick.frequency,
               volume: _volume(config, tick),
@@ -214,15 +242,17 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
             ),
             sampleRate: _sampleRate,
           );
+          if (_disposed) return _sequencer.backend.unload(sample);
+          _samples[key] = sample;
         }
       });
 
-  // The previous config stays loaded: a bar playing out at an old length
-  // still uses its sounds.
-  void _unloadAllBut(MetronomePlaybackConfig a, MetronomePlaybackConfig b) {
+  // Keeps the sounds of every config a bar may still be played with. The
+  // backend frees a sample only after the voices already using it have ended.
+  void _unloadUnused(ClickTrack click) {
     final keep = {
-      for (final tick in _audible(a)) _key(a, tick),
-      for (final tick in _audible(b)) _key(b, tick),
+      for (final config in click.configs)
+        for (final tick in _audible(config)) _key(config, tick),
     };
     _samples.removeWhere((key, sample) {
       if (keep.contains(key)) return false;

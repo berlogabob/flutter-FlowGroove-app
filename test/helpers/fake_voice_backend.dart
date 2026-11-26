@@ -46,6 +46,12 @@ class FakeVoiceBackend implements VoiceBackend {
   @override
   void unload(int sample) => loaded.remove(sample);
 
+  /// Every [keepRunning] call, in order.
+  final holds = <bool>[];
+
+  @override
+  void keepRunning({required bool on}) => holds.add(on);
+
   @override
   void schedule(List<VoiceEvent> batch) {
     for (final event in batch) {
