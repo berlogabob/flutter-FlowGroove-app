@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
@@ -13,7 +14,7 @@ import 'voice_backend.dart';
 /// Bus 0 is the engine itself and has no gain; buses from 1 up are mixing
 /// buses, created when first used.
 class SoLoudBackend implements VoiceBackend {
-  final _sources = <int, ({AudioSource source, double seconds})>{};
+  final _sources = <int, ({AudioSource source, double seconds, int rate})>{};
   final _voices = <int, ({SoundHandle handle, double end, int sample})>{};
   final _buses = <int, Bus>{};
   final _latencyAge = Stopwatch();
@@ -66,6 +67,7 @@ class SoLoudBackend implements VoiceBackend {
     _sources[id] = (
       source: source,
       seconds: pcm.length / channels / sampleRate,
+      rate: sampleRate,
     );
     return id;
   }
@@ -139,11 +141,20 @@ class SoLoudBackend implements VoiceBackend {
       return;
     }
     final duration = event.duration;
+    final frames = voiceFrames(
+      event,
+      engineRate: SoLoudHost.sampleRate,
+      sampleRate: sample.rate,
+    );
+    final start = _atFrame(frames.start, SoLoudHost.sampleRate);
+    final stop = frames.stop;
     try {
       final handle = _soloud.playScheduled(
         sample.source,
-        _time(event.at),
-        duration: duration == null ? null : _time(duration),
+        start,
+        duration: stop == null
+            ? null
+            : _atFrame(stop, SoLoudHost.sampleRate) - start,
         busId: _busId(event.bus),
         volume: event.gain,
       );
@@ -154,7 +165,9 @@ class SoLoudBackend implements VoiceBackend {
         return;
       }
       // While the voice still waits for its start time, a seek is exact.
-      if (event.offset > 0) _soloud.seek(handle, _time(event.offset));
+      if (frames.seek > 0) {
+        _soloud.seek(handle, _atFrame(frames.seek, sample.rate));
+      }
       _voices[event.voice] = (
         handle: handle,
         end: event.at + (duration ?? sample.seconds - event.offset),
@@ -182,6 +195,44 @@ class SoLoudBackend implements VoiceBackend {
 
   static Duration _time(double seconds) =>
       Duration(microseconds: (seconds * 1e6).round());
+
+  // The middle of a frame is 11 microseconds from its edges at 44.1 kHz, so
+  // the mixer's own rounding of this time gives the same frame back.
+  static Duration _atFrame(int frame, int rate) =>
+      Duration(microseconds: (frame * 1e6 / rate).round());
+}
+
+/// The frames the mixer is asked for: where [event] starts and is cut, on
+/// the engine's clock, and where it starts in its sample.
+///
+/// The mixer rounds a time to a whole frame by itself. Rounding here, once,
+/// is what lets voices follow each other without a seam, as the bars of a
+/// stem do:
+/// - the end of one and the start of the next are the same instant, so they
+///   get the same frame, never one apart;
+/// - a voice leaves the mixer's resampler one frame late, so it is cut one
+///   frame later than its length, or its last frame would be lost and the
+///   next voice would begin with a hole;
+/// - the place in the sample moves by what the start was rounded by, so the
+///   next voice reads on from the frame where this one stopped.
+// shortcut: seamless only for a sample at the engine's own rate; at another
+// rate a join keeps one frame at half level. Stems are loaded at that rate.
+@visibleForTesting
+({int start, int? stop, int seek}) voiceFrames(
+  PlayVoice event, {
+  required int engineRate,
+  required int sampleRate,
+}) {
+  final duration = event.duration;
+  final start = (event.at * engineRate).round();
+  final rounded = start / engineRate - event.at;
+  return (
+    start: start,
+    stop: duration == null
+        ? null
+        : ((event.at + duration) * engineRate).round() + 1,
+    seek: math.max(0, ((event.offset + rounded) * sampleRate).round()),
+  );
 }
 
 /// [pcm] as a 32-bit float WAV file, the form SoLoud loads from memory

@@ -110,6 +110,7 @@ typedef _Result = ({
   int onsets,
   int heard,
   double worstFrames,
+  double peak,
   int failedPlays,
   int lateDropped,
 });
@@ -134,8 +135,9 @@ Future<_Result> _capture(
     SequencerDriver driver,
     void Function() heard,
   )
-  body,
-) async {
+  body, {
+  void Function(Float32List pcm)? inspect,
+}) async {
   final soloud = SoLoudBackend();
   await soloud.ensureReady();
   final captured = BytesBuilder(copy: false);
@@ -167,6 +169,7 @@ Future<_Result> _capture(
   );
   const rate = SoLoudHost.sampleRate;
   final onsets = _onsets(pcm, 2, rate);
+  inspect?.call(pcm);
 
   var worst = 0.0;
   for (var k = 0; k < math.min(planned.length, onsets.length); k++) {
@@ -178,6 +181,8 @@ Future<_Result> _capture(
     onsets: onsets.length,
     heard: heard,
     worstFrames: worst,
+    peak: [for (var i = 0; i < pcm.length; i += 2) pcm[i].abs()]
+        .fold<double>(0, math.max),
     failedPlays: soloud.failedPlays,
     lateDropped: sequencer.lateDropped,
   );
@@ -233,6 +238,118 @@ void main() {
     });
     expect(run.planned, greaterThan(15));
     _expectOnGrid(run);
+  }, timeout: timeout);
+
+  testWidgets('voices in a mixing bus land on their sample, at its gain', (
+    tester,
+  ) async {
+    final run = await _capture((driver, heard) async {
+      final backend = driver.sequencer.backend;
+      await backend.ensureReady();
+      backend.keepRunning(on: true);
+      // A 10 ms step of 0.004, so the level in the capture shows the gain.
+      final burst = Float32List(441)..fillRange(0, 441, 0.004);
+      final sample = await backend.loadPcm(burst, sampleRate: 44100);
+      backend.setBusGain(1, 0.5);
+      final start = backend.now + 0.3;
+      backend.schedule([
+        for (var k = 0; k < 40; k++)
+          PlayVoice(k + 1, sample, start + k * 0.2503, bus: 1),
+      ]);
+      await _wait(11);
+      return () async {
+        backend
+          ..keepRunning(on: false)
+          ..unload(sample);
+      };
+    });
+    expect(run.planned, 40);
+    _expectOnGrid(run);
+    // The bus gain, times SoLoud's pan law: a centred mono voice is 0.707 in
+    // each channel.
+    expect(run.peak, closeTo(0.004 * 0.5 * math.sqrt1_2, 0.0001));
+  }, timeout: timeout);
+
+  testWidgets('bars of a stem join on the sample, at their place in the song', (
+    tester,
+  ) async {
+    // A stem whose level says where in it the mixer is reading, at the
+    // engine's rate as the app loads them.
+    const stemRate = SoLoudHost.sampleRate;
+    const base = 0.001;
+    const step = 1e-8;
+    final stem = Float32List(stemRate * 10);
+    for (var i = 0; i < stem.length; i++) {
+      stem[i] = base + i * step;
+    }
+    // Four bars read on from 3 s, then a jump back to 1 s that is cut halfway
+    // with a short fade. A bar is 22050.44 frames: no bar line is on a frame.
+    const bar = 0.50001;
+    double offsetOf(int k) => k < 4 ? 3 + k * bar : 1;
+    const cutAt = 2.25;
+    const fade = 0.02;
+    var pcm = Float32List(0);
+    final run = await _capture((driver, heard) async {
+      final backend = driver.sequencer.backend;
+      await backend.ensureReady();
+      backend.keepRunning(on: true);
+      final sample = await backend.loadPcm(stem, sampleRate: stemRate);
+      final start = backend.now + 0.3;
+      backend.schedule([
+        for (var k = 0; k < 5; k++)
+          PlayVoice(
+            k + 1,
+            sample,
+            start + k * bar,
+            bus: 1,
+            offset: offsetOf(k),
+            duration: bar,
+          ),
+        StopVoice(5, start + cutAt, fade: fade),
+      ]);
+      await _wait(3.2);
+      return () async {
+        backend
+          ..keepRunning(on: false)
+          ..unload(sample);
+      };
+    }, inspect: (captured) => pcm = captured);
+
+    const rate = SoLoudHost.sampleRate;
+    var first = 0;
+    while (first * 2 < pcm.length && pcm[first * 2].abs() <= 1e-6) {
+      first++;
+    }
+    var last = pcm.length ~/ 2 - 1;
+    while (last > first && pcm[last * 2].abs() <= 1e-6) {
+      last--;
+    }
+    // Where the mixer read the stem at each output frame, against the plan,
+    // in output frames.
+    var worst = 0.0;
+    var off = 0;
+    // A fade is stepped once a mix buffer, so it can begin a buffer early.
+    final checked = (cutAt * rate).floor() - 2 * SoLoudHost.bufferSize;
+    for (var k = 0; k < checked && (first + k) * 2 < pcm.length; k++) {
+      final seconds = k / rate;
+      final at = math.min(4, seconds ~/ bar);
+      final wanted = offsetOf(at) + seconds - at * bar;
+      final read =
+          (pcm[(first + k) * 2] / math.sqrt1_2 - base) / step / stemRate;
+      final error = ((read - wanted) * rate).abs();
+      if (error > 1.01) off++;
+      worst = math.max(worst, error);
+    }
+    final sounded = (last - first + 1) / rate;
+    print('STEM (worstFrames: $worst, off: $off, sounded: $sounded, $run)');
+
+    expect(run.failedPlays, 0);
+    // One unbroken sound: a gap of 20 ms between two bars would be a second.
+    expect(run.onsets, 1);
+    // Every frame is the one the plan reads there, to the frame: a seek or
+    // a join that is one frame out, a hole or a doubled frame all show.
+    expect(off, 0, reason: 'worst $worst frames');
+    expect(sounded, closeTo(cutAt + fade, 0.005));
   }, timeout: timeout);
 
   testWidgets('the recorded drum kit plays on the grid', (tester) async {
