@@ -89,6 +89,12 @@ class SequencerBackingEngine implements BackingEngine {
       renderBpm: stems.renderBpm,
     );
     _change(() => _sequencer.tracks.add(track));
+    // A song at a tempo between two whole numbers cannot follow a click that
+    // counts in whole BPM, so the click follows the song: the transport is
+    // held at the song's tempo for as long as these stems are loaded.
+    final bpm = stems.renderBpm;
+    _sequencer.lockTempo((bpm - bpm.round()).abs() < 0.001 ? null : bpm);
+    _driver.poke();
   }
 
   @override
@@ -164,6 +170,7 @@ class SequencerBackingEngine implements BackingEngine {
     _playing = null;
     _change(() => _sequencer.tracks.remove(track));
     _fadeOut(track);
+    _sequencer.lockTempo(null);
     track.samples.forEach(_sequencer.backend.unload);
   }
 

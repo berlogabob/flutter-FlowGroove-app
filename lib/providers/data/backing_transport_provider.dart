@@ -5,9 +5,11 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/audio_region.dart';
 import '../../models/midi_pattern.dart';
 import '../../models/section.dart';
 import '../../models/section_span.dart';
+import '../../models/song_bar_map.dart';
 import '../../models/song_lab.dart';
 import '../../services/audio/backing_engine.dart';
 import '../../services/audio/backing_engine_factory.dart';
@@ -51,6 +53,16 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
   ref.onDispose(() => unawaited(engine.dispose()));
   return engine;
 });
+
+/// Whether a recorded song on [grid] can play locked to click and drums:
+/// at any steady tempo where the click follows the song, only at a whole BPM
+/// on the engines whose click cannot.
+// Asked while a screen builds, so it reads the switch and not the engine:
+// reading the engine would make one.
+bool songLocks(WidgetRef ref, AudioGrid? grid) =>
+    ref.read(sequencerEnabledProvider)
+    ? canLockToSong(grid)
+    : canSyncToClick(grid);
 
 const _unchanged = Object();
 
@@ -260,10 +272,15 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   /// frame 0, and the click must already run at the song's tempo — the mixer
   /// only sounds stems rendered at the engine bpm. [drums], when given, is a
   /// pattern tiled under the whole song at that tempo.
+  ///
+  /// [bpm] is the song's own tempo. An engine whose click follows the song
+  /// plays at it, so a pad reads the song at its own place even when the
+  /// tempo is not a whole number; the other engines keep the click's tempo.
   Future<void> attachAudio({
     required Int16List audio,
     required List<SectionSpan> spans,
     MidiPattern? drums,
+    double? bpm,
   }) async {
     _clearPattern();
     _entry = null;
@@ -273,8 +290,11 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _solo = null;
     final generation = _beginRender();
     final metro = ref.read(metronomeProvider);
+    final tempo = bpm != null && _engine is SequencerBackingEngine
+        ? bpm
+        : metro.bpm.toDouble();
     final ticks = metro.beatsPerMeasure * metro.regularBeats;
-    final interval = (60000000 / metro.bpm / metro.regularBeats).round();
+    final interval = (60000000 / tempo / metro.regularBeats).round();
     final sampleRate = await _engine.engineSampleRate();
     if (drums != null) await preloadDrumSamples();
     if (!ref.mounted || generation != _generation) return;
@@ -284,7 +304,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         if (drums != null)
           renderDrumLoop(
             drums,
-            metro.bpm.toDouble(),
+            tempo,
             sampleRate: sampleRate,
             frames: audio.length,
           ),
@@ -294,7 +314,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         if (drums != null) 'Drums',
       ],
       sampleRate: sampleRate,
-      renderBpm: metro.bpm.toDouble(),
+      renderBpm: tempo,
       ticksPerBar: ticks,
       intervalMicros: interval,
     );
@@ -315,6 +335,15 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
       );
     }
   }
+
+  /// [attachAudio] with the song's tempo, in a form that fits one line: the
+  /// screen that calls it cannot grow, its lines are anchors for design specs.
+  Future<void> attachSong(
+    Int16List audio,
+    List<SectionSpan> spans,
+    MidiPattern? drums,
+    double bpm,
+  ) => attachAudio(audio: audio, spans: spans, drums: drums, bpm: bpm);
 
   /// Replaces the launchable spans without re-rendering, e.g. when the loop
   /// selection or the regions change over an already loaded song.

@@ -101,6 +101,31 @@ void main() {
     );
   });
 
+  test('a locked tempo holds whatever tempo is asked for', () {
+    transport.start(0, bpm: 120, beatsPerBar: 4);
+    // Ten seconds in, on beat 20, a song at 119.6 takes over.
+    transport.lockTempo(119.6, at: 10);
+    expect(transport.bpm, 119.6);
+    expect(transport.lockedBpm, 119.6);
+    expect(transport.beatAt(10), closeTo(20, 1e-9));
+    expect(transport.timeOfBeat(24), closeTo(10 + 4 * 60 / 119.6, 1e-9));
+
+    transport.setTempo(140, at: 12);
+    expect(transport.bpm, 119.6);
+
+    // A new run is still the song's.
+    transport.start(20, bpm: 90, beatsPerBar: 4);
+    expect(transport.bpm, 119.6);
+
+    // Let go: the tempo last asked for, from the beat that is sounding.
+    final beat = transport.beatAt(26);
+    transport.lockTempo(null, at: 26);
+    expect(transport.lockedBpm, isNull);
+    expect(transport.bpm, 90);
+    expect(transport.beatAt(26), closeTo(beat, 1e-9));
+    expect(() => transport.lockTempo(0, at: 0), throwsArgumentError);
+  });
+
   test('rejects a tempo or bar length that cannot be played', () {
     expect(() => transport.setTempo(0, at: 11), throwsArgumentError);
     expect(() => transport.setTempo(double.nan, at: 11), throwsArgumentError);

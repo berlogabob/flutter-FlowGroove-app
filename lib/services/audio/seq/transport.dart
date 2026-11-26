@@ -7,6 +7,10 @@ class Transport {
   double _anchorBeat = 0;
   double _bpm = 120;
 
+  // The tempo last asked for, and the one a recorded song holds instead.
+  double _asked = 120;
+  double? _lock;
+
   // The bar grid: bar [_originBar] starts at beat [_originBeat]. Beats before
   // that are still on the grid a bar-length change replaced.
   double _originBeat = 0;
@@ -20,8 +24,12 @@ class Transport {
   // into the previous bar by a rounding hair.
   static const _epsilon = 1e-9;
 
+  /// The tempo the music runs at.
   double get bpm => _bpm;
   int get beatsPerBar => _beatsPerBar;
+
+  /// The tempo the transport is held at by [lockTempo], or null.
+  double? get lockedBpm => _lock;
 
   /// How many times [start] has run. A bar number only means something
   /// within the run it came from: what was queued for a bar of one run must
@@ -47,7 +55,8 @@ class Transport {
     _firstBar = firstBar;
     _anchorTime = at;
     _anchorBeat = 0;
-    _bpm = bpm;
+    _asked = bpm;
+    _bpm = _lock ?? bpm;
     _originBeat = _oldOriginBeat = 0;
     _originBar = _oldOriginBar = firstBar;
     _beatsPerBar = _oldBeatsPerBar = beatsPerBar;
@@ -62,6 +71,20 @@ class Transport {
   /// place, so nothing jumps or restarts.
   void setTempo(double bpm, {required double at}) {
     _check(bpm, _beatsPerBar);
+    _asked = bpm;
+    _retime(_lock ?? bpm, at);
+  }
+
+  /// From [at] on the transport runs at [bpm] whatever tempo it is given: a
+  /// recorded song is the master, and it cannot change its speed. Null gives
+  /// the tempo back, to the one last asked for.
+  void lockTempo(double? bpm, {required double at}) {
+    if (bpm != null) _check(bpm, _beatsPerBar);
+    _lock = bpm;
+    _retime(bpm ?? _asked, at);
+  }
+
+  void _retime(double bpm, double at) {
     _anchorBeat = beatAt(at);
     _anchorTime = at;
     _bpm = bpm;

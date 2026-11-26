@@ -386,6 +386,37 @@ void main() {
     },
   );
 
+  test('a song between two whole tempos holds the click at its own', () async {
+    // 119.6 bpm: a bar is 2.006689 s. The click is set to 120.
+    const bar = 240 / 119.6;
+    await engine.load(stems(bpm: 119.6, intervalMicros: 501672));
+    startClick();
+    expect(sequencer.transport.bpm, 119.6);
+
+    await engine.command(launch(atBar: 1, fromBar: 40, bars: 4));
+    playTo(9);
+    final played = bass().take(3).toList();
+    for (final (k, voice) in played.indexed) {
+      expect(voice.at, closeTo(0.05 + (1 + k) * bar, 1e-9));
+      // Read at the song's own bar 40, not at 40 bars of a 120 click.
+      expect(voice.offset, closeTo((40 + k) * bar, 1e-9));
+    }
+
+    // A tempo asked of the click does not move a recorded song.
+    sequencer.edit((at, _) => sequencer.transport.setTempo(121, at: at));
+    expect(sequencer.transport.bpm, 119.6);
+
+    await engine.clear();
+    expect(sequencer.transport.bpm, 121);
+  });
+
+  test('stems at a whole tempo leave the tempo to the click', () async {
+    startClick();
+    expect(sequencer.transport.lockedBpm, isNull);
+    sequencer.edit((at, _) => sequencer.transport.setTempo(121, at: at));
+    expect(sequencer.transport.bpm, 121);
+  });
+
   test('a stop before the click starts calls off the launch', () async {
     await engine.command(launch());
     await engine.command(stop(atBar: 0));

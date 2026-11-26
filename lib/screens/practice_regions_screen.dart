@@ -852,11 +852,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       }
       final drums = withDrums ? await _songDrums() : null;
       if (!mounted || _clickGrid != grid || _stretched) return;
-      await transport.attachAudio(
-        audio: alignToDownbeat(pcm, _syncGrid.offsetMs, rate),
-        spans: _syncSpans(),
-        drums: drums,
-      );
+      // The grid's own tempo goes along: where the click can follow the
+      // song, the song plays at it and a pad reads it at its own place.
+      final song = alignToDownbeat(pcm, _syncGrid.offsetMs, rate);
+      final spans = _syncSpans();
+      await transport.attachSong(song, spans, drums, grid.bpm);
       if (!mounted || _clickGrid != grid || _stretched) return;
       setState(() {
         _sync = true;
@@ -2386,7 +2386,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final notes = entryNotes(_entry);
     final showPads = regions.isNotEmpty || (_canEdit && _mapCandidate != null);
     final canPlay = _loaded && _durationMs > 0 && !_busy && !_preparingSync;
-    final canClick = !_stretched && canSyncToClick(clickGrid) && canPlay;
+    final canClick = !_stretched && songLocks(ref, clickGrid) && canPlay;
     final speedPercent = (_speed * 100).round();
     // Keep room for the full parts bank name with the tempo prompt on tall screens.
     final stackPadHeader =
@@ -2946,7 +2946,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   String? _clickUnavailableReason(AudioGrid? grid) => _stretched
       ? 'Click & drums is unavailable while audio is stretched'
-      : !canSyncToClick(grid)
+      : !songLocks(ref, grid)
       ? 'Needs a whole-number BPM grid'
       : !_loaded
       ? 'Loading the take…'
@@ -3016,7 +3016,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                   value: _sync && _withDrums,
                   onChanged:
                       !_stretched &&
-                          canSyncToClick(grid) &&
+                          songLocks(ref, grid) &&
                           _loaded &&
                           !_preparingSync
                       ? (value) async {

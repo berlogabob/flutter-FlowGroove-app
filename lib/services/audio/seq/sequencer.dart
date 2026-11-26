@@ -205,6 +205,16 @@ class Sequencer {
     _fill(now);
   }
 
+  /// Holds the tempo at [bpm], a recorded song's own, whatever tempo the
+  /// transport is given; null lets go. Heard at once while playing.
+  void lockTempo(double? bpm) {
+    if (_running) {
+      edit((at, _) => transport.lockTempo(bpm, at: at));
+    } else {
+      transport.lockTempo(bpm, at: backend.now);
+    }
+  }
+
   /// Fades out what has already started on the buses [onBus] accepts, from
   /// just ahead of the clock. [edit] only takes back what has not started;
   /// together they silence a bus at once.
