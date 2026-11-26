@@ -2386,7 +2386,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final notes = entryNotes(_entry);
     final showPads = regions.isNotEmpty || (_canEdit && _mapCandidate != null);
     final canPlay = _loaded && _durationMs > 0 && !_busy && !_preparingSync;
-    final canClick = !_stretched && canSyncToClick(clickGrid) && canPlay;
+    final canClick = _clickUnavailableReason(clickGrid) == null && canPlay;
     final speedPercent = (_speed * 100).round();
     // Keep room for the full parts bank name with the tempo prompt on tall screens.
     final stackPadHeader =
@@ -2944,7 +2944,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     );
   }
 
-  String? _clickUnavailableReason(AudioGrid? grid) => _stretched
+  String? _clickUnavailableReason(AudioGrid? grid) => _noEngine() ?? (_stretched
       ? 'Click & drums is unavailable while audio is stretched'
       : !canSyncToClick(grid)
       ? 'Needs a whole-number BPM grid'
@@ -2952,7 +2952,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       ? 'Loading the take…'
       : _preparingSync
       ? 'Preparing click & drums…'
-      : null;
+      : null);
 
   /// Speed, pre-roll and click & drums in one sheet.
   Future<void> _playbackOptions() async {
@@ -3014,11 +3014,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                     null => null,
                   },
                   value: _sync && _withDrums,
-                  onChanged:
-                      !_stretched &&
-                          canSyncToClick(grid) &&
-                          _loaded &&
-                          !_preparingSync
+                  onChanged: _clickUnavailableReason(grid) == null
                       ? (value) async {
                           // _setSync flags _preparingSync before its first
                           // await; repaint now so the wait is visible.
@@ -3263,3 +3259,9 @@ class _BoundaryWaveformPainter extends CustomPainter {
   bool shouldRepaint(covariant _BoundaryWaveformPainter oldDelegate) =>
       pcm != oldDelegate.pcm || boundaryMs != oldDelegate.boundaryMs;
 }
+
+/// The click chips need a backing engine; some platforms have none yet. Kept
+/// at the end of the file: design specs anchor to line numbers above.
+String? _noEngine() => backingEngineAvailable
+    ? null
+    : 'Click & drums is not available on this platform yet';

@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/midi_pattern.dart';
@@ -24,6 +25,11 @@ import '../metronome_runtime_providers.dart';
 import 'drum_practice_provider.dart';
 import 'metronome_provider.dart';
 import 'midi_song_provider.dart';
+
+/// Whether [backingEngineProvider] has a real engine here: Android (native
+/// mixer) and web (Web Audio). Elsewhere it is a stub whose `load` throws.
+bool get backingEngineAvailable =>
+    kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
 final backingEngineProvider = Provider<BackingEngine>((ref) {
   BackingWebHooks? hooks;
