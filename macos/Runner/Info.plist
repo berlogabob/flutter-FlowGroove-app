@@ -18,8 +18,28 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<!-- Google Sign-In redirect: GIDClientID below, reversed. -->
+				<string>com.googleusercontent.apps.703941154390-gicsrphh18ssncq4sn23lmlci4rhiome</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Google Sign-In. The Mac bundle has no GoogleService-Info.plist, so
+	     the client comes from here: the same Apple client as iOS
+	     (CLIENT_ID in ios/Runner/GoogleService-Info.plist) and the web
+	     client that auth_provider.dart passes on the other platforms. -->
+	<key>GIDClientID</key>
+	<string>703941154390-gicsrphh18ssncq4sn23lmlci4rhiome.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>703941154390-kq214etvh0r0ka6ahs01gbi5hhd5ii66.apps.googleusercontent.com</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSHumanReadableCopyright</key>
