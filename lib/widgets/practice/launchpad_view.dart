@@ -176,7 +176,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
     }
     final state = ref.watch(backingTransportProvider);
     final transport = ref.read(backingTransportProvider.notifier);
-    final metro = ref.watch(metronomeProvider);
+    final metro = ref.watch(_launchpadMetro);
     // Keep the last parsed song while an edited entry reloads, so the strips
     // stay mounted and the page does not jump.
     final loaded = ref.watch(midiSongProvider(widget.entry)).value;
@@ -547,3 +547,18 @@ class _MidiMenu extends ConsumerWidget {
     );
   }
 }
+
+/// What the launchpad reads from the metronome. Watching the whole state
+/// rebuilt every pad and rescanned every note on each click tick. Kept at the
+/// end of the file: design specs anchor to line numbers above.
+final _launchpadMetro = Provider(
+  (ref) => ref.watch(
+    metronomeProvider.select(
+      (m) => (
+        beatsPerMeasure: m.beatsPerMeasure,
+        bpm: m.bpm,
+        isPlaying: m.isPlaying,
+      ),
+    ),
+  ),
+);

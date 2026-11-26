@@ -18,7 +18,7 @@ class SongLibraryBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(metronomeProvider);
+    final state = ref.watch(_libraryState);
     final notifier = ref.read(metronomeProvider.notifier);
     final activeSong = state.activeSong;
 
@@ -635,3 +635,19 @@ class _SetlistCard extends StatelessWidget {
     );
   }
 }
+
+/// The fields this block reads; the whole state changes on every click tick.
+/// Kept at the end of the file: design specs anchor to line numbers above.
+final _libraryState = Provider(
+  (ref) => ref.watch(
+    metronomeProvider.select(
+      (m) => (
+        activeSong: m.activeSong,
+        currentSetlistIndex: m.currentSetlistIndex,
+        loadedSetlist: m.loadedSetlist,
+        loadedSetlistSongs: m.loadedSetlistSongs,
+        sourceBandId: m.sourceBandId,
+      ),
+    ),
+  ),
+);
