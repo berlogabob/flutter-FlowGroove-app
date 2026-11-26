@@ -33,7 +33,9 @@ class DefaultFirebaseOptions {
       return web;
     } else if (Platform.isAndroid) {
       return android;
-    } else if (Platform.isIOS) {
+    } else if (Platform.isIOS || Platform.isMacOS) {
+      // The Mac app is the same Apple app in Firebase: one registration per
+      // bundle id (com.flowgroove.app) serves iOS and macOS alike.
       return ios;
     }
     throw UnsupportedError(
