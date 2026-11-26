@@ -83,10 +83,11 @@ class Sequencer {
     double lead = 0.05,
   }) {
     _clear();
-    transport.start(backend.now + lead, bpm: bpm, beatsPerBar: beatsPerBar);
+    final now = backend.now;
+    transport.start(now + lead, bpm: bpm, beatsPerBar: beatsPerBar);
     _filledToBeat = 0;
     _running = true;
-    pump();
+    _fill(now);
   }
 
   void stop() {
@@ -96,8 +97,13 @@ class Sequencer {
 
   /// Schedules everything up to [horizon] ahead that is not scheduled yet.
   void pump() {
-    if (!_running) return;
-    final now = backend.now;
+    if (_running) _fill(backend.now);
+  }
+
+  // [now] is one reading of the backend clock. The clock steps a mix buffer at
+  // a time, so a caller that has just placed something a fixed lead ahead of
+  // a reading must fill with that same reading, or the step makes it "late".
+  void _fill(double now) {
     _live.removeWhere((_, voice) => voice.end <= now);
     final toBeat = transport.beatAt(now + horizon);
     if (toBeat <= _filledToBeat) return;
@@ -137,7 +143,8 @@ class Sequencer {
   /// later are taken back and scheduled again, so the change is heard at once.
   void edit(void Function(double at, double beat) change) {
     if (!_running) return;
-    final at = backend.now + minLead;
+    final now = backend.now;
+    final at = now + minLead;
     final beat = transport.beatAt(at);
     final from = beat - _slack;
     final cancelled = [
@@ -151,7 +158,7 @@ class Sequencer {
     }
     change(at, beat);
     _filledToBeat = math.min(_filledToBeat, from);
-    pump();
+    _fill(now);
   }
 
   /// Payloads of the hits that have left the device by [time] on the

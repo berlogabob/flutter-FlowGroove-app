@@ -35,6 +35,18 @@ MetronomePlaybackConfig config({
   countInBars: countInBars,
 );
 
+/// A clock that moves one mix buffer between any two readings, as a real
+/// mixer's does when a reading falls on a buffer boundary.
+class SteppingBackend extends FakeVoiceBackend {
+  double _time = 0;
+
+  @override
+  double get now => (_time += 0.0116) - 0.0116;
+
+  @override
+  set now(double value) => _time = value;
+}
+
 void main() {
   late FakeVoiceBackend backend;
   late Sequencer sequencer;
@@ -181,6 +193,22 @@ void main() {
     for (var beat = 0; beat < times.length; beat++) {
       expect(times[beat], closeTo(0.05 + beat * 0.5, 1e-9));
     }
+  });
+
+  test('a clock that steps between readings costs no click', () {
+    backend = SteppingBackend();
+    sequencer = Sequencer(backend);
+    click = ClickTrack(config(), (_, tick) => tick.frequency.round());
+    sequencer.tracks.add(click);
+    sequencer.start(bpm: 120, beatsPerBar: 4);
+    // The first click is 50 ms after the reading the start was based on.
+    expect(backend.startTimes.first, closeTo(0.05, 1e-9));
+
+    backend.now = 1;
+    sequencer.edit((at, _) => sequencer.transport.setTempo(60, at: at));
+    expect(sequencer.lateDropped, 0);
+    // Beat 2 is still there, moved to the new tempo.
+    expect(backend.startTimes[2], closeTo(1.06, 1e-9));
   });
 
   test('stop takes back everything that has not played', () {
