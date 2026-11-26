@@ -15,17 +15,29 @@ import '../../services/audio/midi/backing_stem_builder.dart';
 import '../../services/audio/midi/diagnostic_stem.dart';
 import '../../services/audio/midi/drum_loop_renderer.dart';
 import '../../services/audio/midi/drum_samples.dart';
+import '../../services/audio/seq/sequencer_backing_engine.dart';
+import '../../services/audio/soloud_host.dart';
 import '../../services/last_practice_context.dart';
 import '../../utils/bar_math.dart';
 import '../../utils/pad_state.dart';
 import '../../utils/play_mode.dart';
 import '../../utils/quantize.dart';
 import '../metronome_runtime_providers.dart';
+import '../sequencer_providers.dart';
 import 'drum_practice_provider.dart';
 import 'metronome_provider.dart';
 import 'midi_song_provider.dart';
 
 final backingEngineProvider = Provider<BackingEngine>((ref) {
+  if (ref.read(sequencerEnabledProvider)) {
+    // The stems ride the transport the click and the drums are on.
+    final engine = SequencerBackingEngine(
+      ref.read(sequencerDriverProvider),
+      sampleRate: SoLoudHost.sampleRate,
+    );
+    ref.onDispose(() => unawaited(engine.dispose()));
+    return engine;
+  }
   BackingWebHooks? hooks;
   if (kIsWeb) {
     final client = ref.read(metronomePlaybackClientProvider);

@@ -11,6 +11,8 @@ class SeqHit {
     this.sample,
     this.gain = 1,
     this.bus = 0,
+    this.offset = 0,
+    this.duration,
     this.payload,
   });
 
@@ -18,6 +20,12 @@ class SeqHit {
 
   /// Seconds the voice sounds; it counts against the voice budget that long.
   final double length;
+
+  /// Seconds into the sample where the voice starts.
+  final double offset;
+
+  /// Seconds after which the voice is cut; null plays the sample to its end.
+  final double? duration;
 
   /// The sample to play, or null for a hit that only reports [payload].
   final int? sample;
@@ -64,7 +72,7 @@ class Sequencer {
   /// They are skipped, never played late.
   int lateDropped = 0;
 
-  final _live = <int, ({double beat, double end})>{};
+  final _live = <int, ({double beat, double end, int bus})>{};
   final _due = <({double at, double beat, Object payload})>[];
   var _filledToBeat = 0.0;
   var _nextVoice = 1;
@@ -146,8 +154,18 @@ class Sequencer {
           break;
         }
         final voice = _nextVoice++;
-        _live[voice] = (beat: hit.beat, end: at + hit.length);
-        batch.add(PlayVoice(voice, sample, at, gain: hit.gain, bus: hit.bus));
+        _live[voice] = (beat: hit.beat, end: at + hit.length, bus: hit.bus);
+        batch.add(
+          PlayVoice(
+            voice,
+            sample,
+            at,
+            gain: hit.gain,
+            bus: hit.bus,
+            offset: hit.offset,
+            duration: hit.duration,
+          ),
+        );
       }
       final payload = hit.payload;
       if (payload != null) _due.add((at: at, beat: hit.beat, payload: payload));
@@ -177,6 +195,25 @@ class Sequencer {
     change(at, beat);
     _filledToBeat = math.min(_filledToBeat, from);
     _fill(now);
+  }
+
+  /// Fades out what has already started on the buses [onBus] accepts, from
+  /// just ahead of the clock. [edit] only takes back what has not started;
+  /// together they silence a bus at once.
+  void fadeOut(bool Function(int bus) onBus, {double fade = 0.02}) {
+    if (!_running) return;
+    final at = backend.now + minLead;
+    final batch = <VoiceEvent>[];
+    for (final MapEntry(key: id, value: voice) in _live.entries.toList()) {
+      if (!onBus(voice.bus) ||
+          voice.end <= at + fade ||
+          transport.timeOfBeat(voice.beat) >= at) {
+        continue;
+      }
+      batch.add(StopVoice(id, at, fade: fade));
+      _live[id] = (beat: voice.beat, end: at + fade, bus: voice.bus);
+    }
+    if (batch.isNotEmpty) backend.schedule(batch);
   }
 
   /// Payloads of the hits that have left the device by [time] on the

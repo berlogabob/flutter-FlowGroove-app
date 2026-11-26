@@ -1,7 +1,9 @@
+import 'package:flowgroove/providers/data/backing_transport_provider.dart';
 import 'package:flowgroove/providers/data/drum_practice_provider.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart';
 import 'package:flowgroove/providers/sequencer_providers.dart';
 import 'package:flowgroove/services/audio/seq/sequencer.dart';
+import 'package:flowgroove/services/audio/seq/sequencer_backing_engine.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_driver.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_drum_player.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_metronome_client.dart';
@@ -32,7 +34,7 @@ void main() {
     }
   });
 
-  test('switched on, the click and the drums share one sequencer', () {
+  test('switched on, click, drums and backing share one sequencer', () {
     final driver = SequencerDriver(Sequencer(FakeVoiceBackend()));
     final container = ProviderContainer(
       overrides: [
@@ -47,6 +49,10 @@ void main() {
       isA<SequencerMetronomeClient>(),
     );
     expect(container.read(drumPlayerProvider), isA<SequencerDrumPlayer>());
+    expect(
+      container.read(backingEngineProvider),
+      isA<SequencerBackingEngine>(),
+    );
   });
 
   test('an ordinary build has it switched off', () {
