@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/fake_voice_backend.dart';
 
 void main() {
-  test('only a build made for it, on iOS or macOS, uses the sequencer', () {
+  test('only a build made for it uses the sequencer; never on Android', () {
     for (final platform in TargetPlatform.values) {
       final apple =
           platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
@@ -27,14 +27,18 @@ void main() {
         apple,
         reason: '$platform',
       );
-      expect(
-        useSequencer(built: false, isWeb: false, platform: platform),
-        isFalse,
-      );
+      // A browser has its own backend, whatever it runs on.
       expect(
         useSequencer(built: true, isWeb: true, platform: platform),
-        isFalse,
+        isTrue,
+        reason: 'web on $platform',
       );
+      for (final web in [true, false]) {
+        expect(
+          useSequencer(built: false, isWeb: web, platform: platform),
+          isFalse,
+        );
+      }
     }
   });
 

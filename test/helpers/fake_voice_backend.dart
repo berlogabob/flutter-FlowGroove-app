@@ -11,6 +11,9 @@ class FakeVoiceBackend implements VoiceBackend {
   @override
   double outputLatency = 0;
 
+  @override
+  int sampleRate = 44100;
+
   /// Every event ever scheduled, in order.
   final events = <VoiceEvent>[];
 

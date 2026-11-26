@@ -70,7 +70,7 @@ void main() {
     backend = FakeVoiceBackend();
     sequencer = Sequencer(backend);
     driver = SequencerDriver(sequencer, micros: () => micros);
-    engine = SequencerBackingEngine(driver, sampleRate: 44100);
+    engine = SequencerBackingEngine(driver);
     states = [];
     bars = [];
     engine.states.listen(
@@ -394,8 +394,9 @@ void main() {
     expect(sequencer.tracks, isEmpty);
   });
 
-  test('stems are asked for at the rate the engine was given', () async {
-    expect(await engine.engineSampleRate(), 44100);
+  test('stems are asked for at the rate of the mixer', () async {
+    backend.sampleRate = 48000;
+    expect(await engine.engineSampleRate(), 48000);
   });
 
   test('a load that fails half way frees what it had loaded', () async {

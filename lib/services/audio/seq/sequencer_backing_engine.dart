@@ -13,18 +13,11 @@ import 'stem_track.dart';
 /// so MIDI backing and the Song Map ride the click's transport wherever the
 /// sequencer runs, including the platforms that had no backing engine.
 class SequencerBackingEngine implements BackingEngine {
-  SequencerBackingEngine(this._driver, {required this.sampleRate}) {
+  SequencerBackingEngine(this._driver) {
     _heard = _driver.heard.listen(_onHeard);
   }
 
   final SequencerDriver _driver;
-
-  /// The rate stems are asked for: the mixer's own, so a song keeps its top
-  /// octave and nothing is resampled while playing.
-  // shortcut: a stem is held as floats, about 10 MB a minute at 44.1 kHz. Fine
-  // for a song and a drum loop; a MIDI song of many tracks waits for the note
-  // engine, which holds notes instead of whole songs.
-  final int sampleRate;
   final _states = StreamController<BackingState>.broadcast(sync: true);
   final _bars = StreamController<int>.broadcast(sync: true);
   late final StreamSubscription<Object> _heard;
@@ -49,8 +42,13 @@ class SequencerBackingEngine implements BackingEngine {
   @override
   Stream<int> get bars => _bars.stream;
 
+  /// The mixer's own rate, so a song keeps its top octave and bars join on
+  /// the frame.
+  // shortcut: a stem is held as floats, about 10 MB a minute at 44.1 kHz. Fine
+  // for a song and a drum loop; a MIDI song of many tracks waits for the note
+  // engine, which holds notes instead of whole songs.
   @override
-  Future<int> engineSampleRate() async => sampleRate;
+  Future<int> engineSampleRate() async => _sequencer.backend.sampleRate;
 
   @override
   Future<void> load(BackingStems stems) async {

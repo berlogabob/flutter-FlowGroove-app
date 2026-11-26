@@ -61,6 +61,9 @@ class SoLoudBackend implements VoiceBackend {
   }
 
   @override
+  int get sampleRate => SoLoudHost.sampleRate;
+
+  @override
   Future<int> loadPcm(
     Float32List pcm, {
     required int sampleRate,

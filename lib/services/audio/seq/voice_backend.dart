@@ -69,6 +69,10 @@ abstract class VoiceBackend {
   /// device; 0 when the platform cannot tell.
   double get outputLatency;
 
+  /// The mixer's own rate. A sample loaded at this rate is played as it is:
+  /// nothing is resampled and voices join on the frame.
+  int get sampleRate;
+
   /// Loads interleaved float PCM and returns its sample id.
   Future<int> loadPcm(
     Float32List pcm, {

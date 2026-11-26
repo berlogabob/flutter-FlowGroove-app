@@ -68,6 +68,10 @@ class WebAudioBackend implements VoiceBackend {
     return read('baseLatency') + read('outputLatency');
   }
 
+  /// The device's rate, which a page cannot choose: 44.1 or 48 kHz.
+  @override
+  int get sampleRate => _audio.sampleRate.round();
+
   @override
   Future<int> loadPcm(
     Float32List pcm, {
@@ -134,7 +138,7 @@ class WebAudioBackend implements VoiceBackend {
       return;
     }
     final audio = _audio;
-    final rate = audio.sampleRate.round();
+    final rate = sampleRate;
     // On whole frames, so that the browser has nothing to interpolate and
     // two voices that follow each other join on one frame.
     final frames = voiceFrames(

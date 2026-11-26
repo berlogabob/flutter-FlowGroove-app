@@ -48,6 +48,8 @@ class _Planned implements VoiceBackend {
   @override
   double get outputLatency => inner.outputLatency;
   @override
+  int get sampleRate => inner.sampleRate;
+  @override
   Future<int> loadPcm(
     Float32List pcm, {
     required int sampleRate,
