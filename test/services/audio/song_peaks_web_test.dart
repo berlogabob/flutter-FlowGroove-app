@@ -5,6 +5,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/services/audio/song_peaks_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,6 +65,21 @@ void main() {
       durationMs: 100,
     );
     expect(pcm![2000], near(0.3));
+  });
+
+  test('for a stereo engine both channels are kept apart', () async {
+    final pcm = await decodeSongStereo(wav([0.5, -0.1]), sampleRate: 44100);
+    expect(pcm, hasLength(8820));
+    expect(pcmChannels[pcm!], 2);
+    expect(pcm[4000], near(0.5));
+    expect(pcm[4001], near(-0.1));
+  });
+
+  test('a mono song stays mono for a stereo engine too', () async {
+    final pcm = await decodeSongStereo(wav([0.5]), sampleRate: 44100);
+    expect(pcm, hasLength(4410));
+    expect(pcmChannels[pcm!], isNull);
+    expect(pcm[2000], near(0.5));
   });
 
   test('a mono song keeps its level', () async {

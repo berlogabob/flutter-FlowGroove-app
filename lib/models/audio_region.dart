@@ -546,11 +546,21 @@ List<SectionSpan> regionSpans(List<AudioRegion> regions, AudioGrid grid) => [
 /// mixer expects: audio before it (a pickup) is dropped; a negative offset is
 /// padded with silence.
 Int16List alignToDownbeat(Int16List pcm, int offsetMs, int sampleRate) {
-  final frames = (offsetMs * sampleRate / 1000).round();
+  final channels = pcmChannels[pcm] ?? 1;
+  // Whole frames, so that the channels of a stereo buffer stay in place.
+  final frames = (offsetMs * sampleRate / 1000).round() * channels;
   if (frames == 0) return pcm;
-  if (frames > 0) {
-    return frames >= pcm.length ? Int16List(0) : pcm.sublist(frames);
-  }
-  return Int16List(pcm.length - frames)
-    ..setRange(-frames, pcm.length - frames, pcm);
+  final aligned = frames > 0
+      ? (frames >= pcm.length ? Int16List(0) : pcm.sublist(frames))
+      : (Int16List(pcm.length - frames)
+          ..setRange(-frames, pcm.length - frames, pcm));
+  if (channels != 1) pcmChannels[aligned] = channels;
+  return aligned;
 }
+
+/// How many channels an interleaved PCM buffer has, when it is not mono.
+// shortcut: kept beside the buffer and not in a type of its own. The Song
+// Map hands a plain Int16List through a test hook and through code that only
+// know mono, and its screen cannot change shape (its lines are anchors for
+// design specs). Make it a type when that screen is next rewritten.
+final pcmChannels = Expando<int>('pcmChannels');

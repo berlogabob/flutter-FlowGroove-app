@@ -455,6 +455,23 @@ void main() {
     expect(await engine.engineSampleRate(), 48000);
   });
 
+  test('a stereo stem is loaded with both its channels', () async {
+    await engine.load(
+      BackingStems(
+        stems: [Int16List(8000), Int16List(4000)],
+        names: const ['Song', 'Drums'],
+        sampleRate: 1000,
+        renderBpm: 120,
+        ticksPerBar: 4,
+        intervalMicros: 500000,
+        channels: const [2, 1],
+      ),
+    );
+    // Four seconds each: 4000 frames of two channels, 4000 of one.
+    expect(backend.loaded.values.map((sample) => sample.channels), [2, 1]);
+    expect(backend.loaded.values.map((sample) => sample.frames), [4000, 4000]);
+  });
+
   test('a load that fails half way frees what it had loaded', () async {
     backend.failLoad = backend.loadCount + 2;
     await expectLater(engine.load(stems()), throwsStateError);

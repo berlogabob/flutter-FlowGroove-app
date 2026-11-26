@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../models/audio_region.dart' show pcmChannels;
 import 'audio_note_edit.dart';
 
 const _audio = MethodChannel('com.flowgroove/audio');
@@ -18,7 +19,11 @@ bool _isAdts(Uint8List bytes) =>
 /// failure.
 // shortcut: no iOS yet. The Mac's decoder is plain AVFoundation and would
 // run there as it is; it waits for an iOS build to try it on.
-Future<Int16List?> _platformPcm(Uint8List bytes, int sampleRate) async {
+Future<Int16List?> _platformPcm(
+  Uint8List bytes,
+  int sampleRate, {
+  int channels = 1,
+}) async {
   if (!Platform.isAndroid && !Platform.isMacOS) return null;
   File? file;
   try {
@@ -31,6 +36,7 @@ Future<Int16List?> _platformPcm(Uint8List bytes, int sampleRate) async {
     final pcm = await _audio.invokeMethod<Uint8List>('decodePcm', {
       'in': file.path,
       'sampleRate': sampleRate,
+      'channels': channels,
     });
     if (pcm == null || pcm.isEmpty) return null;
     return Int16List.view(Uint8List.fromList(pcm).buffer, 0, pcm.length ~/ 2);
@@ -127,6 +133,20 @@ Future<Int16List?> decodeSongPcm(
     print('decodeSongPcm failed: $e');
     return null;
   }
+}
+
+/// The whole song as interleaved stereo 16-bit PCM at [sampleRate], marked
+/// with [pcmChannels]. Null where only the mono decoder can read the song.
+// shortcut: AAC on a Mac only. Android's decoder answers in mono, and mp3,
+// wav, flac and ogg go through SoLoud's reader, which gives one channel.
+Future<Int16List?> decodeSongStereo(
+  Uint8List bytes, {
+  required int sampleRate,
+}) async {
+  if (!Platform.isMacOS || !_isAdts(bytes)) return null;
+  final pcm = await _platformPcm(bytes, sampleRate, channels: 2);
+  if (pcm != null) pcmChannels[pcm] = 2;
+  return pcm;
 }
 
 /// A WAV of [startMs, endMs) of the song at [audioPath], for a gapless loop:

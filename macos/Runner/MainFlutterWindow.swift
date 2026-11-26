@@ -29,10 +29,11 @@ private func registerAudioChannel(_ messenger: FlutterBinaryMessenger) {
       result(FlutterMethodNotImplemented)
       return
     }
+    let stereo = (arguments["channels"] as? Int ?? 1) == 2
     // Minutes of audio: never on the main thread.
     DispatchQueue.global(qos: .userInitiated).async {
       do {
-        let pcm = try decodePcm(path: path, sampleRate: Double(sampleRate))
+        let pcm = try decodePcm(path: path, sampleRate: Double(sampleRate), stereo: stereo)
         DispatchQueue.main.async { result(FlutterStandardTypedData(bytes: pcm)) }
       } catch {
         DispatchQueue.main.async {
@@ -47,9 +48,10 @@ private func audioError(_ message: String) -> NSError {
   NSError(domain: "com.flowgroove.audio", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
 }
 
-/// Whole file as mono 16-bit little-endian PCM at `sampleRate`: every channel
-/// averaged into one, resampled by the system's converter.
-private func decodePcm(path: String, sampleRate: Double) throws -> Data {
+/// Whole file as 16-bit little-endian PCM at `sampleRate`, resampled by the
+/// system's converter. Mono is every channel averaged into one; stereo is the
+/// first two channels interleaved, a single channel on both sides.
+private func decodePcm(path: String, sampleRate: Double, stereo: Bool) throws -> Data {
   let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
   let source = file.processingFormat
   // Same channels out as in: the mix to mono is done here, so that it is an
@@ -92,14 +94,24 @@ private func decodePcm(path: String, sampleRate: Double) throws -> Data {
     let frames = Int(output.frameLength)
     if frames > 0, let channels = output.floatChannelData {
       let count = Int(target.channelCount)
-      var mono = [Int16](repeating: 0, count: frames)
-      for frame in 0..<frames {
-        var sum: Float = 0
-        for channel in 0..<count { sum += channels[channel][frame] }
-        let value = max(-1, min(1, sum / Float(count)))
-        mono[frame] = Int16((value * 32767).rounded())
+      func sample(_ value: Float) -> Int16 { Int16((max(-1, min(1, value)) * 32767).rounded()) }
+      if stereo {
+        var both = [Int16](repeating: 0, count: frames * 2)
+        let right = count > 1 ? 1 : 0
+        for frame in 0..<frames {
+          both[frame * 2] = sample(channels[0][frame])
+          both[frame * 2 + 1] = sample(channels[right][frame])
+        }
+        both.withUnsafeBufferPointer { pcm.append($0) }
+      } else {
+        var mono = [Int16](repeating: 0, count: frames)
+        for frame in 0..<frames {
+          var sum: Float = 0
+          for channel in 0..<count { sum += channels[channel][frame] }
+          mono[frame] = sample(sum / Float(count))
+        }
+        mono.withUnsafeBufferPointer { pcm.append($0) }
       }
-      mono.withUnsafeBufferPointer { pcm.append($0) }
     }
     if status == .endOfStream || frames == 0 { break }
   }

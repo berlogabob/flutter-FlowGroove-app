@@ -10,14 +10,20 @@ class BackingStems {
     required this.renderBpm,
     required this.ticksPerBar,
     required this.intervalMicros,
+    this.channels,
   });
 
+  /// One buffer per stem; a stem with more than one channel is interleaved.
   final List<Int16List> stems;
   final List<String> names;
   final int sampleRate;
   final double renderBpm;
   final int ticksPerBar;
   final int intervalMicros;
+
+  /// Channels of each stem, or null when every stem is mono. Only an engine
+  /// that says it plays stereo is given anything else.
+  final List<int>? channels;
 }
 
 /// cancel drops a still-queued command; its token is in BackingCommand.fromBar.

@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/metronome_feature_flags.dart';
 import '../../models/audio_region.dart';
 import '../../models/midi_pattern.dart';
 import '../../models/section.dart';
@@ -18,6 +19,7 @@ import '../../services/audio/midi/diagnostic_stem.dart';
 import '../../services/audio/midi/drum_loop_renderer.dart';
 import '../../services/audio/midi/drum_samples.dart';
 import '../../services/audio/seq/sequencer_backing_engine.dart';
+import '../../services/audio/song_peaks.dart';
 import '../../services/last_practice_context.dart';
 import '../../utils/bar_math.dart';
 import '../../utils/pad_state.dart';
@@ -63,6 +65,37 @@ bool songLocks(WidgetRef ref, AudioGrid? grid) =>
     ref.read(sequencerEnabledProvider)
     ? canLockToSong(grid)
     : canSyncToClick(grid);
+
+/// The song as PCM for play with the click: stereo where the engine plays
+/// stereo and the song is short enough to hold that way, else through [mono]
+/// (the Song Map's own decoder, which a test may have replaced). A stereo
+/// buffer carries its channel count in [pcmChannels].
+Future<Int16List?> songForClick(
+  Future<Int16List?> Function(
+    Uint8List bytes, {
+    required int sampleRate,
+    required int durationMs,
+  })
+  mono,
+  Uint8List bytes,
+  int sampleRate,
+  int durationMs,
+) async {
+  final stereo =
+      durationMs <= _stereoLimitMs &&
+      useSequencer(
+        built: MetronomeFeatureFlags.sequencerBuild,
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+      );
+  return (stereo
+          ? await decodeSongStereo(bytes, sampleRate: sampleRate)
+          : null) ??
+      await mono(bytes, sampleRate: sampleRate, durationMs: durationMs);
+}
+
+// Stereo as floats is 21 MB a minute at 44.1 kHz; past this the mono mix.
+const _stereoLimitMs = 8 * 60 * 1000;
 
 const _unchanged = Object();
 
@@ -290,6 +323,10 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _solo = null;
     final generation = _beginRender();
     final metro = ref.read(metronomeProvider);
+    final channels = pcmChannels[audio] ?? 1;
+    if (channels != 1 && _engine is! SequencerBackingEngine) {
+      throw StateError('This engine plays mono stems only');
+    }
     final tempo = bpm != null && _engine is SequencerBackingEngine
         ? bpm
         : metro.bpm.toDouble();
@@ -306,7 +343,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
             drums,
             tempo,
             sampleRate: sampleRate,
-            frames: audio.length,
+            frames: audio.length ~/ channels,
           ),
       ],
       names: [
@@ -315,6 +352,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
       ],
       sampleRate: sampleRate,
       renderBpm: tempo,
+      channels: channels == 1 ? null : [channels, if (drums != null) 1],
       ticksPerBar: ticks,
       intervalMicros: interval,
     );

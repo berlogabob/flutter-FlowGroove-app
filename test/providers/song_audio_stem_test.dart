@@ -72,6 +72,36 @@ void main() {
     expect(container.read(backingTransportProvider).spans.single.bars, 8);
   });
 
+  test('a mono engine is never handed a stereo song', () async {
+    final transport = container.read(backingTransportProvider.notifier);
+    final audio = Int16List(4000);
+    pcmChannels[audio] = 2;
+    await expectLater(
+      transport.attachAudio(audio: audio, spans: const []),
+      throwsStateError,
+    );
+    expect(engine.loads, isEmpty);
+  });
+
+  test(
+    'where the engine is mono the song goes through the mono decoder',
+    () async {
+      final asked = <int>[];
+      final pcm = await songForClick(
+        (bytes, {required sampleRate, required durationMs}) async {
+          asked.add(sampleRate);
+          return Int16List(8);
+        },
+        Uint8List(4),
+        22050,
+        1000,
+      );
+      expect(asked, [22050]);
+      expect(pcm, hasLength(8));
+      expect(pcmChannels[pcm!], isNull);
+    },
+  );
+
   test(
     'a whole-BPM engine keeps the click tempo for a song of its own',
     () async {
@@ -114,6 +144,34 @@ void main() {
         expect(track.renderBpm, 119.6);
         expect(track.barSeconds, closeTo(240 / 119.6, 1e-12));
         expect(driver.sequencer.transport.lockedBpm, 119.6);
+      },
+    );
+
+    test(
+      'a stereo song is loaded in stereo, with mono drums under it',
+      () async {
+        final transport = following.read(backingTransportProvider.notifier);
+        // One second of stereo at the fake mixer's 44.1 kHz.
+        final audio = Int16List(88200);
+        pcmChannels[audio] = 2;
+        await transport.attachAudio(
+          audio: audio,
+          spans: const [],
+          drums: MidiPattern(
+            name: 'Rock',
+            bars: 1,
+            beatsPerBar: 4,
+            stepsPerBeat: 4,
+            hits: const [MidiHit(step: 0, note: 36, vel: 100)],
+          ),
+        );
+        final backend = driver.sequencer.backend as FakeVoiceBackend;
+        expect(backend.loaded.values.map((sample) => sample.channels), [2, 1]);
+        // The drums are as long as the song in frames, not in samples.
+        expect(backend.loaded.values.map((sample) => sample.frames), [
+          44100,
+          44100,
+        ]);
       },
     );
 

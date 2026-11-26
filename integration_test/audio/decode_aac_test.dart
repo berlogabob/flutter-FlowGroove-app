@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/services/audio/song_peaks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -52,6 +53,22 @@ void main() {
     expect(half!.length, closeTo(pcm.length / 2, 16));
     final halfOnset = half.indexWhere((sample) => sample.abs() > 2000);
     expect(halfOnset, closeTo(onset / 2, 8));
+
+    // In stereo the channels stay apart: the tone is on the left alone.
+    final both = await decodeSongStereo(_aac, sampleRate: 44100);
+    expect(both, isNotNull);
+    expect(pcmChannels[both!], 2);
+    expect(both.length, pcm.length * 2);
+    var left = 0;
+    var right = 0;
+    for (var frame = 0; frame < pcm.length; frame++) {
+      left = math.max(left, both[frame * 2].abs());
+      right = math.max(right, both[frame * 2 + 1].abs());
+    }
+    // ignore: avoid_print
+    print('AAC stereo (left: $left, right: $right)');
+    expect(left / 32767, closeTo(0.6, 0.1));
+    expect(right / 32767, lessThan(0.03));
 
     // The waveform of the Song Map comes through the same decoder.
     final peaks = await decodeSongPeaks(_aac);

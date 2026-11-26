@@ -836,11 +836,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       final transport = ref.read(backingTransportProvider.notifier);
       final rate = await transport.engineSampleRate();
       final bytes = await _readAudioBytes();
-      final pcm = await PracticeRegionsScreen.decodePcm(
-        bytes,
-        sampleRate: rate,
-        durationMs: _durationMs,
-      );
+      // Stereo where the engine plays stereo; elsewhere this decoder, or the
+      // one a test put in its place. A stereo buffer carries its channel
+      // count beside it (pcmChannels), so nothing below has to change.
+      final decode = PracticeRegionsScreen.decodePcm;
+      final pcm = await songForClick(decode, bytes, rate, _durationMs);
       if (!mounted) return;
       if (pcm == null) {
         showAppSnackBar(

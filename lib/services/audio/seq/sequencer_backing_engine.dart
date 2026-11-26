@@ -70,12 +70,18 @@ class SequencerBackingEngine implements BackingEngine {
     await backend.ensureReady();
     final samples = <int>[];
     try {
-      for (final stem in stems.stems) {
+      for (final (index, stem) in stems.stems.indexed) {
         final pcm = Float32List(stem.length);
         for (var i = 0; i < stem.length; i++) {
           pcm[i] = stem[i] / 32768;
         }
-        samples.add(await backend.loadPcm(pcm, sampleRate: stems.sampleRate));
+        samples.add(
+          await backend.loadPcm(
+            pcm,
+            sampleRate: stems.sampleRate,
+            channels: stems.channels?[index] ?? 1,
+          ),
+        );
       }
     } on Object {
       // Nothing owns the stems that did load: free them, or every retry
