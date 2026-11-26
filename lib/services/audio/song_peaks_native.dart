@@ -13,15 +13,20 @@ const _audio = MethodChannel('com.flowgroove/audio');
 bool _isAdts(Uint8List bytes) =>
     bytes.length >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xF6) == 0xF0;
 
-/// AAC (what imports are converted to) through Android's decoder; SoLoud has
-/// no AAC decoder. Null elsewhere or on failure.
+/// AAC (what imports are converted to) through the system's decoder, on
+/// Android and on a Mac; SoLoud has no AAC decoder. Null elsewhere or on
+/// failure.
+// shortcut: no iOS yet. The Mac's decoder is plain AVFoundation and would
+// run there as it is; it waits for an iOS build to try it on.
 Future<Int16List?> _platformPcm(Uint8List bytes, int sampleRate) async {
-  if (!Platform.isAndroid) return null;
-  final file = File(
-    '${(await getTemporaryDirectory()).path}/'
-    'decode_${DateTime.now().microsecondsSinceEpoch}.aac',
-  );
+  if (!Platform.isAndroid && !Platform.isMacOS) return null;
+  File? file;
   try {
+    // Inside the try: a unit test on a Mac has no temporary directory.
+    file = File(
+      '${(await getTemporaryDirectory()).path}/'
+      'decode_${DateTime.now().microsecondsSinceEpoch}.aac',
+    );
     await file.writeAsBytes(bytes);
     final pcm = await _audio.invokeMethod<Uint8List>('decodePcm', {
       'in': file.path,
@@ -34,7 +39,7 @@ Future<Int16List?> _platformPcm(Uint8List bytes, int sampleRate) async {
     print('decodePcm failed: $e');
     return null;
   } finally {
-    if (file.existsSync()) file.deleteSync();
+    if (file != null && file.existsSync()) file.deleteSync();
   }
 }
 
