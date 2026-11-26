@@ -19,9 +19,11 @@ import '../models/metronome_state.dart';
 import '../services/audio/backing_engine.dart';
 import '../services/audio/engine/unified_engine_playback_client.dart';
 import '../services/audio/metronome_audio_engine.dart';
+import '../services/audio/seq/sequencer_metronome_client.dart';
 import '../services/audio/soloud_host.dart';
 import '../services/audio/wall_clock_scheduler.dart';
 import '../services/audio/web_audio_engine.dart';
+import 'sequencer_providers.dart';
 
 abstract class MetronomeAudioClient {
   Future<void> initialize();
@@ -1093,6 +1095,16 @@ bool useNativeAndroidPlayback({
 final metronomePlaybackClientProvider = Provider<MetronomePlaybackClient>((
   ref,
 ) {
+  // The one-sequencer engine, where a build has it switched on.
+  if (ref.read(sequencerEnabledProvider)) {
+    final client = SequencerMetronomeClient(
+      ref.read(sequencerDriverProvider),
+      haptics: ref.read(metronomeHapticsProvider),
+    );
+    ref.onDispose(client.dispose);
+    return client;
+  }
+
   // Android: route through the native foreground service so playback survives
   // backgrounding, screen-off, and calls. Checked first so the unified engine
   // (flutter_soloud) is never constructed on Android.

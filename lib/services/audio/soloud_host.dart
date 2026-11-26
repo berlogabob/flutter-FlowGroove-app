@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_soloud/flutter_soloud.dart';
 
+import '../../config/metronome_feature_flags.dart';
+
 /// The one place that starts SoLoud.
 ///
 /// `SoLoud.init` on a live engine tears it down first: every voice stops and
@@ -12,10 +14,11 @@ abstract final class SoLoudHost {
   /// Scheduled voices inside a bus are sample-exact only at multiples of 512.
   static const bufferSize = 512;
 
-  // shortcut: 64 covers today's players (12 MIDI tracks, 9 drum lanes, tone,
-  // click). Scheduled voices count against it while pending, so raise it when
-  // the sequencer lands; each unit costs ~32 KB.
-  static const maxVoices = 64;
+  // 64 covers the players that start a voice when it sounds (12 MIDI tracks,
+  // 9 drum lanes, tone, click). The sequencer schedules two seconds ahead and
+  // a waiting voice counts too, so a build with it gets 256. Each unit costs
+  // about 32 KB, which is why the larger pool is not the default yet.
+  static const maxVoices = MetronomeFeatureFlags.sequencerBuild ? 256 : 64;
 
   @visibleForTesting
   static bool Function() isReady = () => SoLoud.instance.isInitialized;
