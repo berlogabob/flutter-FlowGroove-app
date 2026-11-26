@@ -361,6 +361,31 @@ void main() {
     expect(states, ['1 queued 0', '1 playing 0', '1 stopped 2']);
   });
 
+  test(
+    'after a restart that goes on counting, pads land on the new bars',
+    () async {
+      startClick();
+      await engine.command(launch());
+      playTo(4.5);
+      // A phase reset: stop and start, the new downbeat is bar 3.
+      sequencer
+        ..stop()
+        ..start(bpm: 120, beatsPerBar: 4, firstBar: 3);
+      bars.clear();
+      playTo(5);
+      expect(bars, [3]);
+      expect(states.last, '1 stopped 2');
+
+      // Bar 3 began at 4.55; the pad asked for bar 4 plays at 6.55.
+      await engine.command(launch(atBar: 4, fromBar: 6, token: 9));
+      playTo(9);
+      final after = bass().where((voice) => voice.at > 4.5).toList();
+      expect(after.first.at, closeTo(6.55, 1e-9));
+      expect(after.first.offset, 12);
+      expect(states.last, '9 playing 4');
+    },
+  );
+
   test('a stop before the click starts calls off the launch', () async {
     await engine.command(launch());
     await engine.command(stop(atBar: 0));

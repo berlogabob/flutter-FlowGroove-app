@@ -84,16 +84,22 @@ class Sequencer {
   bool get running => _running;
   int get liveVoices => _live.length;
 
-  /// Beat 0 sounds [lead] seconds from now.
+  /// Beat 0 sounds [lead] seconds from now and begins bar [firstBar].
   void start({
     required double bpm,
     required int beatsPerBar,
     double lead = 0.05,
+    int firstBar = 0,
   }) {
     _clear();
     backend.keepRunning(on: true);
     final now = backend.now;
-    transport.start(now + lead, bpm: bpm, beatsPerBar: beatsPerBar);
+    transport.start(
+      now + lead,
+      bpm: bpm,
+      beatsPerBar: beatsPerBar,
+      firstBar: firstBar,
+    );
     _filledToBeat = 0;
     _running = true;
     _fill(now);

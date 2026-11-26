@@ -105,6 +105,14 @@ void main() {
     expect(beatsOf(1, 0, 12), [8, 10]);
   });
 
+  test('in a run that went on counting it starts with the run', () {
+    // A phase reset: the count-in is long over, the new downbeat is bar 5.
+    firstBar = 1;
+    transport.start(0, bpm: 120, beatsPerBar: 4, firstBar: 5);
+    expect(beatsOf(1, 0, 8), [0, 2, 4, 6]);
+    expect(beatsOf(2, 0, 4), [1, 3]);
+  });
+
   test('a launch bar from an earlier run is forgotten after a restart', () {
     track.launch = (run: transport.runs, bar: 17);
     transport.start(0, bpm: 120, beatsPerBar: 4);

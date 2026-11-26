@@ -140,9 +140,19 @@ class SequencerMetronomeClient implements MetronomePlaybackClient {
     click
       ..config = config
       ..countIn = false;
+    // Bars go on counting, as the bar count the app keeps does: the new
+    // downbeat begins the bar after the one being heard. Starting at 0 again
+    // would queue the next pad as many bars ahead as have been played.
+    final transport = _sequencer.transport;
+    final heard = _driver.now - _sequencer.backend.outputLatency;
+    final next = transport.barOfBeat(transport.beatAt(heard)) + 1;
     _sequencer
       ..stop()
-      ..start(bpm: config.bpm.toDouble(), beatsPerBar: _beats(config));
+      ..start(
+        bpm: config.bpm.toDouble(),
+        beatsPerBar: _beats(config),
+        firstBar: next < 0 ? 0 : next,
+      );
     _driver.poke();
   }
 

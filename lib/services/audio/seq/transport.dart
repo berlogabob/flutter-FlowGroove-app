@@ -1,7 +1,7 @@
 /// Where the music is on the backend's clock. Pure maths: no timers, no audio.
 ///
 /// Time is seconds on `VoiceBackend.now`; position is beats since [start].
-/// A beat is 60 / bpm seconds. Bar 0 starts at beat 0.
+/// A beat is 60 / bpm seconds. Bar [firstBar] starts at beat 0.
 class Transport {
   double _anchorTime = 0;
   double _anchorBeat = 0;
@@ -23,20 +23,33 @@ class Transport {
   double get bpm => _bpm;
   int get beatsPerBar => _beatsPerBar;
 
-  /// How many times [start] has run. Bar numbers begin again at 0 with each
-  /// one, so a bar number only means something within the run it came from.
+  /// How many times [start] has run. A bar number only means something
+  /// within the run it came from: what was queued for a bar of one run must
+  /// not act in another.
   int get runs => _runs;
   int _runs = 0;
 
-  /// Beat 0, the first downbeat, sounds at [at].
-  void start(double at, {required double bpm, required int beatsPerBar}) {
+  /// The bar this run began with. Above 0 when a restart went on counting,
+  /// so that a bar count kept outside the transport stays in step with it.
+  int get firstBar => _firstBar;
+  int _firstBar = 0;
+
+  /// Beat 0, the first downbeat, sounds at [at] and begins bar [firstBar].
+  void start(
+    double at, {
+    required double bpm,
+    required int beatsPerBar,
+    int firstBar = 0,
+  }) {
     _check(bpm, beatsPerBar);
+    if (firstBar < 0) throw ArgumentError.value(firstBar, 'firstBar');
     _runs++;
+    _firstBar = firstBar;
     _anchorTime = at;
     _anchorBeat = 0;
     _bpm = bpm;
     _originBeat = _oldOriginBeat = 0;
-    _originBar = _oldOriginBar = 0;
+    _originBar = _oldOriginBar = firstBar;
     _beatsPerBar = _oldBeatsPerBar = beatsPerBar;
   }
 

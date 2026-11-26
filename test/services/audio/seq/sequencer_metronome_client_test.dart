@@ -58,6 +58,7 @@ void main() {
   late FakeVoiceBackend backend;
   late RecordingHaptics haptics;
   late SequencerMetronomeClient client;
+  late SequencerDriver driver;
   late List<MetronomePlaybackTick> ticks;
   var micros = 0;
 
@@ -66,10 +67,8 @@ void main() {
     backend = FakeVoiceBackend();
     haptics = RecordingHaptics();
     ticks = [];
-    client = SequencerMetronomeClient(
-      SequencerDriver(Sequencer(backend), micros: () => micros),
-      haptics: haptics,
-    );
+    driver = SequencerDriver(Sequencer(backend), micros: () => micros);
+    client = SequencerMetronomeClient(driver, haptics: haptics);
   });
 
   /// Lets [seconds] pass on the audio clock, the wall clock and the timers.
@@ -230,6 +229,22 @@ void main() {
     await run(tester, 0.7);
     expect(indexes(), [0, 1]);
     expect(ticks.map((tick) => tick.isCountIn), [false, false]);
+    await client.stop();
+  });
+
+  testWidgets('a phase reset goes on counting bars', (tester) async {
+    await start(config());
+    final transport = driver.sequencer.transport;
+    // Bars begin at 0.05, 2.05 and 4.05: bar 2 is the one being heard.
+    await run(tester, 4.7);
+    expect(transport.firstBar, 0);
+
+    final run1 = transport.runs;
+    await client.resetPhase(config());
+    // Its downbeat is bar 3, as the bar count the app keeps will say.
+    expect(transport.runs, run1 + 1);
+    expect(transport.firstBar, 3);
+    expect(transport.barOfBeat(0), 3);
     await client.stop();
   });
 }

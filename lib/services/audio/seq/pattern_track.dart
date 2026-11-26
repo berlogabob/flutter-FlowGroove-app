@@ -58,7 +58,11 @@ class PatternTrack implements Track {
     if (steps <= 0 || pattern.stepsPerBeat <= 0 || speed <= 0) return;
     final launch = this.launch;
     final origin = transport.beatOfBar(
-      launch != null && launch.run == transport.runs ? launch.bar : firstBar(),
+      launch != null && launch.run == transport.runs
+          ? launch.bar
+          // A run that went on counting bars begins after the count-in, and
+          // the pattern begins with it, from its first step.
+          : math.max(firstBar(), transport.firstBar),
     );
     final stepBeats = 1 / (pattern.stepsPerBeat * speed);
     final loopBeats = steps * stepBeats;

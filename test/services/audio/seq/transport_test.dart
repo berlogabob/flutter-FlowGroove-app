@@ -75,6 +75,32 @@ void main() {
     expect(transport.beatOfBar(3), 11);
   });
 
+  test('a run can begin at a later bar, and its bars count on from it', () {
+    transport.start(3, bpm: 120, beatsPerBar: 4, firstBar: 7);
+    expect(transport.firstBar, 7);
+    expect(transport.barOfBeat(0), 7);
+    expect(transport.barOfBeat(3.9), 7);
+    expect(transport.barOfBeat(4), 8);
+    expect(transport.beatOfBar(7), 0);
+    expect(transport.beatOfBar(9), 8);
+    expect(transport.timeOfBar(8), 5);
+    // Before its first downbeat it is still the bar before.
+    expect(transport.barOfBeat(-0.5), 6);
+
+    transport.setBeatsPerBar(3, fromBeat: 1);
+    expect(transport.beatOfBar(8), 4);
+    expect(transport.beatOfBar(9), 7);
+
+    // A plain start counts from 0 again.
+    transport.start(0, bpm: 120, beatsPerBar: 4);
+    expect(transport.firstBar, 0);
+    expect(transport.barOfBeat(0), 0);
+    expect(
+      () => transport.start(0, bpm: 120, beatsPerBar: 4, firstBar: -1),
+      throwsArgumentError,
+    );
+  });
+
   test('rejects a tempo or bar length that cannot be played', () {
     expect(() => transport.setTempo(0, at: 11), throwsArgumentError);
     expect(() => transport.setTempo(double.nan, at: 11), throwsArgumentError);
