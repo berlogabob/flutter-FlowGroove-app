@@ -22,6 +22,9 @@ class FakeVoiceBackend implements VoiceBackend {
   var _nextSample = 1;
   int readyCalls = 0;
 
+  /// Samples ever loaded, unloaded ones included.
+  int get loadCount => _nextSample - 1;
+
   @override
   Future<void> ensureReady() async => readyCalls++;
 

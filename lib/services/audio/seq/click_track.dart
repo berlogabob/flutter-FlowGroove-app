@@ -26,8 +26,13 @@ class ClickTrack implements Track {
     _config = next;
   }
 
-  /// The loaded sample for a tick's sound, or null if there is none.
-  int? Function(MetronomePlaybackTick tick) sampleFor;
+  /// The loaded sample for a tick of [config], or null if there is none.
+  int? Function(MetronomePlaybackConfig config, MetronomePlaybackTick tick)
+  sampleFor;
+
+  /// False once the count-in is over for good (a phase reset): no tick is
+  /// flagged as count-in any more.
+  bool countIn = true;
 
   /// Seconds a click sounds (see `PcmClickRenderer`).
   static const clickSeconds = 0.04;
@@ -55,8 +60,8 @@ class ClickTrack implements Track {
         yield SeqHit(
           beat,
           length: clickSeconds,
-          sample: tick.shouldPlay ? sampleFor(tick) : null,
-          payload: bar < config.countInBars
+          sample: tick.shouldPlay ? sampleFor(config, tick) : null,
+          payload: countIn && bar < config.countInBars
               ? MetronomePlaybackTick(
                   index: tick.index,
                   beatIndex: tick.beatIndex,

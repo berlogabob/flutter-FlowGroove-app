@@ -44,7 +44,7 @@ void main() {
   void start(MetronomePlaybackConfig c, {int maxLive = 400}) {
     backend = FakeVoiceBackend();
     sequencer = Sequencer(backend, maxLive: maxLive);
-    click = ClickTrack(c, (tick) => tick.frequency.round());
+    click = ClickTrack(c, (_, tick) => tick.frequency.round());
     sequencer.tracks.add(click);
     sequencer.start(bpm: c.bpm.toDouble(), beatsPerBar: c.accentBeats);
   }
