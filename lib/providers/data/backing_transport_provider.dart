@@ -229,13 +229,19 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     });
     if (!ref.mounted || generation != _generation) return;
     _names = stems.names;
-    _applyGains();
-    state = state.copyWith(
-      rendering: false,
-      spans: [SectionSpan(sectionId: 'drum-pattern', startBar: 0, bars: bars)],
-      songBar: 0,
-      mode: PlayMode.loop,
-    );
+    // rendering is cleared even if a gain call fails, or every launch stays blocked.
+    try {
+      _applyGains();
+    } finally {
+      state = state.copyWith(
+        rendering: false,
+        spans: [
+          SectionSpan(sectionId: 'drum-pattern', startBar: 0, bars: bars),
+        ],
+        songBar: 0,
+        mode: PlayMode.loop,
+      );
+    }
   }
 
   Future<int> engineSampleRate() => _engine.engineSampleRate();
@@ -290,13 +296,16 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     });
     if (!ref.mounted || generation != _generation) return;
     _names = stems.names;
-    _applyGains();
-    state = state.copyWith(
-      rendering: false,
-      spans: List.unmodifiable(spans),
-      songBar: 0,
-      mode: PlayMode.loop,
-    );
+    try {
+      _applyGains();
+    } finally {
+      state = state.copyWith(
+        rendering: false,
+        spans: List.unmodifiable(spans),
+        songBar: 0,
+        mode: PlayMode.loop,
+      );
+    }
   }
 
   /// Replaces the launchable spans without re-rendering, e.g. when the loop
@@ -404,8 +413,11 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
             if (_names.contains(track.name)) MapEntry(track.name, track.volume),
         ]);
     }
-    _applyGains();
-    state = state.copyWith(rendering: false);
+    try {
+      _applyGains();
+    } finally {
+      state = state.copyWith(rendering: false);
+    }
     final resume = _resumeId;
     _resumeId = null;
     if (resume != null && ref.read(metronomeProvider).isPlaying) {

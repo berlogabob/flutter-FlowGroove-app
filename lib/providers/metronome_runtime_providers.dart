@@ -784,6 +784,11 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
   int _audioTickIndex = -1;
   int _audioTickNumber = 0;
 
+  /// False from a stop until the next start anchors a new grid. The backing
+  /// engine times its bars with [barTimeSeconds]; on the previous session's
+  /// grid it would launch a pad at a bar that is long gone.
+  bool _anchored = false;
+
   static const Duration _pumpInterval = Duration(milliseconds: 100);
 
   double get epochSeconds => _epochSeconds;
@@ -791,8 +796,9 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
   int get ticksPerBar => _config?.totalTicks ?? 0;
 
   /// AudioContext time of the first tick of a transport bar, including count-in.
-  double barTimeSeconds(int bar) =>
-      epochSeconds + bar * ticksPerBar * tickIntervalSeconds;
+  double barTimeSeconds(int bar) => _anchored
+      ? epochSeconds + bar * ticksPerBar * tickIntervalSeconds
+      : epochSeconds;
 
   double get lookaheadSeconds => max(3, 2 * ticksPerBar * tickIntervalSeconds);
 
@@ -848,6 +854,9 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
     _pumpTimer = null;
     _webAudio.engine.cancelScheduled();
     await super.stop();
+    // Only now: the transport sends its own stop while this await is pending,
+    // and that command must still resolve on the grid it was playing on.
+    _anchored = false;
   }
 
   @override
@@ -862,6 +871,7 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
     _tickIntervalSeconds = config.interval.inMicroseconds / 1e6;
     _epochSeconds = contextTime + tickIntervalSeconds;
     _gridTickNumber = 0;
+    _anchored = true;
   }
 
   void _pump() {
