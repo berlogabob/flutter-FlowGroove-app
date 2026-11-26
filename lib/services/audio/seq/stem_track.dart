@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../backing_engine.dart';
 import 'sequencer.dart';
 import 'transport.dart';
@@ -82,12 +80,11 @@ class StemTrack implements Track {
       yield SeqHit(beat, length: 0, payload: BackingBar(this, bar));
       final songBar = transport.runs == run ? songBarAt(bar) : null;
       if (songBar == null || !inTempo) continue;
-      // Never longer than the transport's own bar, or a bar would leak into
-      // the next one when the click's bar is shorter than the song's.
-      final seconds = math.min(
-        barSeconds,
-        (transport.beatOfBar(bar + 1) - beat) * 60 / transport.bpm,
-      );
+      // Cut where the next bar starts, so the two join on one frame. Only a
+      // song bar that is really shorter than the click's ends before that.
+      final clickBar =
+          (transport.beatOfBar(bar + 1) - beat) * 60 / transport.bpm;
+      final seconds = barSeconds < clickBar - 1e-3 ? barSeconds : clickBar;
       for (var stem = 0; stem < samples.length; stem++) {
         yield SeqHit(
           beat,

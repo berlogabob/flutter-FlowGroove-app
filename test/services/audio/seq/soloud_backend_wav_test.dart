@@ -66,6 +66,15 @@ void main() {
     expect(whole.start, 44100);
     expect(whole.stop, isNull);
     expect(whole.seek, 0);
+    // A start rounded down by 0.4 frame is 0.87 frame of a 96 kHz sample.
+    expect(
+      voiceFrames(
+        const PlayVoice(1, 1, 1 + 0.4 / 44100),
+        engineRate: 44100,
+        sampleRate: 96000,
+      ).seek,
+      0,
+    );
 
     // The place in the sample is counted in the sample's own frames.
     final half = voiceFrames(

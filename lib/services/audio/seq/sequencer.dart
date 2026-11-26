@@ -100,9 +100,11 @@ class Sequencer {
   }
 
   void stop() {
-    if (_running) backend.keepRunning(on: false);
+    final was = _running;
     _running = false;
     _clear();
+    // After the voices are gone: the backend lets go of what they played in.
+    if (was) backend.keepRunning(on: false);
   }
 
   /// Schedules everything up to [horizon] ahead that is not scheduled yet.

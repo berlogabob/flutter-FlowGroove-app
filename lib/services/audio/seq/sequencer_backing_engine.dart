@@ -54,23 +54,36 @@ class SequencerBackingEngine implements BackingEngine {
 
   @override
   Future<void> load(BackingStems stems) async {
-    final barSeconds = stems.ticksPerBar * stems.intervalMicros / 1e6;
+    var barSeconds = stems.ticksPerBar * stems.intervalMicros / 1e6;
     if (stems.sampleRate <= 0 ||
         !stems.renderBpm.isFinite ||
         stems.renderBpm <= 0 ||
         barSeconds * stems.sampleRate < 1) {
       throw ArgumentError('Invalid backing tempo or grid');
     }
+    // The grid comes in whole microseconds a tick, so its bar is a hair off
+    // the click's bar at most tempos. Bars placed at one length and read at
+    // another slip by a frame every few bars; the click's length is used.
+    final beats = (barSeconds * stems.renderBpm / 60).round();
+    final clickBar = beats * 60 / stems.renderBpm;
+    if ((barSeconds - clickBar).abs() < 1e-4) barSeconds = clickBar;
     await clear();
     final backend = _sequencer.backend;
     await backend.ensureReady();
     final samples = <int>[];
-    for (final stem in stems.stems) {
-      final pcm = Float32List(stem.length);
-      for (var i = 0; i < stem.length; i++) {
-        pcm[i] = stem[i] / 32768;
+    try {
+      for (final stem in stems.stems) {
+        final pcm = Float32List(stem.length);
+        for (var i = 0; i < stem.length; i++) {
+          pcm[i] = stem[i] / 32768;
+        }
+        samples.add(await backend.loadPcm(pcm, sampleRate: stems.sampleRate));
       }
-      samples.add(await backend.loadPcm(pcm, sampleRate: stems.sampleRate));
+    } on Object {
+      // Nothing owns the stems that did load: free them, or every retry
+      // leaves another copy of the song in memory.
+      samples.forEach(backend.unload);
+      rethrow;
     }
     final track = _track = StemTrack(
       samples: samples,
@@ -91,6 +104,7 @@ class SequencerBackingEngine implements BackingEngine {
       if (index < 0) return;
       final dropped = _pending.removeAt(index);
       _change(() => track.commands.remove(dropped));
+      if (_begun(dropped.atBar)) _fadeOut(track);
       return;
     }
     if (c.atBar < 0 ||
@@ -106,16 +120,32 @@ class SequencerBackingEngine implements BackingEngine {
       _states.add(BackingState(c.token, BackingStateKind.stopped, c.atBar));
       return;
     }
+    // The newest command wins from its bar on: an older one that was to take
+    // over on that bar or later (the loop a mode switch queued behind the
+    // pass that is playing) must not come back after it.
+    bool replaced(BackingCommand other) =>
+        other.token < c.token && other.atBar >= c.atBar;
+    _pending.removeWhere(replaced);
     final index = _pending.indexWhere((other) => other.atBar > c.atBar);
     _pending.insert(index < 0 ? _pending.length : index, c);
     _states.add(BackingState(c.token, BackingStateKind.queued, c.atBar));
-    _change(() => track.add(c));
-    if (c.atBar > _lastBar) return;
-    // Its bar is already sounding, so it takes effect now. A stop cuts that
-    // bar; a launch lets it end and comes in on the next bar line.
-    if (c.kind == BackingKind.stop) _fadeOut(track);
-    _promote(_lastBar);
+    _change(() {
+      track.commands.removeWhere(replaced);
+      track.add(c);
+    });
+    // A stop on a bar the mixer already has cuts it. A launch there lets the
+    // bar end and comes in on the next bar line.
+    if (c.kind == BackingKind.stop && _begun(c.atBar)) _fadeOut(track);
+    // Its bar has been heard, so it takes effect now.
+    if (c.atBar <= _lastBar) _promote(_lastBar);
   }
+
+  // Whether the mixer already has [bar]: its voices can no longer be taken
+  // back. That is earlier than the bar being heard, by the output latency.
+  bool _begun(int bar) =>
+      _sequencer.running &&
+      _sequencer.transport.timeOfBar(bar) <
+          _sequencer.backend.now + Sequencer.minLead;
 
   @override
   void setGain(int stem, double gain) {
@@ -155,10 +185,17 @@ class SequencerBackingEngine implements BackingEngine {
     track.run = run;
     if (run == _run) return;
     _run = run;
+    // The owner is told, or it shows a pad playing over silence when the
+    // transport was restarted without a stop (a phase reset).
+    final ended = [?_playing, ..._pending];
+    final bar = _lastBar < 0 ? 0 : _lastBar;
     _lastBar = -1;
     track.commands.clear();
     _pending.clear();
     _playing = null;
+    for (final c in ended) {
+      _states.add(BackingState(c.token, BackingStateKind.stopped, bar));
+    }
   }
 
   void _onHeard(Object payload) {

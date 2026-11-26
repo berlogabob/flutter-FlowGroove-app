@@ -25,6 +25,9 @@ class FakeVoiceBackend implements VoiceBackend {
   /// Samples ever loaded, unloaded ones included.
   int get loadCount => _nextSample - 1;
 
+  /// The load with this number (counted from 1) fails instead.
+  int? failLoad;
+
   @override
   Future<void> ensureReady() async => readyCalls++;
 
@@ -34,6 +37,7 @@ class FakeVoiceBackend implements VoiceBackend {
     required int sampleRate,
     int channels = 1,
   }) async {
+    if (_nextSample == failLoad) throw StateError('load failed');
     final id = _nextSample++;
     loaded[id] = (
       frames: pcm.length ~/ channels,

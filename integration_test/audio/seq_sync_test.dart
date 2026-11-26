@@ -250,8 +250,10 @@ void main() {
       // A 10 ms step of 0.004, so the level in the capture shows the gain.
       final burst = Float32List(441)..fillRange(0, 441, 0.004);
       final sample = await backend.loadPcm(burst, sampleRate: 44100);
+      // The gain is asked for before the bus exists, and the first voice is
+      // as near as a transport start puts it.
       backend.setBusGain(1, 0.5);
-      final start = backend.now + 0.3;
+      final start = backend.now + 0.05;
       backend.schedule([
         for (var k = 0; k < 40; k++)
           PlayVoice(k + 1, sample, start + k * 0.2503, bus: 1),
@@ -265,6 +267,9 @@ void main() {
     });
     expect(run.planned, 40);
     _expectOnGrid(run);
+    // With the transport stopped nothing holds the device: a bus left
+    // behind would count as a voice for ever.
+    expect(SoLoud.instance.getActiveVoiceCount(), 0);
     // The bus gain, times SoLoud's pan law: a centred mono voice is 0.707 in
     // each channel.
     expect(run.peak, closeTo(0.004 * 0.5 * math.sqrt1_2, 0.0001));
@@ -337,7 +342,9 @@ void main() {
       final read =
           (pcm[(first + k) * 2] / math.sqrt1_2 - base) / step / stemRate;
       final error = ((read - wanted) * rate).abs();
-      if (error > 1.01) off++;
+      // Half a frame: the plan is on whole frames, so a right read is within
+      // a quarter and a read one frame out is at least three quarters off.
+      if (error > 0.5) off++;
       worst = math.max(worst, error);
     }
     final sounded = (last - first + 1) / rate;

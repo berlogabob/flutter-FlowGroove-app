@@ -17,6 +17,7 @@ class SoLoudBackend implements VoiceBackend {
   final _sources = <int, ({AudioSource source, double seconds, int rate})>{};
   final _voices = <int, ({SoundHandle handle, double end, int sample})>{};
   final _buses = <int, Bus>{};
+  final _busGains = <int, double>{};
   final _latencyAge = Stopwatch();
   var _nextSample = 1;
   var _hardwareLatency = 0.0;
@@ -93,9 +94,20 @@ class SoLoudBackend implements VoiceBackend {
   }
 
   @override
-  void keepRunning({required bool on}) => _soloud.setAudioDeviceIdleTimeout(
-    on ? null : const Duration(milliseconds: 500),
-  );
+  void keepRunning({required bool on}) {
+    if (!on) {
+      // A mixing bus counts as a voice that never ends, so while one exists
+      // the device is never idle and never stops. They come back, with
+      // their gains, with the next voice that plays in them.
+      for (final bus in _buses.values) {
+        bus.dispose();
+      }
+      _buses.clear();
+    }
+    _soloud.setAudioDeviceIdleTimeout(
+      on ? null : const Duration(milliseconds: 500),
+    );
+  }
 
   @override
   void schedule(List<VoiceEvent> batch) {
@@ -182,13 +194,18 @@ class SoLoudBackend implements VoiceBackend {
 
   int _busId(int bus) => bus == 0
       ? 0
-      : (_buses[bus] ??= _soloud.createMixingBus()..playOnEngine()).busId;
+      : (_buses[bus] ??= _soloud.createMixingBus()
+              ..playOnEngine(volume: _busGains[bus] ?? 1))
+            .busId;
 
+  // Kept, not applied, until a voice plays in the bus: making the bus here
+  // would start the device as soon as a song is attached.
   @override
   void setBusGain(int bus, double gain) {
     if (bus == 0) throw ArgumentError.value(bus, 'bus', 'bus 0 has no gain');
-    _busId(bus);
-    _soloud.setVolume(_buses[bus]!.soundHandle!, gain);
+    _busGains[bus] = gain;
+    final handle = _buses[bus]?.soundHandle;
+    if (handle != null) _soloud.setVolume(handle, gain);
   }
 
   static double _seconds(Duration duration) => duration.inMicroseconds / 1e6;
@@ -217,6 +234,9 @@ class SoLoudBackend implements VoiceBackend {
 ///   next voice reads on from the frame where this one stopped.
 // shortcut: seamless only for a sample at the engine's own rate; at another
 // rate a join keeps one frame at half level. Stems are loaded at that rate.
+// shortcut: SoLoud takes the seek as a 32-bit float, which is coarser than a
+// frame past 256 s: there about one join in four skips or repeats a frame
+// (no hole). Load long stems in chunks if that is ever heard.
 @visibleForTesting
 ({int start, int? stop, int seek}) voiceFrames(
   PlayVoice event, {

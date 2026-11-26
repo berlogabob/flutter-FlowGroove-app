@@ -4,20 +4,22 @@ import 'package:flowgroove/services/audio/backing_engine.dart';
 import 'package:flowgroove/services/audio/seq/sequencer.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_backing_engine.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_driver.dart';
+import 'package:flowgroove/services/audio/seq/soloud_backend.dart';
 import 'package:flowgroove/services/audio/seq/voice_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/fake_voice_backend.dart';
 
 /// Two 80-second stems on a 120 bpm, 4/4 grid: a song bar is 2 s.
-BackingStems stems({double bpm = 120}) => BackingStems(
-  stems: [Int16List(80000), Int16List(80000)],
-  names: const ['Bass', 'Drums'],
-  sampleRate: 1000,
-  renderBpm: bpm,
-  ticksPerBar: 4,
-  intervalMicros: 500000,
-);
+BackingStems stems({double bpm = 120, int intervalMicros = 500000}) =>
+    BackingStems(
+      stems: [Int16List(80000), Int16List(80000)],
+      names: const ['Bass', 'Drums'],
+      sampleRate: 1000,
+      renderBpm: bpm,
+      ticksPerBar: 4,
+      intervalMicros: intervalMicros,
+    );
 
 BackingCommand launch({
   int atBar = 0,
@@ -118,6 +120,106 @@ void main() {
 
     expect(bass().map((voice) => voice.at), [closeTo(0.05, 1e-9)]);
     expect(states, ['1 queued 0', '1 playing 0', '2 queued 1', '2 stopped 1']);
+    // Bar 0 was left to play out.
+    expect(backend.events.whereType<StopVoice>(), isEmpty);
+  });
+
+  test(
+    'a stop on a bar the mixer has begun but nobody heard cuts it',
+    () async {
+      startClick();
+      await engine.command(launch());
+      // Bar 1 starts at 2.05: too near to take back, and not heard yet.
+      playTo(2.03);
+      await engine.command(stop(atBar: 1));
+      expect(states.last, '2 queued 1');
+
+      final cuts = backend.events.whereType<StopVoice>().toList();
+      expect(cuts, hasLength(2));
+      for (final cut in cuts) {
+        expect(backend.live[cut.voice]!.at, closeTo(2.05, 1e-9));
+      }
+      playTo(8);
+      expect(states.last, '2 stopped 1');
+      expect(bass().map((voice) => voice.at), [
+        closeTo(0.05, 1e-9),
+        closeTo(2.05, 1e-9),
+      ]);
+    },
+  );
+
+  test(
+    'a cancelled launch whose bar has begun is cut, the old one goes on',
+    () async {
+      startClick();
+      await engine.command(launch());
+      playTo(1.5);
+      await engine.command(launch(atBar: 1, fromBar: 6, token: 2));
+      playTo(2.03);
+      await engine.command(
+        const BackingCommand(
+          token: 3,
+          kind: BackingKind.cancel,
+          fromBar: 2,
+          atBar: 0,
+        ),
+      );
+      final cuts = backend.events.whereType<StopVoice>().toList();
+      expect(cuts.map((cut) => backend.live[cut.voice]!.offset), [12, 12]);
+
+      playTo(7);
+      // Bar 2 and 3 are the first loop again.
+      expect(bass().skip(2).take(2).map((voice) => voice.offset), [0, 2]);
+    },
+  );
+
+  test('a newer command replaces older ones waiting for a later bar', () async {
+    startClick();
+    await engine.command(launch());
+    playTo(0.5);
+    // A mode switch: the rest of the pass at bar 1, then its loop at bar 2.
+    await engine.command(
+      launch(atBar: 1, fromBar: 4, bars: 1, loop: false, token: 2),
+    );
+    await engine.command(launch(atBar: 2, fromBar: 4, token: 3));
+    // Then another pad, for bar 1.
+    await engine.command(launch(atBar: 1, fromBar: 8, token: 4));
+    playTo(9);
+
+    expect(bass().take(5).map((voice) => voice.offset), [0, 16, 18, 16, 18]);
+    expect(states.where((state) => state.startsWith('4 ')), [
+      '4 queued 1',
+      '4 playing 1',
+    ]);
+    // Neither of the two it replaced ever plays.
+    expect(states.where((state) => state.contains(' playing ')), [
+      '1 playing 0',
+      '4 playing 1',
+    ]);
+  });
+
+  test('bars join on one frame at a tempo whose grid is rounded', () async {
+    // 130 bpm: a tick is 461538.46 us and comes in as 461538, so the grid's
+    // bar is a hair shorter than the click's.
+    await engine.load(stems(bpm: 130, intervalMicros: 461538));
+    sequencer.start(bpm: 130, beatsPerBar: 4);
+    await engine.command(launch(bars: 30, loop: false));
+    playTo(60);
+
+    final frames = [
+      for (final voice in bass())
+        voiceFrames(voice, engineRate: 44100, sampleRate: 44100),
+    ];
+    expect(frames.length, 30);
+    for (var k = 0; k + 1 < frames.length; k++) {
+      // Cut one frame after the next start: SoLoud's one-frame delay.
+      expect(frames[k].stop, frames[k + 1].start + 1, reason: 'bar $k');
+      expect(
+        frames[k + 1].seek - frames[k].seek,
+        frames[k + 1].start - frames[k].start,
+        reason: 'bar $k',
+      );
+    }
   });
 
   test('a stop on the bar that is sounding cuts it at once', () async {
@@ -250,7 +352,8 @@ void main() {
 
     expect(bass().where((voice) => voice.at > 20), isEmpty);
     expect(bars, [0, 1, 2]);
-    expect(states, ['1 queued 0', '1 playing 0']);
+    // The transport was restarted with no stop sent: the owner is told.
+    expect(states, ['1 queued 0', '1 playing 0', '1 stopped 2']);
   });
 
   test('a stop before the click starts calls off the launch', () async {
@@ -288,6 +391,13 @@ void main() {
 
   test('stems are asked for at the rate the engine was given', () async {
     expect(await engine.engineSampleRate(), 44100);
+  });
+
+  test('a load that fails half way frees what it had loaded', () async {
+    backend.failLoad = backend.loadCount + 2;
+    await expectLater(engine.load(stems()), throwsStateError);
+    expect(backend.loaded, isEmpty);
+    expect(sequencer.tracks, isEmpty);
   });
 
   test('stems on a grid that cannot be played are refused', () {
