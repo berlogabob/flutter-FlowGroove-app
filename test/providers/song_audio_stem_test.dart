@@ -204,6 +204,8 @@ void main() {
       expect(await locks(sequencer, odd), isTrue);
       expect(await locks(wholeBpm, odd), isFalse);
       expect(await locks(wholeBpm, const AudioGrid(bpm: 98)), isTrue);
+      // What the detector used to round to 120 still locks, at 120.
+      expect(await locks(wholeBpm, const AudioGrid(bpm: 119.96)), isTrue);
       expect(await locks(sequencer, null), isFalse);
       // The file's setUp sets it; a widget test must leave it unset.
       debugDefaultTargetPlatformOverride = null;

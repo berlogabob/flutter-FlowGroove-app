@@ -64,7 +64,10 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
 bool songLocks(WidgetRef ref, AudioGrid? grid) =>
     ref.read(sequencerEnabledProvider)
     ? canLockToSong(grid)
-    : canSyncToClick(grid);
+    // A tempo measured to a thousandth is seldom whole. These engines play
+    // it at the nearest whole one, as they did when the detector rounded.
+    : canSyncToClick(grid) ||
+          (grid != null && (grid.bpm - grid.bpm.round()).abs() <= 0.05);
 
 /// The song as PCM for play with the click: stereo where the engine plays
 /// stereo and the song is short enough to hold that way, else through [mono]

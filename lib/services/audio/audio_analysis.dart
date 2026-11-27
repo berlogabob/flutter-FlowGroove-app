@@ -184,11 +184,112 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
     ((down - phase) / period).round(),
   );
   down = phase + k * period;
+  final fit = fitBeats(
+    pcm,
+    sampleRate,
+    _blockMs(down, sampleRate) / 1000,
+    period * _hop / sampleRate,
+  );
+  if (fit == null) {
+    return (
+      bpm: snapBpm(bpm),
+      firstDownbeatMs: _blockMs(down, sampleRate).round(),
+    );
+  }
+  final fitted = 60 / fit.beat;
   return (
-    bpm: snapBpm(bpm),
-    firstDownbeatMs: _blockMs(down, sampleRate).round(),
+    // Whole when the fit says whole (the engines that only run a whole BPM
+    // need it exact), else to a thousandth: a click follows this tempo, and
+    // a hundredth of a BPM is 20 ms by the end of four minutes.
+    bpm: (fitted - fitted.round()).abs() <= 0.005
+        ? fitted.roundToDouble()
+        : (fitted * 1000).round() / 1000,
+    firstDownbeatMs: (fit.downbeat * 1000).round(),
   );
 }
+
+/// A grid found to a block and 0.05 BPM, tightened on the song's own hits:
+/// the hit nearest each beat, placed to [_fitStep] samples, and the straight
+/// line through them all, each weighed by its strength. In seconds. Null
+/// when the hits don't stand on a grid near this one (no drums, free time).
+({double downbeat, double beat})? fitBeats(
+  Int16List pcm,
+  int sampleRate,
+  double downbeat,
+  double beat,
+) {
+  const span = _hop ~/ _fitStep;
+  final n = pcm.length ~/ _fitStep;
+  if (n <= 2 * span || beat <= 0) return null;
+  // The envelope's own measure, one block against the block before it, at
+  // every step and not every block: it peaks where a hit starts.
+  final level = Float64List(n - span + 1);
+  var energy = 0.0;
+  for (var i = 0; i < n; i++) {
+    for (var j = i * _fitStep; j < (i + 1) * _fitStep; j++) {
+      energy += pcm[j] * pcm[j];
+    }
+    if (i >= span) {
+      for (var j = (i - span) * _fitStep; j < (i - span + 1) * _fitStep; j++) {
+        energy -= pcm[j] * pcm[j];
+      }
+    }
+    if (i >= span - 1) level[i - span + 1] = log(1 + max(0, energy) / _hop);
+  }
+  double rise(int at) => level[at] - level[at - span];
+
+  final stepSeconds = _fitStep / sampleRate;
+  // The line through the strongest hit within [reachMs] of each beat of the
+  // grid (a, b), and how far those hits lie from that grid.
+  ({double a, double b, double scatter})? line(
+    double a,
+    double b,
+    int reachMs,
+  ) {
+    final reach = (min(reachMs / 1000, b / 5) / stepSeconds).round();
+    var (sw, sk, st, skk, skt, off) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for (var k = (-a / b).ceil(); ; k++) {
+      final centre = ((a + k * b) / stepSeconds).round();
+      if (centre + reach >= level.length) break;
+      var best = -1;
+      for (var i = max(span, centre - reach); i <= centre + reach; i++) {
+        if (rise(i) > (best < 0 ? 0 : rise(best))) best = i;
+      }
+      if (best < 0) continue;
+      final w = rise(best);
+      final t = best * stepSeconds;
+      sw += w;
+      sk += w * k;
+      st += w * t;
+      skk += w * k * k;
+      skt += w * k * t;
+      off += w * (t - a - k * b) * (t - a - k * b);
+    }
+    final spread = sw * skk - sk * sk;
+    if (spread <= 0) return null;
+    final slope = (sw * skt - sk * st) / spread;
+    return (a: (st - slope * sk) / sw, b: slope, scatter: sqrt(off / sw));
+  }
+
+  var (a, b) = (downbeat, beat);
+  // Wide first: the search leaves up to 25 ms at the ends of a long song.
+  for (final reachMs in const [40, 40, 20, 10, 10]) {
+    final next = line(a, b, reachMs);
+    if (next == null) return null;
+    (a, b) = (next.a, next.b);
+  }
+  // Hits that only happen to fall near the beats lie anywhere in the reach
+  // (23 ms on average over 40); a band's lie within a few.
+  final scatter = line(a, b, 40)?.scatter ?? double.infinity;
+  final agrees =
+      scatter <= 0.012 &&
+      (b - beat).abs() <= beat * 0.002 &&
+      (a - downbeat).abs() <= 0.05;
+  return agrees ? (downbeat: a, beat: b) : null;
+}
+
+/// Samples between two places a hit can be put (1.5 ms at 22.05 kHz).
+const _fitStep = 32;
 
 /// Lua's beat + bar meter comparison, interpolating fractional AC lags.
 double meterBpm(List<double> strength, double rate, double bpm) {
