@@ -4,6 +4,7 @@
 //   flutter test integration_test/audio/song_copy_test.dart -d macos
 //   flutter test integration_test/audio/song_copy_test.dart -d <simulator id>
 // ignore_for_file: avoid_print
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -86,6 +87,9 @@ void main() {
         );
         final onset = pcm!.indexWhere((sample) => sample.abs() > 2000);
         print('COPY $rate/$channels (onset: $onset, length: ${pcm.length})');
+        // The copy itself, to read on another device's decoder: the same file
+        // has to give the same place everywhere.
+        print('COPYB64 $rate/$channels ${base64Encode(copy)}');
         // The tone starts at sample 44100 and passes 2000 two samples later,
         // in the original as in the copy.
         expect(onset, closeTo(44102, 2));
