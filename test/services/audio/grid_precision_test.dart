@@ -122,6 +122,19 @@ void main() {
     expect(fitBeats(pcm, _rate, 0.3, 0.5), isNull);
   });
 
+  test('the debug read-out says how far the song is from its click', () {
+    double median(String line) => double.parse(
+      RegExp(r'median (-?[0-9.]+) ms').firstMatch(line)!.group(1)!,
+    );
+    // Bar 0 at the first sample, as the engine has it.
+    final on = songOnClick(_song(120, 0), _rate, bpm: 120);
+    expect(median(on), closeTo(0, 1.5));
+    expect(on, contains('100% within 10 ms'));
+    final late = songOnClick(_song(120, 20), _rate, bpm: 120);
+    expect(median(late), closeTo(20, 1.5));
+    expect(late, contains(' 0% within 10 ms'));
+  });
+
   test('a tone with no hits is left on the grid the search found', () {
     final tone = Int16List(_rate * 30);
     for (var i = 0; i < tone.length; i++) {

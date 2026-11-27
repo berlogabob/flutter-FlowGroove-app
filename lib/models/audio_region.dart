@@ -132,6 +132,9 @@ class AudioGrid {
     'bars': ?bars,
   };
 
+  /// This grid at [bpm]: itself, bars and all, when that is its tempo.
+  AudioGrid atTempo(double bpm) => bpm == this.bpm ? this : copyWith(bpm: bpm);
+
   /// A grid changed by hand is the whole truth again: the bar map found in
   /// the audio goes with any change.
   AudioGrid copyWith({double? bpm, int? offsetMs, int? beatsPerBar}) =>

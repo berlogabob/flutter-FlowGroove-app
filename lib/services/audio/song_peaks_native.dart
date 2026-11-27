@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:path_provider/path_provider.dart';
@@ -14,14 +15,52 @@ const _audio = MethodChannel('com.flowgroove/audio');
 bool _isAdts(Uint8List bytes) =>
     bytes.length >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xF6) == 0xF0;
 
-/// AAC (what imports are converted to) through the system's decoder, on
-/// Android and on a Mac; SoLoud has no AAC decoder. Null elsewhere or on
-/// failure.
+/// What kind of audio file [bytes] is, by its first bytes, as the extension
+/// the system's decoder has to see on it (it refuses a WAV named `.aac`), or
+/// null for one it does not read (ogg) or that is not known.
+@visibleForTesting
+String? audioTypeOf(Uint8List bytes) {
+  bool at(int offset, String tag) {
+    if (bytes.length < offset + tag.length) return false;
+    for (var i = 0; i < tag.length; i++) {
+      if (bytes[offset + i] != tag.codeUnitAt(i)) return false;
+    }
+    return true;
+  }
+
+  if (_isAdts(bytes)) return 'aac';
+  if (at(0, 'RIFF') && at(8, 'WAVE')) return 'wav';
+  if (at(0, 'fLaC')) return 'flac';
+  if (at(4, 'ftyp')) return 'm4a';
+  if (at(0, 'FORM') && (at(8, 'AIFF') || at(8, 'AIFC'))) return 'aiff';
+  if (at(0, 'caff')) return 'caf';
+  // An ID3 tag, or the sync bits of an MPEG audio frame.
+  if (at(0, 'ID3') ||
+      (bytes.length >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
+    return 'mp3';
+  }
+  return null;
+}
+
+/// The type of [bytes] where the system's decoder is the one to read it:
+/// AAC on Android and on a Mac (SoLoud has no AAC decoder), and on a Mac
+/// every other file it knows as well. SoLoud's reader does not resample: it
+/// takes every n-th frame of the file, n whole, so a 48 kHz song came out of
+/// it 8% slow and low for the click engine, and 8% under its tempo for the
+/// analysis.
+String? _systemType(Uint8List bytes) {
+  final type = audioTypeOf(bytes);
+  return type == 'aac' || Platform.isMacOS ? type : null;
+}
+
+/// [bytes], a file of [type], through the system's decoder: resampled to
+/// [sampleRate], mono or the first two channels. Null on failure.
 // shortcut: no iOS yet. The Mac's decoder is plain AVFoundation and would
 // run there as it is; it waits for an iOS build to try it on.
 Future<Int16List?> _platformPcm(
   Uint8List bytes,
   int sampleRate, {
+  required String type,
   int channels = 1,
 }) async {
   if (!Platform.isAndroid && !Platform.isMacOS) return null;
@@ -30,7 +69,7 @@ Future<Int16List?> _platformPcm(
     // Inside the try: a unit test on a Mac has no temporary directory.
     file = File(
       '${(await getTemporaryDirectory()).path}/'
-      'decode_${DateTime.now().microsecondsSinceEpoch}.aac',
+      'decode_${DateTime.now().microsecondsSinceEpoch}.$type',
     );
     await file.writeAsBytes(bytes);
     final pcm = await _audio.invokeMethod<Uint8List>('decodePcm', {
@@ -90,7 +129,7 @@ Future<List<int>?> decodeSongPeaks(Uint8List bytes) async {
   if (wav != null) return wav;
   if (_isAdts(bytes)) {
     // 1 kHz is plenty for 200 bars.
-    final pcm = await _platformPcm(bytes, 1000);
+    final pcm = await _platformPcm(bytes, 1000, type: 'aac');
     if (pcm == null) return null;
     final floats = Float32List(pcm.length);
     for (var i = 0; i < pcm.length; i++) {
@@ -111,22 +150,42 @@ Future<List<int>?> decodeSongPeaks(Uint8List bytes) async {
 }
 
 /// The whole song as mono 16-bit PCM at [sampleRate], for playing it inside
-/// the click engine. Null when it can't be decoded.
+/// the click engine and for analysing it. Null when it can't be decoded.
 ///
-/// SoLoud returns samples equally spaced in time, so asking for exactly
-/// duration × rate samples doubles as the resample to the engine rate.
-/// ponytail: nearest-sample resampling, fine for a practice backing; a real
-/// resampler if anyone hears aliasing.
+/// Through the system's decoder where there is one for the file
+/// ([_systemType]), which resamples. Elsewhere through SoLoud's reader.
+// shortcut: SoLoud's reader takes every n-th frame of the file's left
+// channel, n whole: right for a file at the rate asked or a whole multiple
+// of it (44.1 kHz for the engine and the analysis), slow and low for any
+// other. Left on iOS, and on Android for files that are not AAC (imports
+// there are converted to AAC): read the file's rate and resample here, or
+// wire the system's decoder, when a 48 kHz file has to play there.
 Future<Int16List?> decodeSongPcm(
   Uint8List bytes, {
   required int sampleRate,
   required int durationMs,
 }) async {
-  if (_isAdts(bytes)) return _platformPcm(bytes, sampleRate);
+  final type = _systemType(bytes);
+  if (type != null) {
+    final pcm = await _platformPcm(bytes, sampleRate, type: type);
+    if (kDebugMode) {
+      debugPrint(
+        '[decode] $type by the system decoder at $sampleRate Hz: '
+        '${pcm?.length} samples',
+      );
+    }
+    if (pcm != null || type == 'aac') return pcm;
+  }
   try {
     final count = durationMs * sampleRate ~/ 1000;
     if (count <= 0) return null;
     final samples = await SoLoud.instance.readSamplesFromMem(bytes, count);
+    if (kDebugMode) {
+      debugPrint(
+        "[decode] by SoLoud's reader (no resampling) for $sampleRate Hz: "
+        '${samples.length} samples',
+      );
+    }
     return samples.isEmpty ? null : pcm16FromFloats(samples);
   } catch (e) {
     // ignore: avoid_print
@@ -137,14 +196,15 @@ Future<Int16List?> decodeSongPcm(
 
 /// The whole song as interleaved stereo 16-bit PCM at [sampleRate], marked
 /// with [pcmChannels]. Null where only the mono decoder can read the song.
-// shortcut: AAC on a Mac only. Android's decoder answers in mono, and mp3,
-// wav, flac and ogg go through SoLoud's reader, which gives one channel.
+// shortcut: on a Mac only. Android's decoder answers in mono, and elsewhere
+// the song goes through SoLoud's reader, which gives one channel.
 Future<Int16List?> decodeSongStereo(
   Uint8List bytes, {
   required int sampleRate,
 }) async {
-  if (!Platform.isMacOS || !_isAdts(bytes)) return null;
-  final pcm = await _platformPcm(bytes, sampleRate, channels: 2);
+  final type = Platform.isMacOS ? audioTypeOf(bytes) : null;
+  if (type == null) return null;
+  final pcm = await _platformPcm(bytes, sampleRate, type: type, channels: 2);
   if (pcm != null) pcmChannels[pcm] = 2;
   return pcm;
 }

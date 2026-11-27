@@ -2157,10 +2157,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final withDrums = _sync && _withDrums;
     setState(
       () => _mapCandidate = (
-        grid: AudioGrid(
-          bpm: bpm.toDouble(),
-          offsetMs: old?.offsetMs ?? 0,
-          beatsPerBar: old?.beatsPerBar ?? 4,
+        // The key's tempo to the fraction it was found with (the keys show
+        // whole numbers), and the grid as it is when that is its own tempo.
+        grid: (old ?? const AudioGrid(bpm: 120)).atTempo(
+          songMapTempoOf(bpm, _detectedBpm),
         ),
         regions: candidate.regions,
         boundaries: candidate.boundaries,

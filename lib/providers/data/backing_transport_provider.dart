@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/metronome_feature_flags.dart';
@@ -12,6 +13,7 @@ import '../../models/section.dart';
 import '../../models/section_span.dart';
 import '../../models/song_bar_map.dart';
 import '../../models/song_lab.dart';
+import '../../services/audio/audio_analysis.dart' show songOnClick;
 import '../../services/audio/backing_engine.dart';
 import '../../services/audio/backing_engine_factory.dart';
 import '../../services/audio/midi/backing_stem_builder.dart';
@@ -350,6 +352,26 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         ? null
         : [for (final ms in bars) (ms - bars.first) / 1000];
     final frames = audio.length ~/ channels;
+    if (kDebugMode) {
+      // What the engine is about to play against its own click: the place
+      // to look first when a click is heard off the song.
+      final skip = math.max(1, sampleRate ~/ 22050);
+      final mono = Int16List(frames ~/ skip);
+      for (var i = 0; i < mono.length; i++) {
+        mono[i] = audio[i * skip * channels];
+      }
+      final sits = songOnClick(
+        mono,
+        sampleRate ~/ skip,
+        bpm: tempo,
+        barStarts: barStarts,
+        beatsPerBar: metro.beatsPerMeasure,
+      );
+      debugPrint(
+        '[click] song on its click: $sits '
+        '($tempo BPM, $sampleRate Hz, $frames frames, $channels ch)',
+      );
+    }
     final stems = BackingStems(
       stems: [
         audio,

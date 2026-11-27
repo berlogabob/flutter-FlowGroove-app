@@ -811,6 +811,56 @@ AudioGrid gridWithBars(
   );
 }
 
+/// How a song's hits sit on the click it is given, as a line for the log of
+/// a debug build. [pcm] is the song as the engine plays it, mono at about
+/// 22 kHz, with bar 0 at its first sample; the click is [bpm], or the bars
+/// at [barStarts] (seconds). The number to read is the median: how far the
+/// hits are after (+) or before (-) the click, in ms.
+String songOnClick(
+  Int16List pcm,
+  int sampleRate, {
+  required double bpm,
+  List<double>? barStarts,
+  int beatsPerBar = 4,
+}) {
+  const span = _hop ~/ _fitStep;
+  if (pcm.length ~/ _fitStep <= 2 * span || bpm <= 0) return 'too short';
+  final level = _stepLevels(pcm);
+  final step = _fitStep / sampleRate;
+  final offs = <double>[];
+  void take(double a, double b, {int? to}) {
+    for (final hit in _hitsOnBeats(
+      level,
+      step,
+      a,
+      b,
+      0.04,
+      from: to == null ? null : 0,
+      to: to,
+    )) {
+      offs.add((hit.t - a - hit.k * b) * 1000);
+    }
+  }
+
+  if (barStarts == null) {
+    take(0, 60 / bpm);
+  } else {
+    for (var i = 0; i + 1 < barStarts.length; i++) {
+      take(
+        barStarts[i],
+        (barStarts[i + 1] - barStarts[i]) / beatsPerBar,
+        to: beatsPerBar - 1,
+      );
+    }
+  }
+  if (offs.isEmpty) return 'no hits near the click';
+  offs.sort();
+  final near = offs.where((off) => off.abs() <= 10).length;
+  return '${offs.length} hits, median '
+      '${offs[offs.length ~/ 2].toStringAsFixed(1)} ms, '
+      '${(100 * near / offs.length).round()}% within 10 ms';
+}
+
 /// [bpm], or the tempo nearest [hint] (the song page's) that two, three or
 /// four of its beats make of each other, when that is within 8% of it: a
 /// search that landed on twice the song's tempo, or on four thirds of it, is

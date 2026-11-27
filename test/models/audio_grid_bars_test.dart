@@ -64,6 +64,19 @@ void main() {
     expect(grid.copyWith(beatsPerBar: 3).bars, isNull);
   });
 
+  test('a grid asked for at its own tempo is itself, bars and all', () {
+    const mapped = AudioGrid(
+      bpm: 119.63,
+      offsetMs: 500,
+      bars: [500, 2500, 4460],
+    );
+    expect(mapped.atTempo(119.63), same(mapped));
+    final other = mapped.atTempo(120);
+    expect(other.bpm, 120);
+    expect(other.offsetMs, 500);
+    expect(other.bars, isNull);
+  });
+
   test('cropping the audio moves the bars with it', () {
     final cropped = cropGrid(grid, 1000);
     expect(cropped.bars, [1500, 3460, 5360]);
