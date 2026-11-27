@@ -194,6 +194,49 @@ void main() {
     },
   );
 
+  group('what import keeps of a picked file', () {
+    final copier = SongCopier(FakeEncoder(late: 2112));
+
+    test('the copy, as an AAC file with its own length', () async {
+      final wav = burstWav(rate: 48000, at: 48000, seconds: 3);
+      final kept = await songImportOf(wav, 'wav', copyOf: copier.copyOf);
+      expect(kept.ext, 'aac');
+      expect(isSongCopy(kept.bytes), isTrue);
+      // Three seconds, to the frame the copy ends on.
+      expect(kept.durationMs, inInclusiveRange(3000, 3024));
+    });
+
+    test('the file itself when no copy can be made', () async {
+      final wav = burstWav(rate: 44100, at: 30000);
+      final kept = await songImportOf(wav, 'wav', copyOf: (_) async => null);
+      expect(kept.bytes, same(wav));
+      expect(kept.ext, 'wav');
+      expect(kept.durationMs, isNull);
+    });
+
+    test('an AAC file as it is, and nobody is asked for a copy', () async {
+      final aac = adts([10, 20]);
+      final kept = await songImportOf(
+        aac,
+        'aac',
+        copyOf: (_) => fail('an AAC file is already in the format'),
+      );
+      expect(kept.bytes, same(aac));
+      expect(kept.ext, 'aac');
+    });
+
+    test('the file itself when the copier throws', () async {
+      final wav = burstWav(rate: 44100, at: 30000);
+      final kept = await songImportOf(
+        wav,
+        'wav',
+        copyOf: (_) => throw StateError('encoder gone'),
+      );
+      expect(kept.bytes, same(wav));
+      expect(kept.ext, 'wav');
+    });
+  });
+
   test('the pad makes the lead-in whole frames', () {
     expect(leadPad(2112), 960); // Apple's encoder: three frames
     expect(leadPad(2048), 0); // Android's: two

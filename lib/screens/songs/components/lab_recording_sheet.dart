@@ -14,6 +14,8 @@ import '../../../services/audio/audio_file_cache.dart';
 import '../../../services/audio/audio_markers.dart';
 import '../../../services/audio/audio_note_edit.dart';
 import '../../../services/audio/audio_note_recorder.dart';
+import '../../../services/audio/song_copy.dart';
+import '../../../services/audio/song_encoder.dart';
 import '../../../services/audio/song_peaks.dart';
 import '../../../services/audio/take_splitter.dart';
 import '../../../theme/mono_pulse_theme.dart';
@@ -340,16 +342,28 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
       // Markers live in the original; the AAC copy can't carry them.
       final markers = readAudioMarkers(bytes);
       // Masters are huge (a 3 min 24-bit WAV is ~50MB); practice needs AAC.
-      final aac = ext == 'aac' || file.path == null
+      // shortcut: Android still makes its copy its own way, at the file's
+      // own rate and starting later by its encoder's lead-in (the markers
+      // are moved to match). It joins the other devices when its converter
+      // pads and resamples.
+      final android =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      final aac = !android || ext == 'aac' || file.path == null
           ? null
           : await transcodeToAac(file.path!);
+      // Everywhere else: one kind of file on every device, starting on the
+      // sample the original starts on, so nothing kept against it moves.
+      final kept = android
+          ? null
+          : await songImportOf(bytes, ext, copyOf: songCopier.copyOf);
       if (!mounted) return;
+      final copyMs = aac?.durationMs ?? kept?.durationMs;
       setState(() {
-        _bytes = aac?.bytes ?? bytes;
-        _ext = aac == null ? ext : 'aac';
+        _bytes = aac?.bytes ?? kept?.bytes ?? bytes;
+        _ext = aac != null ? 'aac' : kept?.ext ?? ext;
         _peaks = aac?.peaks ?? const [];
-        _durationMs = aac?.durationMs;
-        // The AAC copy starts later by the encoder's priming.
+        _durationMs = copyMs;
+        // Android's copy starts later by its encoder's priming.
         _markers = [
           for (final m in markers)
             FileMarker(
@@ -358,21 +372,18 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
             ),
         ];
       });
-      if (aac != null && aac.durationMs > 20 * 60 * 1000) {
+      final copy = _bytes;
+      if (copy != null && copyMs != null && copyMs > 20 * 60 * 1000) {
         setState(() => _analysing = true);
         Int16List? pcm;
         try {
-          pcm = await decodeSongPcm(
-            aac.bytes,
-            sampleRate: 2000,
-            durationMs: aac.durationMs,
-          );
+          pcm = await decodeSongPcm(copy, sampleRate: 2000, durationMs: copyMs);
         } catch (_) {
           // Decoder unavailable: still offer the one-part review step.
         }
         final cuts = pcm == null ? <int>[] : suggestTakeCuts(pcm, 2000);
         if (!mounted) return;
-        final boundaries = [0, ...cuts, aac.durationMs];
+        final boundaries = [0, ...cuts, copyMs];
         setState(() {
           _parts = [
             for (var i = 0; i < boundaries.length - 1; i++)

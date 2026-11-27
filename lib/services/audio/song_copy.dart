@@ -61,6 +61,27 @@ Uint8List? dropLeadFrames(Uint8List adts, int count) {
   return Uint8List.sublistView(adts, frames[count].offset);
 }
 
+/// What import keeps of a picked song file: the copy [copyOf] makes of it,
+/// as an `aac` file with its own length, or the file itself when there is no
+/// copy to be had (an encoder this device lacks, a file it cannot read, a
+/// failure half way). A file that is already a copy is kept as it is.
+Future<({Uint8List bytes, String ext, int? durationMs})> songImportOf(
+  Uint8List bytes,
+  String ext, {
+  required Future<Uint8List?> Function(Uint8List source) copyOf,
+}) async {
+  if (isSongCopy(bytes)) return (bytes: bytes, ext: ext, durationMs: null);
+  Uint8List? copy;
+  try {
+    copy = await copyOf(bytes);
+  } catch (_) {
+    // The original is still a song that plays: import goes on with it.
+  }
+  return copy == null
+      ? (bytes: bytes, ext: ext, durationMs: null)
+      : (bytes: copy, ext: 'aac', durationMs: adtsDurationMs(copy));
+}
+
 /// What a platform supplies for making copies.
 abstract interface class SongEncoder {
   /// [source] (any file the platform reads) as ADTS AAC-LC at 44.1 kHz, its
