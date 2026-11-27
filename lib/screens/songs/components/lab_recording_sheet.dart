@@ -342,28 +342,27 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
       // Markers live in the original; the AAC copy can't carry them.
       final markers = readAudioMarkers(bytes);
       // Masters are huge (a 3 min 24-bit WAV is ~50MB); practice needs AAC.
-      // shortcut: Android still makes its copy its own way, at the file's
-      // own rate and starting later by its encoder's lead-in (the markers
-      // are moved to match). It joins the other devices when its converter
-      // pads and resamples.
-      final android =
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-      final aac = !android || ext == 'aac' || file.path == null
+      // One kind of file on every device, starting on the sample the
+      // original starts on, so nothing kept against it moves.
+      final kept = await songImportOf(bytes, ext, copyOf: songCopier.copyOf);
+      // Android's older converter, for a phone whose encoder the copier
+      // could not vouch for: better its copy, which starts later by the
+      // encoder's lead-in (the markers are moved to match), than a master.
+      final aac =
+          kept.ext == 'aac' ||
+              kIsWeb ||
+              defaultTargetPlatform != TargetPlatform.android ||
+              file.path == null
           ? null
           : await transcodeToAac(file.path!);
-      // Everywhere else: one kind of file on every device, starting on the
-      // sample the original starts on, so nothing kept against it moves.
-      final kept = android
-          ? null
-          : await songImportOf(bytes, ext, copyOf: songCopier.copyOf);
       if (!mounted) return;
-      final copyMs = aac?.durationMs ?? kept?.durationMs;
+      final copyMs = aac?.durationMs ?? kept.durationMs;
       setState(() {
-        _bytes = aac?.bytes ?? kept?.bytes ?? bytes;
-        _ext = aac != null ? 'aac' : kept?.ext ?? ext;
+        _bytes = aac?.bytes ?? kept.bytes;
+        _ext = aac != null ? 'aac' : kept.ext;
         _peaks = aac?.peaks ?? const [];
         _durationMs = copyMs;
-        // Android's copy starts later by its encoder's priming.
+        // That older converter's copy starts later by the priming.
         _markers = [
           for (final m in markers)
             FileMarker(
