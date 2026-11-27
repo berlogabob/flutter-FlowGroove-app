@@ -156,14 +156,7 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
     final o = phase + k * period;
     if (comb(o, 4 * period) > comb(down, 4 * period)) down = o;
   }
-  final lowPcm = Int16List(pcm.length);
-  final alpha = 1 - exp(-2 * pi * 150 / sampleRate);
-  var low = 0.0;
-  for (var i = 0; i < pcm.length; i++) {
-    low += alpha * (pcm[i] - low);
-    lowPcm[i] = low.round();
-  }
-  final lowEnv = onsetEnvelope(lowPcm);
+  final lowEnv = _lowEnvelope(pcm, sampleRate);
   final lowScores = [
     for (var k = 0; k < 4; k++)
       comb(phase + k * period, 4 * period, envelope: lowEnv),
@@ -219,23 +212,8 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
   double beat,
 ) {
   const span = _hop ~/ _fitStep;
-  final n = pcm.length ~/ _fitStep;
-  if (n <= 2 * span || beat <= 0) return null;
-  // The envelope's own measure, one block against the block before it, at
-  // every step and not every block: it peaks where a hit starts.
-  final level = Float64List(n - span + 1);
-  var energy = 0.0;
-  for (var i = 0; i < n; i++) {
-    for (var j = i * _fitStep; j < (i + 1) * _fitStep; j++) {
-      energy += pcm[j] * pcm[j];
-    }
-    if (i >= span) {
-      for (var j = (i - span) * _fitStep; j < (i - span + 1) * _fitStep; j++) {
-        energy -= pcm[j] * pcm[j];
-      }
-    }
-    if (i >= span - 1) level[i - span + 1] = log(1 + max(0, energy) / _hop);
-  }
+  if (pcm.length ~/ _fitStep <= 2 * span || beat <= 0) return null;
+  final level = _stepLevels(pcm);
   double rise(int at) => level[at] - level[at - span];
 
   final stepSeconds = _fitStep / sampleRate;
@@ -290,6 +268,250 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
 
 /// Samples between two places a hit can be put (1.5 ms at 22.05 kHz).
 const _fitStep = 32;
+
+/// The envelope's own measure, the level of one block, at every [_fitStep]
+/// samples and not every block: `level[at] - level[at - _hop ~/ _fitStep]`
+/// peaks at the step where a hit starts.
+Float64List _stepLevels(Int16List pcm) {
+  const span = _hop ~/ _fitStep;
+  final n = pcm.length ~/ _fitStep;
+  final level = Float64List(max(0, n - span + 1));
+  var energy = 0.0;
+  for (var i = 0; i < n; i++) {
+    for (var j = i * _fitStep; j < (i + 1) * _fitStep; j++) {
+      energy += pcm[j] * pcm[j];
+    }
+    if (i >= span) {
+      for (var j = (i - span) * _fitStep; j < (i - span + 1) * _fitStep; j++) {
+        energy -= pcm[j] * pcm[j];
+      }
+    }
+    if (i >= span - 1) level[i - span + 1] = log(1 + max(0, energy) / _hop);
+  }
+  return level;
+}
+
+/// The onset envelope of what is below about 150 Hz: the kick.
+List<double> _lowEnvelope(Int16List pcm, int sampleRate) {
+  final lowPcm = Int16List(pcm.length);
+  final alpha = 1 - exp(-2 * pi * 150 / sampleRate);
+  var low = 0.0;
+  for (var i = 0; i < pcm.length; i++) {
+    low += alpha * (pcm[i] - low);
+    lowPcm[i] = low.round();
+  }
+  return onsetEnvelope(lowPcm);
+}
+
+/// How much a beat tracker gives way to the hits against keeping its tempo
+/// (Ellis 2007; 100 as in librosa): a beat 5% off the guide tempo costs a
+/// quarter of an average hit, so the tempo may move, but not jump.
+const _tightness = 100.0;
+
+/// Where the bars of a song start, in ms, for its bar 0, 1, 2 ..., followed
+/// through a tempo that moves: what a band recorded without a click needs,
+/// where one tempo is off within a few bars.
+///
+/// A beat tracker walks the song (Ellis, "Beat Tracking by Dynamic
+/// Programming", over the onset envelope, with [bpm] as the tempo to stay
+/// near), the hit of each beat is placed to [_fitStep] samples, and a bar
+/// line is the straight line through the hits a bar either side of it.
+/// A bar line the hits around it do not support (a break, an intro without
+/// drums) lies straight between its neighbours.
+///
+/// Null when the beat cannot be followed (no hits, a clip under eight beats).
+// shortcut: the "one" is the beat class with the strongest low end, or the
+// one the first kick falls on, as in [estimateGrid]; a song whose kick is not
+// on 1 needs setting by hand, and so does a beat the tracker counts wrong
+// across a long break.
+List<int>? estimateBars(
+  Int16List pcm,
+  int sampleRate, {
+  required double bpm,
+  int beatsPerBar = 4,
+}) {
+  const span = _hop ~/ _fitStep;
+  final env = onsetEnvelope(pcm);
+  final n = env.length;
+  final period = 60 * sampleRate / (bpm * _hop);
+  if (!period.isFinite || period < 4 || beatsPerBar < 1 || n < 8 * period) {
+    return null;
+  }
+  final mean = env.reduce((a, b) => a + b) / n;
+  final deviation = sqrt(
+    env.map((e) => (e - mean) * (e - mean)).reduce((a, b) => a + b) / n,
+  );
+  if (deviation <= 0) return null;
+
+  // The best chain of beats ending on each block: its own hit, plus the best
+  // chain half a beat to two beats back, less what that step is off tempo.
+  final nearest = (period / 2).round();
+  final farthest = (period * 2).round();
+  final cost = [
+    for (var lag = nearest; lag <= farthest; lag++)
+      _tightness * pow(log(lag / period), 2),
+  ];
+  final score = Float64List(n);
+  final from = Int32List(n);
+  for (var t = 0; t < n; t++) {
+    var best = 0.0;
+    var previous = -1;
+    for (var lag = nearest; lag <= farthest && lag <= t; lag++) {
+      final value = score[t - lag] - cost[lag - nearest];
+      if (value > best) (best, previous) = (value, t - lag);
+    }
+    score[t] = env[t] / deviation + best;
+    from[t] = previous;
+  }
+  var last = n - 1;
+  for (var t = max(0, n - farthest); t < n; t++) {
+    if (score[t] > score[last]) last = t;
+  }
+  final blocks = <int>[];
+  for (var t = last; t >= 0; t = from[t]) {
+    blocks.add(t);
+  }
+
+  // Each beat's hit, to a step: the strongest rise within a block and a half
+  // of the block the tracker chose.
+  final level = _stepLevels(pcm);
+  double rise(int at) => level[at] - level[at - span];
+  final lowEnv = _lowEnvelope(pcm, sampleRate);
+  final times = <double>[];
+  final weights = <double>[];
+  final lows = <double>[];
+  for (final block in blocks.reversed) {
+    final centre = block * span;
+    var best = -1;
+    for (
+      var i = max(span, centre - span * 3 ~/ 2);
+      i <= centre + span * 3 ~/ 2 && i < level.length;
+      i++
+    ) {
+      if (best < 0 || rise(i) > rise(best)) best = i;
+    }
+    times.add((best < 0 ? centre : best) * _fitStep / sampleRate);
+    weights.add(best < 0 ? 0 : max(0, rise(best)));
+    lows.add(
+      max(
+        lowEnv[block],
+        max(
+          block > 0 ? lowEnv[block - 1] : 0,
+          block + 1 < lowEnv.length ? lowEnv[block + 1] : 0,
+        ),
+      ),
+    );
+  }
+  final count = times.length;
+  if (count < 2 * beatsPerBar) return null;
+
+  // Which beat is the "one".
+  int strongest(List<double> of) {
+    final sums = List<double>.filled(beatsPerBar, 0);
+    for (var i = 0; i < count; i++) {
+      sums[i % beatsPerBar] += of[i];
+    }
+    return sums.indexOf(sums.reduce(max));
+  }
+
+  var one = strongest(weights);
+  final lowSums = List<double>.filled(beatsPerBar, 0);
+  for (var i = 0; i < count; i++) {
+    lowSums[i % beatsPerBar] += lows[i];
+  }
+  final lowMean = lowSums.reduce((a, b) => a + b) / beatsPerBar;
+  if (lowMean > 0 && lowSums.reduce(max) / lowMean >= 1.1) {
+    one = strongest(lows);
+  }
+  final kick = firstKickSeconds(pcm, sampleRate);
+  if (kick != null) {
+    var at = 0;
+    for (var i = 1; i < count; i++) {
+      if ((times[i] - kick).abs() < (times[at] - kick).abs()) at = i;
+    }
+    final beat = at + 1 < count
+        ? times[at + 1] - times[at]
+        : times[at] - times[at - 1];
+    // Only an on-beat first kick may overrule the whole song.
+    if ((times[at] - kick).abs() <= beat / 4) one = at % beatsPerBar;
+  }
+
+  // A hit counts as one when it is not far below the song's solid hits, and
+  // lifts the level by half again at least: measured, steady noise and held
+  // notes stay under 0.45 here, a kick as loud as the mix around it is 0.65.
+  final sorted = [...weights]..sort();
+  final solidFrom = max(0.5, sorted[count * 3 ~/ 4] * 0.3);
+  final found = <int, double>{};
+  for (var i = one, bar = 0; i < count; i += beatsPerBar, bar++) {
+    var (sw, sk, st, skk, skt) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    var (solid, all) = (0, 0);
+    final to = min(count - 1, i + beatsPerBar);
+    for (var j = max(0, i - beatsPerBar); j <= to; j++) {
+      final k = (j - i).toDouble();
+      all++;
+      if (weights[j] >= solidFrom) solid++;
+      // Nearer beats say more: a tempo that changes at this bar line is
+      // then followed within a bar, not rounded over two.
+      final w = weights[j] * (1 - k.abs() / (beatsPerBar + 1));
+      sw += w;
+      sk += w * k;
+      st += w * times[j];
+      skk += w * k * k;
+      skt += w * k * times[j];
+    }
+    final spread = sw * skk - sk * sk;
+    if (solid * 2 < all || all <= beatsPerBar || spread <= 0) continue;
+    final slope = (sw * skt - sk * st) / spread;
+    found[bar] = (st - slope * sk) / sw;
+  }
+  if (found.length < 2) return null;
+
+  final bars = <int>[];
+  final known = found.keys.toList();
+  for (var index = 0; index + 1 < known.length; index++) {
+    final (a, b) = (known[index], known[index + 1]);
+    final length = (found[b]! - found[a]!) / (b - a);
+    for (var bar = a; bar < b; bar++) {
+      bars.add(((found[a]! + (bar - a) * length) * 1000).round());
+    }
+  }
+  bars.add((found[known.last]! * 1000).round());
+  return AudioGrid.validBars(bars) ? bars : null;
+}
+
+/// [found], the one-tempo grid of [estimateGrid], or the same song with the
+/// bars it has of its own when it does not hold that tempo: when a bar line
+/// followed through the audio lies more than 12 ms from the grid's beats.
+/// (12 ms: closer than that a click and a hit are heard as one.)
+AudioGrid gridWithBars(Int16List pcm, int sampleRate, AudioGrid found) {
+  final bars = estimateBars(
+    pcm,
+    sampleRate,
+    bpm: found.bpm,
+    beatsPerBar: found.beatsPerBar,
+  );
+  if (bars == null) return found;
+  final beatMs = found.barMs / found.beatsPerBar;
+  // On the beat, not on the bar: which beat is the "one" is another matter.
+  bool onGrid(int ms) {
+    final off = (ms - found.offsetMs) % beatMs;
+    return min(off, beatMs - off) <= 12;
+  }
+
+  if (bars.every(onGrid)) return found;
+  return AudioGrid(
+    bpm:
+        (60000000 *
+                found.beatsPerBar *
+                (bars.length - 1) /
+                (bars.last - bars.first))
+            .round() /
+        1000,
+    offsetMs: bars.first,
+    beatsPerBar: found.beatsPerBar,
+    bars: bars,
+  );
+}
 
 /// Lua's beat + bar meter comparison, interpolating fractional AC lags.
 double meterBpm(List<double> strength, double rate, double bpm) {

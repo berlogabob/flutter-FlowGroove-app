@@ -25,7 +25,7 @@ void main() {
     expect(snapToBeat(grid, 2950, durationMs: 9000), 2990);
   });
 
-  test('regions become spans of the song\'s own bars', () {
+  test("regions become spans of the song's own bars", () {
     final spans = regionSpans([
       AudioRegion(id: 'a', name: 'A', startMs: 500, endMs: 4460),
       AudioRegion(id: 'b', name: 'B', startMs: 4460, endMs: 6360),
@@ -83,7 +83,7 @@ void main() {
     expect(const AudioGrid(bpm: 120).withPickup().offsetMs, 0);
   });
 
-  test('the engine\'s bar map is made of the grid\'s bars', () {
+  test("the engine's bar map is made of the grid's bars", () {
     final map = SongBarMap.fromGrid(grid);
     expect(map.msOfBar(2), 4460);
     expect(map.bpmOfBar(1, beatsPerBar: 4), closeTo(240000 / 1960, 1e-9));
