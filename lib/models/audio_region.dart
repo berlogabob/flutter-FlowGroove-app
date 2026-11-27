@@ -465,17 +465,19 @@ List<AudioRegion> moveBoundary(List<AudioRegion> regions, int index, int atMs) {
 }
 
 /// The map after the audio is cut to [startMs, endMs): regions outside are
-/// dropped, the rest clipped and shifted so the window starts at 0.
+/// dropped, the rest clipped and shifted so the window starts at 0. [zeroMs]
+/// is where the new audio starts when that is not [startMs] (`cutStartMs`).
 List<AudioRegion> cropRegions(
   List<AudioRegion> regions, {
   required int startMs,
   required int endMs,
+  int? zeroMs,
 }) => [
   for (final r in regions)
     if (math.min(r.endMs, endMs) - math.max(r.startMs, startMs) >= minEdgeMs)
       r.copyWith(
-        startMs: math.max(r.startMs, startMs) - startMs,
-        endMs: math.min(r.endMs, endMs) - startMs,
+        startMs: math.max(r.startMs, startMs) - (zeroMs ?? startMs),
+        endMs: math.min(r.endMs, endMs) - (zeroMs ?? startMs),
       ),
 ];
 

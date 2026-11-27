@@ -475,7 +475,10 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
           markers: [
             for (final marker in _markers)
               if (marker.ms >= part.startMs && marker.ms < part.endMs)
-                FileMarker(ms: marker.ms - part.startMs, name: marker.name),
+                FileMarker(
+                  ms: marker.ms - cutStartMs(_bytes!, part.startMs),
+                  name: marker.name,
+                ),
           ],
           durationMs: part.endMs - part.startMs,
         ),

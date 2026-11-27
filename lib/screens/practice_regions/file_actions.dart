@@ -132,6 +132,8 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
             contentType: _mimeOf(ext),
           );
       final newDurationMs = audioDurationMs(trimmed) ?? (endMs - startMs);
+      // The audio now starts where the cut fell, not where it was asked for.
+      final cutMs = cutStartMs(bytes, startMs);
       await _save(
         _entry.copyWith(
           attachmentIds: [newUrl],
@@ -139,12 +141,18 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
             _markers,
             startMs: startMs,
             durationMs: newDurationMs,
+            zeroMs: cutMs,
           ),
           body: bodyWithoutMarkers(_entry.body),
           peaks: trimPeaks(_entry.peaks, _trimStart, _trimEnd),
           peaksRms: _entry.peaksRms,
-          regions: cropRegions(_entry.regions, startMs: startMs, endMs: endMs),
-          grid: _entry.grid == null ? null : cropGrid(_entry.grid!, startMs),
+          regions: cropRegions(
+            _entry.regions,
+            startMs: startMs,
+            endMs: endMs,
+            zeroMs: cutMs,
+          ),
+          grid: _entry.grid == null ? null : cropGrid(_entry.grid!, cutMs),
         ),
         requireSuccess: true,
       );
@@ -212,6 +220,8 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         contentType: _mimeOf(ext),
       );
       final restMs = audioDurationMs(rest) ?? total - at;
+      // The rest starts where the cut fell, not at the playhead.
+      final cutMs = cutStartMs(bytes, at);
       final split = at / total;
       final now = DateTime.now();
       await ref
@@ -223,7 +233,12 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
               bandId: _entry.bandId,
               type: _entry.type,
               title: '${_entry.title ?? 'Audio note'} (2)',
-              notes: shiftMarkers(_markers, startMs: at, durationMs: restMs),
+              notes: shiftMarkers(
+                _markers,
+                startMs: at,
+                durationMs: restMs,
+                zeroMs: cutMs,
+              ),
               body: bodyWithoutMarkers(_entry.body),
               authorId: _entry.authorId,
               visibility: _entry.visibility,
@@ -232,8 +247,13 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
               attachmentIds: [restUrl],
               peaks: trimPeaks(_entry.peaks, split, 1),
               peaksRms: _entry.peaksRms,
-              regions: cropRegions(_entry.regions, startMs: at, endMs: total),
-              grid: _entry.grid == null ? null : cropGrid(_entry.grid!, at),
+              regions: cropRegions(
+                _entry.regions,
+                startMs: at,
+                endMs: total,
+                zeroMs: cutMs,
+              ),
+              grid: _entry.grid == null ? null : cropGrid(_entry.grid!, cutMs),
             ),
             bandId: widget.bandId,
           );
