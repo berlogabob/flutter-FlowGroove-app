@@ -3,6 +3,7 @@
 /// ADTS AAC-LC at 44.1 kHz, starting on the same sample as its original.
 library;
 
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'audio_note_edit.dart';
@@ -58,4 +59,122 @@ Uint8List? dropLeadFrames(Uint8List adts, int count) {
   final frames = parseAdtsFrames(adts);
   if (frames == null || count < 0 || count >= frames.length) return null;
   return Uint8List.sublistView(adts, frames[count].offset);
+}
+
+/// What a platform supplies for making copies.
+abstract interface class SongEncoder {
+  /// [source] (any file the platform reads) as ADTS AAC-LC at 44.1 kHz, its
+  /// own one or two channels, with [padFrames] of silence put in front
+  /// before encoding. Null when it cannot.
+  Future<Uint8List?> encode(Uint8List source, {required int padFrames});
+
+  /// An ADTS file as mono PCM at 44.1 kHz, as every device's click engine
+  /// reads it. Null when it cannot.
+  Future<Int16List?> decode(Uint8List adts);
+}
+
+/// Makes the copy of a song that starts on the same sample as the song.
+///
+/// An AAC encoder starts its output late by a lead-in of its own (2112
+/// samples for Apple's, 2048 for Android's), so a plain copy starts 23 to
+/// 48 ms after the file it was made from, and everything saved against that
+/// file (regions, the grid, markers) would be off by as much. Here the
+/// lead-in is measured, the start is padded until it is whole frames, and
+/// those frames are dropped. No number is taken on trust: the first copy is
+/// made only after the whole rule has put a test sound where it belongs.
+class SongCopier {
+  SongCopier(this.encoder);
+
+  final SongEncoder encoder;
+  Future<int?>? _priming;
+  Future<bool>? _proven;
+
+  /// Samples the encoder starts late by; measured once, then kept. Null when
+  /// it cannot be measured.
+  Future<int?> priming() => _priming ??= _measure();
+
+  /// The copy of [source], or null when no copy can be vouched for (the
+  /// caller then keeps the original). An ADTS file comes back as it is.
+  Future<Uint8List?> copyOf(Uint8List source) async {
+    if (isSongCopy(source)) return source;
+    if (!await (_proven ??= _prove())) return null;
+    return _copy(source);
+  }
+
+  Future<Uint8List?> _copy(Uint8List source) async {
+    final late = await priming();
+    if (late == null) return null;
+    final pad = leadPad(late);
+    final encoded = await encoder.encode(source, padFrames: pad);
+    return encoded == null
+        ? null
+        : dropLeadFrames(encoded, (late + pad) ~/ aacFrame);
+  }
+
+  Future<int?> _measure() async {
+    final (probe, at) = _probe(songCopyRate);
+    final encoded = await encoder.encode(probe, padFrames: 0);
+    final pcm = encoded == null ? null : await encoder.decode(encoded);
+    final onset = pcm == null ? -1 : _onset(pcm);
+    final late = onset - at;
+    // More than four frames is no encoder's lead-in: the sound was not found.
+    return onset < 0 || late < 0 || late >= 4 * aacFrame ? null : late;
+  }
+
+  // The whole rule on a file that also has to be resampled: a resampler that
+  // is late moves a song as surely as a wrong lead-in does.
+  Future<bool> _prove() async {
+    const rate = 48000;
+    final (probe, at) = _probe(rate);
+    final copy = await _copy(probe);
+    final pcm = copy == null ? null : await encoder.decode(copy);
+    if (pcm == null) return false;
+    // Two samples: one for the rounding of the place to 44.1 kHz, one for
+    // the rule that finds it.
+    return (_onset(pcm) - at * songCopyRate / rate).abs() <= 2;
+  }
+
+  /// One second of 16-bit mono WAV at [rate], silent but for a 20 ms 1 kHz
+  /// burst from its middle, and where [_onset] finds that burst in it: the
+  /// same rule reads the original and the copy, so its own lag cancels.
+  static (Uint8List, int) _probe(int rate) {
+    final pcm = Int16List(rate);
+    for (var i = 0; i < rate ~/ 50; i++) {
+      pcm[rate ~/ 2 + i] = (20000 * sin(2 * pi * 1000 * i / rate)).round();
+    }
+    final data = ByteData(44 + rate * 2);
+    void tag(int offset, String text) {
+      for (var i = 0; i < 4; i++) {
+        data.setUint8(offset + i, text.codeUnitAt(i));
+      }
+    }
+
+    tag(0, 'RIFF');
+    data.setUint32(4, 36 + rate * 2, Endian.little);
+    tag(8, 'WAVE');
+    tag(12, 'fmt ');
+    data
+      ..setUint32(16, 16, Endian.little)
+      ..setUint16(20, 1, Endian.little)
+      ..setUint16(22, 1, Endian.little)
+      ..setUint32(24, rate, Endian.little)
+      ..setUint32(28, rate * 2, Endian.little)
+      ..setUint16(32, 2, Endian.little)
+      ..setUint16(34, 16, Endian.little);
+    tag(36, 'data');
+    data.setUint32(40, rate * 2, Endian.little);
+    for (var i = 0; i < rate; i++) {
+      data.setInt16(44 + i * 2, pcm[i], Endian.little);
+    }
+    return (data.buffer.asUint8List(), _onset(pcm));
+  }
+
+  /// Where a burst starts: the first sample above a fifth of the loudest.
+  static int _onset(Int16List pcm) {
+    var peak = 0;
+    for (final sample in pcm) {
+      peak = max(peak, sample.abs());
+    }
+    return peak == 0 ? -1 : pcm.indexWhere((sample) => sample.abs() * 5 > peak);
+  }
 }

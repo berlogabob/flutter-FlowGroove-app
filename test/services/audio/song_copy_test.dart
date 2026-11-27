@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flowgroove/services/audio/audio_note_edit.dart';
@@ -25,7 +26,174 @@ Uint8List adts(List<int> payloads) {
   return out.toBytes();
 }
 
+/// [seconds] of 16-bit mono WAV at [rate], silent but for a 20 ms 1 kHz burst
+/// that starts at sample [at].
+Uint8List burstWav({required int rate, required int at, int seconds = 1}) {
+  final frames = rate * seconds;
+  final data = ByteData(44 + frames * 2);
+  void tag(int offset, String text) {
+    for (var i = 0; i < 4; i++) {
+      data.setUint8(offset + i, text.codeUnitAt(i));
+    }
+  }
+
+  tag(0, 'RIFF');
+  data.setUint32(4, 36 + frames * 2, Endian.little);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  data
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 1, Endian.little)
+    ..setUint16(22, 1, Endian.little)
+    ..setUint32(24, rate, Endian.little)
+    ..setUint32(28, rate * 2, Endian.little)
+    ..setUint16(32, 2, Endian.little)
+    ..setUint16(34, 16, Endian.little);
+  tag(36, 'data');
+  data.setUint32(40, frames * 2, Endian.little);
+  for (var i = 0; i < rate ~/ 50 && at + i < frames; i++) {
+    data.setInt16(
+      44 + (at + i) * 2,
+      (20000 * sin(2 * pi * 1000 * i / rate)).round(),
+      Endian.little,
+    );
+  }
+  return data.buffer.asUint8List();
+}
+
+/// Where a burst starts: the first sample above a fifth of the loudest.
+int onsetOf(Int16List pcm) {
+  var peak = 0;
+  for (final sample in pcm) {
+    peak = max(peak, sample.abs());
+  }
+  return pcm.indexWhere((sample) => sample.abs() * 5 > peak);
+}
+
+/// An encoder that keeps the samples as they are, so that only the places
+/// are under test: a frame's payload is 1024 samples of 16-bit PCM. It
+/// starts [late] samples late, as a real AAC encoder does, and its
+/// resampler, used for anything not at 44.1 kHz, is [resampleLate] late.
+class FakeEncoder implements SongEncoder {
+  FakeEncoder({required this.late, this.resampleLate = 0, this.fails = false});
+
+  final int late;
+  final int resampleLate;
+  final bool fails;
+
+  @override
+  Future<Uint8List?> encode(Uint8List source, {required int padFrames}) async {
+    final wav = parseWav(source);
+    if (fails || wav == null) return null;
+    final input = ByteData.sublistView(source, wav.offset);
+    final count = wav.length ~/ 2;
+    final same = wav.sampleRate == songCopyRate;
+    final lead = late + padFrames + (same ? 0 : resampleLate);
+    final frames = count * songCopyRate ~/ wav.sampleRate;
+    final pcm = Int16List(((lead + frames) / aacFrame).ceil() * aacFrame);
+    for (var n = 0; n < frames; n++) {
+      final from = (n * wav.sampleRate / songCopyRate).round();
+      if (from < count) pcm[lead + n] = input.getInt16(from * 2, Endian.little);
+    }
+    final out = BytesBuilder();
+    for (var frame = 0; frame < pcm.length ~/ aacFrame; frame++) {
+      const length = 7 + aacFrame * 2;
+      out
+        ..add([
+          0xFF,
+          0xF1,
+          0x50,
+          0x40 | (length >> 11),
+          (length >> 3) & 0xFF,
+          ((length & 7) << 5) | 0x1F,
+          0xFC,
+        ])
+        ..add(
+          Uint8List.sublistView(pcm, frame * aacFrame, (frame + 1) * aacFrame),
+        );
+    }
+    return out.toBytes();
+  }
+
+  @override
+  Future<Int16List?> decode(Uint8List adts) async {
+    final frames = parseAdtsFrames(adts);
+    if (frames == null) return null;
+    final out = BytesBuilder();
+    for (final frame in frames) {
+      out.add(
+        Uint8List.sublistView(
+          adts,
+          frame.offset + frame.headerLength,
+          frame.offset + frame.length,
+        ),
+      );
+    }
+    final bytes = out.toBytes();
+    return Int16List.view(bytes.buffer, 0, bytes.length ~/ 2);
+  }
+}
+
 void main() {
+  test('the lead-in is measured, not assumed', () async {
+    expect(await SongCopier(FakeEncoder(late: 2112)).priming(), 2112);
+    expect(await SongCopier(FakeEncoder(late: 2048)).priming(), 2048);
+    // More than four frames late is no encoder's lead-in: not trusted.
+    expect(await SongCopier(FakeEncoder(late: 5000)).priming(), isNull);
+  });
+
+  for (final late in [2112, 2048, 1024, 1500]) {
+    test(
+      'a copy starts on the sample its original starts on ($late late)',
+      () async {
+        final copier = SongCopier(FakeEncoder(late: late));
+        final source = burstWav(rate: 44100, at: 30000);
+        final copy = (await copier.copyOf(source))!;
+        final pcm = (await copier.encoder.decode(copy))!;
+        expect(onsetOf(pcm), closeTo(30000, 2));
+        // Not one sample of difference where nothing was resampled.
+        final before = (await FakeEncoder(late: 0)
+            .encode(source, padFrames: 0))!;
+        expect(onsetOf(pcm), onsetOf((await copier.encoder.decode(before))!));
+      },
+    );
+  }
+
+  test('a 48 kHz original lands on its own time at 44.1 kHz', () async {
+    final copier = SongCopier(FakeEncoder(late: 2112));
+    final copy = (await copier.copyOf(
+      burstWav(rate: 48000, at: 48000, seconds: 2),
+    ))!;
+    final pcm = (await copier.encoder.decode(copy))!;
+    expect(onsetOf(pcm), closeTo(44100, 2));
+  });
+
+  test('the copy is as long as the original, to a frame', () async {
+    final copier = SongCopier(FakeEncoder(late: 2112));
+    final copy = (await copier.copyOf(
+      burstWav(rate: 44100, at: 30000, seconds: 3),
+    ))!;
+    final samples = parseAdtsFrames(copy)!.length * aacFrame;
+    expect(samples, inInclusiveRange(3 * 44100, 3 * 44100 + aacFrame));
+  });
+
+  test('an encoder that cannot keep the place makes no copies', () async {
+    // Its resampler is 300 samples late: found on a 48 kHz probe, and then
+    // nothing is copied, not even a file that needs no resampling.
+    final copier = SongCopier(FakeEncoder(late: 2112, resampleLate: 300));
+    expect(await copier.copyOf(burstWav(rate: 44100, at: 30000)), isNull);
+  });
+
+  test(
+    'an encoder that fails gives no copy; an AAC file is left alone',
+    () async {
+      final failing = SongCopier(FakeEncoder(late: 2112, fails: true));
+      expect(await failing.copyOf(burstWav(rate: 44100, at: 30000)), isNull);
+      final aac = adts([10, 20]);
+      expect(await SongCopier(FakeEncoder(late: 2112)).copyOf(aac), same(aac));
+    },
+  );
+
   test('the pad makes the lead-in whole frames', () {
     expect(leadPad(2112), 960); // Apple's encoder: three frames
     expect(leadPad(2048), 0); // Android's: two
