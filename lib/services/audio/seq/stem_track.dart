@@ -55,9 +55,11 @@ class StemTrack implements Track {
   /// How long transport [bar] has to be for the song bar on it, for
   /// [Transport.followBars]. A bar the song is silent on, before a launch
   /// that is waiting, is as long as the bar that launch begins with, so a
-  /// count-in is at the tempo the song comes in at. Null: no say.
+  /// count-in is at the tempo the song comes in at. Null: no say, as when
+  /// the click has been given another tempo and the song is silent.
   double? secondsOfBar(Transport transport, int bar) {
     if (barStarts == null || transport.runs != run) return null;
+    if ((transport.bpm - renderBpm).abs() >= 0.001) return null;
     final songBar = songBarAt(bar);
     if (songBar != null) return lengthOf(songBar);
     for (final command in commands) {

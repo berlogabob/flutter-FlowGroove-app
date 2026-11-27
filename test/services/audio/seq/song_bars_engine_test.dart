@@ -178,6 +178,14 @@ void main() {
     );
   });
 
+  test('at another click tempo the song is silent and has no say', () async {
+    await engine.command(launch(atBar: 0, fromBar: 0, bars: 5));
+    sequencer.start(bpm: 100, beatsPerBar: 4);
+    playTo(6);
+    expect(on(1), isEmpty);
+    expect(sequencer.transport.timeOfBar(2), closeTo(0.05 + 4.8, 1e-9));
+  });
+
   test('a bar map that is not one is refused', () async {
     for (final bad in [
       [0.0],
