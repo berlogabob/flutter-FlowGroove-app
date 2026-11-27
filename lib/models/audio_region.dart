@@ -15,19 +15,48 @@ import 'section.dart';
 import 'section_span.dart';
 
 class AudioGrid {
-  const AudioGrid({required this.bpm, this.offsetMs = 0, this.beatsPerBar = 4});
+  const AudioGrid({
+    required this.bpm,
+    this.offsetMs = 0,
+    this.beatsPerBar = 4,
+    this.bars,
+  });
 
-  factory AudioGrid.fromJson(Map<String, dynamic> json) => AudioGrid(
-    bpm: (json['bpm'] as num?)?.toDouble() ?? 120,
-    offsetMs: (json['offsetMs'] as num?)?.toInt() ?? 0,
-    beatsPerBar: (json['beatsPerBar'] as num?)?.toInt() ?? 4,
-  );
+  factory AudioGrid.fromJson(Map<String, dynamic> json) {
+    final saved = json['bars'];
+    final bars = [
+      if (saved is List)
+        for (final ms in saved.whereType<num>()) ms.toInt(),
+    ];
+    return AudioGrid(
+      bpm: (json['bpm'] as num?)?.toDouble() ?? 120,
+      offsetMs: (json['offsetMs'] as num?)?.toInt() ?? 0,
+      beatsPerBar: (json['beatsPerBar'] as num?)?.toInt() ?? 4,
+      // Saved data: a list that is not a bar map is no bar map.
+      bars: validBars(bars) ? bars : null,
+    );
+  }
 
+  /// The average tempo when the song has [bars] of its own.
   final double bpm;
 
   /// The saved grid's downbeat anchor in the file.
   final int offsetMs;
   final int beatsPerBar;
+
+  /// Where bar 0, 1, 2 ... of the song start, in ms, when the song does not
+  /// hold one tempo; then [offsetMs] is the first of them. Null for a song
+  /// that [bpm] and [offsetMs] describe. Bars before the first and after the
+  /// last are as long as the one next to them.
+  final List<int>? bars;
+
+  /// At least two bar lines, each later than the one before.
+  static bool validBars(List<int> bars) {
+    for (var i = 1; i < bars.length; i++) {
+      if (bars[i] <= bars[i - 1]) return false;
+    }
+    return bars.length >= 2;
+  }
 
   double get barMs => 60000 / bpm * beatsPerBar;
 
@@ -35,9 +64,50 @@ class AudioGrid {
   double get firstDownbeatMs => offsetMs % barMs;
 
   /// Zero-based bar position of [ms] relative to the saved anchor.
-  double barAt(int ms) => (ms - offsetMs) / barMs;
+  double barAt(int ms) {
+    final bars = this.bars;
+    if (bars == null) return (ms - offsetMs) / barMs;
+    // The last bar line at or before [ms], kept where a next one exists.
+    var low = 0;
+    var high = bars.length - 2;
+    while (low < high) {
+      final middle = (low + high + 1) >> 1;
+      if (bars[middle] <= ms) {
+        low = middle;
+      } else {
+        high = middle - 1;
+      }
+    }
+    return low + (ms - bars[low]) / (bars[low + 1] - bars[low]);
+  }
 
-  int msOfBar(num bar) => (offsetMs + bar * barMs).round();
+  int msOfBar(num bar) {
+    final bars = this.bars;
+    if (bars == null) return (offsetMs + bar * barMs).round();
+    final i = bar.floor().clamp(0, bars.length - 2);
+    return (bars[i] + (bar - i) * (bars[i + 1] - bars[i])).round();
+  }
+
+  /// This grid counted from whole bars earlier, so that its bar 0 is at or
+  /// before the file start: the pickup before the first downbeat is then part
+  /// of a bar and plays, instead of being cut.
+  AudioGrid withPickup() {
+    final bars = this.bars;
+    final length = bars == null ? barMs : (bars[1] - bars[0]).toDouble();
+    final pickupBars = (offsetMs / length).ceil();
+    return AudioGrid(
+      bpm: bpm,
+      offsetMs: (offsetMs - pickupBars * length).round(),
+      beatsPerBar: beatsPerBar,
+      bars: bars == null
+          ? null
+          : [
+              for (var k = pickupBars; k > 0; k--)
+                bars[0] - k * (bars[1] - bars[0]),
+              ...bars,
+            ],
+    );
+  }
 
   /// The first display bar and number of downbeats in `[startMs, endMs)`.
   ({int first, int count}) displayBarsIn(int startMs, int endMs) {
@@ -59,13 +129,19 @@ class AudioGrid {
     'bpm': bpm,
     'offsetMs': offsetMs,
     'beatsPerBar': beatsPerBar,
+    'bars': ?bars,
   };
 
+  /// A grid changed by hand is the whole truth again: the bar map found in
+  /// the audio goes with any change.
   AudioGrid copyWith({double? bpm, int? offsetMs, int? beatsPerBar}) =>
       AudioGrid(
         bpm: bpm ?? this.bpm,
         offsetMs: offsetMs ?? this.offsetMs,
         beatsPerBar: beatsPerBar ?? this.beatsPerBar,
+        bars: bpm == null && offsetMs == null && beatsPerBar == null
+            ? bars
+            : null,
       );
 }
 
@@ -89,6 +165,10 @@ double jogDeltaMs(
 
 /// Nearest beat line, including the grid's downbeat offset.
 int snapToBeat(AudioGrid grid, int ms, {required int durationMs}) {
+  if (grid.bars != null) {
+    final beat = (grid.barAt(ms) * grid.beatsPerBar).round();
+    return grid.msOfBar(beat / grid.beatsPerBar).clamp(0, durationMs);
+  }
   final beatMs = grid.barMs / grid.beatsPerBar;
   return (grid.offsetMs + ((ms - grid.offsetMs) / beatMs).round() * beatMs)
       .round()
@@ -397,8 +477,24 @@ List<AudioRegion> cropRegions(
 ];
 
 /// The same grid for audio that now starts [startMs] later.
-AudioGrid cropGrid(AudioGrid grid, int startMs) =>
-    grid.copyWith(offsetMs: ((grid.offsetMs - startMs) % grid.barMs).round());
+AudioGrid cropGrid(AudioGrid grid, int startMs) {
+  final bars = [
+    for (final ms in grid.bars ?? const <int>[])
+      if (ms >= startMs) ms - startMs,
+  ];
+  // Too little of a bar map left to be one: the average tempo will do.
+  if (!AudioGrid.validBars(bars)) {
+    return grid.copyWith(
+      offsetMs: ((grid.offsetMs - startMs) % grid.barMs).round(),
+    );
+  }
+  return AudioGrid(
+    bpm: grid.bpm,
+    offsetMs: bars.first,
+    beatsPerBar: grid.beatsPerBar,
+    bars: bars,
+  );
+}
 
 /// Removes region [index], giving its time to the previous region (or the
 /// next one when it is first), so the map stays gapless.

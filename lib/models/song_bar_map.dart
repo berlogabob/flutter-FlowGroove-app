@@ -27,10 +27,16 @@ class SongBarMap {
     }
   }
 
-  /// One tempo through the whole song, as a saved grid has it.
+  /// The bars a saved grid has found in the audio, or one tempo through the
+  /// whole song when it has none.
   factory SongBarMap.fromGrid(AudioGrid grid) => SongBarMap([
-    (bar: 0, ms: grid.offsetMs.toDouble()),
-    (bar: 1, ms: grid.offsetMs + grid.barMs),
+    if (grid.bars case final bars?)
+      for (final (bar, ms) in bars.indexed)
+        (bar: bar.toDouble(), ms: ms.toDouble())
+    else ...[
+      (bar: 0, ms: grid.offsetMs.toDouble()),
+      (bar: 1, ms: grid.offsetMs + grid.barMs),
+    ],
   ]);
 
   final List<BarAnchor> anchors;
