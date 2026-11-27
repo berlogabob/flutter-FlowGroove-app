@@ -8,39 +8,15 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../models/audio_region.dart' show pcmChannels;
 import 'audio_note_edit.dart';
+import 'song_copy.dart';
+
+export 'song_copy.dart' show audioTypeOf;
 
 const _audio = MethodChannel('com.flowgroove/audio');
 
 /// ADTS AAC: syncword plus layer bits 00 (MPEG audio, i.e. mp3, has 01..11).
 bool _isAdts(Uint8List bytes) =>
     bytes.length >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xF6) == 0xF0;
-
-/// What kind of audio file [bytes] is, by its first bytes, as the extension
-/// the system's decoder has to see on it (it refuses a WAV named `.aac`), or
-/// null for one it does not read (ogg) or that is not known.
-@visibleForTesting
-String? audioTypeOf(Uint8List bytes) {
-  bool at(int offset, String tag) {
-    if (bytes.length < offset + tag.length) return false;
-    for (var i = 0; i < tag.length; i++) {
-      if (bytes[offset + i] != tag.codeUnitAt(i)) return false;
-    }
-    return true;
-  }
-
-  if (_isAdts(bytes)) return 'aac';
-  if (at(0, 'RIFF') && at(8, 'WAVE')) return 'wav';
-  if (at(0, 'fLaC')) return 'flac';
-  if (at(4, 'ftyp')) return 'm4a';
-  if (at(0, 'FORM') && (at(8, 'AIFF') || at(8, 'AIFC'))) return 'aiff';
-  if (at(0, 'caff')) return 'caf';
-  // An ID3 tag, or the sync bits of an MPEG audio frame.
-  if (at(0, 'ID3') ||
-      (bytes.length >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
-    return 'mp3';
-  }
-  return null;
-}
 
 /// The type of [bytes] where the system's decoder is the one to read it:
 /// AAC on Android, on a Mac and on iOS (SoLoud has no AAC decoder), and on a
