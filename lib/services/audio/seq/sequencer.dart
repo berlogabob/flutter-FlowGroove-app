@@ -200,6 +200,9 @@ class Sequencer {
     if (cancelled.isNotEmpty) {
       backend.schedule([for (final voice in cancelled) CancelVoice(voice)]);
     }
+    // Whatever [change] does to what plays on the coming bars, the bar
+    // lines already heard stay where they were.
+    transport.remap(at: at);
     change(at, beat);
     _filledToBeat = math.min(_filledToBeat, from);
     _fill(now);
@@ -212,6 +215,16 @@ class Sequencer {
       edit((at, _) => transport.lockTempo(bpm, at: at));
     } else {
       transport.lockTempo(bpm, at: backend.now);
+    }
+  }
+
+  /// Bars as long as [source] says, in seconds (see [Transport.followBars]);
+  /// null lets go. Heard at once while playing.
+  void followBars(double? Function(int bar)? source) {
+    if (_running) {
+      edit((at, _) => transport.followBars(source, at: at));
+    } else {
+      transport.followBars(source, at: backend.now);
     }
   }
 

@@ -22,6 +22,7 @@ class StemTrack implements Track {
     required this.samples,
     required this.barSeconds,
     required this.renderBpm,
+    this.barStarts,
   });
 
   /// One loaded sample per stem; stem `i` plays on bus `i + 1`.
@@ -33,6 +34,39 @@ class StemTrack implements Track {
   /// The tempo the stems were rendered at. At any other transport tempo the
   /// backing is silent: out of time is worse than absent.
   final double renderBpm;
+
+  /// Where song bar 0, 1, 2 ... starts in the stems, in seconds, for a song
+  /// whose bars are not all [barSeconds] long (a band without a click); null
+  /// when they are. Bars past either end are as long as the nearest one.
+  final List<double>? barStarts;
+
+  /// Seconds into the stems where song bar [bar] starts.
+  double startOf(int bar) {
+    final starts = barStarts;
+    if (starts == null) return bar * barSeconds;
+    final i = bar.clamp(0, starts.length - 2);
+    return starts[i] + (bar - i) * (starts[i + 1] - starts[i]);
+  }
+
+  /// Seconds song bar [bar] lasts.
+  double lengthOf(int bar) =>
+      barStarts == null ? barSeconds : startOf(bar + 1) - startOf(bar);
+
+  /// How long transport [bar] has to be for the song bar on it, for
+  /// [Transport.followBars]. A bar the song is silent on, before a launch
+  /// that is waiting, is as long as the bar that launch begins with, so a
+  /// count-in is at the tempo the song comes in at. Null: no say.
+  double? secondsOfBar(Transport transport, int bar) {
+    if (barStarts == null || transport.runs != run) return null;
+    final songBar = songBarAt(bar);
+    if (songBar != null) return lengthOf(songBar);
+    for (final command in commands) {
+      if (command.atBar > bar && command.kind == BackingKind.launch) {
+        return lengthOf(command.fromBar);
+      }
+    }
+    return null;
+  }
 
   /// Launches and stops of one transport run, by bar.
   final commands = <BackingCommand>[];
@@ -82,16 +116,16 @@ class StemTrack implements Track {
       if (songBar == null || !inTempo) continue;
       // Cut where the next bar starts, so the two join on one frame. Only a
       // song bar that is really shorter than the click's ends before that.
-      final clickBar =
-          (transport.beatOfBar(bar + 1) - beat) * 60 / transport.bpm;
-      final seconds = barSeconds < clickBar - 1e-3 ? barSeconds : clickBar;
+      final clickBar = transport.barSeconds(bar);
+      final length = lengthOf(songBar);
+      final seconds = length < clickBar - 1e-3 ? length : clickBar;
       for (var stem = 0; stem < samples.length; stem++) {
         yield SeqHit(
           beat,
           length: seconds,
           sample: samples[stem],
           bus: stem + 1,
-          offset: songBar * barSeconds,
+          offset: startOf(songBar),
           duration: seconds,
         );
       }

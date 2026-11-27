@@ -11,6 +11,7 @@ class BackingStems {
     required this.ticksPerBar,
     required this.intervalMicros,
     this.channels,
+    this.barStarts,
   });
 
   /// One buffer per stem; a stem with more than one channel is interleaved.
@@ -24,6 +25,11 @@ class BackingStems {
   /// Channels of each stem, or null when every stem is mono. Only an engine
   /// that says it plays stereo is given anything else.
   final List<int>? channels;
+
+  /// Where bar 0, 1, 2 ... starts in the stems, in seconds, when the bars are
+  /// not all one length (a song recorded without a click); null when they
+  /// are. Only an engine whose click follows the song is given this.
+  final List<double>? barStarts;
 }
 
 /// cancel drops a still-queued command; its token is in BackingCommand.fromBar.

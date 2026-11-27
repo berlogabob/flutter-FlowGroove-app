@@ -65,6 +65,14 @@ class SequencerBackingEngine implements BackingEngine {
     final beats = (barSeconds * stems.renderBpm / 60).round();
     final clickBar = beats * 60 / stems.renderBpm;
     if ((barSeconds - clickBar).abs() < 1e-4) barSeconds = clickBar;
+    final barStarts = stems.barStarts;
+    if (barStarts != null) {
+      var rising = barStarts.length >= 2 && barStarts.first.isFinite;
+      for (var i = 1; rising && i < barStarts.length; i++) {
+        rising = barStarts[i].isFinite && barStarts[i] > barStarts[i - 1];
+      }
+      if (!rising) throw ArgumentError('Invalid bar map');
+    }
     await clear();
     final backend = _sequencer.backend;
     await backend.ensureReady();
@@ -93,6 +101,7 @@ class SequencerBackingEngine implements BackingEngine {
       samples: samples,
       barSeconds: barSeconds,
       renderBpm: stems.renderBpm,
+      barStarts: barStarts,
     );
     _change(() => _sequencer.tracks.add(track));
     // A song at a tempo between two whole numbers cannot follow a click that
@@ -100,6 +109,12 @@ class SequencerBackingEngine implements BackingEngine {
     // held at the song's tempo for as long as these stems are loaded.
     final bpm = stems.renderBpm;
     _sequencer.lockTempo((bpm - bpm.round()).abs() < 0.001 ? null : bpm);
+    // A song with bars of its own lengths: each transport bar is as long as
+    // the song bar on it, so the click stays on a band that wanders.
+    if (barStarts != null) {
+      final transport = _sequencer.transport;
+      _sequencer.followBars((bar) => track.secondsOfBar(transport, bar));
+    }
     _driver.poke();
   }
 
@@ -177,6 +192,7 @@ class SequencerBackingEngine implements BackingEngine {
     _change(() => _sequencer.tracks.remove(track));
     _fadeOut(track);
     _sequencer.lockTempo(null);
+    if (track.barStarts != null) _sequencer.followBars(null);
     track.samples.forEach(_sequencer.backend.unload);
   }
 
