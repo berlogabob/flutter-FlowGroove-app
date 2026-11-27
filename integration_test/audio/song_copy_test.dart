@@ -5,6 +5,7 @@
 //   flutter test integration_test/audio/song_copy_test.dart -d <simulator id>
 // ignore_for_file: avoid_print
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -90,13 +91,32 @@ void main() {
         // The copy itself, to read on another device's decoder: the same file
         // has to give the same place everywhere.
         print('COPYB64 $rate/$channels ${base64Encode(copy)}');
-        // The tone starts at sample 44100 and passes 2000 two samples later,
-        // in the original as in the copy.
-        expect(onset, closeTo(44102, 2));
+        // The tone starts at sample 44100 and passes 2000 on the next one
+        // (2840): the copy has to be within a sample of that.
+        expect(onset, closeTo(44101, 1));
         expect(pcm.length, inInclusiveRange(3 * 44100, 3 * 44100 + 1024));
       },
     );
   }
+
+  testWidgets('a picked song is read where it already is in a file', (
+    tester,
+  ) async {
+    // The file has its tone at one second; the bytes handed over with it have
+    // theirs at two. The copy has the file's: nothing was written out again.
+    final file = File('${Directory.systemTemp.path}/picked_song.wav');
+    await file.writeAsBytes(_wav(48000, seconds: 3, channels: 2, at: 1));
+    addTearDown(file.deleteSync);
+    final copy = await songCopier.copyOf(
+      _wav(48000, seconds: 3, channels: 2, at: 2),
+      path: file.path,
+    );
+    expect(copy, isNotNull, reason: 'no copy was made');
+    final pcm = await decodeSongPcm(copy!, sampleRate: 44100, durationMs: 3000);
+    final onset = pcm!.indexWhere((sample) => sample.abs() > 2000);
+    print('PICKED (onset: $onset)');
+    expect(onset, closeTo(44101, 1));
+  });
 
   testWidgets('a song that starts with a hit keeps the hit', (tester) async {
     final copy = await songCopier.copyOf(

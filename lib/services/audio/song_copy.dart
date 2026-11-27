@@ -64,13 +64,14 @@ Uint8List? dropLeadFrames(Uint8List adts, int count) {
 /// What import keeps of a picked song file: the copy [copyOf] makes of it,
 /// as an `aac` file with its own length, or the file itself when there is no
 /// copy to be had (an encoder this device lacks, a file it cannot read, a
-/// failure half way). A file that is already a copy is kept as it is.
+/// failure half way). A file that is already a copy is kept as it is, and
+/// called what it is whatever its name said.
 Future<({Uint8List bytes, String ext, int? durationMs})> songImportOf(
   Uint8List bytes,
   String ext, {
   required Future<Uint8List?> Function(Uint8List source) copyOf,
 }) async {
-  if (isSongCopy(bytes)) return (bytes: bytes, ext: ext, durationMs: null);
+  if (isSongCopy(bytes)) return (bytes: bytes, ext: 'aac', durationMs: null);
   Uint8List? copy;
   try {
     copy = await copyOf(bytes);
@@ -86,8 +87,14 @@ Future<({Uint8List bytes, String ext, int? durationMs})> songImportOf(
 abstract interface class SongEncoder {
   /// [source] (any file the platform reads) as ADTS AAC-LC at 44.1 kHz, its
   /// own one or two channels, with [padFrames] of silence put in front
-  /// before encoding. Null when it cannot.
-  Future<Uint8List?> encode(Uint8List source, {required int padFrames});
+  /// before encoding. Null when it cannot. [path] is where [source] already
+  /// is in a file on this device, if it is: an encoder that reads files can
+  /// read it there and need not write a master out a second time.
+  Future<Uint8List?> encode(
+    Uint8List source, {
+    required int padFrames,
+    String? path,
+  });
 
   /// An ADTS file as mono PCM at 44.1 kHz, as every device's click engine
   /// reads it. Null when it cannot.
@@ -108,7 +115,7 @@ class SongCopier {
 
   final SongEncoder encoder;
   Future<int?>? _priming;
-  Future<bool>? _proven;
+  Future<bool?>? _proven;
 
   /// Samples the encoder starts late by; measured once, then kept. Null when
   /// it cannot be measured.
@@ -116,20 +123,34 @@ class SongCopier {
 
   /// The copy of [source], or null when no copy can be vouched for (the
   /// caller then keeps the original). An ADTS file comes back as it is.
-  Future<Uint8List?> copyOf(Uint8List source) async {
+  Future<Uint8List?> copyOf(Uint8List source, {String? path}) async {
     if (isSongCopy(source)) return source;
-    if (!await (_proven ??= _prove())) return null;
-    return _copy(source);
+    final proven = await (_proven ??= _prove());
+    if (proven == null) {
+      // The encoder gave nothing (no room for the test sound, say). That is
+      // no verdict on it: the next song asks again.
+      _proven = null;
+      _priming = null;
+    }
+    return proven == true ? _copy(source, path: path) : null;
   }
 
-  Future<Uint8List?> _copy(Uint8List source) async {
+  Future<Uint8List?> _copy(Uint8List source, {String? path}) async {
     final late = await priming();
     if (late == null) return null;
     final pad = leadPad(late);
-    final encoded = await encoder.encode(source, padFrames: pad);
-    return encoded == null
+    final encoded = await encoder.encode(source, padFrames: pad, path: path);
+    final copy = encoded == null
         ? null
         : dropLeadFrames(encoded, (late + pad) ~/ aacFrame);
+    // An encoder that stopped early would put part of a song in its place.
+    // shortcut: only a 16-bit WAV says how long it is without being decoded;
+    // nothing else is checked. Upgrade when the encoders report what they read.
+    final whole = wavDurationMs(source);
+    if (copy != null && whole != null) {
+      if ((adtsDurationMs(copy) ?? 0) < whole - 100) return null;
+    }
+    return copy;
   }
 
   Future<int?> _measure() async {
@@ -142,28 +163,32 @@ class SongCopier {
     return onset < 0 || late < 0 || late >= 4 * aacFrame ? null : late;
   }
 
-  // The whole rule on a file that also has to be resampled: a resampler that
-  // is late moves a song as surely as a wrong lead-in does.
-  Future<bool> _prove() async {
+  // The whole rule on a file that also has to be resampled, and in stereo,
+  // as most songs are: a resampler that is late, or a lead-in that differs
+  // in stereo, moves a song as surely as a wrong number does. Null when the
+  // encoder gave nothing to judge.
+  Future<bool?> _prove() async {
     const rate = 48000;
-    final (probe, at) = _probe(rate);
+    final (probe, at) = _probe(rate, channels: 2);
     final copy = await _copy(probe);
     final pcm = copy == null ? null : await encoder.decode(copy);
-    if (pcm == null) return false;
+    if (pcm == null) return null;
     // Two samples: one for the rounding of the place to 44.1 kHz, one for
     // the rule that finds it.
     return (_onset(pcm) - at * songCopyRate / rate).abs() <= 2;
   }
 
-  /// One second of 16-bit mono WAV at [rate], silent but for a 20 ms 1 kHz
-  /// burst from its middle, and where [_onset] finds that burst in it: the
-  /// same rule reads the original and the copy, so its own lag cancels.
-  static (Uint8List, int) _probe(int rate) {
+  /// One second of 16-bit WAV at [rate], the same in each of [channels],
+  /// silent but for a 20 ms 1 kHz burst from its middle, and where [_onset]
+  /// finds that burst in it: the same rule reads the original and the copy,
+  /// so its own lag cancels.
+  static (Uint8List, int) _probe(int rate, {int channels = 1}) {
     final pcm = Int16List(rate);
     for (var i = 0; i < rate ~/ 50; i++) {
       pcm[rate ~/ 2 + i] = (20000 * sin(2 * pi * 1000 * i / rate)).round();
     }
-    final data = ByteData(44 + rate * 2);
+    final bytes = rate * 2 * channels;
+    final data = ByteData(44 + bytes);
     void tag(int offset, String text) {
       for (var i = 0; i < 4; i++) {
         data.setUint8(offset + i, text.codeUnitAt(i));
@@ -171,21 +196,21 @@ class SongCopier {
     }
 
     tag(0, 'RIFF');
-    data.setUint32(4, 36 + rate * 2, Endian.little);
+    data.setUint32(4, 36 + bytes, Endian.little);
     tag(8, 'WAVE');
     tag(12, 'fmt ');
     data
       ..setUint32(16, 16, Endian.little)
       ..setUint16(20, 1, Endian.little)
-      ..setUint16(22, 1, Endian.little)
+      ..setUint16(22, channels, Endian.little)
       ..setUint32(24, rate, Endian.little)
-      ..setUint32(28, rate * 2, Endian.little)
-      ..setUint16(32, 2, Endian.little)
+      ..setUint32(28, bytes, Endian.little)
+      ..setUint16(32, 2 * channels, Endian.little)
       ..setUint16(34, 16, Endian.little);
     tag(36, 'data');
-    data.setUint32(40, rate * 2, Endian.little);
-    for (var i = 0; i < rate; i++) {
-      data.setInt16(44 + i * 2, pcm[i], Endian.little);
+    data.setUint32(40, bytes, Endian.little);
+    for (var i = 0; i < rate * channels; i++) {
+      data.setInt16(44 + i * 2, pcm[i ~/ channels], Endian.little);
     }
     return (data.buffer.asUint8List(), _onset(pcm));
   }

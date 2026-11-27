@@ -344,7 +344,12 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
       // Masters are huge (a 3 min 24-bit WAV is ~50MB); practice needs AAC.
       // One kind of file on every device, starting on the sample the
       // original starts on, so nothing kept against it moves.
-      final kept = await songImportOf(bytes, ext, copyOf: songCopier.copyOf);
+      final kept = await songImportOf(
+        bytes,
+        ext,
+        copyOf: (source) =>
+            songCopier.copyOf(source, path: kIsWeb ? null : file.path),
+      );
       // Android's older converter, for a phone whose encoder the copier
       // could not vouch for: better its copy, which starts later by the
       // encoder's lead-in (the markers are moved to match), than a master.
@@ -355,12 +360,22 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
               file.path == null
           ? null
           : await transcodeToAac(file.path!);
-      if (!mounted) return;
       final copyMs = aac?.durationMs ?? kept.durationMs;
+      // The picture of a copy the copier made: read back at 1 kHz, which a
+      // browser cannot do (there it is drawn when the song is first opened).
+      var peaks = aac?.peaks;
+      if (peaks == null && kept.durationMs != null && !kIsWeb) {
+        try {
+          peaks = await decodeSongPeaks(kept.bytes);
+        } catch (_) {
+          // No picture is no reason to lose the import.
+        }
+      }
+      if (!mounted) return;
       setState(() {
         _bytes = aac?.bytes ?? kept.bytes;
         _ext = aac != null ? 'aac' : kept.ext;
-        _peaks = aac?.peaks ?? const [];
+        _peaks = peaks ?? const [];
         _durationMs = copyMs;
         // That older converter's copy starts later by the priming.
         _markers = [
@@ -372,7 +387,15 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
         ];
       });
       final copy = _bytes;
-      if (copy != null && copyMs != null && copyMs > 20 * 60 * 1000) {
+      // The review of a long take is Android's, as before the copier: on a
+      // Mac or an iPad it would be a new step (the owner's call), and a
+      // browser cannot read audio at 2 kHz to find the gaps.
+      final reviewsParts =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      if (reviewsParts &&
+          copy != null &&
+          copyMs != null &&
+          copyMs > 20 * 60 * 1000) {
         setState(() => _analysing = true);
         Int16List? pcm;
         try {

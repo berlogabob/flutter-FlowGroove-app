@@ -74,26 +74,58 @@ int onsetOf(Int16List pcm) {
 /// are under test: a frame's payload is 1024 samples of 16-bit PCM. It
 /// starts [late] samples late, as a real AAC encoder does, and its
 /// resampler, used for anything not at 44.1 kHz, is [resampleLate] late.
+/// In stereo it is [stereoLate] later still. Its first [failures] calls give
+/// nothing, and it writes only the first [keeps] of a song.
 class FakeEncoder implements SongEncoder {
-  FakeEncoder({required this.late, this.resampleLate = 0, this.fails = false});
+  FakeEncoder({
+    required this.late,
+    this.resampleLate = 0,
+    this.stereoLate = 0,
+    this.fails = false,
+    this.failures = 0,
+    this.keeps = 1,
+  });
 
   final int late;
   final int resampleLate;
+  final int stereoLate;
   final bool fails;
+  int failures;
+  final double keeps;
+
+  /// Where each source it was given already is in a file, as it was told.
+  final paths = <String?>[];
 
   @override
-  Future<Uint8List?> encode(Uint8List source, {required int padFrames}) async {
+  Future<Uint8List?> encode(
+    Uint8List source, {
+    required int padFrames,
+    String? path,
+  }) async {
+    paths.add(path);
+    if (failures > 0) {
+      failures--;
+      return null;
+    }
     final wav = parseWav(source);
     if (fails || wav == null) return null;
     final input = ByteData.sublistView(source, wav.offset);
-    final count = wav.length ~/ 2;
+    // The left channel is all that is kept.
+    final step = 2 * wav.channels;
+    final count = wav.length ~/ step;
     final same = wav.sampleRate == songCopyRate;
-    final lead = late + padFrames + (same ? 0 : resampleLate);
-    final frames = count * songCopyRate ~/ wav.sampleRate;
+    final lead =
+        late +
+        padFrames +
+        (same ? 0 : resampleLate) +
+        (wav.channels == 2 ? stereoLate : 0);
+    final frames = (count * songCopyRate ~/ wav.sampleRate * keeps).toInt();
     final pcm = Int16List(((lead + frames) / aacFrame).ceil() * aacFrame);
     for (var n = 0; n < frames; n++) {
       final from = (n * wav.sampleRate / songCopyRate).round();
-      if (from < count) pcm[lead + n] = input.getInt16(from * 2, Endian.little);
+      if (from < count) {
+        pcm[lead + n] = input.getInt16(from * step, Endian.little);
+      }
     }
     final out = BytesBuilder();
     for (var frame = 0; frame < pcm.length ~/ aacFrame; frame++) {
@@ -184,6 +216,42 @@ void main() {
     expect(await copier.copyOf(burstWav(rate: 44100, at: 30000)), isNull);
   });
 
+  test('an encoder late in stereo only makes no copies', () async {
+    // Most songs are stereo: a lead-in measured in mono proves nothing.
+    final copier = SongCopier(FakeEncoder(late: 2112, stereoLate: 300));
+    expect(await copier.copyOf(burstWav(rate: 44100, at: 30000)), isNull);
+  });
+
+  test('an encoder that could not run is asked again next time', () async {
+    // No room for the test sound, say: that is no verdict on the encoder.
+    final copier = SongCopier(FakeEncoder(late: 2112, failures: 1));
+    final source = burstWav(rate: 44100, at: 30000);
+    expect(await copier.copyOf(source), isNull);
+    final copy = (await copier.copyOf(source))!;
+    expect(onsetOf((await copier.encoder.decode(copy))!), closeTo(30000, 2));
+  });
+
+  test('a copy that stops short of its song is no copy', () async {
+    // The test sounds fit in what it writes; the last fifth of a song is lost.
+    final copier = SongCopier(FakeEncoder(late: 2112, keeps: 0.95));
+    expect(
+      await copier.copyOf(burstWav(rate: 44100, at: 30000, seconds: 3)),
+      isNull,
+    );
+  });
+
+  test('the encoder is told where the song already is in a file', () async {
+    final encoder = FakeEncoder(late: 2112);
+    final source = burstWav(rate: 44100, at: 30000);
+    await SongCopier(encoder).copyOf(source, path: '/picked/song.wav');
+    // The test sounds are no file; the song is the last thing encoded.
+    expect(encoder.paths.last, '/picked/song.wav');
+    expect(
+      encoder.paths.sublist(0, encoder.paths.length - 1),
+      everyElement(isNull),
+    );
+  });
+
   test(
     'an encoder that fails gives no copy; an AAC file is left alone',
     () async {
@@ -219,6 +287,17 @@ void main() {
       final kept = await songImportOf(
         aac,
         'aac',
+        copyOf: (_) => fail('an AAC file is already in the format'),
+      );
+      expect(kept.bytes, same(aac));
+      expect(kept.ext, 'aac');
+    });
+
+    test('an AAC file under another name, as the AAC file it is', () async {
+      final aac = adts([10, 20]);
+      final kept = await songImportOf(
+        aac,
+        'm4a',
         copyOf: (_) => fail('an AAC file is already in the format'),
       );
       expect(kept.bytes, same(aac));

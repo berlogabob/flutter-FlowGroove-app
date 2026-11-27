@@ -17,6 +17,7 @@ extension type _AudioEncoder._(JSObject _) implements JSObject {
   external static JSPromise<JSObject> isConfigSupported(JSObject config);
   external void configure(JSObject config);
   external void encode(_AudioData data);
+  external int get encodeQueueSize;
   external JSPromise<JSAny?> flush();
   external void close();
 }
@@ -69,7 +70,11 @@ class PlatformSongEncoder implements SongEncoder {
   const PlatformSongEncoder();
 
   @override
-  Future<Uint8List?> encode(Uint8List source, {required int padFrames}) async {
+  Future<Uint8List?> encode(
+    Uint8List source, {
+    required int padFrames,
+    String? path,
+  }) async {
     if (!await canEncodeSongs()) return null;
     _AudioEncoder? encoder;
     try {
@@ -79,24 +84,22 @@ class PlatformSongEncoder implements SongEncoder {
           .toDart;
       final channels = audio.numberOfChannels < 2 ? 1 : 2;
       final frames = audio.length + padFrames;
-      // Planar: all of the left channel, then all of the right, the silence
-      // of the pad in front of each.
-      final pcm = Float32List(frames * channels);
-      for (var channel = 0; channel < channels; channel++) {
-        pcm.setAll(
-          channel * frames + padFrames,
+      // The decoded song as the browser holds it: read in place, not copied.
+      final pcm = [
+        for (var channel = 0; channel < channels; channel++)
           audio.getChannelData(channel).toDart,
-        );
-      }
+      ];
 
       final out = BytesBuilder(copy: false);
       final failed = Completer<Object>();
       encoder = _AudioEncoder(
         {
               'output': (_Chunk chunk) {
-                final bytes = Uint8List(chunk.byteLength);
-                chunk.copyTo(bytes.toJS);
-                out.add(bytes);
+                // Filled on the browser's side and then read: a list handed
+                // over from here can be a copy, which would stay empty.
+                final bytes = JSUint8Array.withLength(chunk.byteLength);
+                chunk.copyTo(bytes);
+                out.add(bytes.toDart);
               }.toJS,
               'error': (JSAny? error) {
                 if (!failed.isCompleted) failed.complete(error ?? 'encoder');
@@ -104,18 +107,29 @@ class PlatformSongEncoder implements SongEncoder {
             }.jsify()!
             as JSObject,
       )..configure(_config(channels));
-      // A second at a time: one block of the whole song would double what
-      // is held in memory.
+      // A second at a time, planar (all of the left, then all of the
+      // right), the silence of the pad in front. The encoder works between
+      // the blocks, so it is given time: without that every block of a long
+      // song waits in memory beside the song itself.
       for (var at = 0; at < frames; at += songCopyRate) {
+        while (encoder.encodeQueueSize > 4 && !failed.isCompleted) {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+        if (failed.isCompleted) return null;
         final count = at + songCopyRate > frames ? frames - at : songCopyRate;
         final block = Float32List(count * channels);
-        for (var channel = 0; channel < channels; channel++) {
-          block.setRange(
-            channel * count,
-            (channel + 1) * count,
-            pcm,
-            channel * frames + at,
-          );
+        // The part of this block that is song, in the song's own frames.
+        final from = at < padFrames ? 0 : at - padFrames;
+        final to = at + count - padFrames;
+        if (to > from) {
+          for (var channel = 0; channel < channels; channel++) {
+            block.setRange(
+              channel * count + (from + padFrames - at),
+              (channel + 1) * count,
+              pcm[channel],
+              from,
+            );
+          }
         }
         final data = _AudioData(
           {

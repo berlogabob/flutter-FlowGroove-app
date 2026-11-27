@@ -17,9 +17,20 @@ class PlatformSongEncoder implements SongEncoder {
   const PlatformSongEncoder();
 
   @override
-  Future<Uint8List?> encode(Uint8List source, {required int padFrames}) async {
-    final type = audioTypeOf(source);
+  Future<Uint8List?> encode(
+    Uint8List source, {
+    required int padFrames,
+    String? path,
+  }) async {
+    // Android's reader goes by what is in a file, so it also takes kinds
+    // this app has no name for (Opus, Ogg); Apple's goes by the extension.
+    final type = audioTypeOf(source) ?? (Platform.isAndroid ? 'bin' : null);
     if (type == null) return null;
+    // A picked file is read where it is when the reader will take it under
+    // its own name: a master of hundreds of MB is not written out again.
+    final own =
+        path != null &&
+        (Platform.isAndroid || path.toLowerCase().endsWith('.$type'));
     File? input;
     File? output;
     try {
@@ -27,12 +38,13 @@ class PlatformSongEncoder implements SongEncoder {
       final base =
           '${(await getTemporaryDirectory()).path}/'
           'copy_${DateTime.now().microsecondsSinceEpoch}';
-      // The system's reader goes by the extension it is shown.
-      input = File('$base.$type');
       output = File('$base.out.aac');
-      await input.writeAsBytes(source);
+      if (!own) {
+        input = File('$base.$type');
+        await input.writeAsBytes(source);
+      }
       await _audio.invokeMethod<Object?>('toAac', {
-        'in': input.path,
+        'in': own ? path : input!.path,
         'out': output.path,
         'sampleRate': songCopyRate,
         'bitrate': 160000,

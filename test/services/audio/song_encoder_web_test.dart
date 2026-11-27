@@ -63,7 +63,11 @@ void main() {
   test('the browser says whether it can encode a song', () async {
     final can = await canEncodeSongs();
     print('CAN ENCODE $can');
-    expect(can, isA<bool>());
+    // And what it says holds: a copy comes out exactly when it says it can.
+    final copy = await copier.copyOf(
+      _wav(44100, seconds: 1, channels: 1, at: 0.5),
+    );
+    expect(copy != null, can);
   });
 
   test('its encoder is late by a number the copier can measure', () async {
@@ -98,7 +102,8 @@ void main() {
         );
         final onset = pcm!.indexWhere((sample) => sample.abs() > 2000);
         print('COPY $rate/$channels (onset: $onset, length: ${pcm.length})');
-        expect(onset, closeTo(44102, 2));
+        // The tone passes 2000 on sample 44101 of the original.
+        expect(onset, closeTo(44101, 1));
         // All of the song, and at most two frames of silence after it: the
         // browser's encoder closes with one frame more than Apple's writer.
         expect(pcm.length, inInclusiveRange(3 * 44100, 3 * 44100 + 2 * 1024));
