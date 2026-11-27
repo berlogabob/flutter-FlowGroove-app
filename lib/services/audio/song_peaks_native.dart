@@ -43,27 +43,25 @@ String? audioTypeOf(Uint8List bytes) {
 }
 
 /// The type of [bytes] where the system's decoder is the one to read it:
-/// AAC on Android and on a Mac (SoLoud has no AAC decoder), and on a Mac
-/// every other file it knows as well. SoLoud's reader does not resample: it
+/// AAC on Android, on a Mac and on iOS (SoLoud has no AAC decoder), and on a
+/// Mac and on iOS every other file it knows as well. SoLoud's reader does not resample: it
 /// takes every n-th frame of the file, n whole, so a 48 kHz song came out of
 /// it 8% slow and low for the click engine, and 8% under its tempo for the
 /// analysis.
 String? _systemType(Uint8List bytes) {
   final type = audioTypeOf(bytes);
-  return type == 'aac' || Platform.isMacOS ? type : null;
+  return type == 'aac' || Platform.isMacOS || Platform.isIOS ? type : null;
 }
 
 /// [bytes], a file of [type], through the system's decoder: resampled to
 /// [sampleRate], mono or the first two channels. Null on failure.
-// shortcut: no iOS yet. The Mac's decoder is plain AVFoundation and would
-// run there as it is; it waits for an iOS build to try it on.
 Future<Int16List?> _platformPcm(
   Uint8List bytes,
   int sampleRate, {
   required String type,
   int channels = 1,
 }) async {
-  if (!Platform.isAndroid && !Platform.isMacOS) return null;
+  if (!Platform.isAndroid && !Platform.isMacOS && !Platform.isIOS) return null;
   File? file;
   try {
     // Inside the try: a unit test on a Mac has no temporary directory.
@@ -157,9 +155,9 @@ Future<List<int>?> decodeSongPeaks(Uint8List bytes) async {
 // shortcut: SoLoud's reader takes every n-th frame of the file's left
 // channel, n whole: right for a file at the rate asked or a whole multiple
 // of it (44.1 kHz for the engine and the analysis), slow and low for any
-// other. Left on iOS, and on Android for files that are not AAC (imports
-// there are converted to AAC): read the file's rate and resample here, or
-// wire the system's decoder, when a 48 kHz file has to play there.
+// other. Left on Android for files that are not AAC (imports there are
+// converted to AAC): read the file's rate and resample here, or use the
+// system's decoder for them, when a 48 kHz file has to play there.
 Future<Int16List?> decodeSongPcm(
   Uint8List bytes, {
   required int sampleRate,
@@ -196,13 +194,14 @@ Future<Int16List?> decodeSongPcm(
 
 /// The whole song as interleaved stereo 16-bit PCM at [sampleRate], marked
 /// with [pcmChannels]. Null where only the mono decoder can read the song.
-// shortcut: on a Mac only. Android's decoder answers in mono, and elsewhere
-// the song goes through SoLoud's reader, which gives one channel.
+// shortcut: on a Mac and on iOS only. Android's decoder answers in mono,
+// and elsewhere the song goes through SoLoud's reader, which gives one
+// channel.
 Future<Int16List?> decodeSongStereo(
   Uint8List bytes, {
   required int sampleRate,
 }) async {
-  final type = Platform.isMacOS ? audioTypeOf(bytes) : null;
+  final type = Platform.isMacOS || Platform.isIOS ? audioTypeOf(bytes) : null;
   if (type == null) return null;
   final pcm = await _platformPcm(bytes, sampleRate, type: type, channels: 2);
   if (pcm != null) pcmChannels[pcm] = 2;

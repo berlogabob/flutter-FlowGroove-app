@@ -1,5 +1,7 @@
-// On-device check of the system decoder behind `decodeSongPcm`:
+// On-device check of the system decoder behind `decodeSongPcm`, on a Mac and
+// on iOS (the id of a booted simulator from `xcrun simctl list devices`):
 //   flutter test integration_test/audio/decode_aac_test.dart -d macos
+//   flutter test integration_test/audio/decode_aac_test.dart -d <simulator id>
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -26,10 +28,11 @@ final _aac = base64Decode(
   'aBz/+VSgAaAAIQADQGgc//lUoAGgACEAA0BoHA==',
 );
 
-/// One second of 16-bit mono WAV at [rate]: silence, then a 20 ms 1 kHz tone
-/// from 0.5 s.
-Uint8List _wav(int rate) {
-  final data = ByteData(44 + rate * 2);
+/// [seconds] of 16-bit WAV at [rate] in [channels] channels: silence, then a
+/// 20 ms 1 kHz tone from 0.5 s on the first channel alone.
+Uint8List _wav(int rate, {int seconds = 1, int channels = 1}) {
+  final bytes = rate * seconds * channels * 2;
+  final data = ByteData(44 + bytes);
   void tag(int at, String text) {
     for (var i = 0; i < 4; i++) {
       data.setUint8(at + i, text.codeUnitAt(i));
@@ -37,22 +40,22 @@ Uint8List _wav(int rate) {
   }
 
   tag(0, 'RIFF');
-  data.setUint32(4, 36 + rate * 2, Endian.little);
+  data.setUint32(4, 36 + bytes, Endian.little);
   tag(8, 'WAVE');
   tag(12, 'fmt ');
   data
     ..setUint32(16, 16, Endian.little)
     ..setUint16(20, 1, Endian.little)
-    ..setUint16(22, 1, Endian.little)
+    ..setUint16(22, channels, Endian.little)
     ..setUint32(24, rate, Endian.little)
-    ..setUint32(28, rate * 2, Endian.little)
-    ..setUint16(32, 2, Endian.little)
+    ..setUint32(28, rate * channels * 2, Endian.little)
+    ..setUint16(32, channels * 2, Endian.little)
     ..setUint16(34, 16, Endian.little);
   tag(36, 'data');
-  data.setUint32(40, rate * 2, Endian.little);
+  data.setUint32(40, bytes, Endian.little);
   for (var i = 0; i < rate ~/ 50; i++) {
     data.setInt16(
-      44 + (rate ~/ 2 + i) * 2,
+      44 + (rate ~/ 2 + i) * channels * 2,
       (20000 * math.sin(2 * math.pi * 1000 * i / rate)).round(),
       Endian.little,
     );
@@ -85,6 +88,44 @@ void main() {
     expect(both, isNotNull, reason: 'a WAV plays in stereo on a Mac');
     expect(pcmChannels[both!], 2);
     expect(both.length, closeTo(88200, 32));
+  });
+
+  testWidgets('a whole song in stereo decodes complete', (tester) async {
+    // Five minutes at 48 kHz: what a phone or a tablet has to hold for a
+    // song, not a one-second test clip.
+    final pcm = await decodeSongStereo(
+      _wav(48000, seconds: 300, channels: 2),
+      sampleRate: 44100,
+    );
+    expect(pcm, isNotNull);
+    expect(pcmChannels[pcm!], 2);
+    expect(pcm.length, closeTo(300 * 44100 * 2, 64));
+  });
+
+  testWidgets('a file no decoder reads gives nothing and does not throw', (
+    tester,
+  ) async {
+    final junk = Uint8List.fromList(List.generate(4096, (i) => i * 31 % 251));
+    expect(
+      await decodeSongPcm(junk, sampleRate: 44100, durationMs: 1000),
+      isNull,
+    );
+    expect(await decodeSongStereo(junk, sampleRate: 44100), isNull);
+  });
+
+  testWidgets('a mono song asked for in stereo is the same on both sides', (
+    tester,
+  ) async {
+    final both = await decodeSongStereo(_wav(48000), sampleRate: 44100);
+    expect(both, isNotNull);
+    var differ = 0;
+    var loudest = 0;
+    for (var frame = 0; frame < both!.length ~/ 2; frame++) {
+      if (both[frame * 2] != both[frame * 2 + 1]) differ++;
+      loudest = math.max(loudest, both[frame * 2].abs());
+    }
+    expect(differ, 0);
+    expect(loudest, greaterThan(10000));
   });
 
   testWidgets('an AAC song is decoded, both channels, at the rate asked for', (
