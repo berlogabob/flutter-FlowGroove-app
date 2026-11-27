@@ -479,6 +479,22 @@ List<int>? estimateBars(
   return AudioGrid.validBars(bars) ? bars : null;
 }
 
+/// What [estimateGrid] [found] as the song's grid, with the song's own bars
+/// where it holds no one tempo ([gridWithBars]). [pcm] is at 22.05 kHz, as
+/// the Song Map analyses it.
+AudioGrid gridOfSong(
+  Int16List pcm,
+  ({double bpm, int firstDownbeatMs}) found,
+  int durationMs,
+) => gridWithBars(
+  pcm,
+  22050,
+  AudioGrid(
+    bpm: found.bpm,
+    offsetMs: found.firstDownbeatMs.clamp(0, durationMs),
+  ),
+);
+
 /// [found], the one-tempo grid of [estimateGrid], or the same song with the
 /// bars it has of its own when it does not hold that tempo: when a bar line
 /// followed through the audio lies more than 12 ms from the grid's beats.

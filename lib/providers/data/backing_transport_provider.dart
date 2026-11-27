@@ -66,8 +66,10 @@ bool songLocks(WidgetRef ref, AudioGrid? grid) =>
     ? canLockToSong(grid)
     // A tempo measured to a thousandth is seldom whole. These engines play
     // it at the nearest whole one, as they did when the detector rounded.
-    : canSyncToClick(grid) ||
-          (grid != null && (grid.bpm - grid.bpm.round()).abs() <= 0.05);
+    // A song with bars of its own holds no one tempo: not for them at all.
+    : grid?.bars == null &&
+          (canSyncToClick(grid) ||
+              (grid != null && (grid.bpm - grid.bpm.round()).abs() <= 0.05));
 
 /// The song as PCM for play with the click: stereo where the engine plays
 /// stereo and the song is short enough to hold that way, else through [mono]
@@ -312,11 +314,17 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   /// [bpm] is the song's own tempo. An engine whose click follows the song
   /// plays at it, so a pad reads the song at its own place even when the
   /// tempo is not a whole number; the other engines keep the click's tempo.
+  ///
+  /// [bars] is where bar 0, 1, 2 ... of the song start, in ms, for a song
+  /// that holds no one tempo ([AudioGrid.bars]); bar 0 is frame 0 of [audio].
+  /// Where the click follows the song it then follows these bars, and the
+  /// drums are laid on them; the other engines have no use for it.
   Future<void> attachAudio({
     required Int16List audio,
     required List<SectionSpan> spans,
     MidiPattern? drums,
     double? bpm,
+    List<int>? bars,
   }) async {
     _clearPattern();
     _entry = null;
@@ -338,16 +346,27 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     final sampleRate = await _engine.engineSampleRate();
     if (drums != null) await preloadDrumSamples();
     if (!ref.mounted || generation != _generation) return;
+    final barStarts = bars == null || _engine is! SequencerBackingEngine
+        ? null
+        : [for (final ms in bars) (ms - bars.first) / 1000];
+    final frames = audio.length ~/ channels;
     final stems = BackingStems(
       stems: [
         audio,
         if (drums != null)
-          renderDrumLoop(
-            drums,
-            tempo,
-            sampleRate: sampleRate,
-            frames: audio.length ~/ channels,
-          ),
+          barStarts == null
+              ? renderDrumLoop(
+                  drums,
+                  tempo,
+                  sampleRate: sampleRate,
+                  frames: frames,
+                )
+              : renderDrumsOnBars(
+                  drums,
+                  barStarts,
+                  sampleRate: sampleRate,
+                  frames: frames,
+                ),
       ],
       names: [
         'Song',
@@ -358,6 +377,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
       channels: channels == 1 ? null : [channels, if (drums != null) 1],
       ticksPerBar: ticks,
       intervalMicros: interval,
+      barStarts: barStarts,
     );
     await _serialize(() async {
       if (!ref.mounted || generation != _generation) return;
@@ -383,8 +403,15 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     Int16List audio,
     List<SectionSpan> spans,
     MidiPattern? drums,
-    double bpm,
-  ) => attachAudio(audio: audio, spans: spans, drums: drums, bpm: bpm);
+    double bpm, [
+    List<int>? bars,
+  ]) => attachAudio(
+    audio: audio,
+    spans: spans,
+    drums: drums,
+    bpm: bpm,
+    bars: bars,
+  );
 
   /// Replaces the launchable spans without re-rendering, e.g. when the loop
   /// selection or the regions change over an already loaded song.

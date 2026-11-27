@@ -63,12 +63,12 @@ part 'practice_regions/file_actions.dart';
 _analyseSongRequest((Int16List, int, double?, AudioGrid?, int) request) {
   final (pcm, durationMs, hintBpm, existingGrid, songSections) = request;
   final detected = estimateGrid(pcm, 22050, hintBpm: hintBpm);
+  // One tempo where the song holds one; its own bars where it does not (a
+  // band recorded without a click is off any one tempo within a few bars).
+  // The click then follows those bars: see [gridOfSong].
   final grid = detected == null
       ? existingGrid
-      : AudioGrid(
-          bpm: detected.bpm,
-          offsetMs: detected.firstDownbeatMs.clamp(0, durationMs),
-        );
+      : gridOfSong(pcm, detected, durationMs);
   final structure = grid == null ? null : analyseStructureRequest((pcm, grid));
   if (structure != null) return (grid: grid, structure: structure, cuts: []);
   final changes = sectionCuts(pcm, 22050, grid: grid);
@@ -759,10 +759,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   /// start: the pickup before the first downbeat plays instead of being cut.
   AudioGrid get _syncGrid {
     final grid = _clickGrid!;
-    final pickupBars = (grid.offsetMs / grid.barMs).ceil();
-    return grid.copyWith(
-      offsetMs: (grid.offsetMs - pickupBars * grid.barMs).round(),
-    );
+    // Done in the model, so that a song with bars of its own keeps them:
+    // the bars before its first one are as long as that one. (This getter
+    // keeps its lines: the lines of this file are anchors for design specs.)
+    return grid.withPickup();
   }
 
   /// The grid the click follows: the candidate's while it awaits review.
@@ -856,7 +856,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       // song, the song plays at it and a pad reads it at its own place.
       final song = alignToDownbeat(pcm, _syncGrid.offsetMs, rate);
       final spans = _syncSpans();
-      await transport.attachSong(song, spans, drums, grid.bpm);
+      await transport.attachSong(song, spans, drums, grid.bpm, _syncGrid.bars);
       if (!mounted || _clickGrid != grid || _stretched) return;
       setState(() {
         _sync = true;
