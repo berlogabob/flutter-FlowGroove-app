@@ -103,6 +103,28 @@ void main() {
     expect(gridWithBars(pcm, _rate, grid), same(grid));
   });
 
+  test('a song on a click keeps its grid where one player is behind it', () {
+    // Half a minute before the drums come in, played 20 ms late. Followed
+    // bar by bar those bars are 20 ms off the grid, and the grid is still
+    // the song's: the click belongs on the drums that follow.
+    final (pcm, beats) = _song((t) => 123.37, silent: (t) => t < 30);
+    final noise = Random(5);
+    for (final beat in beats.where((t) => t < 30)) {
+      final start = ((beat + 0.02) * _rate).round();
+      for (var i = 0; i < _rate ~/ 30; i++) {
+        pcm[start +
+            i] = (9000 * (2 * noise.nextDouble() - 1) * exp(-i / _rate / 0.01))
+            .round();
+      }
+    }
+    final found = estimateGrid(pcm, _rate)!;
+    final grid = AudioGrid(bpm: found.bpm, offsetMs: found.firstDownbeatMs);
+    expect(gridWithBars(pcm, _rate, grid), same(grid));
+    const beatMs = 60000 / 123.37;
+    final off = (found.firstDownbeatMs - 437) % beatMs;
+    expect(min(off, beatMs - off), lessThan(3));
+  });
+
   test('the bars go on through a break in the right count', () {
     final (pcm, beats) = _song(
       (t) => 120 * (1 + 0.01 * sin(2 * pi * t / 60)),

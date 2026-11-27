@@ -31,6 +31,44 @@ Int16List _song(double bpm, double downbeatMs) {
   return pcm;
 }
 
+/// A band as a recording has it: on four beats in nine a louder hit beside
+/// the beat as well, 12 to 38 ms before or after it (a pushed note, a fill,
+/// another player's own feel), and a kick that booms on.
+Int16List _busySong(double bpm, double downbeatMs) {
+  final pcm = _song(bpm, downbeatMs);
+  final noise = Random(3);
+  final stray = Random(5);
+  final beat = 60 / bpm;
+  void add(double from, int samples, double Function(double t) wave) {
+    final start = (from * _rate).round();
+    for (var i = 0; i < samples && start + i < pcm.length; i++) {
+      if (start + i < 0) continue;
+      pcm[start + i] = (pcm[start + i] + wave(i / _rate)).round().clamp(
+        -32768,
+        32767,
+      );
+    }
+  }
+
+  for (var n = 0; ; n++) {
+    final at = downbeatMs / 1000 + n * beat;
+    if (at >= pcm.length / _rate) break;
+    if (stray.nextInt(9) < 4) {
+      final off =
+          (0.012 + 0.026 * stray.nextDouble()) * (stray.nextBool() ? 1 : -1);
+      add(
+        at + off,
+        _rate ~/ 40,
+        (t) => 30000 * (2 * noise.nextDouble() - 1) * exp(-t / 0.008),
+      );
+    }
+    if (n.isEven) {
+      add(at, _rate ~/ 4, (t) => 9000 * sin(2 * pi * 55 * t) * exp(-t / 0.12));
+    }
+  }
+  return pcm;
+}
+
 void main() {
   for (final (bpm, downbeatMs) in [
     (123.37, 437.0),
@@ -52,6 +90,37 @@ void main() {
       expect(last.abs(), lessThan(3), reason: 'last bar');
     });
   }
+
+  for (final (bpm, downbeatMs) in [
+    (134.0, 12.0),
+    (96.0, 853.0),
+    (100.008, 16.0),
+    (118.0, 219.0),
+  ]) {
+    test(
+      'stray hits and a booming kick do not move the grid of a $bpm song',
+      () {
+        // The search alone leaves such a song a block and a half out (17 ms):
+        // heard as a click that is off from the first bar on.
+        final grid = estimateGrid(_busySong(bpm, downbeatMs), _rate)!;
+        final beat = 60000 / bpm;
+        final beats = ((grid.firstDownbeatMs - downbeatMs) / beat).round();
+        final first = grid.firstDownbeatMs - (downbeatMs + beats * beat);
+        final lastBeat = (175000 / beat).floor();
+        final last = first + (lastBeat - beats) * (60000 / grid.bpm - beat);
+        expect(first.abs(), lessThan(3), reason: 'first bar');
+        expect(last.abs(), lessThan(3), reason: 'last bar');
+      },
+    );
+  }
+
+  test('a grid that fits one stretch of the song is not its grid', () {
+    // Twenty seconds at 120 and the rest at 123: every hit of the first
+    // stretch stands on a 120 grid, and none of the others.
+    final pcm = _song(120, 300);
+    pcm.setRange(_rate * 20, pcm.length, _song(123, 0));
+    expect(fitBeats(pcm, _rate, 0.3, 0.5), isNull);
+  });
 
   test('a tone with no hits is left on the grid the search found', () {
     final tone = Int16List(_rate * 30);

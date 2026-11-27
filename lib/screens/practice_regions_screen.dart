@@ -68,7 +68,7 @@ _analyseSongRequest((Int16List, int, double?, AudioGrid?, int) request) {
   // The click then follows those bars: see [gridOfSong].
   final grid = detected == null
       ? existingGrid
-      : gridOfSong(pcm, detected, durationMs);
+      : gridOfSong(pcm, detected, durationMs, hintBpm);
   final structure = grid == null ? null : analyseStructureRequest((pcm, grid));
   if (structure != null) return (grid: grid, structure: structure, cuts: []);
   final changes = sectionCuts(pcm, 22050, grid: grid);
