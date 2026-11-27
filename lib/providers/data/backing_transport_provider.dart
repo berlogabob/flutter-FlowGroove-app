@@ -367,9 +367,12 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         barStarts: barStarts,
         beatsPerBar: metro.beatsPerMeasure,
       );
+      final grid = bars == null
+          ? 'plain grid'
+          : '${bars.length} bars from ${bars.first} ms';
       debugPrint(
         '[click] song on its click: $sits '
-        '($tempo BPM, $sampleRate Hz, $frames frames, $channels ch)',
+        '($tempo BPM, $sampleRate Hz, $frames frames, $channels ch, $grid)',
       );
     }
     final stems = BackingStems(
