@@ -113,6 +113,39 @@ void main() {
     expect(await decodeSongStereo(junk, sampleRate: 44100), isNull);
   });
 
+  testWidgets('a damaged file with a good start does not bring the app down', (
+    tester,
+  ) async {
+    // Their first bytes say what they are, so these do reach the system's
+    // decoder (plain junk never does): a WAV with nothing a WAV has after
+    // its name, AAC sync bytes with noise behind them, and a real AAC file
+    // cut off in the middle of a frame, as a broken download is.
+    final noise = List.generate(4096, (i) => i * 31 % 251);
+    final wav = Uint8List.fromList([
+      ...'RIFF'.codeUnits,
+      ...[0, 16, 0, 0],
+      ...'WAVE'.codeUnits,
+      ...noise,
+    ]);
+    final aac = Uint8List.fromList([0xFF, 0xF1, 0x50, 0x80, ...noise]);
+    expect(audioTypeOf(wav), 'wav');
+    expect(audioTypeOf(aac), 'aac');
+    for (final bytes in [wav, aac]) {
+      expect(
+        await decodeSongPcm(bytes, sampleRate: 44100, durationMs: 1000),
+        isNull,
+      );
+      expect(await decodeSongStereo(bytes, sampleRate: 44100), isNull);
+    }
+    final cut = Uint8List.sublistView(_aac, 0, _aac.length - 37);
+    expect(audioTypeOf(cut), 'aac');
+    final part = await decodeSongPcm(cut, sampleRate: 44100, durationMs: 750);
+    // ignore: avoid_print
+    print('AAC cut short (length: ${part?.length})');
+    // What is whole of it, or nothing: never more than the file had.
+    expect(part == null || part.length <= 36691 + 64, isTrue);
+  });
+
   testWidgets('a mono song asked for in stereo is the same on both sides', (
     tester,
   ) async {
