@@ -2040,7 +2040,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _detectedBpm = grid?.bpm;
         _mapCandidate = (grid: grid, regions: regions, boundaries: boundaries);
       });
-      await _applyTempoSpeed();
+      await _followCandidate();
     } catch (_) {
       if (mounted && _url == url && _canEdit) {
         showAppSnackBar(

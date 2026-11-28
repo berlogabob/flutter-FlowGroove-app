@@ -1,6 +1,15 @@
 part of '../practice_regions_screen.dart';
 
 extension _RecordingFileActions on _PracticeRegionsScreenState {
+  /// A map has just been found and is on the screen for review. A click that
+  /// is already running moves onto its grid: left on the saved one, it plays
+  /// against bar lines the screen no longer shows, and a song that has just
+  /// been analysed again still sounds off its click.
+  Future<void> _followCandidate() async {
+    await _applyTempoSpeed();
+    if (mounted && _sync) await _setSync(true, withDrums: _withDrums);
+  }
+
   String? get _url => _entry.attachmentIds.firstOrNull;
   bool get _canSplit =>
       _entry.peaks.isNotEmpty && trimmableExtensions.contains(_extOf(_url));

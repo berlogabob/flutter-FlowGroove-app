@@ -424,21 +424,21 @@
   {
     "key": "file_actions.ConfirmationDialog#2",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:182",
+    "source": "lib/screens/practice_regions/file_actions.dart:191",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "file_actions.ConfirmationDialog#3",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:383",
+    "source": "lib/screens/practice_regions/file_actions.dart:392",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "file_actions.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:89",
+    "source": "lib/screens/practice_regions/file_actions.dart:98",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },

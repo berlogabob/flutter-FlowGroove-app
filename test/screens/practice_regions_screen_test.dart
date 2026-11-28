@@ -865,6 +865,37 @@ void main() {
     expect(decodes, 1);
   });
 
+  testWidgets('the click follows a map as soon as Analyze has found it', (
+    tester,
+  ) async {
+    final pcm = _clickTrack(seconds: 48);
+    _FakeAudioPlayer.sourceDuration = const Duration(seconds: 48);
+    final previousDecode = PracticeRegionsScreen.decodePcm;
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => pcm;
+    addTearDown(() => PracticeRegionsScreen.decodePcm = previousDecode);
+    // A saved grid the song is not on: what an older analysis left behind.
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 97, offsetMs: 40)));
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(engine.loads.single.renderBpm, 97);
+
+    await openMore(tester, 'Analyze song');
+    await runAnalysis(tester);
+    expect(find.textContaining(RegExp(r'\d+ found$')), findsOneWidget);
+    // The screen shows the new map's lines now. The click has to be on them
+    // too, and not on the saved grid it was started with.
+    expect(engine.loads, hasLength(2));
+    expect(engine.loads.last.renderBpm, isNot(97));
+  });
+
   testWidgets(
     'tapping a pad loops only Chorus and tapping again keeps playing',
     (tester) async {
