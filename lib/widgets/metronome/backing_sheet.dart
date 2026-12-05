@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,16 +79,16 @@ class BackingSheet extends ConsumerWidget {
               leading: const Icon(Icons.upload_file_outlined),
               title: const Text('Add MIDI file'),
               subtitle: const Text('.mid, .midi or .rmi from this device'),
-              onTap: () {
-                Navigator.of(context).pop();
-                unawaited(
-                  pickAndImportMidi(
-                    context,
-                    ref,
-                    songId: songId,
-                    bandId: bandId,
-                  ),
+              // The sheet stays open while importing: popping it first unmounted
+              // the context and ref the import needs, so a pick did nothing.
+              onTap: () async {
+                await pickAndImportMidi(
+                  context,
+                  ref,
+                  songId: songId,
+                  bandId: bandId,
                 );
+                if (context.mounted) Navigator.of(context).pop();
               },
             ),
         ],
