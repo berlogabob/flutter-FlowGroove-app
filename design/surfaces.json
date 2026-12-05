@@ -9,287 +9,294 @@
   {
     "key": "/login",
     "kind": "route",
-    "source": "lib/router/app_router.dart:278",
+    "source": "lib/router/app_router.dart:289",
     "widget": "LoginScreen",
     "spec": "design/figcraft/specs/login.json"
   },
   {
     "key": "/register",
     "kind": "route",
-    "source": "lib/router/app_router.dart:283",
+    "source": "lib/router/app_router.dart:294",
     "widget": "RegisterScreen",
     "spec": "design/figcraft/specs/register.json"
   },
   {
     "key": "/forgot-password",
     "kind": "route",
-    "source": "lib/router/app_router.dart:288",
+    "source": "lib/router/app_router.dart:299",
     "widget": "ForgotPasswordScreen",
     "spec": "design/figcraft/specs/forgot_password.json"
   },
   {
     "key": "/join",
     "kind": "route",
-    "source": "lib/router/app_router.dart:296",
+    "source": "lib/router/app_router.dart:307",
     "widget": "Scaffold",
     "spec": "design/figcraft/specs/join_deeplink.json"
   },
   {
+    "key": "/live",
+    "kind": "route",
+    "source": "lib/router/app_router.dart:313",
+    "widget": "LiveFollowScreen",
+    "spec": "design/figcraft/specs/live_follow.json"
+  },
+  {
     "key": "/join-welcome",
     "kind": "route",
-    "source": "lib/router/app_router.dart:305",
+    "source": "lib/router/app_router.dart:323",
     "widget": "JoinWelcomeScreen",
     "spec": "design/figcraft/specs/join_welcome.json"
   },
   {
     "key": "/event",
     "kind": "route",
-    "source": "lib/router/app_router.dart:314",
+    "source": "lib/router/app_router.dart:332",
     "widget": "EventShareScreen",
     "spec": "design/figcraft/specs/event_share.json"
   },
   {
     "key": "/main/home",
     "kind": "route",
-    "source": "lib/router/app_router.dart:334",
+    "source": "lib/router/app_router.dart:352",
     "widget": "HomeScreen",
     "spec": "design/figcraft/specs/home.json"
   },
   {
     "key": "/main/songs",
     "kind": "route",
-    "source": "lib/router/app_router.dart:345",
+    "source": "lib/router/app_router.dart:363",
     "widget": "SongsListScreen",
     "spec": "design/figcraft/specs/songs_list.json"
   },
   {
     "key": "/main/songs/duplicates",
     "kind": "route",
-    "source": "lib/router/app_router.dart:350",
+    "source": "lib/router/app_router.dart:368",
     "widget": "SongDuplicatesScreen",
     "spec": "design/figcraft/specs/song_duplicates.json"
   },
   {
     "key": "/main/songs/catalog",
     "kind": "route",
-    "source": "lib/router/app_router.dart:355",
+    "source": "lib/router/app_router.dart:373",
     "widget": "CanonicalBrowseScreen",
     "spec": "design/figcraft/specs/canonical_browse.json"
   },
   {
     "key": "/main/songs/add",
     "kind": "route",
-    "source": "lib/router/app_router.dart:360",
+    "source": "lib/router/app_router.dart:378",
     "widget": "AddSongScreen",
     "spec": "design/figcraft/specs/add_song.json"
   },
   {
     "key": "/main/songs/:id/lab",
     "kind": "route",
-    "source": "lib/router/app_router.dart:375",
+    "source": "lib/router/app_router.dart:393",
     "widget": "dispose",
     "spec": "design/figcraft/specs/song_lab.json"
   },
   {
     "key": "/main/songs/:id/edit",
     "kind": "route",
-    "source": "lib/router/app_router.dart:381",
+    "source": "lib/router/app_router.dart:399",
     "widget": "dispose",
     "spec": "design/figcraft/specs/song_editor.json"
   },
   {
     "key": "/main/songs/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:392",
+    "source": "lib/router/app_router.dart:410",
     "widget": "dispose",
     "spec": "design/figcraft/specs/song_page.json"
   },
   {
     "key": "/main/bands",
     "kind": "route",
-    "source": "lib/router/app_router.dart:405",
+    "source": "lib/router/app_router.dart:423",
     "widget": "MyBandsScreen",
     "spec": "design/figcraft/specs/my_bands.json"
   },
   {
     "key": "/main/bands/create",
     "kind": "route",
-    "source": "lib/router/app_router.dart:415",
+    "source": "lib/router/app_router.dart:433",
     "widget": "CreateBandScreen",
     "spec": "design/figcraft/specs/create_band.json"
   },
   {
     "key": "/main/bands/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:420",
+    "source": "lib/router/app_router.dart:438",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/the_band.json"
   },
   {
     "key": "/main/bands/:id/edit",
     "kind": "route",
-    "source": "lib/router/app_router.dart:429",
+    "source": "lib/router/app_router.dart:447",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/band_edit.json"
   },
   {
     "key": "/main/bands/:id/songs",
     "kind": "route",
-    "source": "lib/router/app_router.dart:438",
+    "source": "lib/router/app_router.dart:456",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/band_songs.json"
   },
   {
     "key": "/main/bands/:id/setlists",
     "kind": "route",
-    "source": "lib/router/app_router.dart:447",
+    "source": "lib/router/app_router.dart:465",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/band_setlists.json"
   },
   {
     "key": "/main/bands/:id/setlists/:setlistId",
     "kind": "route",
-    "source": "lib/router/app_router.dart:460",
+    "source": "lib/router/app_router.dart:478",
     "widget": "SetlistRouteResolver",
     "spec": "design/figcraft/specs/band_setlist_view.json"
   },
   {
     "key": "/main/bands/:id/about",
     "kind": "route",
-    "source": "lib/router/app_router.dart:477",
+    "source": "lib/router/app_router.dart:495",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/band_about.json"
   },
   {
     "key": "/main/bands/:id/invite",
     "kind": "route",
-    "source": "lib/router/app_router.dart:486",
+    "source": "lib/router/app_router.dart:504",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/band_invite.json"
   },
   {
     "key": "/main/bands/:id/members",
     "kind": "route",
-    "source": "lib/router/app_router.dart:495",
+    "source": "lib/router/app_router.dart:513",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/band_members.json"
   },
   {
     "key": "/main/bands/:id/rehearsals",
     "kind": "route",
-    "source": "lib/router/app_router.dart:504",
+    "source": "lib/router/app_router.dart:522",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/rehearsals_list.json"
   },
   {
     "key": "/main/bands/:id/rehearsals/create",
     "kind": "route",
-    "source": "lib/router/app_router.dart:514",
+    "source": "lib/router/app_router.dart:532",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/rehearsal_edit.json"
   },
   {
     "key": "/main/bands/:id/rehearsals/:rid/edit",
     "kind": "route",
-    "source": "lib/router/app_router.dart:523",
+    "source": "lib/router/app_router.dart:541",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/rehearsal_edit.json"
   },
   {
     "key": "/main/bands/:id/rehearsals/:rid",
     "kind": "route",
-    "source": "lib/router/app_router.dart:534",
+    "source": "lib/router/app_router.dart:552",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/rehearsal_detail.json"
   },
   {
     "key": "/main/setlists",
     "kind": "route",
-    "source": "lib/router/app_router.dart:553",
+    "source": "lib/router/app_router.dart:571",
     "widget": "SetlistsListScreen",
     "spec": "design/figcraft/specs/setlists_list.json"
   },
   {
     "key": "/main/setlists/create",
     "kind": "route",
-    "source": "lib/router/app_router.dart:558",
+    "source": "lib/router/app_router.dart:576",
     "widget": "CreateSetlistScreen",
     "spec": "design/figcraft/specs/create_setlist.json"
   },
   {
     "key": "/main/setlists/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:579",
+    "source": "lib/router/app_router.dart:597",
     "widget": "SetlistRouteResolver",
     "spec": "design/figcraft/specs/setlist_view.json"
   },
   {
     "key": "/main/setlists/:id/edit",
     "kind": "route",
-    "source": "lib/router/app_router.dart:602",
+    "source": "lib/router/app_router.dart:620",
     "widget": "SetlistRouteResolver",
     "spec": "design/figcraft/specs/setlist_edit.json"
   },
   {
     "key": "/main/profile",
     "kind": "route",
-    "source": "lib/router/app_router.dart:633",
+    "source": "lib/router/app_router.dart:651",
     "widget": "ProfileScreen",
     "spec": "design/figcraft/specs/profile.json"
   },
   {
     "key": "/main/metronome",
     "kind": "route",
-    "source": "lib/router/app_router.dart:649",
+    "source": "lib/router/app_router.dart:667",
     "widget": "MetronomeScreen",
     "spec": "design/figcraft/specs/metronome.json"
   },
   {
     "key": "/main/practice",
     "kind": "route",
-    "source": "lib/router/app_router.dart:658",
+    "source": "lib/router/app_router.dart:676",
     "widget": "PracticeScreen",
     "spec": "design/figcraft/specs/practice.json"
   },
   {
     "key": "/main/recorder",
     "kind": "route",
-    "source": "lib/router/app_router.dart:667",
+    "source": "lib/router/app_router.dart:685",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/audio-note/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:680",
+    "source": "lib/router/app_router.dart:698",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/practice-regions/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:698",
+    "source": "lib/router/app_router.dart:716",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/tuner",
     "kind": "route",
-    "source": "lib/router/app_router.dart:716",
+    "source": "lib/router/app_router.dart:734",
     "widget": "TunerScreen",
     "spec": "design/figcraft/specs/tuner.json"
   },
   {
     "key": "/main/settings",
     "kind": "route",
-    "source": "lib/router/app_router.dart:729",
+    "source": "lib/router/app_router.dart:747",
     "widget": "AppSettingsScreen",
     "spec": "design/figcraft/specs/app_settings.json"
   },
   {
     "key": "/main/join-band",
     "kind": "route",
-    "source": "lib/router/app_router.dart:735",
+    "source": "lib/router/app_router.dart:753",
     "widget": "JoinBandScreen",
     "spec": "design/figcraft/specs/join_band.json"
   },
@@ -396,7 +403,7 @@
   {
     "key": "metronome_screen.BackingSheet",
     "kind": "sheet",
-    "source": "lib/screens/metronome_screen.dart:585",
+    "source": "lib/screens/metronome_screen.dart:602",
     "widget": "BackingSheet",
     "spec": "design/figcraft/specs/backing_sheet.json"
   },
@@ -424,21 +431,21 @@
   {
     "key": "file_actions.ConfirmationDialog#2",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:174",
+    "source": "lib/screens/practice_regions/file_actions.dart:191",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "file_actions.ConfirmationDialog#3",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:363",
+    "source": "lib/screens/practice_regions/file_actions.dart:392",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "file_actions.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:89",
+    "source": "lib/screens/practice_regions/file_actions.dart:98",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
@@ -583,13 +590,6 @@
     "spec": "design/figcraft/specs/song_map_tempo_light.json"
   },
   {
-    "key": "practice_regions_screen._autoSlice",
-    "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:1028",
-    "widget": "_autoSlice",
-    "spec": "design/figcraft/specs/practice_regions_replace_n_regions.json"
-  },
-  {
     "key": "practice_regions_replace_n_regions",
     "kind": "state",
     "source": "lib/screens/practice_regions_screen.dart:1028",
@@ -597,11 +597,11 @@
     "spec": "design/figcraft/specs/practice_regions_replace_n_regions.json"
   },
   {
-    "key": "practice_regions_screen.playSeam",
-    "kind": "sheet",
-    "source": "lib/screens/practice_regions_screen.dart:1183",
-    "widget": "playSeam",
-    "spec": "design/figcraft/specs/practice_regions_fine_tune.json"
+    "key": "practice_regions_screen._autoSlice",
+    "kind": "dialog",
+    "source": "lib/screens/practice_regions_screen.dart:1029",
+    "widget": "_autoSlice",
+    "spec": "design/figcraft/specs/practice_regions_replace_n_regions.json"
   },
   {
     "key": "practice_regions_fine_tune",
@@ -611,11 +611,11 @@
     "spec": "design/figcraft/specs/practice_regions_fine_tune.json"
   },
   {
-    "key": "practice_regions_screen._leaveWithCandidate",
-    "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2096",
-    "widget": "_leaveWithCandidate",
-    "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
+    "key": "practice_regions_screen.playSeam",
+    "kind": "sheet",
+    "source": "lib/screens/practice_regions_screen.dart:1184",
+    "widget": "playSeam",
+    "spec": "design/figcraft/specs/practice_regions_fine_tune.json"
   },
   {
     "key": "practice_regions_save_new_section_map",
@@ -625,11 +625,11 @@
     "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
   },
   {
-    "key": "practice_regions_screen._manualSetup",
+    "key": "practice_regions_screen._leaveWithCandidate",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2248",
-    "widget": "_manualSetup",
-    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
+    "source": "lib/screens/practice_regions_screen.dart:2098",
+    "widget": "_leaveWithCandidate",
+    "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
   },
   {
     "key": "practice_regions_replace_n_sections",
@@ -639,16 +639,23 @@
     "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
   },
   {
+    "key": "practice_regions_screen._manualSetup",
+    "kind": "dialog",
+    "source": "lib/screens/practice_regions_screen.dart:2251",
+    "widget": "_manualSetup",
+    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
+  },
+  {
     "key": "practice_regions_screen._playbackOptions",
     "kind": "sheet",
-    "source": "lib/screens/practice_regions_screen.dart:2961",
+    "source": "lib/screens/practice_regions_screen.dart:2969",
     "widget": "_playbackOptions",
     "spec": "design/figcraft/specs/practice_regions_speed_n.json"
   },
   {
     "key": "practice_regions_speed_n",
     "kind": "state",
-    "source": "lib/screens/practice_regions_screen.dart:2961",
+    "source": "lib/screens/practice_regions_screen.dart:2969",
     "widget": "Practice regions: Speed N%",
     "spec": "design/figcraft/specs/practice_regions_speed_n.json"
   },
@@ -1068,6 +1075,13 @@
     ]
   },
   {
+    "key": "live_share_sheet.CustomButton",
+    "kind": "sheet",
+    "source": "lib/widgets/live/live_share_sheet.dart:18",
+    "widget": "CustomButton",
+    "spec": "design/figcraft/specs/live_share_sheet.json"
+  },
+  {
     "key": "backing_sheet.open",
     "kind": "sheet",
     "source": "lib/widgets/metronome/backing_sheet.dart:32",
@@ -1147,14 +1161,14 @@
   {
     "key": "launchpad_view.NoteEditorSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:317",
+    "source": "lib/widgets/practice/launchpad_view.dart:323",
     "widget": "NoteEditorSheet",
     "spec": "design/figcraft/specs/note_editor_sheet.json"
   },
   {
     "key": "launchpad_view.ArrangementSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:521",
+    "source": "lib/widgets/practice/launchpad_view.dart:527",
     "widget": "ArrangementSheet",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },

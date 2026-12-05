@@ -232,6 +232,19 @@ service cloud.firestore {
         );
     }
 
+    // The unguessable document ID is the capability shared through the link.
+    match /liveSessions/{sessionId} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        request.resource.data.hostUid == request.auth.uid &&
+        isNotDemo(request.auth.uid);
+      allow update: if isAuthenticated() &&
+        resource.data.hostUid == request.auth.uid &&
+        request.resource.data.hostUid == resource.data.hostUid;
+      allow delete: if isAuthenticated() && resource.data.hostUid == request.auth.uid;
+    }
+
     match /tunerPresets/{presetId} {
       allow read: if canReadTunerPreset(resource.data);
       allow create: if request.resource.data.id == presetId &&

@@ -1,6 +1,9 @@
 // Web-only audio engine using Web Audio API
 // ignore_for_file: web_unsafe_total
 
+import 'dart:async';
+import 'dart:js_interop';
+
 import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
 
@@ -14,15 +17,25 @@ class AudioEngine {
 
   /// Initialize audio context (must be called after user interaction)
   Future<void> initialize() async {
-    if (_initialized) return;
-
-    try {
-      _audioContext = web.AudioContext();
-      _initialized = true;
-      debugPrint('AudioContext initialized');
-    } catch (e) {
-      debugPrint('Failed to initialize AudioContext: $e');
+    if (!_initialized) {
+      try {
+        _audioContext = web.AudioContext();
+        _initialized = true;
+        debugPrint('AudioContext initialized');
+      } catch (e) {
+        debugPrint('Failed to initialize AudioContext: $e');
+      }
     }
+    _resume();
+  }
+
+  /// Every start is a user gesture, the only moment a browser lets a
+  /// suspended context run: one created before any tap, or one iOS Safari
+  /// suspended on lock. Not awaited: outside a gesture it may never complete.
+  void _resume() {
+    final context = _audioContext;
+    if (context == null || context.state != 'suspended') return;
+    unawaited(context.resume().toDart.then((_) {}, onError: (_) {}));
   }
 
   /// The shared AudioContext (null before [initialize]); the backing engine

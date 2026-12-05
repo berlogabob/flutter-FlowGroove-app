@@ -63,12 +63,12 @@ part 'practice_regions/file_actions.dart';
 _analyseSongRequest((Int16List, int, double?, AudioGrid?, int) request) {
   final (pcm, durationMs, hintBpm, existingGrid, songSections) = request;
   final detected = estimateGrid(pcm, 22050, hintBpm: hintBpm);
+  // One tempo where the song holds one; its own bars where it does not (a
+  // band recorded without a click is off any one tempo within a few bars).
+  // The click then follows those bars: see [gridOfSong].
   final grid = detected == null
       ? existingGrid
-      : AudioGrid(
-          bpm: detected.bpm,
-          offsetMs: detected.firstDownbeatMs.clamp(0, durationMs),
-        );
+      : gridOfSong(pcm, detected, durationMs, hintBpm);
   final structure = grid == null ? null : analyseStructureRequest((pcm, grid));
   if (structure != null) return (grid: grid, structure: structure, cuts: []);
   final changes = sectionCuts(pcm, 22050, grid: grid);
@@ -221,6 +221,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   double get _stretchFactor =>
       _stretchTempo == true ? songMapStretchFactor(_measuredBpm) : 1;
   bool get _stretched => _stretchFactor != 1;
+  bool _tempoKeyChosen = false;
 
   Future<void> _applyTempoSpeed() async {
     if (_sync && _stretched) await _setSync(false);
@@ -759,10 +760,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   /// start: the pickup before the first downbeat plays instead of being cut.
   AudioGrid get _syncGrid {
     final grid = _clickGrid!;
-    final pickupBars = (grid.offsetMs / grid.barMs).ceil();
-    return grid.copyWith(
-      offsetMs: (grid.offsetMs - pickupBars * grid.barMs).round(),
-    );
+    // Done in the model, so that a song with bars of its own keeps them:
+    // the bars before its first one are as long as that one. (This getter
+    // keeps its lines: the lines of this file are anchors for design specs.)
+    return grid.withPickup();
   }
 
   /// The grid the click follows: the candidate's while it awaits review.
@@ -836,11 +837,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       final transport = ref.read(backingTransportProvider.notifier);
       final rate = await transport.engineSampleRate();
       final bytes = await _readAudioBytes();
-      final pcm = await PracticeRegionsScreen.decodePcm(
-        bytes,
-        sampleRate: rate,
-        durationMs: _durationMs,
-      );
+      // Stereo where the engine plays stereo; elsewhere this decoder, or the
+      // one a test put in its place. A stereo buffer carries its channel
+      // count beside it (pcmChannels), so nothing below has to change.
+      final decode = PracticeRegionsScreen.decodePcm;
+      final pcm = await songForClick(decode, bytes, rate, _durationMs);
       if (!mounted) return;
       if (pcm == null) {
         showAppSnackBar(
@@ -852,11 +853,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       }
       final drums = withDrums ? await _songDrums() : null;
       if (!mounted || _clickGrid != grid || _stretched) return;
-      await transport.attachAudio(
-        audio: alignToDownbeat(pcm, _syncGrid.offsetMs, rate),
-        spans: _syncSpans(),
-        drums: drums,
-      );
+      // The grid's own tempo goes along: where the click can follow the
+      // song, the song plays at it and a pad reads it at its own place.
+      final song = alignToDownbeat(pcm, _syncGrid.offsetMs, rate);
+      final spans = _syncSpans();
+      await transport.attachSong(song, spans, drums, grid.bpm, _syncGrid.bars);
       if (!mounted || _clickGrid != grid || _stretched) return;
       setState(() {
         _sync = true;
@@ -2039,8 +2040,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       setState(() {
         _detectedBpm = grid?.bpm;
         _mapCandidate = (grid: grid, regions: regions, boundaries: boundaries);
+        _tempoKeyChosen = false;
       });
-      await _applyTempoSpeed();
+      await _followCandidate();
     } catch (_) {
       if (mounted && _url == url && _canEdit) {
         showAppSnackBar(
@@ -2155,12 +2157,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     if (candidate == null) return;
     final old = candidate.grid;
     final withDrums = _sync && _withDrums;
+    _tempoKeyChosen = true;
     setState(
       () => _mapCandidate = (
-        grid: AudioGrid(
-          bpm: bpm.toDouble(),
-          offsetMs: old?.offsetMs ?? 0,
-          beatsPerBar: old?.beatsPerBar ?? 4,
+        // The key's tempo to the fraction it was found with (the keys show
+        // whole numbers), and the grid as it is when that is its own tempo.
+        grid: (old ?? const AudioGrid(bpm: 120)).atTempo(
+          songMapTempoOf(bpm, _detectedBpm),
         ),
         regions: candidate.regions,
         boundaries: candidate.boundaries,
@@ -2375,7 +2378,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final measuredBpm = _measuredBpm;
     final stretchTarget = songMapStretchTarget(measuredBpm);
     final tempoBanner =
-        _loaded && _stretchTempo == null && stretchTarget != null
+        // A tapped tempo key already answered the tempo question.
+        _loaded &&
+            !_tempoKeyChosen &&
+            _stretchTempo == null &&
+            stretchTarget != null
         ? SongMapTempoBanner(
             measuredBpm: measuredBpm!,
             onStretch: () => _chooseTempo(true),
@@ -2386,7 +2393,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final notes = entryNotes(_entry);
     final showPads = regions.isNotEmpty || (_canEdit && _mapCandidate != null);
     final canPlay = _loaded && _durationMs > 0 && !_busy && !_preparingSync;
-    final canClick = !_stretched && canSyncToClick(clickGrid) && canPlay;
+    final canClick = !_stretched && songLocks(ref, clickGrid) && canPlay;
     final speedPercent = (_speed * 100).round();
     // Keep room for the full parts bank name with the tempo prompt on tall screens.
     final stackPadHeader =
@@ -2491,7 +2498,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
               onTap: canEdit ? () => unawaited(_openTempoSheet()) : null,
               child: Chip(
                 label: Text(
-                  '${displayedBpm % 1 == 0 ? displayedBpm.toInt().toString() : displayedBpm} BPM',
+                  // Musicians count whole BPM; the grid keeps the fraction.
+                  '${displayedBpm.round()} BPM',
                 ),
                 backgroundColor: stretchTarget != null && !_stretched
                     ? MonoPulseColors.warning5
@@ -2946,7 +2954,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   String? _clickUnavailableReason(AudioGrid? grid) => _stretched
       ? 'Click & drums is unavailable while audio is stretched'
-      : !canSyncToClick(grid)
+      : !songLocks(ref, grid)
       ? 'Needs a whole-number BPM grid'
       : !_loaded
       ? 'Loading the take…'
@@ -3016,7 +3024,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                   value: _sync && _withDrums,
                   onChanged:
                       !_stretched &&
-                          canSyncToClick(grid) &&
+                          songLocks(ref, grid) &&
                           _loaded &&
                           !_preparingSync
                       ? (value) async {

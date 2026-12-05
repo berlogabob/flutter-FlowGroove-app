@@ -96,7 +96,7 @@ void main() {
     expect(await cachedPcm22k(audio, decode), samples);
     expect(decodes, 1);
     final sidecar = File(
-      audio!.path.replaceFirst(RegExp(r'\.wav$'), '.pcm22k'),
+      audio!.path.replaceFirst(RegExp(r'\.wav$'), '.pcm22k2'),
     );
     expect(await sidecar.readAsBytes(), [0, 128, 255, 255, 0, 0, 255, 127]);
   });

@@ -9,6 +9,7 @@ import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.PowerManager
 import android.os.Process
 import android.os.VibrationEffect
@@ -162,6 +163,9 @@ internal class AndroidMetronomeEngine(
     private val onStopped: () -> Unit
 ) {
     private val mainHandler = Handler(context.mainLooper)
+    // Vibrating is a binder call; the render thread has only ~2 bursts of slack.
+    private val hapticThread = HandlerThread("FlowGrooveHaptics").apply { start() }
+    private val hapticHandler = Handler(hapticThread.looper)
     private val backing = backingFor(context)
     private val sampleRate = backing.sampleRate
     private val renderer = ClickRenderer(sampleRate)
@@ -208,6 +212,7 @@ internal class AndroidMetronomeEngine(
         running?.set(false)
         running = null
         renderThread = null
+        synchronized(backing) { backing.endSession() }
         releaseWakeLock()
         abandonAudioFocus()
         mainHandler.post { onStopped() }
@@ -250,6 +255,8 @@ internal class AndroidMetronomeEngine(
     }
 
     fun stop(notifyFlutter: Boolean) {
+        // Only when a session really ran: a launch queued just before start() must survive.
+        val hadSession = running != null
         running?.set(false)
         running = null
         renderThread?.let { thread ->
@@ -260,6 +267,7 @@ internal class AndroidMetronomeEngine(
             }
         }
         renderThread = null
+        if (hadSession) synchronized(backing) { backing.endSession() }
         releaseWakeLock()
         abandonAudioFocus()
         // The render thread releases its own track in renderLoop's finally; stop()
@@ -340,6 +348,7 @@ internal class AndroidMetronomeEngine(
 
     fun dispose() {
         stop(notifyFlutter = false)
+        hapticThread.quitSafely()
     }
 
     private fun renderLoop(
@@ -365,6 +374,8 @@ internal class AndroidMetronomeEngine(
         var framesWritten = 0L
         var epochFrame = -active.latencyOffsetFrames
         var nextBar = 0
+        // First tick of the current grid; earlier ticks belong to a grid that was replaced.
+        var gridStartTick = 0L
 
         try {
             // Default-priority threads get starved by aggressive vendor CPU
@@ -390,8 +401,11 @@ internal class AndroidMetronomeEngine(
                 } else {
                     active = pend
                     intervalFrames = active.intervalMicros * sampleRate / 1_000_000.0
-                    epochFrame = framesWritten - active.latencyOffsetFrames // restart the grid, gaplessly
-                    nextBar = 0
+                    // Restart the grid gaplessly: a new bar starts here and keeps the running
+                    // bar number, because Dart schedules launches by that number.
+                    gridStartTick = nextBar.toLong() * active.ticksPerBar
+                    epochFrame = framesWritten - active.latencyOffsetFrames -
+                        absoluteTickFrame(gridStartTick, active.intervalMicros.toDouble(), sampleRate, 0L)
                 }
             }
 
@@ -403,7 +417,7 @@ internal class AndroidMetronomeEngine(
                 val size = active.ticks.size
                 val firstJ = floor(
                     (chunkStart - epochFrame - renderer.voiceLen) / intervalFrames
-                ).toLong().coerceAtLeast(0L)
+                ).toLong().coerceAtLeast(gridStartTick)
                 val lastJ = floor((chunkEnd - epochFrame) / intervalFrames).toLong()
                 var j = firstJ
                 while (j <= lastJ) {
@@ -538,11 +552,15 @@ internal class AndroidMetronomeEngine(
                 while (uiQueue.isNotEmpty() && uiQueue.first().first <= head) {
                     val (_, index, vibrate) = uiQueue.removeFirst()
                     mainHandler.post { onTick(index) }
-                    if (vibrate) vibrate()
+                    if (vibrate) hapticHandler.post { vibrate() }
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "render loop error", e)
+            // Tell Flutter, or it keeps showing a playing metronome with no sound.
+            mainHandler.post {
+                if (this@AndroidMetronomeEngine.running === running) stopWithoutJoin()
+            }
         } finally {
             AndroidMetronomeEngine.syncCapture?.let {
                 it.finish()

@@ -948,3 +948,17 @@ final metronomeProvider = NotifierProvider<MetronomeNotifier, MetronomeState>(
     return MetronomeNotifier();
   },
 );
+
+/// The metronome holds a copy of the loaded song. When [songs] (the live
+/// library) has a newer save with different sections, returns the copy with those sections;
+/// tempo and other metronome-side edits stay. Null when nothing changed.
+Song? withFreshSections(Song active, List<Song> songs) {
+  final fresh = songs.where((song) => song.id == active.id).firstOrNull;
+  // Only a newer save: an older library snapshot must not undo the copy.
+  if (fresh == null ||
+      !fresh.updatedAt.isAfter(active.updatedAt) ||
+      listEquals(fresh.sections, active.sections)) {
+    return null;
+  }
+  return active.copyWith(sections: fresh.sections);
+}

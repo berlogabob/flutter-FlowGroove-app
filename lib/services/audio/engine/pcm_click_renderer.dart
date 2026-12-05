@@ -59,6 +59,18 @@ class PcmClickRenderer {
     }
   }
 
+  /// One click on its own: the same waveform [renderChunk] mixes for a tick,
+  /// volume and clipping included, for engines that play clicks as samples.
+  Float32List renderClick({
+    required double frequency,
+    required double volume,
+    required String waveType,
+  }) {
+    final out = Float32List(_voiceLen);
+    _mixVoice(out, 0, frequency, volume, waveType);
+    return out;
+  }
+
   BeatMode _modeFor(RenderConfig c, int beat, int sub) {
     if (beat < c.beatModes.length && sub < c.beatModes[beat].length) {
       return c.beatModes[beat][sub];

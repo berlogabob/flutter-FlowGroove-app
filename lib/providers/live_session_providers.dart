@@ -1,0 +1,151 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/live_session.dart';
+import '../models/live_transport.dart';
+import '../models/metronome_state.dart';
+import '../services/audio/engine/latency_calibration.dart';
+import '../services/server_clock.dart';
+import 'auth/auth_provider.dart';
+import 'data/backing_transport_provider.dart';
+import 'data/data_providers.dart';
+import 'data/metronome_provider.dart';
+
+final serverClockProvider = Provider<ServerClock>((ref) => ServerClock());
+
+final liveHostControllerProvider =
+    NotifierProvider<LiveHostController, String?>(LiveHostController.new);
+
+class LiveHostController extends Notifier<String?> {
+  ProviderSubscription<BackingTransportState>? _backingSub;
+  ProviderSubscription<MetronomeState>? _metronomeSub;
+  Future<void> _updates = Future.value();
+  bool _starting = false;
+  bool _ending = false;
+  late ServerClock _clock;
+  int _offset = 0;
+  int _latency = 0;
+  int _lastBarWallMs = 0;
+  bool _awaitingFirstBar = false;
+
+  @override
+  String? build() {
+    ref.onDispose(_cancelListeners);
+    return null;
+  }
+
+  Future<String> start(LiveSong song) async {
+    if (_starting || _ending || state != null) {
+      throw StateError('A live session is already active');
+    }
+    _starting = true;
+    try {
+      final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
+      if (uid == null) throw StateError('Sign in to host a live session');
+      final repository = ref.read(liveSessionRepositoryProvider);
+      _clock = ref.read(serverClockProvider);
+      _offset = await _clock.offsetMs();
+      final prefs = await SharedPreferences.getInstance();
+      _latency = LatencyCalibration(prefs: prefs).userOffsetMs;
+      _lastBarWallMs = _clock.serverNow(0);
+      final initial = _transport();
+      final id = await repository.create(
+        hostUid: uid,
+        song: song,
+        transport: initial,
+      );
+      state = id;
+      _backingSub = ref.listen(backingTransportProvider, (previous, next) {
+        var reanchor = false;
+        if (previous?.songBar != next.songBar) {
+          _lastBarWallMs = _clock.serverNow(0);
+          // Followers extrapolate +1 bar per bar; anything else (the first
+          // tick after play, a loop wrap, a pad jump) needs a fresh anchor.
+          reanchor =
+              ref.read(metronomeProvider).isPlaying &&
+              (_awaitingFirstBar ||
+                  next.songBar != (previous?.songBar ?? 0) + 1);
+          if (reanchor) _awaitingFirstBar = false;
+        }
+        if (reanchor ||
+            previous?.playingId != next.playingId ||
+            previous?.queuedId != next.queuedId) {
+          _publish();
+        }
+      });
+      _metronomeSub = ref.listen(metronomeProvider, (previous, next) {
+        if (previous?.isPlaying != true && next.isPlaying) {
+          // Until the first bar ticks, the play moment is the best anchor.
+          _lastBarWallMs = _clock.serverNow(0);
+          _awaitingFirstBar = true;
+        }
+        if (previous?.isPlaying != next.isPlaying ||
+            previous?.bpm != next.bpm ||
+            previous?.beatsPerMeasure != next.beatsPerMeasure) {
+          _publish();
+        }
+      });
+      final current = _transport();
+      if (initial.playing != current.playing ||
+          initial.bpm != current.bpm ||
+          initial.beatsPerBar != current.beatsPerBar ||
+          initial.playingId != current.playingId ||
+          initial.queuedId != current.queuedId) {
+        _publish();
+      }
+      return id;
+    } finally {
+      _starting = false;
+    }
+  }
+
+  LiveTransport _transport() {
+    final backing = ref.read(backingTransportProvider);
+    final metronome = ref.read(metronomeProvider);
+    return LiveTransport(
+      playing: metronome.isPlaying,
+      bpm: metronome.bpm.toDouble(),
+      beatsPerBar: metronome.beatsPerMeasure,
+      anchorBar: backing.songBar,
+      anchorServerMs: _lastBarWallMs + _offset - _latency,
+      playingId: backing.playingId,
+      queuedId: backing.queuedId,
+      queuedAtBar: backing.queuedAtBar,
+    );
+  }
+
+  void _publish() {
+    final id = state;
+    if (id == null || _ending) return;
+    final transport = _transport();
+    final repository = ref.read(liveSessionRepositoryProvider);
+    _updates = _updates.then((_) => repository.updateTransport(id, transport));
+    _updates = _updates.catchError((Object error) {
+      debugPrint('Unable to publish live transport: $error');
+    });
+  }
+
+  Future<void> end() async {
+    final id = state;
+    if (id == null || _ending) return;
+    _ending = true;
+    try {
+      await _updates;
+      await ref.read(liveSessionRepositoryProvider).end(id);
+      _cancelListeners();
+      state = null;
+    } finally {
+      _ending = false;
+    }
+  }
+
+  void _cancelListeners() {
+    _backingSub?.close();
+    _metronomeSub?.close();
+    _backingSub = null;
+    _metronomeSub = null;
+  }
+}

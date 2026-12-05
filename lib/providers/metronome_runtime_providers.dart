@@ -19,8 +19,11 @@ import '../models/metronome_state.dart';
 import '../services/audio/backing_engine.dart';
 import '../services/audio/engine/unified_engine_playback_client.dart';
 import '../services/audio/metronome_audio_engine.dart';
+import '../services/audio/seq/sequencer_metronome_client.dart';
+import '../services/audio/soloud_host.dart';
 import '../services/audio/wall_clock_scheduler.dart';
 import '../services/audio/web_audio_engine.dart';
+import 'sequencer_providers.dart';
 
 abstract class MetronomeAudioClient {
   Future<void> initialize();
@@ -783,6 +786,11 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
   int _audioTickIndex = -1;
   int _audioTickNumber = 0;
 
+  /// False from a stop until the next start anchors a new grid. The backing
+  /// engine times its bars with [barTimeSeconds]; on the previous session's
+  /// grid it would launch a pad at a bar that is long gone.
+  bool _anchored = false;
+
   static const Duration _pumpInterval = Duration(milliseconds: 100);
 
   double get epochSeconds => _epochSeconds;
@@ -790,8 +798,9 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
   int get ticksPerBar => _config?.totalTicks ?? 0;
 
   /// AudioContext time of the first tick of a transport bar, including count-in.
-  double barTimeSeconds(int bar) =>
-      epochSeconds + bar * ticksPerBar * tickIntervalSeconds;
+  double barTimeSeconds(int bar) => _anchored
+      ? epochSeconds + bar * ticksPerBar * tickIntervalSeconds
+      : epochSeconds;
 
   double get lookaheadSeconds => max(3, 2 * ticksPerBar * tickIntervalSeconds);
 
@@ -847,6 +856,9 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
     _pumpTimer = null;
     _webAudio.engine.cancelScheduled();
     await super.stop();
+    // Only now: the transport sends its own stop while this await is pending,
+    // and that command must still resolve on the grid it was playing on.
+    _anchored = false;
   }
 
   @override
@@ -861,6 +873,7 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
     _tickIntervalSeconds = config.interval.inMicroseconds / 1e6;
     _epochSeconds = contextTime + tickIntervalSeconds;
     _gridTickNumber = 0;
+    _anchored = true;
   }
 
   void _pump() {
@@ -1082,6 +1095,16 @@ bool useNativeAndroidPlayback({
 final metronomePlaybackClientProvider = Provider<MetronomePlaybackClient>((
   ref,
 ) {
+  // The one-sequencer engine, where a build has it switched on.
+  if (ref.read(sequencerEnabledProvider)) {
+    final client = SequencerMetronomeClient(
+      ref.read(sequencerDriverProvider),
+      haptics: ref.read(metronomeHapticsProvider),
+    );
+    ref.onDispose(client.dispose);
+    return client;
+  }
+
   // Android: route through the native foreground service so playback survives
   // backgrounding, screen-off, and calls. Checked first so the unified engine
   // (flutter_soloud) is never constructed on Android.
@@ -1098,15 +1121,15 @@ final metronomePlaybackClientProvider = Provider<MetronomePlaybackClient>((
     return client;
   }
 
-  // Unified engine branch: built BEFORE the legacy chain so we never init the
-  // legacy SoLoud-backed MetronomeAudioEngine alongside the unified sink (whose
-  // recover()/close() call a process-wide SoLoud.deinit()). Mutually exclusive.
-  // Checked first (even ahead of the web branch's fallback construction)
+  // Unified engine branch. Checked first (even ahead of the web branch's
+  // fallback construction)
   // so the legacy `FlutterMetronomePlaybackClient` fallback is never
   // needlessly allocated when the unified engine is active.
   if (!kIsWeb && MetronomeFeatureFlags.enableUnifiedEngine) {
     final c = UnifiedEnginePlaybackClient(
       haptics: ref.read(metronomeHapticsProvider),
+      // Same rate as the shared engine, so the click is not resampled.
+      sampleRate: SoLoudHost.sampleRate,
     );
     ref.onDispose(c.dispose);
     return c;

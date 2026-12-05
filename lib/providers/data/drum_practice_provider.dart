@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/midi_pattern.dart';
 import '../../services/audio/midi/drum_map.dart';
 import '../../services/audio/midi/drum_player.dart';
+import '../../services/audio/seq/sequencer_drum_player.dart';
+import '../sequencer_providers.dart';
 import 'backing_transport_provider.dart';
 import 'drum_active_provider.dart';
 import 'metronome_provider.dart';
@@ -57,6 +59,14 @@ class DrumPracticeState {
 }
 
 final drumPlayerProvider = Provider<DrumPlayer>((ref) {
+  if (ref.read(sequencerEnabledProvider)) {
+    return SequencerDrumPlayer(
+      ref.read(sequencerDriverProvider),
+      clickBpm: () => ref.read(metronomeProvider).bpm.toDouble(),
+      firstBar: () => ref.read(metronomeProvider).countInBars,
+      startTransport: () => ref.read(metronomeProvider.notifier).start(),
+    );
+  }
   if (kIsWeb || defaultTargetPlatform == TargetPlatform.android) {
     return _BackingDrumPlayer(ref);
   }

@@ -26,6 +26,19 @@ import 'song_map_pads.dart';
   return (a: low.round(), b: (low * 2).round());
 }
 
+/// The tempo a key of the row stands for: the [detected] tempo, half of it
+/// or twice it, to the fraction it was found with, when the key shows that
+/// tempo rounded; else the key's own number. A click a quarter of a BPM off
+/// the song is 50 ms out within a minute.
+double songMapTempoOf(int key, double? detected) {
+  if (detected != null && detected.isFinite && detected > 0) {
+    for (final tempo in [detected, detected / 2, detected * 2]) {
+      if (tempo.round() == key) return tempo;
+    }
+  }
+  return key.toDouble();
+}
+
 /// `A | B | Other`: equal fixed-size keys; the chosen tempo is the lit key.
 class SongMapTempoRow extends StatelessWidget {
   const SongMapTempoRow({

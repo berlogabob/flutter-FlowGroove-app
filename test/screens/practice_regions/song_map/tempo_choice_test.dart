@@ -52,6 +52,19 @@ class _SongWrites implements SongRepository {
 }
 
 void main() {
+  test('a tempo key keeps the fraction the tempo was found with', () {
+    // The keys show whole numbers. A grid set to the key's number instead
+    // of the tempo behind it is a quarter of a BPM off an 87.5 song, and
+    // its click is 50 ms out within a minute.
+    expect(songMapTempoOf(88, 87.5), 87.5);
+    expect(songMapTempoOf(175, 87.5), 175);
+    expect(songMapTempoOf(147, 73.47), closeTo(146.94, 1e-9));
+    expect(songMapTempoOf(37, 73.47), closeTo(36.735, 1e-9));
+    // Another number, typed in by hand, is that number.
+    expect(songMapTempoOf(92, 87.5), 92);
+    expect(songMapTempoOf(92, null), 92);
+  });
+
   group('songMapTempoOptions', () {
     test('without a song BPM offers both octaves, lower first', () {
       expect(songMapTempoOptions(169.6, null), (a: 85, b: 170));

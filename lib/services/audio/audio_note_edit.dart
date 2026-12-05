@@ -231,7 +231,7 @@ Uint8List? trimAdts(Uint8List aac, {required int startMs, required int endMs}) {
   if (frames == null || config == null || endMs <= startMs) return null;
 
   final msPerFrame = adtsSamplesPerFrame * 1000 / config.sampleRate;
-  final first = (startMs / msPerFrame).floor().clamp(0, frames.length - 1);
+  final first = _cutFrame(startMs, msPerFrame, frames.length);
   final last = (endMs / msPerFrame).ceil().clamp(first + 1, frames.length);
 
   final from = frames[first].offset;
@@ -251,6 +251,22 @@ Uint8List? trimAudio(
 }) => _isAdts(bytes)
     ? trimAdts(bytes, startMs: startMs, endMs: endMs)
     : trimWav(bytes, startMs: startMs, endMs: endMs);
+
+/// The frame a cut asked for at [startMs] starts on: the one that holds it.
+int _cutFrame(int startMs, double msPerFrame, int frames) =>
+    (startMs / msPerFrame).floor().clamp(0, frames - 1);
+
+/// Where in [bytes] a cut asked for at [startMs] really starts. AAC is cut on
+/// a frame line, up to 23 ms before the place asked for, and whatever was
+/// saved against the take has to move by this much, not by [startMs]: or
+/// every region, bar and note ends up that much early.
+int cutStartMs(Uint8List bytes, int startMs) {
+  final frames = _isAdts(bytes) ? parseAdtsFrames(bytes) : null;
+  final config = adtsConfig(bytes);
+  if (frames == null || config == null) return startMs;
+  final msPerFrame = adtsSamplesPerFrame * 1000 / config.sampleRate;
+  return (_cutFrame(startMs, msPerFrame, frames.length) * msPerFrame).round();
+}
 
 /// Duration of a WAV or ADTS take, or null if it's neither.
 int? audioDurationMs(Uint8List bytes) =>
@@ -458,17 +474,19 @@ String formatTimestamp(int ms, {bool padMinutes = true}) {
 }
 
 /// Rebases markers onto a trimmed recording: everything moves back by
-/// [startMs], and anything now outside the take is dropped.
+/// [startMs], and anything now outside the take is dropped. [zeroMs] is
+/// where the new audio starts when that is not [startMs] ([cutStartMs]).
 ///
 /// Easy to forget, and forgetting it silently desynchronises every comment.
 List<AudioMarker> shiftMarkers(
   List<AudioMarker> markers, {
   required int startMs,
   required int durationMs,
+  int? zeroMs,
 }) => [
   for (final m in markers)
     if (m.ms >= startMs && m.ms - startMs <= durationMs)
-      (ms: m.ms - startMs, text: m.text),
+      (ms: m.ms - (zeroMs ?? startMs), text: m.text),
 ];
 
 /// Inserts [marker], replacing any existing one at the same second.

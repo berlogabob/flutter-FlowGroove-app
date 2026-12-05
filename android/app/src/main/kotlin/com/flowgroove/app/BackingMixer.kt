@@ -76,6 +76,19 @@ class BackingMixer(val sampleRate: Int) {
 
     fun cancel(token: String) { commands.removeAll { it.token == token } }
 
+    /**
+     * Ends an engine session: drops queued commands and the playing one, keeps the
+     * stems and gains. A stop the render thread never got to mix, or the old playing
+     * pad, would otherwise act on the next session, whose bars start again at 0.
+     */
+    fun endSession() {
+        commands.clear()
+        playing = null
+        epoch = null
+        interval = null
+        nextFrame = null
+    }
+
     fun setGain(stem: String, gain: Double) {
         val envelope = requireNotNull(gains[stem]) { "Unknown stem: $stem" }
         require(gain.isFinite()) { "Invalid gain" }
@@ -120,7 +133,8 @@ class BackingMixer(val sampleRate: Int) {
             advance(bar)
             val count = min((out.size - offset).toLong(), start(bar + 1) - frame).toInt()
             val active = playing
-            if (audible && active != null) {
+            // Never before its own bar: a negative elapsed would index the stem backwards.
+            if (audible && active != null && bar >= active.atBar) {
                 val elapsed = bar - active.atBar
                 val songBar = active.fromBar + if (active.loop) elapsed % active.bars else elapsed
                 fun songStart(b: Int) = barStartFrame(b, renderTicks, renderInterval, sampleRate, 0L)

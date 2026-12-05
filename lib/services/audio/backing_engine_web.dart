@@ -90,8 +90,11 @@ class _WebBackingSources implements BackingSourceFactory {
   void setGain(int stem, double gain) {
     final param = _gains[stem].gain;
     final now = context.currentTime;
+    // Not cancelAndHoldAtTime: Firefox has no such method, and the throw left
+    // the transport stuck in "rendering".
     param
-      ..cancelAndHoldAtTime(now)
+      ..cancelScheduledValues(now)
+      ..setValueAtTime(param.value, now)
       ..linearRampToValueAtTime(gain, now + 0.005);
   }
 

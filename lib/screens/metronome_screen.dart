@@ -167,6 +167,23 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(metronomeProvider);
     final metronome = ref.watch(metronomeProvider.notifier);
+    if (state.activeSong != null) {
+      // Pads and live sessions read the loaded copy; pick up section edits.
+      void sync(AsyncValue<List<Song>>? _, AsyncValue<List<Song>> next) {
+        final active = ref.read(metronomeProvider).activeSong;
+        final songs = next.value;
+        if (active == null || songs == null) return;
+        final updated = withFreshSections(active, songs);
+        if (updated != null) metronome.replaceActiveSong(updated);
+      }
+
+      final bandId = state.sourceBandId;
+      if (bandId == null) {
+        ref.listen(songsProvider, sync);
+      } else {
+        ref.listen(bandSongsProvider(bandId), sync);
+      }
+    }
     var canEditSource = false;
     if (state.activeSong != null) {
       final userId = ref.watch(firebaseAuthProvider).currentUser?.uid;
@@ -450,7 +467,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
 final _activeMidiBackingProvider = Provider<SongLabEntry?>((ref) {
   // Native iOS keeps the old path; Android and web use the shared transport.
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) return null;
-  final state = ref.watch(metronomeProvider);
+  final state = ref.watch(_songContext);
   final song = state.activeSong;
   if (song == null || ref.watch(authStateProvider).value == null) return null;
   final entries = ref
@@ -578,7 +595,7 @@ class _MetronomeSongLibrary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(metronomeProvider);
+    final state = ref.watch(_songContext);
     final active = ref.watch(drumActiveProvider);
 
     void onPressed() {
@@ -662,7 +679,7 @@ class _MetronomeTransport extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(metronomeProvider);
+    final state = ref.watch(_transportState);
     final metronome = ref.read(metronomeProvider.notifier);
     final hasSetlist = state.loadedSetlist != null;
 
@@ -678,3 +695,28 @@ class _MetronomeTransport extends ConsumerWidget {
     );
   }
 }
+
+// The two providers below hold the few metronome fields their widgets read.
+// The whole state changes on every click tick, which rebuilt the song block,
+// the launchpad under it and the transport row up to 12 times a second. Kept
+// at the end of the file: design specs anchor to line numbers above.
+final _songContext = Provider(
+  (ref) => ref.watch(
+    metronomeProvider.select(
+      (m) => (activeSong: m.activeSong, sourceBandId: m.sourceBandId),
+    ),
+  ),
+);
+
+final _transportState = Provider(
+  (ref) => ref.watch(
+    metronomeProvider.select(
+      (m) => (
+        loadedSetlist: m.loadedSetlist,
+        isPlaying: m.isPlaying,
+        canGoToPreviousSetlistSong: m.canGoToPreviousSetlistSong,
+        canGoToNextSetlistSong: m.canGoToNextSetlistSong,
+      ),
+    ),
+  ),
+);

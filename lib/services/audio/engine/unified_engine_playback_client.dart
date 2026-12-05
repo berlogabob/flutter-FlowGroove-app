@@ -50,10 +50,8 @@ import 'sinks/soloud_sink.dart';
 /// latency offset; this is corrected within about one chunk once the route
 /// arrives, which is well inside the scheduler's buffer-ahead window.
 ///
-/// IMPORTANT: [NativeSoLoudSink.recover]/close call a process-wide
-/// `SoLoud.deinit()`, so this client must never be alive at the same time as
-/// the legacy `MetronomeAudioEngine`-backed clients. The provider enforces this
-/// by branching to the unified client before constructing the legacy chain.
+/// The SoLoud engine is shared (see `SoLoudHost`); the sink only owns its
+/// stream, so stopping the click leaves other players' sources alive.
 class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
   UnifiedEnginePlaybackClient({
     PcmClickRenderer? renderer,

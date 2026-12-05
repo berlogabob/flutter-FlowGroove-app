@@ -100,6 +100,25 @@ final pendingEventTokenStoreProvider = Provider<PendingEventTokenStore>((ref) {
   return PendingEventTokenStore();
 });
 
+/// Storage boundary for a live session captured before auth.
+class PendingLiveSessionStore {
+  Future<void> setPendingLiveSession(String id) async {
+    await secureStorage.write(key: 'pending_live_session', value: id);
+  }
+
+  Future<String?> getAndClearPendingLiveSession() async {
+    final id = await secureStorage.read(key: 'pending_live_session');
+    if (id != null) {
+      await secureStorage.delete(key: 'pending_live_session');
+    }
+    return id;
+  }
+}
+
+final pendingLiveSessionStoreProvider = Provider<PendingLiveSessionStore>((ref) {
+  return PendingLiveSessionStore();
+});
+
 /// Provider for the CacheService.
 /// Exported from data_providers but also available here for auth operations.
 final cacheServiceProvider = Provider<CacheService>((ref) {

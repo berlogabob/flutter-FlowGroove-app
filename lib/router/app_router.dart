@@ -31,6 +31,7 @@ import '../screens/bands/rehearsals/rehearsal_edit_screen.dart';
 import '../screens/bands/rehearsals/rehearsals_list_screen.dart';
 import '../screens/bands/the_band_screen.dart';
 import '../screens/home_screen.dart';
+import '../screens/live/live_follow_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/metronome_screen.dart';
@@ -186,6 +187,7 @@ GoRouter createAppRouter({
             final isLoggingIn = state.matchedLocation == '/login';
             final isRegistering = state.matchedLocation == '/register';
             final isJoinWelcome = state.matchedLocation == '/join-welcome';
+            final isLive = state.matchedLocation == '/live';
             final isOnMain = state.matchedLocation.startsWith('/main');
             final joinCode = state.uri.queryParameters['code'];
 
@@ -226,6 +228,11 @@ GoRouter createAppRouter({
               return '/join-welcome?code=$joinCode';
             }
 
+            // Match /join's cold-start wait so restored sessions reach /live.
+            if (isLive && authRefresh != null && !authRefresh.resolved) {
+              return null;
+            }
+
             // Not logged in and not on auth pages -> go to login.
             // If a join link (with ?code=) was opened while logged out, stash
             // the code so the login flow can resume the join afterwards.
@@ -237,6 +244,10 @@ GoRouter createAppRouter({
                   joinCode != null &&
                   joinCode.isNotEmpty) {
                 unawaited(PendingJoinCodeStore().setPendingJoinCode(joinCode));
+              }
+              final liveSession = state.uri.queryParameters['s'];
+              if (isLive && liveSession != null && liveSession.isNotEmpty) {
+                unawaited(PendingLiveSessionStore().setPendingLiveSession(liveSession));
               }
               return '/login';
             }
@@ -298,6 +309,13 @@ List<RouteBase> _buildAppRoutes() {
       name: 'join-deeplink',
       builder: (context, state) =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
+    ),
+    GoRoute(
+      path: '/live',
+      name: 'live-follow',
+      builder: (context, state) => LiveFollowScreen(
+        sessionId: state.uri.queryParameters['s'] ?? '',
+      ),
     ),
     // Invite Welcome screen. The /join redirect sends logged-out and demo
     // visitors here (with the code preserved) so they see the band they've

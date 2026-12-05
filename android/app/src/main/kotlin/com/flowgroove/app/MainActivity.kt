@@ -90,7 +90,9 @@ class MainActivity : FlutterActivity() {
                         "toAac" -> AudioTranscoder.toAac(
                             call.argument<String>("in")!!,
                             call.argument<String>("out")!!,
-                            call.argument<Int>("bitrate") ?: 192_000
+                            call.argument<Int>("bitrate") ?: 192_000,
+                            call.argument<Int>("sampleRate") ?: 0,
+                            call.argument<Int>("padFrames") ?: 0
                         )
                         "toWav" -> AudioTranscoder.toWav(
                             call.argument<String>("in")!!,

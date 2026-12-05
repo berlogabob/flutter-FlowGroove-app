@@ -654,4 +654,20 @@ void main() {
     // Bar lines (every 2 s from 0.5 s) stay on the same audio.
     expect(cropGrid(grid, 1000).offsetMs, 1500);
   });
+
+  test('cropRegions counts from where the audio was really cut', () {
+    // Asked for from 1000 ms; the AAC frame it fell in starts at 988 ms.
+    const regions = [
+      AudioRegion(id: 'a', name: 'A', startMs: 0, endMs: 1000),
+      AudioRegion(id: 'b', name: 'B', startMs: 1000, endMs: 3000),
+      AudioRegion(id: 'c', name: 'C', startMs: 3000, endMs: 6000),
+    ];
+    final r = cropRegions(regions, startMs: 1000, endMs: 6000, zeroMs: 988);
+    // B and C keep their place on the audio; nothing is left of A, though
+    // 12 ms of it are in the file.
+    expect(
+      [for (final x in r) (x.name, x.startMs, x.endMs)],
+      [('B', 12, 2012), ('C', 2012, 5012)],
+    );
+  });
 }
