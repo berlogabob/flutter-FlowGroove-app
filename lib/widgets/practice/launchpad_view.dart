@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/live_session.dart';
 import '../../models/midi_song.dart';
 import '../../models/section.dart';
 import '../../models/section_span.dart';
@@ -15,11 +16,15 @@ import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../providers/data/midi_hidden_provider.dart';
 import '../../providers/data/midi_song_provider.dart';
+import '../../providers/live_session_providers.dart';
 import '../../providers/permissions_provider.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/snackbar.dart';
+import '../app_badge.dart';
 import '../custom_button.dart';
+import '../live/live_share_sheet.dart';
 import '../midi/arrangement_sheet.dart';
 import '../midi/midi_import_flow.dart';
 import 'note_editor_sheet.dart';
@@ -238,6 +243,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
               children: [
                 if (widget.header != null) widget.header!,
                 if (widget.header != null) const Divider(),
+                const _LiveBar(),
                 Row(
                   children: [
                     Expanded(
@@ -562,3 +568,73 @@ final _launchpadMetro = Provider(
     ),
   ),
 );
+
+/// Host's live-session bar above the pads: Go live, or LIVE + QR + End.
+class _LiveBar extends ConsumerWidget {
+  const _LiveBar();
+
+  Future<void> _goLive(BuildContext context, WidgetRef ref) async {
+    final metronome = ref.read(metronomeProvider);
+    final song = metronome.activeSong;
+    if (song == null) return;
+    final notifier = ref.read(liveHostControllerProvider.notifier);
+    try {
+      final id = await notifier.start(
+        LiveSong(
+          title: song.title,
+          artist: song.artist,
+          bpm: metronome.bpm.toDouble(),
+          beatsPerBar: metronome.beatsPerMeasure,
+          sections: song.sections,
+          spans: ref.read(backingTransportProvider).spans,
+        ),
+      );
+      if (!context.mounted) return;
+      await showLiveShareSheet(context, sessionId: id, onStop: notifier.end);
+    } catch (e) {
+      if (context.mounted) showAppSnackBar(context, 'Could not go live: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = ref.watch(liveHostControllerProvider);
+    final hasSong = ref.watch(
+      metronomeProvider.select((s) => s.activeSong != null),
+    );
+    // One row height in both states (S1): the end-aligned button keeps the slot.
+    return SizedBox(
+      height: MonoPulseSpacing.massive,
+      child: Row(
+        children: [
+          if (id != null) ...[
+            AppBadge.solid(
+              label: 'LIVE',
+              color: MonoPulseColors.accentOrange,
+              labelColor: MonoPulseColors.charcoal,
+            ),
+            const SizedBox(width: MonoPulseSpacing.sm),
+            IconButton(
+              tooltip: 'Show live link',
+              icon: const Icon(Icons.qr_code),
+              onPressed: () => showLiveShareSheet(
+                context,
+                sessionId: id,
+                onStop: ref.read(liveHostControllerProvider.notifier).end,
+              ),
+            ),
+          ],
+          const Spacer(),
+          CustomButton(
+            label: id == null ? 'Go live' : 'End',
+            icon: id == null ? Icons.podcasts : null,
+            variant: ButtonVariant.text,
+            onPressed: id == null
+                ? (hasSong ? () => _goLive(context, ref) : null)
+                : ref.read(liveHostControllerProvider.notifier).end,
+          ),
+        ],
+      ),
+    );
+  }
+}

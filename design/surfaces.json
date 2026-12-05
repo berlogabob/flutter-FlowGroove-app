@@ -1075,6 +1075,13 @@
     ]
   },
   {
+    "key": "live_share_sheet.CustomButton",
+    "kind": "sheet",
+    "source": "lib/widgets/live/live_share_sheet.dart:18",
+    "widget": "CustomButton",
+    "spec": "design/figcraft/specs/live_share_sheet.json"
+  },
+  {
     "key": "backing_sheet.open",
     "kind": "sheet",
     "source": "lib/widgets/metronome/backing_sheet.dart:33",
@@ -1154,14 +1161,14 @@
   {
     "key": "launchpad_view.NoteEditorSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:317",
+    "source": "lib/widgets/practice/launchpad_view.dart:323",
     "widget": "NoteEditorSheet",
     "spec": "design/figcraft/specs/note_editor_sheet.json"
   },
   {
     "key": "launchpad_view.ArrangementSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:521",
+    "source": "lib/widgets/practice/launchpad_view.dart:527",
     "widget": "ArrangementSheet",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },
