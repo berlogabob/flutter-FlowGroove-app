@@ -22,12 +22,16 @@ class LiveSong extends Equatable {
     artist: json['artist'] as String? ?? '',
     bpm: (json['bpm'] as num?)?.toDouble() ?? 0,
     beatsPerBar: (json['beatsPerBar'] as num?)?.toInt() ?? 0,
-    sections: (json['sections'] as List<dynamic>?)
+    sections:
+        (json['sections'] as List<dynamic>?)
             ?.map((dynamic e) => Section.fromJson(e as Map<String, dynamic>))
             .toList() ??
         const <Section>[],
-    spans: (json['spans'] as List<dynamic>?)
-            ?.map((dynamic e) => SectionSpan.fromJson(e as Map<String, dynamic>))
+    spans:
+        (json['spans'] as List<dynamic>?)
+            ?.map(
+              (dynamic e) => SectionSpan.fromJson(e as Map<String, dynamic>),
+            )
             .toList() ??
         const <SectionSpan>[],
   );
@@ -44,8 +48,8 @@ class LiveSong extends Equatable {
     'artist': artist,
     'bpm': bpm,
     'beatsPerBar': beatsPerBar,
-    'sections': sections,
-    'spans': spans,
+    'sections': sections.map((s) => s.toJson()).toList(),
+    'spans': spans.map((s) => s.toJson()).toList(),
   };
 
   @override
@@ -55,6 +59,7 @@ class LiveSong extends Equatable {
 /// A live session: the song in play plus the host's transport state.
 class LiveSession extends Equatable {
   const LiveSession({
+    required this.id,
     required this.hostUid,
     required this.status,
     required this.song,
@@ -66,16 +71,20 @@ class LiveSession extends Equatable {
   /// [id] is the document id of the session, not a field inside [json].
   factory LiveSession.fromJson(String id, Map<String, dynamic> json) =>
       LiveSession(
+        id: id,
         hostUid: json['hostUid'] as String? ?? '',
         status: json['status'] as String? ?? '',
-        song: LiveSong.fromJson(json['song'] as Map<String, dynamic> ??
-            const <String, dynamic>{}),
+        song: LiveSong.fromJson(
+          json['song'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+        ),
         transport: LiveTransport.fromJson(
-          json['transport'] as Map<String, dynamic> ??
+          json['transport'] as Map<String, dynamic>? ??
               const <String, dynamic>{},
         ),
       );
 
+  /// Firestore doc id; not written by [toJson].
+  final String id;
   final String hostUid;
   final String status;
   final LiveSong song;
@@ -92,5 +101,5 @@ class LiveSession extends Equatable {
   };
 
   @override
-  List<Object?> get props => [hostUid, status, song, transport];
+  List<Object?> get props => [id, hostUid, status, song, transport];
 }

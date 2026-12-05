@@ -4,7 +4,10 @@ import '../models/live_transport.dart';
 ///
 /// When the transport is stopped the position is held at the anchor bar.
 /// Otherwise the elapsed beats since the anchor map onto the host's bar grid.
-(int bar, int beat, double phase) livePosition(LiveTransport t, int nowServerMs) {
+({int bar, int beat, double phase}) livePosition(
+  LiveTransport t,
+  int nowServerMs,
+) {
   if (!t.playing) {
     return (bar: t.anchorBar, beat: 0, phase: 0.0);
   }
@@ -15,11 +18,7 @@ import '../models/live_transport.dart';
   final int total = t.anchorBar * t.beatsPerBar + whole;
   final int bar = (total / t.beatsPerBar).floor();
 
-  return (
-    bar: bar,
-    beat: total - bar * t.beatsPerBar,
-    phase: beatsF - whole,
-  );
+  return (bar: bar, beat: total - bar * t.beatsPerBar, phase: beatsF - whole);
 }
 
 /// Returns the section id shown for [bar]: the queued section once its bar,
