@@ -1,0 +1,571 @@
+{
+ "name": "Launchpad · Live host",
+ "page": "Song Map",
+ "source": "lib/widgets/practice/launchpad_view.dart",
+ "slot": 18,
+ "bg": "black",
+ "body": [
+  {
+   "t": "col",
+   "pad": [
+    8,
+    16,
+    12,
+    16
+   ],
+   "gap": 8,
+   "c": [
+    {
+     "t": "row",
+     "gap": 8,
+     "cross": "center",
+     "name": "Live bar",
+     "pad": [
+      4,
+      0,
+      4,
+      0
+     ],
+     "c": [
+      {
+       "t": "badge",
+       "v": "LIVE",
+       "bg": "accentOrange",
+       "color": "charcoal"
+      },
+      {
+       "t": "text",
+       "v": "3 following",
+       "style": "labelMedium",
+       "color": "textSecondary",
+       "w": "hug"
+      },
+      {
+       "t": "spacer"
+      },
+      {
+       "t": "iconbtn",
+       "v": "qr_code",
+       "color": "textSecondary"
+      },
+      {
+       "t": "button",
+       "v": "End",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "t": "col",
+     "name": "Launchpad",
+     "gap": 8,
+     "c": [
+      {
+       "t": "row",
+       "main": "spaceBetween",
+       "cross": "center",
+       "c": [
+        {
+         "t": "text",
+         "v": "MIDI 120 BPM · 48 bars",
+         "style": "bodySmall",
+         "color": "textSecondary",
+         "w": "hug"
+        },
+        {
+         "t": "iconbtn",
+         "v": "more_vert",
+         "color": "textSecondary",
+         "radius": 0
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": "Covers 48 of 96 bars",
+       "style": "labelSmall",
+       "color": "textTertiary",
+       "w": "hug"
+      },
+      {
+       "t": "col",
+       "gap": 8,
+       "c": [
+        {
+         "t": "row",
+         "gap": 8,
+         "c": [
+          {
+           "t": "card",
+           "dir": "h",
+           "pad": 16,
+           "radius": 12,
+           "border": "accentOrange",
+           "borderW": 2,
+           "gap": 4,
+           "cross": "start",
+           "c": [
+            {
+             "t": "col",
+             "w": "fill",
+             "gap": 2,
+             "c": [
+              {
+               "t": "text",
+               "v": "Intro",
+               "style": "bodyLarge",
+               "color": "textPrimary",
+               "maxLines": 1
+              },
+              {
+               "t": "text",
+               "v": "4 bars",
+               "style": "bodySmall",
+               "color": "textSecondary"
+              },
+              {
+               "t": "text",
+               "v": "Idle",
+               "style": "labelSmall",
+               "color": "textSecondary",
+               "w": "hug"
+              }
+             ]
+            }
+           ],
+           "w": "fill"
+          },
+          {
+           "t": "card",
+           "dir": "h",
+           "pad": 16,
+           "radius": 12,
+           "border": "petrol",
+           "borderW": 2,
+           "gap": 4,
+           "cross": "start",
+           "c": [
+            {
+             "t": "col",
+             "w": "fill",
+             "gap": 2,
+             "c": [
+              {
+               "t": "text",
+               "v": "Verse",
+               "style": "bodyLarge",
+               "color": "textPrimary",
+               "maxLines": 1
+              },
+              {
+               "t": "text",
+               "v": "16 bars",
+               "style": "bodySmall",
+               "color": "textSecondary"
+              },
+              {
+               "t": "text",
+               "v": "Idle",
+               "style": "labelSmall",
+               "color": "textSecondary",
+               "w": "hug"
+              }
+             ]
+            }
+           ],
+           "w": "fill"
+          }
+         ]
+        },
+        {
+         "t": "row",
+         "gap": 8,
+         "c": [
+          {
+           "t": "card",
+           "dir": "h",
+           "pad": 16,
+           "radius": 12,
+           "bg": "sage",
+           "border": "sage",
+           "borderW": 2,
+           "gap": 4,
+           "cross": "start",
+           "c": [
+            {
+             "t": "col",
+             "w": "fill",
+             "gap": 2,
+             "c": [
+              {
+               "t": "text",
+               "v": "Chorus",
+               "style": "bodyLarge",
+               "color": "black",
+               "maxLines": 1
+              },
+              {
+               "t": "text",
+               "v": "16 bars",
+               "style": "bodySmall",
+               "color": "black"
+              },
+              {
+               "t": "row",
+               "cross": "center",
+               "gap": 4,
+               "c": [
+                {
+                 "t": "icon",
+                 "v": "play_arrow",
+                 "size": 16,
+                 "color": "black"
+                },
+                {
+                 "t": "text",
+                 "v": "Playing",
+                 "style": "labelSmall",
+                 "color": "black",
+                 "w": "hug"
+                }
+               ]
+              }
+             ]
+            }
+           ],
+           "w": "fill"
+          },
+          {
+           "t": "card",
+           "dir": "h",
+           "pad": 16,
+           "radius": 12,
+           "border": "stone",
+           "borderW": 2,
+           "gap": 4,
+           "cross": "start",
+           "c": [
+            {
+             "t": "col",
+             "w": "fill",
+             "gap": 2,
+             "c": [
+              {
+               "t": "text",
+               "v": "Bridge",
+               "style": "bodyLarge",
+               "color": "textPrimary",
+               "maxLines": 1
+              },
+              {
+               "t": "text",
+               "v": "8 bars",
+               "style": "bodySmall",
+               "color": "textSecondary"
+              },
+              {
+               "t": "text",
+               "v": "Idle",
+               "style": "labelSmall",
+               "color": "textSecondary",
+               "w": "hug"
+              }
+             ]
+            }
+           ],
+           "w": "fill"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "divider"
+      },
+      {
+       "t": "col",
+       "gap": 8,
+       "c": [
+        {
+         "t": "card",
+         "pad": [
+          12,
+          12,
+          12,
+          12
+         ],
+         "gap": 2,
+         "c": [
+          {
+           "t": "row",
+           "cross": "center",
+           "gap": 8,
+           "c": [
+            {
+             "t": "text",
+             "v": "Drum kit",
+             "style": "titleMedium",
+             "color": "textHighEmphasis",
+             "maxLines": 1,
+             "w": "fill"
+            },
+            {
+             "t": "row",
+             "gap": 2,
+             "c": [
+              {
+               "t": "text",
+               "v": "Drum kit",
+               "style": "labelSmall",
+               "color": "textSecondary",
+               "w": "hug"
+              },
+              {
+               "t": "icon",
+               "v": "arrow_drop_down",
+               "size": 18,
+               "color": "textSecondary"
+              }
+             ],
+             "cross": "center"
+            }
+           ]
+          },
+          {
+           "t": "row",
+           "cross": "center",
+           "gap": 8,
+           "c": [
+            {
+             "t": "col",
+             "w": 40,
+             "h": 40,
+             "radius": 20,
+             "bg": "surfaceRaised",
+             "main": "center",
+             "cross": "center",
+             "c": [
+              {
+               "t": "text",
+               "v": "M",
+               "style": "labelLarge",
+               "color": "textPrimary",
+               "w": "hug"
+              }
+             ]
+            },
+            {
+             "t": "col",
+             "w": 40,
+             "h": 40,
+             "radius": 20,
+             "bg": "surfaceRaised",
+             "main": "center",
+             "cross": "center",
+             "c": [
+              {
+               "t": "text",
+               "v": "S",
+               "style": "labelLarge",
+               "color": "textPrimary",
+               "w": "hug"
+              }
+             ]
+            },
+            {
+             "t": "iconbtn",
+             "v": "edit_note",
+             "size": 16,
+             "color": "textSecondary",
+             "radius": 8
+            }
+           ]
+          },
+          {
+           "t": "slider",
+           "value": 0.7
+          }
+         ]
+        },
+        {
+         "t": "card",
+         "pad": [
+          12,
+          12,
+          12,
+          12
+         ],
+         "gap": 2,
+         "c": [
+          {
+           "t": "row",
+           "cross": "center",
+           "gap": 8,
+           "c": [
+            {
+             "t": "text",
+             "v": "Bass",
+             "style": "titleMedium",
+             "color": "textHighEmphasis",
+             "maxLines": 1,
+             "w": "fill"
+            },
+            {
+             "t": "row",
+             "gap": 2,
+             "c": [
+              {
+               "t": "text",
+               "v": "Electric Bass (finger)",
+               "style": "labelSmall",
+               "color": "textSecondary",
+               "w": "hug"
+              },
+              {
+               "t": "icon",
+               "v": "arrow_drop_down",
+               "size": 18,
+               "color": "textSecondary"
+              }
+             ],
+             "cross": "center"
+            }
+           ]
+          },
+          {
+           "t": "row",
+           "cross": "center",
+           "gap": 8,
+           "c": [
+            {
+             "t": "col",
+             "w": 40,
+             "h": 40,
+             "radius": 20,
+             "bg": "surfaceRaised",
+             "main": "center",
+             "cross": "center",
+             "c": [
+              {
+               "t": "text",
+               "v": "M",
+               "style": "labelLarge",
+               "color": "textPrimary",
+               "w": "hug"
+              }
+             ]
+            },
+            {
+             "t": "col",
+             "w": 40,
+             "h": 40,
+             "radius": 20,
+             "bg": "surfaceRaised",
+             "main": "center",
+             "cross": "center",
+             "c": [
+              {
+               "t": "text",
+               "v": "S",
+               "style": "labelLarge",
+               "color": "textPrimary",
+               "w": "hug"
+              }
+             ]
+            },
+            {
+             "t": "iconbtn",
+             "v": "edit_note",
+             "size": 16,
+             "color": "textSecondary",
+             "radius": 8
+            }
+           ]
+          },
+          {
+           "t": "slider",
+           "value": 0.9
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "divider"
+      },
+      {
+       "t": "col",
+       "name": "Transport",
+       "gap": 8,
+       "c": [
+        {
+         "t": "row",
+         "gap": 8,
+         "c": [
+          {
+           "t": "button",
+           "v": "Stop",
+           "kind": "primary",
+           "icon": "stop",
+           "w": "fill"
+          },
+          {
+           "t": "col",
+           "gap": 4,
+           "c": [
+            {
+             "t": "text",
+             "v": "Mode",
+             "style": "labelSmall",
+             "color": "textTertiary",
+             "w": "fill",
+             "align": "center"
+            },
+            {
+             "t": "button",
+             "v": "Loop",
+             "kind": "secondary",
+             "w": "fill"
+            }
+           ],
+           "w": "fill"
+          },
+          {
+           "t": "col",
+           "gap": 4,
+           "c": [
+            {
+             "t": "text",
+             "v": "Quantize",
+             "style": "labelSmall",
+             "color": "textTertiary",
+             "w": "fill",
+             "align": "center"
+            },
+            {
+             "t": "button",
+             "v": "Bar",
+             "kind": "secondary",
+             "w": "fill"
+            }
+           ],
+           "w": "fill"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bottom": [
+  {
+   "t": "actionbar",
+   "menu": true,
+   "title": "Metronome"
+  }
+ ],
+ "mode": "dark"
+}

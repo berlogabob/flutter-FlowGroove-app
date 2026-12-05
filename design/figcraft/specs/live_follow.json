@@ -1,0 +1,319 @@
+{
+ "name": "Live follow",
+ "page": "Song Map",
+ "mode": "dark",
+ "source": "lib/screens/live/live_follow_screen.dart",
+ "slot": 14,
+ "top": [
+  {
+   "t": "appbar",
+   "v": "Hold On",
+   "sub": "Live · following Andre",
+   "actions": [
+    {
+     "t": "badge",
+     "v": "LIVE",
+     "bg": "accentOrange",
+     "color": "charcoal"
+    }
+   ]
+  }
+ ],
+ "body": [
+  {
+   "t": "col",
+   "pad": 16,
+   "gap": 16,
+   "c": [
+    {
+     "t": "row",
+     "gap": 0,
+     "name": "Section strip",
+     "c": [
+      {
+       "t": "secblock",
+       "letter": "I",
+       "color": "section1",
+       "w": 38,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "V",
+       "color": "section2",
+       "w": 76,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "C",
+       "color": "section3",
+       "w": 76,
+       "state": "playing"
+      },
+      {
+       "t": "secblock",
+       "letter": "V",
+       "color": "section2",
+       "w": 76,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "C",
+       "color": "section3",
+       "w": 76,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "O",
+       "color": "section4",
+       "w": 38,
+       "state": "confirmed"
+      }
+     ]
+    },
+    {
+     "t": "row",
+     "gap": 16,
+     "cross": "center",
+     "name": "Beat row",
+     "c": [
+      {
+       "t": "row",
+       "w": 36,
+       "h": 36,
+       "main": "center",
+       "cross": "center",
+       "c": [
+        {
+         "t": "box",
+         "w": 22,
+         "h": 22,
+         "circle": true,
+         "bg": "accentOrange",
+         "name": "Downbeat pulse"
+        }
+       ]
+      },
+      {
+       "t": "row",
+       "gap": 8,
+       "c": [
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange",
+         "border": "borderDefault"
+        },
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange",
+         "border": "borderDefault"
+        },
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange",
+         "border": "borderDefault"
+        },
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange15",
+         "border": "borderDefault"
+        }
+       ]
+      },
+      {
+       "t": "spacer"
+      },
+      {
+       "t": "text",
+       "v": "17 : 3",
+       "style": "headlineLarge",
+       "w": "hug"
+      },
+      {
+       "t": "badge",
+       "v": "120 BPM"
+      }
+     ]
+    },
+    {
+     "t": "card",
+     "gap": 8,
+     "name": "Current section",
+     "c": [
+      {
+       "t": "text",
+       "v": "Chorus",
+       "style": "titleMedium",
+       "color": "accentOrange"
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "c": [
+        {
+         "t": "text",
+         "v": "Am        F          C        G",
+         "style": "headlineSmall",
+         "color": "accentOrange"
+        },
+        {
+         "t": "text",
+         "v": "Hold on to the sound we made",
+         "style": "headlineSmall",
+         "color": "textPrimary"
+        }
+       ]
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "c": [
+        {
+         "t": "text",
+         "v": "Am        F          C",
+         "style": "headlineSmall",
+         "color": "accentOrange"
+        },
+        {
+         "t": "text",
+         "v": "Every night a new parade",
+         "style": "headlineSmall",
+         "color": "textPrimary"
+        }
+       ]
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "c": [
+        {
+         "t": "text",
+         "v": "Am        F          C        G",
+         "style": "headlineSmall",
+         "color": "accentOrange"
+        },
+        {
+         "t": "text",
+         "v": "Turn it up and let it play",
+         "style": "headlineSmall",
+         "color": "textPrimary"
+        }
+       ]
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "c": [
+        {
+         "t": "text",
+         "v": "F         G          C",
+         "style": "headlineSmall",
+         "color": "accentOrange"
+        },
+        {
+         "t": "text",
+         "v": "We were born for yesterday",
+         "style": "headlineSmall",
+         "color": "textPrimary"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "card",
+     "gap": 4,
+     "name": "Next section",
+     "c": [
+      {
+       "t": "text",
+       "v": "Next: Verse 2 · in 3 bars",
+       "style": "labelMedium",
+       "color": "textSecondary"
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "c": [
+        {
+         "t": "text",
+         "v": "C         G",
+         "style": "bodyMedium",
+         "color": "textTertiary"
+        },
+        {
+         "t": "text",
+         "v": "Streetlights on the avenue",
+         "style": "bodyMedium",
+         "color": "textTertiary"
+        }
+       ]
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "c": [
+        {
+         "t": "text",
+         "v": "Am        F",
+         "style": "bodyMedium",
+         "color": "textTertiary"
+        },
+        {
+         "t": "text",
+         "v": "Waiting for the night to start",
+         "style": "bodyMedium",
+         "color": "textTertiary"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bottom": [
+  {
+   "t": "row",
+   "pad": [
+    8,
+    16,
+    16,
+    16
+   ],
+   "gap": 12,
+   "cross": "center",
+   "c": [
+    {
+     "t": "chip",
+     "v": "Click",
+     "icon": "volume_up_outlined"
+    },
+    {
+     "t": "spacer"
+    },
+    {
+     "t": "button",
+     "v": "Leave",
+     "kind": "secondary",
+     "icon": "logout"
+    }
+   ]
+  }
+ ]
+}
