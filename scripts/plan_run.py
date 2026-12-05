@@ -16,7 +16,7 @@ PRE = "set -o pipefail; "
 STUCK = 124
 # analyzer gate: fail only on error-level issues. Capture first: under pipefail,
 # "! dart analyze | rg" turned analyze's own exit 3 into a pass (L02/L04 committed non-compiling code).
-DARTAN = "dartan(){ local o; o=$(dart analyze \"$@\" 2>&1); ! printf '%s\\n' \"$o\" | grep -qE '^\\s*error -'; }; "
+DARTAN = "dartan(){ local o; o=$(dart analyze \"$@\" 2>&1); ! printf '%s\\n' \"$o\" | grep -E '^\\s*error -'; }; "  # errors print to the ledger
 PI_MODELS = {"ornith": "ollama/ornith-1.5:35b", "flint": "unsloth/flint-v1.1-GGUF"}  # Studio ids
 CODEX_DEFAULT = os.environ.get("CODEX_MODEL", "gpt-6-luna")  # task "model": "gpt-6.1-terra" for logic
 
