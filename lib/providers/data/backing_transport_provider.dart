@@ -115,6 +115,7 @@ class BackingTransportState {
     this.spans = const [],
     this.playingId,
     this.queuedId,
+    this.queuedAtBar,
     this.rendering = false,
     this.mode = PlayMode.loop,
     this.quantize = Quantize.bar,
@@ -124,6 +125,7 @@ class BackingTransportState {
   final List<SectionSpan> spans;
   final String? playingId;
   final String? queuedId;
+  final int? queuedAtBar;
   final bool rendering;
   final PlayMode mode;
   final Quantize quantize;
@@ -141,6 +143,7 @@ class BackingTransportState {
     List<SectionSpan>? spans,
     Object? playingId = _unchanged,
     Object? queuedId = _unchanged,
+    Object? queuedAtBar = _unchanged,
     bool? rendering,
     PlayMode? mode,
     Quantize? quantize,
@@ -153,6 +156,9 @@ class BackingTransportState {
     queuedId: identical(queuedId, _unchanged)
         ? this.queuedId
         : queuedId as String?,
+    queuedAtBar: identical(queuedAtBar, _unchanged)
+        ? this.queuedAtBar
+        : queuedAtBar as int?,
     rendering: rendering ?? this.rendering,
     mode: mode ?? this.mode,
     quantize: quantize ?? this.quantize,
@@ -200,7 +206,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         unawaited(stop());
         _commands.clear();
         _playing = null;
-        state = state.copyWith(playingId: null, queuedId: null);
+        state = state.copyWith(playingId: null, queuedId: null, queuedAtBar: null);
       }
       if (previous?.bpm != next.bpm && _entry != null) {
         _resumeId = state.playingId ?? state.queuedId ?? _resumeId;
@@ -234,7 +240,12 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _debounce?.cancel();
     _commands.clear();
     _playing = null;
-    state = state.copyWith(rendering: true, playingId: null, queuedId: null);
+    state = state.copyWith(
+      rendering: true,
+      playingId: null,
+      queuedId: null,
+      queuedAtBar: null,
+    );
     unawaited(_serialize(_engine.clear));
     return ++_generation;
   }
@@ -690,7 +701,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
       atBar: atBar,
     );
     _commands[command.token] = (command: command, id: sectionId);
-    state = state.copyWith(queuedId: sectionId);
+    state = state.copyWith(queuedId: sectionId, queuedAtBar: atBar);
     await _engine.command(command);
     final entry = _entry;
     if (entry != null) {
@@ -730,6 +741,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         state = state.copyWith(
           playingId: pending.id,
           queuedId: event.token == _token ? null : state.queuedId,
+          queuedAtBar: event.token == _token ? null : state.queuedAtBar,
           songBar: pending.command.fromBar,
         );
       case BackingStateKind.stopped:
@@ -748,6 +760,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
           state = state.copyWith(
             playingId: null,
             queuedId: event.token == _token ? null : state.queuedId,
+          queuedAtBar: event.token == _token ? null : state.queuedAtBar,
           );
           // A Once/Song run that finished takes the click with it; otherwise
           // the click keeps running under an idle "Play" button.
@@ -770,7 +783,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
       atBar: atBar ? _nextBar(Quantize.bar) : _bar,
     );
     _commands[command.token] = (command: command, id: null);
-    state = state.copyWith(queuedId: null);
+    state = state.copyWith(queuedId: null, queuedAtBar: null);
     await _engine.command(command);
   }
 

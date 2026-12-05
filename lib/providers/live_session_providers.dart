@@ -99,6 +99,7 @@ class LiveHostController extends Notifier<String?> {
       anchorServerMs: _lastBarWallMs + _offset - _latency,
       playingId: backing.playingId,
       queuedId: backing.queuedId,
+      queuedAtBar: backing.queuedAtBar,
     );
   }
 
