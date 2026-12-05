@@ -29,6 +29,9 @@ exports.updateCanonicalSong = canonical.updateCanonicalSong;
 const metadataCallable = require("./src/metadata/callable");
 exports.lookupTrackMetadata = metadataCallable.lookupTrackMetadata;
 
+const time = require("./src/time");
+exports.serverTime = time.serverTime;
+
 // Band membership
 const bands = require("./src/bands");
 exports.joinBand = bands.joinBand;
