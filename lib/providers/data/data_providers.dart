@@ -6,10 +6,12 @@ import 'package:http/http.dart' as http;
 
 import '../../models/band.dart';
 import '../../models/event_suggestion.dart';
+import '../../models/live_session.dart';
 import '../../models/rehearsal.dart';
 import '../../models/setlist.dart';
 import '../../models/song.dart';
 import '../../models/song_lab.dart';
+import '../../repositories/live_session_repository.dart';
 import '../../repositories/repositories.dart';
 import '../../services/band_function_service.dart';
 import '../../services/canonical_song_function_service.dart';
@@ -146,6 +148,11 @@ final rehearsalRepositoryProvider = Provider<RehearsalRepository>((ref) {
     firestore: ref.watch(firebaseFirestoreProvider),
     auth: ref.watch(firebaseAuthProvider),
   );
+});
+
+/// Provider for the live-session repository.
+final liveSessionRepositoryProvider = Provider<LiveSessionRepository>((ref) {
+  return LiveSessionRepository(ref.watch(firebaseFirestoreProvider));
 });
 
 /// Provider for the CanonicalSongRepository.
@@ -383,3 +390,8 @@ final bandSetlistCountProvider = Provider.autoDispose.family<int, String>((
           .whenOrNull(data: (setlists) => setlists.length) ??
       0;
 });
+
+final liveSessionProvider = StreamProvider.autoDispose
+    .family<LiveSession?, String>((ref, id) {
+      return ref.watch(liveSessionRepositoryProvider).watch(id);
+    });
