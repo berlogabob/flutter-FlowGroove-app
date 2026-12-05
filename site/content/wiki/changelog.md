@@ -5,7 +5,7 @@ description: "What shipped in FlowGroove, when, and why — the human-readable p
 
 # Changelog & Archive
 
-The full FlowGroove history — **515 notable changes** across **318 releases**, from day 0 (2026-02-03) to today. The complete machine-readable log (including chores and every release) lives in `site/data/history.yaml`.
+The full FlowGroove history — **1267 notable changes** across **348 releases**, from day 0 (2026-02-03) to today. The complete machine-readable log (including chores and every release) lives in `site/data/history.yaml`.
 
 
 ## Genesis
@@ -543,3 +543,755 @@ The full FlowGroove history — **515 notable changes** across **318 releases**,
 - **2026-07-30** `v0.21.0+354` ♻️ refactor(mcp): declare the 22 tools once, in a shared manifest
 - **2026-07-30** `v0.21.0+354` 🔧 fix(ui): one primary-CTA shape + one metronome column grid (F-018, F-019)
 - **2026-08-01** `v0.21.1+355` ✨ feat(songs): one Song Page (Sheet · Edit · Lab) + post-crash stabilization
+- **2026-08-05** `v0.21.2+357` ✨ feat(songs): Edit-first Song Page tabs + restored full-screen song editor
+- **2026-08-05** `v0.21.3+358` 🔧 fix(band): honest saves, metronome tempo persistence, permission gates
+- **2026-08-06** `v0.21.4+359` 🔧 fix(metronome): iOS PCM feeder starvation + runaway recovery (#151)
+- **2026-08-11** `v0.22.0+360` 🔧 fix(analytics): restore lost instrumentation, enforce consent, sync practice history
+- **2026-08-11** `v0.23.0+361` 🔧 fix(analytics): register screen_view observer on all shell branches
+- **2026-08-11** `v0.23.0+361` 🔧 fix(analytics): register the iOS app in Firebase so iOS reports at all
+- **2026-08-14** `v0.23.0+361` 🔧 fix(router): browser back/forward no longer crashes on history-restored extra
+- **2026-08-14** `v0.23.0+361` 🔧 fix(bands): honest editing — gates match Firestore rules, silent failures surfaced
+- **2026-08-14** `v0.23.0+361` ✨ feat(export): setlist cheat-sheet PDF — all songs on one page
+- **2026-08-19** `v0.24.0+362` 🔧 fix(connectivity): verify offline with real HTTP probe — navigator.onLine lies on web
+- **2026-08-22** `v0.24.0+362` ✨ feat(events): scoped event sharing for non-members + close a 14-item security audit
+- **2026-10-11** `v0.24.0+362` 🔧 fix(security): joinBand needs invite code, Telegram link tokens, MCP demo gate, rules, merge writes
+- **2026-10-11** `v0.24.0+362` 🔧 fix(security): SSRF host allowlist, fail-closed webhook/OAuth, key revocation, band rules, storage membership
+- **2026-10-12** `v0.24.0+362` ✨ feat(events): suggestions inbox, claim in a transaction, honest writes; close E1-E10
+- **2026-10-12** `v0.25.0+363` ⚙️ ci: drop two nonexistent test files from the targeted regression list
+- **2026-10-12** `v0.25.0+363` ⚙️ ci: 40 min timeout on emulator job (a run hung 3.5h)
+- **2026-10-13** `v0.25.0+363` ✨ feat(events): event sharing for personal setlists (ownerUid scope), rules, client wiring
+- **2026-10-13** `v0.25.0+363` 🔧 fix(events): reconcile grants on roster change, personal guest edit rules, claim without ownerUid in link
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T01 Dark native launch background [ST-LOAD] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T02 Theme SegmentedButton: no wrapped label [DS-FORM-1] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T03 One selected-state style for all segmented controls [H4] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T04 Demo banner Sign Up tap target >=48dp [LAW-FITTS-1] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T05 Tuner Auto/Manual toggle >=44dp tall [DS-BTN-1] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T06 Tuner dial note-select hit areas >=44dp [DS-BTN-1] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T07 Metronome beat dots >=44dp wide [DS-A11Y-1] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T08 Metronome 'Subdivision' label same style as 'Beats' [DS-A11Y-1] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T09 Create Band: locked state for demo users [H5] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T11 Detail bottom bar cells >=48dp [DS-NAV-1] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T12 Song Lab empty-state padding [VD-TYPE-3] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T14 Songs header: separate search and sort [HICK-1] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T15 Home tool tile icons neutral [VD-COL-1] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T17 Practice Homework hint wording [H2] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T18 Recorder empty-state copy [H2] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T19 Rehearsals empty state: propose action [ST-EMPTY] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 Revert "fix(ux): T11 Detail bottom bar cells >=48dp [DS-NAV-1] via pi"
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T10 Song page opens on Sheet for demo users [IXD-PRED] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T13 Song Lab: one Add menu instead of five chips [H8] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T16 Locale-aware setlist dates [NAV-1] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T20 Fix collapsed 4th metronome beat dot (T07 regression) [VD-RESP-1] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T21 Dark window background after launch [ST-LOAD] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T22 Native splash drawable over FlutterView (white cold-start frame) [F-001] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T27 Home/tool tiles: neutral icon color [F-016] via pi
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T29 Song Lab: Add button 48dp, tooltips, selected segment corner clip [F-009] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T30 Demo Sheet empty state: no dead-end CTA [F-020] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T25 Add Song: show 'Not set' instead of a bare dash for unset Key & BPM [F-015] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T26 Tuner dial: note labels not colliding with ticks [F-017] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T23 Band detail: header name wraps instead of truncating [F-013] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): T24 Setlist card + detail: locale dates, no null gap, fixed key pill [F-019] via codex
+- **2026-10-14** `v0.26.0+364` 🔧 fix(ux): Tools tile icons use neutral secondary text color [VD-COL-1]
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M01 MidiPattern model [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M02 Drum map [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M03 SMF drum parser [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M04 Drum lane renderer [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M05 Synth drum samples [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M06 DrumPlayer native+web [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M07 Lab entry midi type [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M08 Drum practice controller [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M09 DrumKitView widget [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M12 Practice session links pattern [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M10 Practice panel in MetronomeScreen [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M11 Drum grid editor [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M13 Panel entry points to grid editor [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M14 Move Drums button off the Beats card [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M15 Grid editor usability (sticky labels, tap cycle, playhead)
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M16 Drums follow metronome transport [MIDI] via codex
+- **2026-10-15** `v0.26.0+364` 🔧 fix(midi): read picked file bytes via stream (Android), root snackbar for import errors
+- **2026-10-15** `v0.26.0+364` ✨ feat(midi): M17 Drums survive closing the panel [MIDI] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(midi): kit pad labels fit, lane rows fit screen width
+- **2026-10-15** `v0.26.0+364` 🔧 fix(midi): pattern persists after closing the sheet, auto-select first saved, release unless click-synced
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R01 Chip selected color orange app-wide [F-004] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R06 Selected pattern row neutral with radio icon [F-012] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R07 Editor: remove duplicate heading [F-006] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R08 Editor: bar chips on one row [F-006] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R09 Editor: beat tint instead of orange outline [F-007] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R10 Editor: visible horizontal scrollbar [F-001] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R11 Editor: legend above the grid [F-001] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R12 Editor: Play and Save pinned at the bottom [F-005] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R13 Editor: dirty notifier [F-005] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R14 Panel: discard-changes prompt on closing the editor [F-005] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R15 Shared lane labels in drum_map [F-009] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R16 Kit view uses shared labels [F-009] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R17 Editor uses shared labels [F-009] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R18 Kit pads: contrast, stroke, 12sp labels [F-009] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R19 Lane dots bigger with visible ring [F-010] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R20 M/S chips less cramped [F-008] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R21 Drums button always visible [F-002] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R22 Drum practice notifier mirrors playing state [F-013] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R23 Drums button shows active state [F-013] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R24 BPM number stays white while playing [F-014] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R25 Fast tempo hint [F-015] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R26 Steppers 48dp on small screens [F-018] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R27 Practice card: Tap to start readable [F-021] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R28 Quick action labels with verbs [F-021] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R29 Rehearsals sheet: demo users sign up [F-017] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R30 Create band demo: Sign Up as filled button [F-017] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R31 Song card: muted -- BPM placeholder [F-019] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R32 Filter sheet: chips aligned to the gutter [F-022] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R33 Audio note: microphone caption [F-016] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R34 Analytics: drum event names [F-023] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R35 Analytics: drum log methods [F-023] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R36 Panel logs drum analytics [F-023] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R37 Editor logs pattern saved [F-023] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R03 Hide Play and speed until a pattern is loaded [F-003] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R04 Import and New pattern as an equal-width row [F-003] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R05 Play and speed above the kit view [F-011] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R02 Drums sheet empty state [F-003] (applied by hand; test viewport 900->1600)
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): editor bar chips no longer clip their labels (by hand, found in device verify)
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R38 MidiPattern.withName helper [F-024] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R39 Drums button shows the pattern title, not Imported [F-024] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R40 Regression test for readPickedBytes [F-025] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R43 Login: Retry on connection errors [F-028] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R44 Tuner: note labels away from the tick marks [F-029] via pi
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R41/R42 cold start: disable the OS starting-window preview in both launch themes [F-027] (R41 by pi, R42 by hand); runner tracks android/
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): R45 editor in pages of 8 steps, Play/Save truly pinned, snackbar floats above them (by hand after pi failed) [F-001, F-005]
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): drop dead null check on the Play button, wrap the analytics call
+- **2026-10-15** `v0.26.0+364` 🔧 fix(audit-r3): real login Retry, mic note on the Recorder (not the playback screen), tuning editor + section picker snackbars no longer hidden behind their sheets
+- **2026-10-15** `v0.26.0+364` 🔧 fix(midi): tapping a saved pattern uses its title for the Drums button (R39 missed this site)
+- **2026-10-15** `v0.26.0+364` 🔧 fix(login): show the banner's Retry for connection errors (it was wired but hidden)
+- **2026-10-15** `v0.26.0+364` 🔧 fix(tuner): tuning rows keep their name readable (note list capped at half the row)
+- **2026-10-15** `v0.26.1+365` 🔧 fix(deploy): deploy-pages no longer wipes docs/plans; restore the plans it deleted in 92760a33
+- **2026-10-15** `v0.26.1+365` ✨ feat(drums): real recorded drum samples (SM Drums, public domain) with synth fallback
+- **2026-10-15** `v0.26.1+365` 🔧 fix(ui): errors in bottom sheets show inline (tuning name, drum import); a snackbar renders behind the sheet
+- **2026-10-15** `v0.26.1+365` 🔧 fix(songs): section picker labels scale to one line instead of breaking mid-word
+- **2026-10-21** `v0.27.0+366` ✨ feat(concert): C01 Concert mode inline sheet toggle [CONCERT-SHEET] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(concert): C02 Concert controls tooltips [CONCERT-NAV] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(concert): C03 Setlist Concert mode action [CONCERT-ENTRY] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(concert): C04 Concert mode widget test [CONCERT-TEST] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(concert): sheet autoscroll follows live tempo
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): M01 MidiSong models [MIDI-MODEL] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): M02 Instrument role detection [MIDI-DETECT] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): M03 Role detection tests [MIDI-DETECT-TEST] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): M04 Multi-track SMF song parser [MIDI-PARSER] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): M05 Build MidiSongMeta from parsed song [MIDI-META] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): M06 SongLabEntry midiSong field [MIDI-LABFIELD] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): X01 Parser tolerance and caps [MIDI-HARDEN] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): X02 MIDI song import service [MIDI-IMPORT-SVC] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): X03 Load and cache midi song [MIDI-LOAD] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): X04 MIDI import preview screen [MIDI-PREVIEW-UI] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): X05 Import preview screen test [MIDI-PREVIEW-TEST] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): X06 Import MIDI entry point in Song Lab [MIDI-ENTRY] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): X07 Delete midi file with the lab entry [MIDI-DELETE] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): P01 Pitched voice synth [MIDI-SYNTH] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): P02 Track renderer and tests [MIDI-RENDER] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): P03 Multi-track song player (soloud + web stub) [MIDI-PLAYER] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): P04 Song practice provider [MIDI-PRACTICE] via codex
+- **2026-10-21** `v0.27.0+366` ✨ feat(midi): P05 Song practice panel in Song Lab [MIDI-PANEL] via codex
+- **2026-10-21** `v0.27.0+366` 🔧 fix(midi): F01 Delete order and demo gate [REVIEW-F01] via codex
+- **2026-10-21** `v0.27.0+366` 🔧 fix(midi): F02 Soloud engine teardown and voice limit [REVIEW-F02] via codex
+- **2026-10-21** `v0.27.0+366` 🔧 fix(midi): F05 Stop during load [REVIEW-F05] via codex
+- **2026-10-21** `v0.27.0+366` 🔧 fix(midi): F03 memory budget and doc-size bounds [REVIEW-F03] via codex
+- **2026-10-21** `v0.27.0+366` 🔧 fix(midi): F04 tempo base and drum tail [REVIEW-F04] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(metronome): Backing tracks button opens drums and imported MIDI instruments
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L03 SectionSpan model [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L04 SectionSpan test [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L05 splitBars impl [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L06 splitBars test [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L07 PadState impl [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L08 PadState test [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L09 quantize impl [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L10 quantize test [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L01 bar_math impl [LAUNCHPAD] via pi
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L02 bar_math test [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L11 Dart BackingMixer + golden fixture [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L14 BackingEngine interface [LAUNCHPAD] via pi
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L16 Web click grid exposure [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L18 Stem builder: engine-rate, bar-padded stems [LAUNCHPAD] via codex
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L19 MidiSongMeta arrangement fields [LAUNCHPAD] via pi
+- **2026-10-21** `v0.28.0+367` ✨ feat(launchpad): L20 MidiSongMeta arrangement test [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L32 GM program names [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L33 GM names test [LAUNCHPAD] via pi
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L09 quantize impl [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L14 BackingEngine interface [LAUNCHPAD] via pi
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L21 SMF markers + file facts [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L32 GM program names [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L10 quantize test [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L12 Kotlin BarMath + BackingMixer parity [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L13 Wire mixer into MetronomeEngine + channel [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L15 PlatformBackingEngine (Android) [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L17 WebBackingEngine (Web Audio per-bar sources) [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L22 backingTransportProvider [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L24 SectionPad widget [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L25 SectionPad test [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L26 Launchpad view + instrument strip + section card [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L27 Arrangement setup sheet [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L28 Keep awake while practising + battery exemption [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L29 Sync diagnostic stem + measure script [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L31 Android click track on the FAST path + latency readout [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L33 GM names test [LAUNCHPAD] via pi
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L30 Drum pattern as a stem [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L34 Distinct instrument names in the mixer [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L23 Stop SoLoud MIDI playback on Android and web [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` 🔧 fix: unused import
+- **2026-10-22** `v0.28.0+367` 🔧 fix(launchpad): forward native backing events to the engine; findings F10-F12
+- **2026-10-22** `v0.28.0+367` 🔧 fix(launchpad): equal-width pads, '1 bar', taller min height
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L35 MediaSession + media-style notification [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L36 OEM power-manager deep links [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` 🔧 fix(metronome): one-row beats, drop Beats/Subdivision labels, explain in wiki — _Reuse the same Markdown for site docs and in-app help so they can't drift apart._
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L37 Keep-timing-reliable setup sheet + settings tile [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L39 Backing tracks button never hidden or dead (F10) [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` ✨ feat(launchpad): L40 Click AudioTrack low-latency path, second attempt (F12) [LAUNCHPAD] via codex
+- **2026-10-22** `v0.28.0+367` 🔧 fix(metronome): do not stop playback on app pause on Android (F16)
+- **2026-10-22** `v0.28.0+367` 🔧 fix(launchpad): keep a queued section across repeated tempo changes
+- **2026-10-22** `v0.28.0+367` 🔧 fix(web): wire the web backing engine to the click AudioContext and bar clock
+- **2026-10-22** `v0.28.0+367` 🔧 fix(launchpad): Stop button stops click and backing
+- **2026-10-22** `v0.28.0+367` 🔧 fix(launchpad): transport is a fixed 3-column grid; Play and Stop share one button
+- **2026-10-22** `v0.28.0+367` 🔧 fix(launchpad): clearer Stop/Loop states in the transport grid
+- **2026-10-22** `v0.28.0+367` 🔧 fix(android): survive Bluetooth route changes mid-play (F18)
+- **2026-10-22** `v0.28.0+367` 🔧 fix(android): fire beat dots and haptics at the presented frame (F19)
+- **2026-10-22** `v0.28.0+367` 🔧 fix(metronome): tempo dial only moves from the knob; ring tap no longer jumps BPM (F17)
+- **2026-10-22** `v0.28.0+367` 🔧 fix(metronome): knob drag wins over scroll views; other touches scroll (F17)
+- **2026-10-22** `v0.28.0+367` 🔧 fix(metronome): tempo auto-save works repeatedly (carry the new commit id after each save)
+- **2026-10-22** `v0.28.0+367` ✨ feat(sync-test): digital capture of the engine's mixed PCM; feat(reliability): notice when the system cut playback off (F14)
+- **2026-10-22** `v0.29.0+368` 🔧 fix(web): show the launchpad and backing tracks on web (left-over gates from 0.27)
+- **2026-10-22** `v0.29.0+368` ✨ feat(launchpad): play modes (Once / Loop / Song) and Block quantize
+- **2026-10-22** `v0.29.0+368` ✨ feat(launchpad): cache MIDI files on the device so the launchpad opens offline
+- **2026-10-22** `v0.29.0+368` 🔧 fix(launchpad): MIDI cache as atomic on-device files (Hive box was unreadable)
+- **2026-10-22** `v0.29.0+368` 🔧 fix(launchpad): queued pad semantics name the quantize; wiki: offline MIDI — _Reuse the same Markdown for site docs and in-app help so they can't drift apart._
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): C01 MidiTrackMeta.programOverride [CONSOLE] via pi
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): C02 programOverride test [CONSOLE] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): C03 meta builder keeps programOverride [CONSOLE] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): C04 voice timbres by GM program [CONSOLE] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): C05 renderer and stems pass program [CONSOLE] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): C06 one stem per track option [CONSOLE] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): C07 transport uses per-track stems, saved mutes seeded once
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): track console strips (instrument, mute, solo, volume, I play, who am I), live volume
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): resume playback after instrument change; role/channel strip titles
+- **2026-10-23** `v0.29.0+368` ✨ feat(notes): N01 editedNotes field + meta builder + test [NOTES] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(notes): N02 note_edit pure logic [NOTES] via pi
+- **2026-10-23** `v0.29.0+368` ✨ feat(notes): N02T note_edit test [NOTES] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(notes): N03 stem builder uses editedNotes [NOTES] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(notes): N04 NoteEditorSheet widget [NOTES] via codex
+- **2026-10-23** `v0.29.0+368` ✨ feat(notes): N05 Edit button + launchpad wiring [NOTES] via codex
+- **2026-10-23** `v0.29.0+368` 🔧 fix(console): volume slider on its own row; keep strips mounted while an edited song reloads
+- **2026-10-23** `v0.29.0+368` 🔧 fix(console): remove I am / I play (M and S suffice); Play starts at first audible section; Once/Song end stops the click; Stop shown while click runs; haptics toggle no longer re-anchors the click grid
+- **2026-10-23** `v0.29.0+368` 🔧 fix(click): K01 send bpm and ticksPerBar to native click engine [CLICKFIX] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(click): K02 toPlatformMap bpm test [CLICKFIX] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(click): K03 file tempo drives the metronome, render at metronome bpm [CLICKFIX] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(click): K04 file tempo sets metronome bpm test [CLICKFIX] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(console): Once/Loop/Song switch applies on the fly from the next bar
+- **2026-10-23** `v0.29.0+368` 🔧 fix(quantize): Q01 BackingKind.cancel [QUANT] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(quantize): Q02 portable engine handles cancel [QUANT] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(quantize): Q03 Q02 test [QUANT] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(quantize): Q04 platform channel sends cancel [QUANT] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(quantize): Q05 BackingMixer.cancel [QUANT] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(quantize): Q06 MainActivity routes cancel [QUANT] via pi
+- **2026-10-23** `v0.29.0+368` 🔧 fix(quantize): Q08 transport re-times a queued launch when quantize changes [QUANT] via pi
+- **2026-10-23** `v0.29.0+368` ✨ feat(console): re-time a queued launch when quantize changes; engine cancel; drop stems trace
+- **2026-10-23** `v0.29.0+368` 🔧 fix(console): drop Beat from the quantize cycle (commands are bar-granular, Beat equalled Bar)
+- **2026-10-23** `v0.29.0+368` ✨ feat(midi): RMID import; MIDI menu on the metronome launchpad (edit arrangement, add file, hide); add/show in backing sheet; shared import flow
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): expose song creation FAB name [UX-007-I, UX-007-S]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): expose song creation FAB name [UX-007-I, UX-007-S]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(ux): retain backing chooser with active MIDI [UX-006-I]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(ux): retain backing chooser with active MIDI [UX-006-I]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): name personal setlist creation FAB [NEW-002-I1]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): name personal setlist creation FAB [NEW-002-I1]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): name band setlist creation FAB [NEW-002-I2]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): name band setlist creation FAB [NEW-002-I2]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): name rehearsal proposal FAB [NEW-002-I3]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): name rehearsal proposal FAB [NEW-002-I3]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(practice): distinguish card loading and failure from empty week [UX-009-I2]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(practice): distinguish card loading and failure from empty week [UX-009-I2]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): correct readonly practice card instruction [NEW-003-I]
+- **2026-10-24** `v0.29.0+368` 🔧 fix(a11y): correct readonly practice card instruction [NEW-003-I]
+- **2026-10-25** `v0.29.0+368` 🔧 fix(practice): distinguish async section and song title states [UX-009-I]
+- **2026-10-25** `v0.29.0+368` 🔧 fix(practice): distinguish async section and song title states [UX-009-I]
+- **2026-10-25** `v0.29.0+368` 🔧 fix(ux): explain unavailable setlist songs without guessing cause
+- **2026-10-25** `v0.29.0+368` 🔧 fix(ux): accept unavailable setlist explanation slice
+- **2026-10-25** `v0.29.0+368` 🔧 fix(event): edit per-person access and preview effective grants
+- **2026-10-25** `v0.29.0+368` ✨ feat(analytics): add consent-safe event sharing methods
+- **2026-10-25** `v0.29.0+368` 🔧 fix(analytics): record successful event share creation safely
+- **2026-10-25** `v0.29.0+368` 🔧 fix(analytics): track successful event opens and suggestions
+- **2026-10-25** `v0.29.0+368` 🔧 fix(ux): show inbox loading and retry without losing requests
+- **2026-10-25** `v0.29.0+368` 🔧 fix(events): apply typed suggestions atomically with scope checks
+- **2026-10-25** `v0.29.0+368` 🔧 fix(events): validate and retain typed suggestion submissions
+- **2026-10-25** `v0.29.0+368` 🔧 fix(events): expose authorized proposal base and stable item identities
+- **2026-10-25** `v0.29.0+368` ✨ feat(event-share): suggest exact removal and running-order changes
+- **2026-10-25** `v0.29.0+368` ✨ feat(events): list authorized share metadata with bounded pages
+- **2026-10-25** `v0.29.0+368` ✨ feat(events): decode typed share inventory pages safely
+- **2026-10-25** `v0.29.0+368` ✨ feat(events): writer-only share inventory and isolated revoke
+- **2026-10-25** `v0.29.0+368` 🔧 fix(song-lab): gate screen mutations with current permissions
+- **2026-10-25** `v0.29.0+368` 🔧 fix(recorder): guard personal actions and stale identity callbacks
+- **2026-10-25** `v0.29.0+368` 🔧 fix(recorder): cancel pending audio deletion on aborted document delete
+- **2026-10-25** `v0.29.0+368` 🔧 fix(song-lab): cancel queued audio when entry deletion fails
+- **2026-10-25** `v0.29.0+368` ✨ Implement first PlayNote visual direction
+- **2026-10-25** `v0.29.0+368` 🔧 fix(audio): preserve cancellation and enqueue during delete sweep
+- **2026-10-25** `v0.29.0+368` 🔧 fix(tuner): gate synced editor scopes and stale save authority
+- **2026-10-26** `v0.29.0+368` 🔧 fix(tuner): authorize synced preset notifier writes
+- **2026-10-26** `v0.29.0+368` 🔧 fix(tuner): authorize live song linking callbacks
+- **2026-10-26** `v0.29.0+368` 🔧 fix(tuner): handle preset linking failures safely
+- **2026-10-26** `v0.29.0+368` 🔧 fix(tuner): preserve explicit personal library scope
+- **2026-10-26** `v0.29.0+368` 🔧 fix(storage): reject failed cancellation and repair retry cache
+- **2026-10-26** `v0.29.0+368` 🔧 fix(recorder): await cancellation before Undo restore
+- **2026-10-26** `v0.29.0+368` 🔧 fix(lab): await deletion cancellation before Undo restore
+- **2026-10-26** `v0.29.0+368` 🔧 fix: reject demo admins in band avatar callables — _Avatar diverged (Google on home, Telegram on profile) — make the profile choice authoritative everywhere._
+- **2026-10-26** `v0.29.0+368` 🔧 fix: disable rehearsal vote/suggest controls for demo users (GH-179-VOTE)
+- **2026-10-26** `v0.29.0+368` 🔧 fix: band member callables authorize and update by effective uid arrays (GH-179-LEGACY-M)
+- **2026-10-26** `v0.29.0+368` 🔧 fix: deleteAccount cleans effective uid arrays and preserves other grants (GH-179-LEGACY-A)
+- **2026-10-26** `v0.29.0+368` 🔧 fix: band about member controls follow effective array authority (GH-179-LEGACY-U)
+- **2026-10-26** `v0.29.0+368` 🔧 fix: shared capture re-checks live authority across awaits (GH-179-REC-S2)
+- **2026-10-26** `v0.29.0+368` ✨ feat: Resume card from persisted last practice context, no autoplay (UX-005)
+- **2026-10-26** `v0.29.0+368` 🔧 fix: in-app microtext onto shared label scale, calibration button layout (UX-008)
+- **2026-10-26** `v0.29.0+368` ✨ feat: songs open view-first on Sheet, Edit stays explicit (UX-003)
+- **2026-10-26** `v0.29.0+368` ✨ Add isolated FlowGroove landing page preview
+- **2026-10-26** `v0.29.0+368` ✨ Add author social links
+- **2026-10-27** `v0.29.0+368` ✨ feat: stable global More menu, library actions move to Songs/Bands screens (UX-002)
+- **2026-10-27** `v0.29.0+368` ♻️ refactor: single event-share URL helper on app.flowgroove.app (GH-186-URL, GH-189-L1)
+- **2026-10-27** `v0.29.0+368` 🔧 fix: failed pending-delete cancel restores queue and surfaces error (GH-179-REC-S6)
+- **2026-10-27** `v0.29.0+368` ✨ feat(site): new designer landing page, light, with open-source + Ko-fi messaging
+- **2026-10-27** `v0.29.0+368` 🔧 fix(site): landing contrast to WCAG AA, visible focus rings
+- **2026-10-27** `v0.29.0+368` ✨ feat(site): new flowgroove Hugo theme (light/dark) for inner pages, Marcellus + Source Serif 4, logo/button fixes
+- **2026-10-27** `v0.29.0+368` 🔧 fix(site): restore designer shadow/padding values broken by size regex, body font Source Serif 4
+- **2026-10-27** `v0.29.0+368` 🔧 fix: capture save reconciles via server read, distinct upload/save statuses, no blind retry (GH-179-REC-S3)
+- **2026-10-27** `v0.29.0+368` 🔧 fix: pending-delete sweep skips when entry reference unknown, restore waits for cancel (GH-179-REC-S6-F)
+- **2026-10-27** `v0.29.0+368` ✨ feat: Practice route becomes Progress with explicit Start practice and Tools group (UX-001)
+- **2026-10-27** `v0.29.0+368` ✨ feat(events): publisher-published suggestion candidates, guest add gated on them (GH-187-S1)
+- **2026-10-27** `v0.29.0+368` ✨ feat(events): publisher 'open to suggest' toggles and guest song picker (GH-187-S2,S3)
+- **2026-10-27** `v0.29.0+368` ✨ feat(events): typed proposals shown in inbox and guest own requests (GH-187-S4, I2/U)
+- **2026-10-27** `v0.30.0+369` 🔧 fix(web): MIDI cache name hash compiles to JavaScript (BigInt FNV-1a)
+- **2026-10-27** `v0.30.0+369` ✨ feat(practice): named loop regions on song audio (P1)
+- **2026-10-27** `v0.30.0+369` ✨ feat(practice): open practice regions from the Lab and link them to the song map
+- **2026-10-27** `v0.30.0+369` ✨ feat(practice): waveform for imported song files in Practice regions
+- **2026-10-27** `v0.30.0+369` ✨ feat(practice): log practice-region loops and passes in the logbook
+- **2026-10-27** `v0.30.0+369` ✨ feat(practice): play practice regions locked to the click and drums
+- **2026-10-27** `v0.30.1+370` 🔧 fix(practice): splits no longer restart or move the playing loop
+- **2026-10-27** `v0.30.1+370` ✨ feat(practice): one-tap markers, marker and region lists, structure analyzer trial
+- **2026-10-27** `v0.30.1+370` ✨ feat(practice): fine-tune markers with zoom, nudges, beat and zero-crossing snap
+- **2026-10-27** `v0.30.2+371` 🔧 fix(practice): no stutter when picking a region to loop
+- **2026-10-27** `v0.30.2+371` ✨ feat(practice): on-device tempo grid and transient analysis
+- **2026-10-27** `v0.30.2+371` ✨ feat(practice): auto slicer - suggest grid, slice every N bars, chop by transients
+- **2026-10-27** `v0.30.2+371` ✨ feat(practice): MPC-style region pads - tap loops a region, hold+tap loops the run
+- **2026-10-27** `v0.30.2+371` ✨ feat(practice): jog wheel for marker fine-tune
+- **2026-10-27** `v0.31.0+372` ✨ feat(practice): Practice and Edit modes; drop marker/region lists
+- **2026-10-27** `v0.31.0+372` ✨ feat(practice): read markers embedded in song files
+- **2026-10-28** `v0.31.0+372` ✨ feat(practice): setup wizard - tempo, sections, names
+- **2026-10-28** `v0.31.1+373` 🔧 fix(practice): one-screen layout, marker list in Edit, remove marker
+- **2026-10-28** `v0.31.1+373` ✨ feat(practice): MPC bar - Shift edits slices, hold Play for options
+- **2026-10-28** `v0.31.1+373` ✨ feat(practice): loop seam in fine-tune, Shift undo, quick naming
+- **2026-10-28** `v0.31.2+374` ✨ feat(practice): skip junk slices; reliable hold+tap runs
+- **2026-10-28** `v0.31.2+374` ✨ feat(practice): Shift zoom, playing pad, short-slice skip
+- **2026-10-28** `v0.31.2+374` 🔧 fix(practice): tempo detector picked a 3:2 ghost tempo on device
+- **2026-10-28** `v0.32.0+375` 🔧 fix(lab): allow full-song WAVs up to 100MB
+- **2026-10-28** `v0.32.0+375` ✨ feat(audio): convert imports to AAC; split takes; trim song-map edges
+- **2026-10-28** `v0.32.0+375` 🔧 fix(audio-note): adding a note no longer wipes free text in the body
+- **2026-10-28** `v0.32.0+375` ✨ feat(audio): disk cache for song audio; trim/split write a new object
+- **2026-10-28** `v0.32.0+375` ✨ feat(lab): cut long recordings into songs before upload
+- **2026-10-28** `v0.32.0+375` 🔧 fix(practice): tempo detector takes the octave from the song's BPM
+- **2026-10-28** `v0.32.0+375` 🔧 fix(practice): click & drums keeps the pickup before the first downbeat
+- **2026-10-28** `v0.32.0+375` ✨ feat(audio-note): notes are a ms-precise field, body stays free text
+- **2026-10-28** `v0.32.0+375` ♻️ refactor(lab): card player fetches audio through audioBytesFetcherProvider
+- **2026-10-28** `v0.32.0+375` ✨ feat(audio): waveform bars show loudness (RMS), normalised per file
+- **2026-10-28** `v0.32.0+375` ♻️ refactor(practice): move sheets out of practice_regions_screen.dart
+- **2026-10-28** `v0.32.0+375` ✨ feat(audio): one recording screen
+- **2026-10-28** `v0.32.0+375` 🔧 fix(audio): transcoder stops waiting when the encoder withholds EOS
+- **2026-10-28** `v0.32.0+375` 🔧 fix(practice): re-derive old or coarse waveforms; setup wizard opens once
+- **2026-10-28** `v0.32.0+375` 🔧 fix(practice): save a title still being edited when the screen closes
+- **2026-10-28** `v0.32.0+375` ✨ feat(practice): empty transport slot becomes 'Note' (add note at playhead)
+- **2026-10-28** `v0.32.0+375` 🔧 fix(lab): card Delete asks first, like the recording screen
+- **2026-10-28** `v0.32.0+375` ✨ feat(audio): waveform contrast stretch for dense (mastered) tracks
+- **2026-10-28** `v0.32.0+375` 🔧 fix(practice): downbeat picked from the bass band (kick on 1)
+- **2026-10-29** `v0.33.0+376` ✨ feat(practice): find sections where the music changes; 16/24/32-bar slices
+- **2026-10-29** `v0.33.0+376` 🔧 fix(practice): seamless loops, loop switch at the end of the pass, layout
+- **2026-10-29** `v0.34.0+377` ✨ Add FlowGroove app design system reference
+- **2026-10-29** `v0.34.0+377` 🔧 fix(tests): adapt tests and tool switcher to the PlayNote light theme
+- **2026-10-30** `v0.34.0+377` 🔧 fix(theme): switches green/grey, chips and checks stone/charcoal, add actions not orange
+- **2026-10-30** `v0.34.0+377` 🔧 fix(theme): selection states stone/charcoal, FABs from theme; release gate on blockers only
+- **2026-10-30** `v0.34.1+378` 🔧 fix(deploy): keep docs/landing-preview on deploy-pages; restore it
+- **2026-10-30** `v0.34.1+378` 🔧 fix(practice): visible drum step playhead; show click & drums prep state
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-01 Gradle 9.3.1, AGP 9.1.1, Kotlin 2.4.10, compilerOptions for Flutter 3.50 [M-01]
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-03 exclude audit/** from analysis [M-03]
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-02-a Gradle wrapper 9.5.0 [M-02] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-02-b AGP 9.3.1 and Kotlin 2.4.20 [M-02] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-04-a Dart SDK constraint 3.14 [M-04] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-001-a Allow resume navigation from Progress [F-001] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-001-b Open song directly from Progress [F-001] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-002-a Allow delete in song card menu [F-002] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-002-b Connect list menu to existing deletion [F-002] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-002-c Add confirmed deletion to song page [F-002] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-003-a Put manual song fields first [F-003] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-005-a Improve dial note contrast [F-005] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-005-b Improve outer tick contrast [F-005] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-008-a Label beat controls and states [F-008] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-009-a Identify the listen mode [F-009] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-009-b Label the microphone action [F-009] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-009-c Clarify the idle instruction [F-009] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-009-d Enlarge detection mode targets [F-009] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-009-e Enlarge dial note targets [F-009] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-010-a Label and enlarge playback control [F-010] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-010-b Name recorder playback and menus [F-010] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-011-a Label the search field [F-011] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-011-b Support action icon semantic labels [F-011] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-011-c Identify songs in action labels [F-011] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-012-a Label the bands search field [F-012] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-012-b Remove duplicate band row semantics [F-012] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-013-a Label the search field [F-013] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-013-b Label setlist row taps [F-013] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-013-c Remove duplicate setlist tap semantics [F-013] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-014-a Label song search for accessibility [F-014] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-014-b Label title and artist fields [F-014] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-015-a Label band form fields for accessibility [F-015] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-016-a Label the required setlist name [F-016] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-016-b Expose event details toggle state [F-016] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-017-a Persist session song titles [F-017] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-017-b Capture metronome song title [F-017] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-017-d Show saved titles in history [F-017] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-018-a Add stage mode exit control [F-018] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-019-a Label transpose units [F-019] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-020-a Scroll metronome controls into view [F-020] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-021-a Update key chip test [F-021] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-021-b Show enharmonic key names [F-021] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-022-a Clarify empty editor guidance [F-022] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-023-a Increase tag filter row height [F-023] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-025-a Label and enlarge play controls [F-025] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-027-a Show filter above navigation [F-027] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-029-a Wrap the song detail title [F-029] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-031-a Separate and wrap session details [F-031] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-034-a Improve empty-state text contrast [F-034] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-036-a Timeout stalled homework requests [F-036] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-037-a Keep section icons stationary [F-037] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-038-a Use control font for sort labels [F-038] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-040-a Align More metronome icon [F-040] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-040-d Align Progress metronome icon [F-040] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-05-a Migrate remove selection to RadioGroup [M-05] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-05-b Migrate reorder callback [M-05] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-05-c Read picked bytes through supported API [M-05] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-05-d Migrate practice card opacity [M-05] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-10-a Use Wasm-safe audio context check [M-10] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-007-a-r repair: Label and enlarge key selectors [F-007] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-008-b-r repair: Enlarge beat tap targets [F-008] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-019-b-r repair: Show transposed key in header [F-019] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-028-a-r repair: Shorten songs search placeholder [F-028] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-030-a-r repair: Make tool labels consistently readable [F-030] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-012-c-r2 repair: repair: Allow contextual overflow labels [F-012] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-017-c-r2 repair: repair: Capture practice region context [F-017] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-004-a Store song details on setlist items [F-004] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-004-b Show unavailable song details [F-004] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-004-c Save and show song snapshots [F-004] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-002-a Add band names to action labels [N-002] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-003-a Support named setlist actions [N-003] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-003-b Name actions on setlist rows [N-003] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-004-a Label the card destination [N-004] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-004-b Match the More menu destination [N-004] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-005-a Align Home metronome icon [N-005] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-035-b-r2 repair: repair: Update card label assertions [F-035] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-008-c-r repair: Update tap target assertion [F-008] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): F-004-d-r repair: Open review directly from setlist [F-004] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-06-0 Add material_ui dependency [M-06] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): A-01-a Label-driven crawler and flows in scripts/audit_crawl [A-01] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-07-1 dart fix remaining codes in lib [M-07] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-11-a Same-major dependency upgrades [M-11] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-06 migrate flutter/material.dart imports to material_ui, whole repo [M-06]
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-07 dart fix remaining codes in test [M-07]
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-01 analyzer warnings in band.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-02 analyzer warnings in canonical_song.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-03 analyzer warnings in setlist.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-04 analyzer warnings in song.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-05 analyzer warnings in song_commit.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-06 analyzer warnings in song_delta.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-07 analyzer warnings in song_lab.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-08 analyzer warnings in user.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-09 analyzer warnings in analytics_service.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-10 analyzer warnings in song_csv_schema.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-11 analyzer warnings in song_json_codec.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-12 analyzer warnings in song_library_block.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-13 analyzer warnings in export_band_data.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-14 analyzer warnings in test_music_apis.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-15 analyzer warnings in test_helpers.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-16 analyzer warnings in api_integration_test.dart [M-08] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-17 analyzer warnings in metronome_flow_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-18 analyzer warnings in metronome_timing_test.dart [M-08] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-19 analyzer warnings in band_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-20 analyzer warnings in setlist_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-21 analyzer warnings in song_metronome_test.dart [M-08] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-22 analyzer warnings in song_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-23 analyzer warnings in user_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-24 analyzer warnings in auth_provider_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-25 analyzer warnings in error_provider_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-26 analyzer warnings in firestore_metronome_test.dart [M-08] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-27 analyzer warnings in pdf_service_test.dart [M-08] via pi
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08-28 analyzer warnings in wall_clock_scheduler_test.dart [M-08] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): M-08 correct Future<void>.delayed type argument in test helper [M-08]
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-006-a Give tuning names more room [N-006] via codex
+- **2026-11-13** `v0.34.1+378` 🔧 fix(audit): N-007-a Limit beat pattern button size [N-007] via codex
+- **2026-11-14** `v0.34.1+378` 🔧 fix(audit): N-008-a Move dial marker inside note labels [N-008] via codex
+- **2026-11-14** `v0.34.1+378` 🔧 fix(audit): N-009-a Show autofill search hint [N-009] via codex
+- **2026-11-14** `v0.34.1+378` 🔧 fix(audit): N-010-a Add scroll clearance below song form [N-010] via codex
+- **2026-11-14** `v0.34.1+378` 🔧 fix(audit): N-011-a Keep band rows clear of FAB [N-011] via codex
+- **2026-11-14** `v0.34.1+378` 🔧 fix(audit): N-012 revert same-major upgrade lockfile, pin record 7.1.2 (record_android 2.3.0 breaks release build) [N-012]
+- **2026-11-14** `v0.34.1+378` 🔧 fix(audit): N-013-a restore tap-to-open on list cards [N-013] via codex
+- **2026-11-14** `v0.35.0+379` 🔧 fix(web): restore backing_engine_web.dart from 0.34.0 (web build broken by audit M-10/M-07 edits) [N-014]
+- **2026-11-20** `v0.35.0+379` ✨ feat(theme): token pipeline, one orange CTA style, bundled brand fonts
+- **2026-11-20** `v0.35.0+379` ♻️ refactor(ui): CustomButton tonal/danger, AppBadge, SectionHeader; migrate call sites
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): FigCraft design system builder, device capture and parity
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): DS2 contrast script + docs page [DS2] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): DS5 prototype links [DS5] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): DS6 make design + offline checks [DS6] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): SD1 Song Map components [SD1] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): SD2 spec song_map_song [SD2] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): SD3 spec song_map_section [SD3] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): SD4 spec song_map_part [SD4] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): SD5 spec song_map_review [SD5] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): SD6 spec song_map_playing [SD6] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): DS1 component states [DS1] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): DS3 icons page [DS3] via codex
+- **2026-11-20** `v0.35.0+379` ✨ feat(design): DS4 pattern components [DS4] via codex
+- **2026-11-20** `v0.35.0+379` 🔧 fix(design): icons page and Code Connect cover only the 225 glyphs the app uses (was 8,825)
+- **2026-11-20** `v0.35.0+379` 🔧 fix(design): contrast docs card has no preview; icon tiles positioned on their create command
+- **2026-11-20** `v0.35.0+379` 🔧 fix(design): N7 offline dry run of all + online fixes [N6] via codex
+- **2026-11-21** `v0.35.0+379` 🔧 fix(design): SD8 Song Map review fixes [SD7] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(audio): song structure detector (sections + 2/4/8-bar parts), 4:3 meter check, kick downbeat, whole-BPM snap
+- **2026-11-21** `v0.35.0+379` ✨ feat(practice): regions carry section, find sections via compute(), pad banks
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C9 tempo octave like Lua [C9] via codex
+- **2026-11-21** `v0.35.0+379` 🔧 Revert "feat(song-map): C9 tempo octave like Lua [C9] via codex"
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C1 SongMapView state [C1] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C2 timeline widget [C2] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C3 minimap [C3] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C4 boundary edit [C4] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C5 pads with clear states [C5] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C6 transport bar [C6] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C2b timeline label rule [SD7] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C7a Song Map replaces pad banks [C7a] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C7b Analyze flow with review [C7b] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C7c transport bar keeps old keys [C7c] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C8b tempo banner stretch/keep [C8] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C13 labels fit or letter [C11] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C14 all pads visible [C11] via codex
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C12 transport like the design [C11] via codex
+- **2026-11-21** `v0.35.0+379` 🔧 fix(song-map): play button reads Pause while playing (it pauses, not stops)
+- **2026-11-21** `v0.35.0+379` ✨ feat(song-map): C15 pads fit the phone screen [C11] via codex
+- **2026-11-21** `v0.35.0+379` 🔧 fix(song-map): pad names scale down instead of ellipsis (every pad read 'Region…' at 4 per row)
+- **2026-11-21** `v0.35.0+379` 🔧 fix(song-map): play icon and 'next' on the pad's second line so the name keeps its size
+- **2026-11-21** `v0.36.0+380` 🔧 fix(plan_run): tasks without an "after" list no longer crash the runner
+- **2026-11-21** `v0.36.0+380` ✨ feat(song-map): U1 one letter + one colour per section group on every level [U1] via codex
+- **2026-11-21** `v0.36.0+380` ✨ feat(song-map): U2 one whole-song overview + zoom of the selected section [U2] via codex
+- **2026-11-21** `v0.36.0+380` ✨ feat(song-map): U3 MPC keys: Shift, Chop, Range, Song; parts bank; chop while playing [U3] via codex
+- **2026-11-21** `v0.36.0+380` ✨ feat(song-map): U4 rename sheet with 'Same as' chips [U4] via codex
+- **2026-11-21** `v0.36.0+380` ✨ feat(song-map): U5 P30 fixes: title, vertical budget, bank header, zoom resolution, overview outline [U5] via codex
+- **2026-11-21** `v0.36.0+380` ✨ feat(song-map): U6 never lose an analysis by accident [U6] via codex
+- **2026-11-21** `v0.36.0+380` ✨ feat(song-map): U7 P30 recheck: title colour, zoom order, pad subtitle fit [U7] via codex
+- **2026-11-21** `v0.36.1+381` 🔧 fix(ui): V2 bar numbers: bar 1 = first downbeat, whole bars only, ruler on bar lines [V2] via codex
+- **2026-11-21** `v0.36.1+381` 🔧 fix(ui): V4 pads as in the approved frame: 2 per row, names at full size [V4] via codex
+- **2026-11-21** `v0.36.1+381` 🔧 fix(ui): V3 adaptive text size by screen width, app-wide [V3] via codex
+- **2026-11-21** `v0.36.1+381` 🔧 fix(setlists): fixed BPM and Spotify slots so Play and key line up in every row
+- **2026-11-21** `v0.36.1+381` 🔧 fix(setlists): key chip text scales down instead of wrapping ('Bbm' at 1.15x)
+- **2026-11-21** `v0.36.1+381` 🔧 fix(setlists): BPM column 32 dp (3 digits) so titles keep their width at 360 dp
+- **2026-11-22** `v0.37.0+382` 🔧 fix(song-map): W1 Song Map: zero layout shift and no playhead/pad flicker [W1] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(song-map): W2 zoom shows a real waveform on a saved map [W2] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(design): X3 design system: Stable layout rule + FigCraft variant-size check [X3] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(design): X4 static lint for state-dependent geometry + fix current hits [X4] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(design): X5 runtime guard: component state matrix + screen toggles keep every rect [X5] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(song-map): W3 Song Map: Play/Pause always matches the player (W1 regression) [W3] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(song-map): W4 Song Map: a clip that plays to its end shows Play, one tap restarts it [W4] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(song-map): W5 Song Map: Shift + Chop merges the selected range; '1 bar' on pads [W5] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(song-map): W6 Song Map: loop status names the selected pads, not their parts [W6] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(song-map): loop status uses the pad's name for unnamed sections
+- **2026-11-22** `v0.37.0+382` 🔧 fix(functions): zod 4.6.7 and audit fixes so the high-severity prod audit passes
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): A design metrics (M1-M3) and baseline line
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): B Ratchet gate + Coverage gates [B] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(ds): a spec source with a :line anchor covers its screen file
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): C Gate files only tighten + No new raw values in added lines [C] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(ds): gate guard checks pushed commits, deleted tests and added skips
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): D One guard command, everywhere + Design changes need the user's approval [D] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(ds): hooks block on a failed guard and on new specs; runner ledgers refused commits
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): E FigCraft command catalog in the repo + CI [E] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(ds): gate guard closes the review's bypasses
+- **2026-11-22** `v0.37.0+382` 🔧 fix(plan_run): wrap the task verify as '( v )' so bash never reads '((' as arithmetic
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): D2 Guard fixes from the review [D2] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): F Release pushes through CI [F] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(release): push_verified reruns failed CI jobs once before giving up
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): G Fonts in tests [G] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): G2 Tree dump [G2] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): G3 harness: production routes, theme, text scale, boundary (R3)
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): G4 Fixture world [G4] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): H Render test [H] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): H2 PNG writer [H2] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): H3 Matrix mode + overflow record [H3] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): H4 Make targets + ignore [H4] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I1 Enable screens one by one (33 small tasks, `R9.<key>`) [I1] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I2 Enable screens one by one (33 small tasks, `R9.<key>`) [I2] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I3 Enable screens one by one (33 small tasks, `R9.<key>`) [I3] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I4 Enable screens one by one (33 small tasks, `R9.<key>`) [I4] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I5a Enable screens one by one (33 small tasks, `R9.<key>`) [I5a] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I5b Enable screens one by one (33 small tasks, `R9.<key>`) [I5b] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I5c Enable screens one by one (33 small tasks, `R9.<key>`) [I5c] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I5d Enable screens one by one (33 small tasks, `R9.<key>`) [I5d] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I5e Enable screens one by one (33 small tasks, `R9.<key>`) [I5e] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I6a Enable screens one by one (33 small tasks, `R9.<key>`) [I6a] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I6b Enable screens one by one (33 small tasks, `R9.<key>`) [I6b] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I6c Enable screens one by one (33 small tasks, `R9.<key>`) [I6c] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): I6d Enable screens one by one (33 small tasks, `R9.<key>`) [I6d] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): H5 Real control font in renders [H5] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): H6 Matrix mode fails on real errors [H6] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(hooks): design-guard ignores commit -a's temp index; ftest.sh drops log noise
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): H7 Faithful dumps and PNGs [H7] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S Surface inventory (every screen, sheet, dialog, tool state) [S] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S1b Inventory fixes (review of run S) [S1b] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(ds): inventory matches parameterized routes; ratchet unspecced surfaces
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S2 openers for sheets and dialogs; k8 render coverage
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.1 Opener per surface [S3.1] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.2 Opener per surface [S3.2] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.3 Opener per surface [S3.3] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.4 Opener per surface [S3.4] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.5 Opener per surface [S3.5] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.6 Opener per surface [S3.6] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.7 Opener per surface [S3.7] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.8 Opener per surface [S3.8] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.9 Opener per surface [S3.9] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.10 Opener per surface [S3.10] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.11 Opener per surface [S3.11] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.12 Opener per surface [S3.12] via codex
+- **2026-11-22** `v0.37.0+382` 🔧 fix(hooks): run design-guard without any GIT_* variables (worktree commits)
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.13 Opener per surface [S3.13] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.31 Opener per surface [S3.31] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.14 Opener per surface [S3.14] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.58 Opener per surface [S3.58] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.33 Opener per surface [S3.33] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.15 Opener per surface [S3.15] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.59 Opener per surface [S3.59] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.35 Opener per surface [S3.35] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.60 Opener per surface [S3.60] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.17 Opener per surface [S3.17] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.37 Opener per surface [S3.37] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.18 Opener per surface [S3.18] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.62 Opener per surface [S3.62] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.38 Opener per surface [S3.38] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.64 Opener per surface [S3.64] via codex
+- **2026-11-22** `v0.37.0+382` ✨ feat(ds): S3.39 Opener per surface [S3.39] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.66 Opener per surface [S3.66] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4 Song Map state renders [S4] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.42 Opener per surface [S3.42] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.68 Opener per surface [S3.68] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.43 Opener per surface [S3.43] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.69 Opener per surface [S3.69] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4.1 One Song Map state [S4.1] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.70 Opener per surface [S3.70] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.46 Opener per surface [S3.46] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4.4 One Song Map state [S4.4] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.71 Opener per surface [S3.71] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.48 Opener per surface [S3.48] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.72 Opener per surface [S3.72] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4.5 One Song Map state [S4.5] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.49 Opener per surface [S3.49] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.73 Opener per surface [S3.73] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.50 Opener per surface [S3.50] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.74 Opener per surface [S3.74] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4.6 One Song Map state [S4.6] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.51 Opener per surface [S3.51] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.75 Opener per surface [S3.75] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4.7 One Song Map state [S4.7] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.52 Opener per surface [S3.52] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.77 Opener per surface [S3.77] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.53 Opener per surface [S3.53] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4.8 One Song Map state [S4.8] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.78 Opener per surface [S3.78] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.54 Opener per surface [S3.54] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S4.9 One Song Map state [S4.9] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.79 Opener per surface [S3.79] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.80 Opener per surface [S3.80] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.81 Opener per surface [S3.81] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.32 Opener per surface [S3.32] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.82 Opener per surface [S3.82] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.83 Opener per surface [S3.83] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.36 Opener per surface [S3.36] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.41 Opener per surface [S3.41] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.47 Opener per surface [S3.47] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): J Spec flatten [J] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): J2 Static labels [J2] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): J3 Compare [J3] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K CLI + lock gate [K] via codex
+- **2026-11-23** `v0.37.0+382` 🔧 fix(ds): parity compares real flatten output; modal flag kept; weak passes excluded
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K2 Gate wiring [K2] via codex
+- **2026-11-23** `v0.37.0+382` 🔧 fix(ds): parity counts plain Dialog and Switch rows; lock 28 passing
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.61 Opener per surface [S3.61] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.63 Opener per surface [S3.63] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S3.76 Opener per surface [S3.76] via codex
+- **2026-11-23** `v0.37.0+382` 🔧 fix(tuner): settings sheet surface is a Material so switch rows show ink (F92); render opener
+- **2026-11-23** `v0.37.0+382` 🔧 fix(tuner): instrument picker surface is a Material so rows show ink (F92); render opener
+- **2026-11-23** `v0.37.0+382` 🔧 fix(plan_run): clear the build-hook cache before verify
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): render midi_song_panel (S3.57)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): render 5 more sheets; modal renders must show a sheet or dialog (F111)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): render Song Map section level (S4.2/S4.3)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S5 Event share page render [S5] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.2 Real trigger instead of a copied modal [S6.2] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.5 Real trigger instead of a copied modal [S6.5] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.6 Real trigger instead of a copied modal [S6.6] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.7 Real trigger instead of a copied modal [S6.7] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.8 Real trigger instead of a copied modal [S6.8] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.9 Real trigger instead of a copied modal [S6.9] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.10 Real trigger instead of a copied modal [S6.10] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.11 Real trigger instead of a copied modal [S6.11] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.12 Real trigger instead of a copied modal [S6.12] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.13 Real trigger instead of a copied modal [S6.13] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.14 Real trigger instead of a copied modal [S6.14] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.15 Real trigger instead of a copied modal [S6.15] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.17 Real trigger instead of a copied modal [S6.17] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.18 Real trigger instead of a copied modal [S6.18] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.19 Real trigger instead of a copied modal [S6.19] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.21 Real trigger instead of a copied modal [S6.21] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.22 Real trigger instead of a copied modal [S6.22] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.23 Real trigger instead of a copied modal [S6.23] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.24 Real trigger instead of a copied modal [S6.24] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): S6.26 Real trigger instead of a copied modal [S6.26] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): real band pickers for home_sheet_l112 and song_card_actions_sheet_l209 (S6.3, S6.4)
+- **2026-11-23** `v0.37.0+382` 🔧 fix(profile): photo sheet reads FirebaseAuth through firebaseAuthProvider; real render opener (S6.20)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): real 'Replace N sections?' dialog via failed analysis (S6.16)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): real MIDI import failure dialog via a fake file picker (S6.25)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): real CSV import dialog via the Library actions menu (S6.1)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): L Parity page from renders + Matrix page [L] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): N Code Connect for Song Map [N] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): M Visual change report [M] via codex
+- **2026-11-23** `v0.37.0+382` 🔧 fix(ds): K1 links checked for real (F127)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): O FigCraft names = Dart classes [O] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K3a Components for reused widgets (`K3.<Widget>`, 16 tasks) [K3a] via codex
+- **2026-11-23** `v0.37.0+382` 🔧 Revert "feat(ds): K3a Components for reused widgets (`K3.<Widget>`, 16 tasks) [K3a] via codex"
+- **2026-11-23** `v0.37.0+382` 🔧 fix(ds): verify-components fails on template placeholders the component cannot fill (F132)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K3a Components for reused widgets (`K3.<Widget>`, 16 tasks) [K3a] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K3b Components for reused widgets (`K3.<Widget>`, 16 tasks) [K3b] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K3c Components for reused widgets (`K3.<Widget>`, 16 tasks) [K3c] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K3d Components for reused widgets (`K3.<Widget>`, 16 tasks) [K3d] via codex
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): K3e Components for reused widgets (`K3.<Widget>`, 16 tasks) [K3e] via codex
+- **2026-11-23** `v0.37.0+382` 🔧 fix(ds): K3 component drawings match their widgets (K3F, F133)
+- **2026-11-23** `v0.37.0+382` ♻️ refactor(ds): on-scale spacing/radius literals -> tokens (T3)
+- **2026-11-23** `v0.37.0+382` 🔧 fix(home): Rehearsals waits for the bands stream (F121)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): tokens spacing.mdPlus = 14, radius.xsmall = 4 (T1)
+- **2026-11-23** `v0.37.0+382` ✨ feat(song-map): tempo choice row, review row, Tempo sheet (TC1-TC4)
+- **2026-11-23** `v0.37.0+382` ✨ feat(ds): parity understands Song Map frame nodes (P7.3)
+- **2026-11-23** `v0.37.0+382` 🔧 fix(web): restore StubBackingEngine import (web build broken since 88730b59); deployed site build
+- **2026-11-24** `v0.37.0+2382` ⚙️ Build number 2382 so phones with a test build can update
+- **2026-11-25** `v0.37.1+2383` 🔧 Fix eight bugs found by the cross-platform checks
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L01 LiveTransport model [LIVE] via pi:ornith
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L02 LiveSession model [LIVE] via pi:ornith
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L04 live clock [LIVE] via pi:ornith
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L03 LiveSession JSON test [LIVE] via pi:flint
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L05 live clock test [LIVE] via pi:flint
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L06 clock offset [LIVE] via pi:flint
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L07 clock offset test [LIVE] via pi:ornith
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): U01 shared PulseDot [LIVE] via pi:ornith
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): R01 liveSessions rules [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L08 live session repository [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L09 live session providers [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): F01 serverTime callable [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): F02 serverTime test [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L10 server clock service [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L11 live host controller [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L12 live host controller test [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): U02 live section strip [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): U03 live follow screen [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): R02 liveSessions rules test [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): L13 expose queued launch bar [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): U04 live route [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): U06 follower click [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ✨ feat(live): U08 resume /live after login [LIVE] via codex
+- **2026-12-05** `v0.38.0+2384` ⚙️ CI green: Song Map banner, section sync, Go live in launchpad spec

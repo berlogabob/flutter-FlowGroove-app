@@ -4,6 +4,15 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
+## 0.38.0+2384 — 2026-12-05
+
+Live session: one musician plays, the band follows on their own phones.
+
+- Metronome: **Go live** above the launchpad shares a link and a QR code. Anyone signed in who opens it sees the song's sections with the current one lit, the bar and beat, the tempo, and the chords and lyrics of the part being played and the next one. A pad tapped by the host switches on every follower's screen at the same bar. Followers can turn on a click; it is off by default. Sessions close when the host ends them, or after 24 hours.
+- Backing tracks: **Add MIDI file** imports the file again. Before, the sheet closed before the file was read and nothing happened.
+- Launchpad: pads pick up section names and lengths edited in the song while the metronome is open, instead of showing "Song".
+- Song Map: the tempo chip shows whole BPM (170, not 169.6). Choosing a tempo for a new map hides the Stretch/Keep question, since the choice answers it.
+
 ## 0.37.1+2383 — 2026-11-25
 
 Nine fixes found by a new check that runs every main function of the app on Android and on the web and compares the results.
