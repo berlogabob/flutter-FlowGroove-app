@@ -2491,7 +2491,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
               onTap: canEdit ? () => unawaited(_openTempoSheet()) : null,
               child: Chip(
                 label: Text(
-                  '${displayedBpm % 1 == 0 ? displayedBpm.toInt().toString() : displayedBpm} BPM',
+                  // Musicians count whole BPM; the grid keeps the fraction.
+                  '${displayedBpm.round()} BPM',
                 ),
                 backgroundColor: stretchTarget != null && !_stretched
                     ? MonoPulseColors.warning5

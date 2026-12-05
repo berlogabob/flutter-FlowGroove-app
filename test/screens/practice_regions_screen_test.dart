@@ -1637,14 +1637,14 @@ void main() {
     expect(audio.players.values.single.speed, 1);
     await tester.tap(find.text('Keep'));
     await settleAudio(tester);
-    expect(find.text('80.49 BPM'), findsOneWidget);
+    expect(find.text('80 BPM'), findsOneWidget);
     expect(find.byType(SongMapTempoBanner), findsNothing);
     expect(audio.players.values.single.speed, 1);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await settleAudio(tester);
     await pump(tester, _entry(id: 'e2', songId: 'song-b', grid: grid));
-    expect(find.text('80.49 BPM'), findsOneWidget);
+    expect(find.text('80 BPM'), findsOneWidget);
     expect(find.byType(SongMapTempoBanner), findsNothing);
   });
 

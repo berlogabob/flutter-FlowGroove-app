@@ -646,17 +646,17 @@
     "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
   },
   {
-    "key": "practice_regions_screen._playbackOptions",
-    "kind": "sheet",
-    "source": "lib/screens/practice_regions_screen.dart:2961",
-    "widget": "_playbackOptions",
-    "spec": "design/figcraft/specs/practice_regions_speed_n.json"
-  },
-  {
     "key": "practice_regions_speed_n",
     "kind": "state",
     "source": "lib/screens/practice_regions_screen.dart:2961",
     "widget": "Practice regions: Speed N%",
+    "spec": "design/figcraft/specs/practice_regions_speed_n.json"
+  },
+  {
+    "key": "practice_regions_screen._playbackOptions",
+    "kind": "sheet",
+    "source": "lib/screens/practice_regions_screen.dart:2962",
+    "widget": "_playbackOptions",
     "spec": "design/figcraft/specs/practice_regions_speed_n.json"
   },
   {
