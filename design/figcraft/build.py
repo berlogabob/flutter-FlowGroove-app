@@ -32,6 +32,10 @@ def raw(method, params=None, timeout_ms=None):
         _sock = socket.create_connection(("127.0.0.1", PORT))
         _rf = _sock.makefile("rb")
     req = {"id": 1, "method": method, "params": params or {}}
+    # newer FigCraft builds require the per-port token the app writes at launch
+    tok = os.path.expanduser(f"~/Library/Application Support/FigCraft/control/{PORT}.token")
+    if os.path.exists(tok):
+        req["token"] = open(tok).read().strip()
     if timeout_ms:
         req["timeoutMs"] = timeout_ms
     _sock.sendall((json.dumps(req) + "\n").encode())
