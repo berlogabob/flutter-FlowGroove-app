@@ -42,3 +42,20 @@ A pad that is waiting shows what it is waiting for ("Next bar", "Next block").
 
 The MIDI file of a song is kept on your phone after the first time it loads, so
 the launchpad also opens with no network. Open each gig song once while online.
+
+## Live session: everyone follows one player
+
+One person plays the launchpad; the rest of the band sees where the song is.
+
+- **Go live** sits above the pads once a song is loaded. It shows a link and a
+  QR code. Send the link, or let people scan the code.
+- Anyone who is signed in can open the link. They see the song's sections with
+  the current one lit, the bar and beat, the tempo, the chords and lyrics of
+  the part being played and of the next part, and a pulse on every beat.
+- Followers move when you do: a pad you tap switches on their screens at the
+  same bar it starts for you.
+- **Click** on the follower screen plays the beat on that phone, for someone on
+  headphones. It is off by default.
+- **End** (or **Stop session** in the link sheet) closes the session for
+  everyone. A session left open closes by itself after 24 hours.
+- The host can't be a demo account.
