@@ -14,6 +14,9 @@ LEDGER = PLAN / "ledger.jsonl"
 JBR = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"  # env JAVA_HOME is stale; gradle needs this
 PRE = "set -o pipefail; "
 STUCK = 124
+# analyzer gate: fail only on error-level issues. Capture first: under pipefail,
+# "! dart analyze | rg" turned analyze's own exit 3 into a pass (L02/L04 committed non-compiling code).
+DARTAN = "dartan(){ local o; o=$(dart analyze \"$@\" 2>&1); ! printf '%s\\n' \"$o\" | grep -qE '^\\s*error -'; }; "
 PI_MODELS = {"ornith": "ollama/ornith-1.5:35b", "flint": "unsloth/flint-v1.1-GGUF"}  # Studio ids
 CODEX_DEFAULT = os.environ.get("CODEX_MODEL", "gpt-6-luna")  # task "model": "gpt-6.1-terra" for logic
 
@@ -28,7 +31,7 @@ def sh(cmd, cwd=WT, timeout=1800, env=None):
 def verify(task):
     # analyzer: fail only on error-level issues (baseline has 0 errors, ~238 infos)
     v = task["verify"].replace("dart analyze", "dartan")
-    pre = PRE + "dartan(){ ! dart analyze \"$@\" 2>&1 | rg -q '^\\s*error -'; }; "
+    pre = PRE + DARTAN
     # "( v )" with spaces: "((" would be read by bash as an arithmetic command
     # Codex's sandboxed flutter runs leave a hook hash without hook.dill ("Building native assets
     # failed", F110): the build-hook cache is regenerable, so verify always starts without it.

@@ -58,5 +58,16 @@ class CompareMode(unittest.TestCase):
         self.assertEqual((self.wt / "a.txt").read_text(), "flint\n")
 
 
+class AnalyzerGate(unittest.TestCase):
+    def test_dartan_fails_on_error_and_passes_clean(self):
+        import plan_run
+        d = Path(tempfile.mkdtemp())
+        (d / "bad.dart").write_text('int f() => "x";\n')
+        (d / "ok.dart").write_text("int f() => 1;\n")
+        run = lambda f: subprocess.run(["bash", "-c", plan_run.PRE + plan_run.DARTAN + f"dartan {f}"], cwd=d).returncode
+        self.assertNotEqual(run("bad.dart"), 0)
+        self.assertEqual(run("ok.dart"), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
