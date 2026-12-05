@@ -602,9 +602,10 @@ class _LiveBar extends ConsumerWidget {
     final hasSong = ref.watch(
       metronomeProvider.select((s) => s.activeSong != null),
     );
-    // One row height in both states (S1): the end-aligned button keeps the slot.
-    return SizedBox(
-      height: MonoPulseSpacing.massive,
+    // One row height in both states (S1): the end-aligned button is always
+    // there and sets it; a fixed height clipped the button's label.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: MonoPulseSpacing.massive),
       child: Row(
         children: [
           if (id != null) ...[
