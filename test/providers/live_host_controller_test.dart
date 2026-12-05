@@ -50,6 +50,7 @@ class FakeMetronome extends MetronomeNotifier {
   MetronomeState build() => MetronomeState.initial();
 
   void tempo(int bpm) => state = state.copyWith(bpm: bpm);
+  void play() => state = state.copyWith(isPlaying: true);
 }
 
 void main() {
@@ -107,4 +108,75 @@ void main() {
     await controller.end();
     expect(repository.ended, ['session']);
   });
+
+  test(
+    're-anchors when playback starts, on its first bar and on a loop wrap',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final auth = MockFirebaseAuth();
+      final user = MockUser();
+      when(auth.currentUser).thenReturn(user);
+      when(user.uid).thenReturn('host');
+      final repository = FakeLiveSessionRepository();
+      final backing = FakeBackingTransport();
+      final metronome = FakeMetronome();
+      var now = 1000;
+      final container = ProviderContainer(
+        overrides: [
+          firebaseAuthProvider.overrideWithValue(auth),
+          liveSessionRepositoryProvider.overrideWithValue(repository),
+          serverClockProvider.overrideWithValue(
+            ServerClock(fetchServerMs: () async => now, now: () => now),
+          ),
+          backingTransportProvider.overrideWith(() => backing),
+          metronomeProvider.overrideWith(() => metronome),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(liveHostControllerProvider.notifier)
+          .start(
+            const LiveSong(
+              title: 'Song',
+              artist: 'Artist',
+              bpm: 120,
+              beatsPerBar: 4,
+              sections: [],
+              spans: [],
+            ),
+          );
+
+      // Play long after going live: the anchor is the play moment, not go-live.
+      now = 40000;
+      metronome.play();
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.updates.last.playing, isTrue);
+      expect(repository.updates.last.anchorServerMs, 40000);
+      expect(repository.updates.last.anchorBar, 0);
+
+      // The first real bar tick corrects the anchor once.
+      now = 42000;
+      backing.setBar(1);
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.updates.last.anchorServerMs, 42000);
+      expect(repository.updates.last.anchorBar, 1);
+      final count = repository.updates.length;
+
+      // Ordinary bars are not written.
+      now = 44000;
+      backing.setBar(2);
+      now = 46000;
+      backing.setBar(3);
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.updates, hasLength(count));
+
+      // A loop wrap jumps back, so followers get a fresh anchor.
+      now = 48000;
+      backing.setBar(0);
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.updates, hasLength(count + 1));
+      expect(repository.updates.last.anchorBar, 0);
+      expect(repository.updates.last.anchorServerMs, 48000);
+    },
+  );
 }

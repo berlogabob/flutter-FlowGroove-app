@@ -16,9 +16,8 @@ import 'data/metronome_provider.dart';
 
 final serverClockProvider = Provider<ServerClock>((ref) => ServerClock());
 
-final liveHostControllerProvider = NotifierProvider<LiveHostController, String?>(
-  LiveHostController.new,
-);
+final liveHostControllerProvider =
+    NotifierProvider<LiveHostController, String?>(LiveHostController.new);
 
 class LiveHostController extends Notifier<String?> {
   ProviderSubscription<BackingTransportState>? _backingSub;
@@ -30,6 +29,7 @@ class LiveHostController extends Notifier<String?> {
   int _offset = 0;
   int _latency = 0;
   int _lastBarWallMs = 0;
+  bool _awaitingFirstBar = false;
 
   @override
   String? build() {
@@ -59,15 +59,29 @@ class LiveHostController extends Notifier<String?> {
       );
       state = id;
       _backingSub = ref.listen(backingTransportProvider, (previous, next) {
+        var reanchor = false;
         if (previous?.songBar != next.songBar) {
           _lastBarWallMs = _clock.serverNow(0);
+          // Followers extrapolate +1 bar per bar; anything else (the first
+          // tick after play, a loop wrap, a pad jump) needs a fresh anchor.
+          reanchor =
+              ref.read(metronomeProvider).isPlaying &&
+              (_awaitingFirstBar ||
+                  next.songBar != (previous?.songBar ?? 0) + 1);
+          if (reanchor) _awaitingFirstBar = false;
         }
-        if (previous?.playingId != next.playingId ||
+        if (reanchor ||
+            previous?.playingId != next.playingId ||
             previous?.queuedId != next.queuedId) {
           _publish();
         }
       });
       _metronomeSub = ref.listen(metronomeProvider, (previous, next) {
+        if (previous?.isPlaying != true && next.isPlaying) {
+          // Until the first bar ticks, the play moment is the best anchor.
+          _lastBarWallMs = _clock.serverNow(0);
+          _awaitingFirstBar = true;
+        }
         if (previous?.isPlaying != next.isPlaying ||
             previous?.bpm != next.bpm ||
             previous?.beatsPerMeasure != next.beatsPerMeasure) {
