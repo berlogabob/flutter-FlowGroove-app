@@ -21,7 +21,7 @@ class LiveSessionRepository {
       'song': song.toJson(),
       'transport': transport.toJson(),
       'createdAt': FieldValue.serverTimestamp(),
-      'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 12))),
+      'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 24))),
     });
     return doc.id;
   }
