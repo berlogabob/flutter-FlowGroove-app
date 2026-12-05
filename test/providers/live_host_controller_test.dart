@@ -1,0 +1,110 @@
+import 'package:flowgroove/models/live_session.dart';
+import 'package:flowgroove/models/live_transport.dart';
+import 'package:flowgroove/models/metronome_state.dart';
+import 'package:flowgroove/providers/auth/auth_provider.dart';
+import 'package:flowgroove/providers/data/backing_transport_provider.dart';
+import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/providers/data/metronome_provider.dart';
+import 'package:flowgroove/providers/live_session_providers.dart';
+import 'package:flowgroove/repositories/live_session_repository.dart';
+import 'package:flowgroove/services/server_clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth_provider_test.mocks.dart';
+
+class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
+  final updates = <LiveTransport>[];
+  final ended = <String>[];
+
+  @override
+  Future<String> create({
+    required String hostUid,
+    required LiveSong song,
+    required LiveTransport transport,
+  }) async => 'session';
+
+  @override
+  Future<void> updateTransport(String id, LiveTransport transport) async {
+    updates.add(transport);
+  }
+
+  @override
+  Future<void> end(String id) async {
+    ended.add(id);
+  }
+}
+
+class FakeBackingTransport extends BackingTransportNotifier {
+  @override
+  BackingTransportState build() => BackingTransportState();
+
+  void setBar(int bar) => state = state.copyWith(songBar: bar);
+  void queue(String id) => state = state.copyWith(queuedId: id);
+}
+
+class FakeMetronome extends MetronomeNotifier {
+  @override
+  MetronomeState build() => MetronomeState.initial();
+
+  void tempo(int bpm) => state = state.copyWith(bpm: bpm);
+}
+
+void main() {
+  test('publishes transport changes but not bar changes', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final backing = FakeBackingTransport();
+    final metronome = FakeMetronome();
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 1000, now: () => 1000),
+        ),
+        backingTransportProvider.overrideWith(() => backing),
+        metronomeProvider.overrideWith(() => metronome),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(
+      const LiveSong(
+        title: 'Song',
+        artist: 'Artist',
+        bpm: 120,
+        beatsPerBar: 4,
+        sections: [],
+        spans: [],
+      ),
+    );
+
+    for (var bar = 1; bar <= 4; bar++) {
+      backing.setBar(bar);
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.updates, isEmpty);
+
+    backing.queue('chorus');
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.updates, hasLength(1));
+    expect(repository.updates.single.queuedId, 'chorus');
+    expect(repository.updates.single.anchorBar, 4);
+
+    metronome.tempo(130);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.updates, hasLength(2));
+    expect(repository.updates.last.bpm, 130);
+
+    await controller.end();
+    expect(repository.ended, ['session']);
+  });
+}
