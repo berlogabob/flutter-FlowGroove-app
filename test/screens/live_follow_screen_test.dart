@@ -96,6 +96,7 @@ void main() {
     sessions.add(_session(status: 'ended', playing: false));
     await tester.pump(const Duration(milliseconds: 50));
     expect(ended, findsOneWidget);
+    expect(find.text('LIVE'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
   });
