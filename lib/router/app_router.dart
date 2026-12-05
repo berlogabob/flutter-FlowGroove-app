@@ -245,6 +245,10 @@ GoRouter createAppRouter({
                   joinCode.isNotEmpty) {
                 unawaited(PendingJoinCodeStore().setPendingJoinCode(joinCode));
               }
+              final liveSession = state.uri.queryParameters['s'];
+              if (isLive && liveSession != null && liveSession.isNotEmpty) {
+                unawaited(PendingLiveSessionStore().setPendingLiveSession(liveSession));
+              }
               return '/login';
             }
 

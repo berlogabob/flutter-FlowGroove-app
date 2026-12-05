@@ -125,6 +125,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
+    // Honour a pending live session captured before login.
+    final pendingLiveSession = await ref
+        .read(pendingLiveSessionStoreProvider)
+        .getAndClearPendingLiveSession();
+    if (!mounted) return;
+    if (pendingLiveSession != null) {
+      context.go('/live?s=$pendingLiveSession');
+      return;
+    }
+
     // Honour a pending join code captured before login.
     final pendingJoinCode = await ref
         .read(pendingJoinCodeStoreProvider)
