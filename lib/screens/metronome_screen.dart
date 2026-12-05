@@ -167,6 +167,23 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(metronomeProvider);
     final metronome = ref.watch(metronomeProvider.notifier);
+    if (state.activeSong != null) {
+      // Pads and live sessions read the loaded copy; pick up section edits.
+      void sync(AsyncValue<List<Song>>? _, AsyncValue<List<Song>> next) {
+        final active = ref.read(metronomeProvider).activeSong;
+        final songs = next.value;
+        if (active == null || songs == null) return;
+        final updated = withFreshSections(active, songs);
+        if (updated != null) metronome.replaceActiveSong(updated);
+      }
+
+      final bandId = state.sourceBandId;
+      if (bandId == null) {
+        ref.listen(songsProvider, sync);
+      } else {
+        ref.listen(bandSongsProvider(bandId), sync);
+      }
+    }
     var canEditSource = false;
     if (state.activeSong != null) {
       final userId = ref.watch(firebaseAuthProvider).currentUser?.uid;
