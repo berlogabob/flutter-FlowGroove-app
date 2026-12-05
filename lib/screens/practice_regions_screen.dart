@@ -221,6 +221,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   double get _stretchFactor =>
       _stretchTempo == true ? songMapStretchFactor(_measuredBpm) : 1;
   bool get _stretched => _stretchFactor != 1;
+  bool _tempoKeyChosen = false;
 
   Future<void> _applyTempoSpeed() async {
     if (_sync && _stretched) await _setSync(false);
@@ -2039,6 +2040,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       setState(() {
         _detectedBpm = grid?.bpm;
         _mapCandidate = (grid: grid, regions: regions, boundaries: boundaries);
+        _tempoKeyChosen = false;
       });
       await _followCandidate();
     } catch (_) {
@@ -2155,6 +2157,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     if (candidate == null) return;
     final old = candidate.grid;
     final withDrums = _sync && _withDrums;
+    _tempoKeyChosen = true;
     setState(
       () => _mapCandidate = (
         // The key's tempo to the fraction it was found with (the keys show
@@ -2375,7 +2378,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final measuredBpm = _measuredBpm;
     final stretchTarget = songMapStretchTarget(measuredBpm);
     final tempoBanner =
-        _loaded && _stretchTempo == null && stretchTarget != null
+        // A tapped tempo key already answered the tempo question.
+        _loaded &&
+            !_tempoKeyChosen &&
+            _stretchTempo == null &&
+            stretchTarget != null
         ? SongMapTempoBanner(
             measuredBpm: measuredBpm!,
             onStretch: () => _chooseTempo(true),

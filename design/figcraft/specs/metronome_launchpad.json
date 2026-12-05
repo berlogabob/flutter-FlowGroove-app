@@ -443,6 +443,22 @@
      "c": [
       {
        "t": "row",
+       "name": "Live bar",
+       "main": "end",
+       "cross": "center",
+       "h": 48,
+       "c": [
+        {
+         "t": "button",
+         "v": "Go live",
+         "kind": "text",
+         "icon": "podcasts",
+         "w": "hug"
+        }
+       ]
+      },
+      {
+       "t": "row",
        "main": "spaceBetween",
        "cross": "center",
        "c": [
