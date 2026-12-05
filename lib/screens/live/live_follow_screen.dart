@@ -1,13 +1,15 @@
+import 'dart:async';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/live_session.dart';
 import '../../models/section.dart';
+import '../../models/time_signature.dart';
 import '../../providers/data/data_providers.dart';
+import '../../providers/data/metronome_provider.dart';
 import '../../providers/live_session_providers.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/live_clock.dart';
@@ -36,12 +38,20 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   int _offset = 0;
-  int? _lastBeat;
+  late final MetronomeNotifier _metronome;
+  Timer? _clickTimer;
+  LiveSession? _session;
+  (double, int, int, int, int)? _clickTiming;
   bool _click = false;
 
   @override
   void initState() {
     super.initState();
+    _metronome = ref.read(metronomeProvider.notifier);
+    ref.listenManual(liveSessionProvider(widget.sessionId), (_, next) {
+      _session = next.asData?.value;
+      _syncMetronome();
+    }, fireImmediately: true);
     _ticker = createTicker((_) {
       if (mounted) setState(() {});
     })..start();
@@ -51,14 +61,52 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   Future<void> _syncClock() async {
     try {
       final offset = await ref.read(serverClockProvider).offsetMs();
-      if (mounted) setState(() => _offset = offset);
+      if (mounted) {
+        setState(() => _offset = offset);
+        _syncMetronome();
+      }
     } catch (_) {
       // The local clock remains usable if server time is unavailable.
     }
   }
 
+  void _syncMetronome() {
+    final session = _session;
+    final transport = session?.transport;
+    if (!_click || session == null || !session.isLive || transport == null ||
+        !transport.playing || transport.bpm <= 0 || transport.beatsPerBar <= 0) {
+      if (_clickTiming != null) {
+        _clickTimer?.cancel();
+        _metronome.stop();
+        _clickTiming = null;
+      }
+      return;
+    }
+
+    final timing = (transport.bpm, transport.beatsPerBar, transport.anchorBar,
+        transport.anchorServerMs, _offset);
+    if (_clickTiming == timing) return;
+    _clickTiming = timing;
+    _clickTimer?.cancel();
+    _metronome.stop();
+    _metronome.setBpm(transport.bpm.round());
+    _metronome.setTimeSignature(TimeSignature(
+      numerator: transport.beatsPerBar,
+      denominator: 4,
+    ));
+    final serverNow = ref.read(serverClockProvider).serverNow(_offset);
+    final position = livePosition(transport, serverNow);
+    final nextBar = serverNow +
+        ((transport.beatsPerBar - position.beat - position.phase) *
+            60000 / transport.bpm).ceil();
+    // shortcut: Timer start is accurate to ~1 frame, not sample-exact; add a scheduled start to the metronome engine if followers hear drift.
+    _clickTimer = Timer(Duration(milliseconds: nextBar - serverNow), _metronome.start);
+  }
+
   @override
   void dispose() {
+    _clickTimer?.cancel();
+    if (_clickTiming != null) _metronome.stop();
     _ticker.dispose();
     super.dispose();
   }
@@ -91,13 +139,6 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
         ? livePosition(transport, ref.read(serverClockProvider).serverNow(_offset))
         : (bar: transport.anchorBar, beat: 0, phase: 0.0);
     final playing = session.isLive && transport.playing && valid;
-    final beatNumber = position.bar * transport.beatsPerBar + position.beat;
-    if (playing && _click && _lastBeat != beatNumber) {
-      _lastBeat = beatNumber;
-      SystemSound.play(SystemSoundType.click);
-    }
-    if (!playing || !_click) _lastBeat = null;
-
     final currentId = playing ? liveSectionAt(transport, position.bar) : null;
     final byId = {for (final section in session.song.sections) section.id: section};
     final spans = session.song.spans;
@@ -218,7 +259,10 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
         child: Padding(
           padding: const EdgeInsets.fromLTRB(MonoPulseSpacing.lg, MonoPulseSpacing.sm, MonoPulseSpacing.lg, MonoPulseSpacing.lg),
           child: Row(children: [
-            AppFilterChip(label: 'Click', selected: _click, onSelected: (value) => setState(() => _click = value)),
+            AppFilterChip(label: 'Click', selected: _click, onSelected: (value) {
+              setState(() => _click = value);
+              _syncMetronome();
+            }),
             const Spacer(),
             CustomButton(label: 'Leave', icon: Icons.logout, variant: ButtonVariant.outline, onPressed: () => Navigator.of(context).maybePop()),
           ]),
