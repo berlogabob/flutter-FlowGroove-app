@@ -1070,7 +1070,7 @@
   {
     "key": "backing_sheet.open",
     "kind": "sheet",
-    "source": "lib/widgets/metronome/backing_sheet.dart:33",
+    "source": "lib/widgets/metronome/backing_sheet.dart:32",
     "widget": "open",
     "spec": "design/figcraft/specs/drum_practice_panel.json"
   },
