@@ -79,10 +79,13 @@ design-guard: stable-layout-check
 design-watch-install:
 	@set -euo pipefail; \
 	root="$$PWD"; plist="$$HOME/Library/LaunchAgents/app.flowgroove.design-sync.plist"; \
+	app="$$HOME/Applications/FlowGroove Design Sync.app"; executable="$$app/Contents/MacOS/applet"; \
 	log="$$HOME/Library/Logs/flowgroove-design-sync.log"; \
-	mkdir -p "$$(dirname "$$plist")" "$$(dirname "$$log")"; \
+	mkdir -p "$$(dirname "$$plist")" "$$(dirname "$$log")" "$$HOME/Applications"; \
+	osacompile -o "$$app" -e 'do shell script "/bin/bash " & quoted form of "'"$$root/scripts/design_sync.sh"'" & " >> " & quoted form of "'"$$log"'" & " 2>&1"'; \
+	plutil -replace CFBundleIdentifier -string app.flowgroove.design-sync "$$app/Contents/Info.plist"; \
 	{ printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' '<key>Label</key><string>app.flowgroove.design-sync</string>' '<key>ProgramArguments</key><array>'; \
-	  printf '<string>%s</string>\n' "$$root/scripts/design_sync.sh"; \
+	  printf '<string>%s</string>\n' "$$executable"; \
 	  printf '%s\n' '</array><key>WatchPaths</key><array>'; \
 	  printf '<string>%s</string>\n' "$$root/design/flowgroove-screens.figcraft"; \
 	  printf '%s\n' '</array><key>ThrottleInterval</key><integer>10</integer>'; \
@@ -95,8 +98,10 @@ design-watch-install:
 design-watch-uninstall:
 	@set -euo pipefail; \
 	plist="$$HOME/Library/LaunchAgents/app.flowgroove.design-sync.plist"; \
+	app="$$HOME/Applications/FlowGroove Design Sync.app"; \
 	launchctl bootout "gui/$$(id -u)/app.flowgroove.design-sync" 2>/dev/null || true; \
-	rm -f "$$plist"
+	rm -f "$$plist"; \
+	rm -rf "$$app"
 
 DEPLOY_TIMESTAMP := $(shell date +%Y%m%d-%H%M%S)
 BACKUP_DIR := backup/production-$(DEPLOY_TIMESTAMP)
