@@ -8,9 +8,11 @@ FigCraft must run with its control channel:
   python3 design/figcraft/build.py screen specs/x.json [--png out.png]
   python3 design/figcraft/build.py all              # setup + every spec + save
   python3 design/figcraft/build.py dryrun           # validate all commands without FigCraft
+  python3 design/figcraft/build.py pull [--file PATH] # pull tokens from an open or saved document
 Spec format: design/figcraft/SPEC.md
 """
 import atexit, glob, json, os, random, re, socket, subprocess, sys
+from zipfile import ZipFile
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from contrast import matrix as contrast_matrix
@@ -3077,14 +3079,19 @@ def _hex(c):
     return h if a == 255 else h + f"{a:02X}"
 
 
-def doc_tokens():
-    """The open document's variables + text styles, folded back onto tokens.json (a copy).
+def read_document(path):
+    with ZipFile(path) as archive:
+        return json.loads(archive.read("document.json"))
+
+
+def doc_tokens(document=None):
+    """A document's variables + text styles, folded back onto tokens.json (a copy).
 
     Returns (tokens, notes): changed values overwrite, new variables are added, variables missing
     from the document are reported in notes and kept (deleting one would break the code build).
     """
     tok = json.loads(json.dumps(TOK))
-    lst = ex("variable.list", {})
+    lst = document["variables"] if document is not None else ex("variable.list", {})
     colls = {c["id"]: c for c in lst["collections"]}
     names = {v["id"]: v["name"] for v in lst["variables"]}
     seen, notes = set(), []
@@ -3129,7 +3136,9 @@ def doc_tokens():
             if (key, name) not in seen:
                 notes.append(f"{coll}/{name} is not in the document (kept)")
     fam_key = {v: k for k, v in FAMILY.items()}
-    for st in ex("style.list", {"type": "text"}):
+    styles = ([st for st in document["styles"] if st.get("type") == "text"]
+              if document is not None else ex("style.list", {"type": "text"}))
+    for st in styles:
         name = st["name"].removeprefix("Type/")
         if name not in tok["type"]:
             continue
@@ -3347,7 +3356,9 @@ def main(a=None, dry_dir=None):
               f"{sum(parity_note(r[2]) == 'parity pass' for r in got)} passing")
         ex("file.save", {})
     elif a[0] in ("pull", "drift"):  # FigCraft document -> tokens.json (pull) or just compare (drift)
-        tok, notes = doc_tokens()
+        if len(a) not in (1, 3) or (len(a) == 3 and a[1] != "--file"):
+            raise ValueError(f"usage: {a[0]} [--file PATH]")
+        tok, notes = doc_tokens(read_document(a[2]) if len(a) == 3 else None)
         diff = token_diff(TOK, tok)
         for line in notes + diff:
             print(line)
