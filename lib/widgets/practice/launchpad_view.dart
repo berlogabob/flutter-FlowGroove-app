@@ -580,14 +580,7 @@ class _LiveBar extends ConsumerWidget {
     final notifier = ref.read(liveHostControllerProvider.notifier);
     try {
       final id = await notifier.start(
-        LiveSong(
-          title: song.title,
-          artist: song.artist,
-          bpm: metronome.bpm.toDouble(),
-          beatsPerBar: metronome.beatsPerMeasure,
-          sections: song.sections,
-          spans: ref.read(backingTransportProvider).spans,
-        ),
+        liveSongFrom(song, metronome, ref.read(backingTransportProvider).spans),
       );
       if (!context.mounted) return;
       await showLiveShareSheet(context, sessionId: id, onStop: notifier.end);

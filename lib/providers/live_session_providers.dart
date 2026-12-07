@@ -25,6 +25,8 @@ class LiveHostController extends Notifier<String?> {
   Future<void> _updates = Future.value();
   bool _starting = false;
   bool _ending = false;
+  bool _hasSetlist = false;
+  bool _songDirty = false;
   late ServerClock _clock;
   int _offset = 0;
   int _latency = 0;
@@ -37,7 +39,7 @@ class LiveHostController extends Notifier<String?> {
     return null;
   }
 
-  Future<String> start(LiveSong song) async {
+  Future<String> start(LiveSong song, {LiveSetlist? setlist}) async {
     if (_starting || _ending || state != null) {
       throw StateError('A live session is already active');
     }
@@ -56,9 +58,17 @@ class LiveHostController extends Notifier<String?> {
         hostUid: uid,
         song: song,
         transport: initial,
+        setlist: setlist,
       );
+      _hasSetlist = setlist != null;
+      _songDirty = false;
       state = id;
       _backingSub = ref.listen(backingTransportProvider, (previous, next) {
+        // The new song's spans land after its backing loads.
+        if (_songDirty && previous?.spans != next.spans) {
+          _songDirty = false;
+          _publishSong(_transport());
+        }
         var reanchor = false;
         if (previous?.songBar != next.songBar) {
           _lastBarWallMs = _clock.serverNow(0);
@@ -77,6 +87,18 @@ class LiveHostController extends Notifier<String?> {
         }
       });
       _metronomeSub = ref.listen(metronomeProvider, (previous, next) {
+        if (previous?.activeSong?.id != next.activeSong?.id ||
+            previous?.currentSetlistIndex != next.currentSetlistIndex) {
+          if (next.activeSong != null) {
+            _songDirty = true;
+            // Next/previous keeps the click running: re-anchor on the new
+            // song's first bar instead of telling followers it stopped.
+            _lastBarWallMs = _clock.serverNow(0);
+            _awaitingFirstBar = next.isPlaying;
+            _publishSong(_transport());
+          }
+          return;
+        }
         if (previous?.isPlaying != true && next.isPlaying) {
           // Until the first bar ticks, the play moment is the best anchor.
           _lastBarWallMs = _clock.serverNow(0);
@@ -125,6 +147,31 @@ class LiveHostController extends Notifier<String?> {
     _updates = _updates.then((_) => repository.updateTransport(id, transport));
     _updates = _updates.catchError((Object error) {
       debugPrint('Unable to publish live transport: $error');
+    });
+  }
+
+  void _publishSong(LiveTransport transport) {
+    final id = state;
+    final metronome = ref.read(metronomeProvider);
+    final song = metronome.activeSong;
+    if (id == null || _ending || song == null) return;
+    final snapshot = liveSongFrom(
+      song,
+      metronome,
+      ref.read(backingTransportProvider).spans,
+    );
+    final index = _hasSetlist ? metronome.currentSetlistIndex : null;
+    final repository = ref.read(liveSessionRepositoryProvider);
+    _updates = _updates.then(
+      (_) => repository.changeSong(
+        id,
+        song: snapshot,
+        index: index,
+        transport: transport,
+      ),
+    );
+    _updates = _updates.catchError((Object error) {
+      debugPrint('Unable to publish live song: $error');
     });
   }
 

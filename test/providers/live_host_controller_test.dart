@@ -1,6 +1,8 @@
 import 'package:flowgroove/models/live_session.dart';
 import 'package:flowgroove/models/live_transport.dart';
 import 'package:flowgroove/models/metronome_state.dart';
+import 'package:flowgroove/models/section_span.dart';
+import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/backing_transport_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
@@ -18,17 +20,29 @@ import 'auth_provider_test.mocks.dart';
 class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   final updates = <LiveTransport>[];
   final ended = <String>[];
+  final songs = <({LiveSong song, int? index, LiveTransport transport})>[];
 
   @override
   Future<String> create({
     required String hostUid,
     required LiveSong song,
     required LiveTransport transport,
+    LiveSetlist? setlist,
   }) async => 'session';
 
   @override
   Future<void> updateTransport(String id, LiveTransport transport) async {
     updates.add(transport);
+  }
+
+  @override
+  Future<void> changeSong(
+    String id, {
+    required LiveSong song,
+    required int? index,
+    required LiveTransport transport,
+  }) async {
+    songs.add((song: song, index: index, transport: transport));
   }
 
   @override
@@ -39,9 +53,10 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
 
 class FakeBackingTransport extends BackingTransportNotifier {
   @override
-  BackingTransportState build() => BackingTransportState();
+  BackingTransportState build() => const BackingTransportState();
 
   void setBar(int bar) => state = state.copyWith(songBar: bar);
+  void spans(List<SectionSpan> spans) => state = state.copyWith(spans: spans);
   void queue(String id) => state = state.copyWith(queuedId: id);
 }
 
@@ -49,11 +64,85 @@ class FakeMetronome extends MetronomeNotifier {
   @override
   MetronomeState build() => MetronomeState.initial();
 
+  void songs(List<Song> songs) =>
+      state = state.copyWith(loadedSetlistSongs: songs);
+  void index(int index) =>
+      state = state.copyWith(currentSetlistIndex: index, bpm: 130);
+  void beat(int beat) => state = state.copyWith(currentBeat: beat);
   void tempo(int bpm) => state = state.copyWith(bpm: bpm);
   void play() => state = state.copyWith(isPlaying: true);
 }
 
 void main() {
+  test('song changes write once and late spans republish once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final backing = FakeBackingTransport();
+    final metronome = FakeMetronome();
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 1000, now: () => 1000),
+        ),
+        backingTransportProvider.overrideWith(() => backing),
+        metronomeProvider.overrideWith(() => metronome),
+      ],
+    );
+    addTearDown(container.dispose);
+    final now = DateTime(2020);
+    final songs = [
+      Song(
+        id: '1',
+        title: 'First',
+        artist: 'A',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      Song(
+        id: '2',
+        title: 'Second',
+        artist: 'B',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
+    container.read(metronomeProvider);
+    metronome.songs(songs);
+    await container
+        .read(liveHostControllerProvider.notifier)
+        .start(
+          liveSongFrom(songs.first, container.read(metronomeProvider), []),
+          setlist: const LiveSetlist(title: 'Set', items: [], index: 0),
+        );
+    backing.setBar(4);
+    metronome.index(1);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.songs, hasLength(1));
+    expect(repository.updates, isEmpty);
+    expect(repository.songs.single.index, 1);
+    expect(repository.songs.single.song.title, 'Second');
+    expect(repository.songs.single.transport.playing, isFalse);
+    expect(repository.songs.single.transport.anchorBar, 4);
+    metronome.beat(1);
+    backing.setBar(5);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.songs, hasLength(1));
+    const spans = [SectionSpan(sectionId: 'verse', startBar: 0, bars: 4)];
+    backing.spans(spans);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.songs, hasLength(2));
+    expect(repository.songs.last.song.spans, spans);
+    backing.spans([]);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.songs, hasLength(2));
+  });
+
   test('publishes transport changes but not bar changes', () async {
     SharedPreferences.setMockInitialValues({});
     final auth = MockFirebaseAuth();

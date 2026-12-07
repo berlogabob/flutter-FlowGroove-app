@@ -27,7 +27,7 @@ void main() {
           sections: sections,
           spans: spans,
         ),
-        transport: LiveTransport(
+        transport: const LiveTransport(
           playing: false,
           bpm: 120,
           beatsPerBar: 4,
@@ -42,10 +42,33 @@ void main() {
       final restored = LiveSession.fromJson('s1', session.toJson());
 
       expect(restored, equals(session));
+      expect(session.toJson().containsKey('setlist'), isFalse);
+      expect(restored.setlist, isNull);
+      final withSetlist = LiveSession(
+        id: session.id,
+        hostUid: session.hostUid,
+        status: session.status,
+        song: session.song,
+        transport: session.transport,
+        setlist: const LiveSetlist(
+          title: 'Set',
+          items: [LiveSetlistItem(title: 'Test Song', artist: 'Test Artist')],
+          index: 0,
+        ),
+      );
+      expect(LiveSession.fromJson('s1', withSetlist.toJson()), withSetlist);
+      expect(
+        LiveSetlist.fromJson(const {}),
+        const LiveSetlist(title: '', items: [], index: 0),
+      );
+      expect(
+        LiveSetlistItem.fromJson(const {}),
+        const LiveSetlistItem(title: '', artist: ''),
+      );
     });
 
     test('LiveTransport.fromJson({}) defaults', () {
-      final transport = LiveTransport.fromJson(<String, dynamic>{});
+      final transport = LiveTransport.fromJson(const <String, dynamic>{});
 
       expect(transport.bpm, equals(120));
       expect(transport.beatsPerBar, equals(4));
@@ -53,7 +76,7 @@ void main() {
     });
 
     test('toJson omits id keys when ids are null', () {
-      final transport = LiveTransport(
+      const transport = LiveTransport(
         playing: false,
         bpm: 120,
         beatsPerBar: 4,
