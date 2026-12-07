@@ -1566,21 +1566,17 @@ comp("EmptyState", [], lambda v: {"t": "col", "name": "EmptyState", "main": "cen
 
 comp("TimeSignatureBlock", [], lambda v: {"t": "col", "name": "TimeSignatureBlock", "bg": "blackSurface",
      "border": "borderSubtle", "radius": 16, "pad": 16, "gap": 10, "c": [
-         {"t": "text", "v": "Beats (badge = count)", "style": "bodyMedium", "color": "textSecondary"},
          {"t": "row", "cross": "center", "gap": 8, "c": [
              {"t": "button", "kind": "secondary", "v": "−"},
              {"t": "icon", "v": "circle", "size": 16, "color": "beatModeNormal"},
              {"t": "icon", "v": "star", "size": 16, "color": "beatModeAccent"},
              {"t": "icon", "v": "block", "size": 16, "color": "textDisabled"},
              {"t": "button", "kind": "secondary", "v": "+", "badge": "4"}]},
-         {"t": "text", "v": "Subdivisions (badge = count)", "style": "bodyMedium", "color": "textSecondary"},
          {"t": "row", "cross": "center", "gap": 8, "c": [
              {"t": "button", "kind": "secondary", "v": "−"},
              {"t": "icon", "v": "circle", "size": 16, "color": "beatModeNormal"},
              {"t": "icon", "v": "circle", "size": 16, "color": "beatModeNormal"},
-             {"t": "button", "kind": "secondary", "v": "+", "badge": "2"}]},
-         {"t": "text", "v": "Dot: normal · Star: accent · ⊘: silent. Tap to change.",
-          "style": "bodySmall", "color": "textSecondary"}]},
+             {"t": "button", "kind": "secondary", "v": "+", "badge": "2"}]}]},
      _component_instance(lambda n: {}))
 
 def _tempo_step(label, x, y, name):
