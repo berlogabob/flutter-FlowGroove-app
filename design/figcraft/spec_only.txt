@@ -39,6 +39,7 @@ Paper Lanterns	sample data
 Piano & Bass	sample data
 Quiet Harbour	sample data
 Radioactive	sample data
+Rapido	sample data
 Rehearsal Favorites	sample data
 Rehearsal Fri 7pm	sample data
 Rehearsal Picks	sample data

@@ -1,6 +1,6 @@
 # Stale label triage
 
-A = sample data; B = UI copy. Spec changes are pending because repository agent instructions prohibit editing specs to match code. The spec-only list is global. UI-copy history was checked with `git log -S` and current `lib/` was searched.
+A = sample data; B = UI copy. The user approved pruning stale UI copy from the specs. The spec-only list is global. UI-copy history was checked with `git log -S` and current `lib/` was searched.
 
 | Label | Frame | Class | Action |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ A = sample data; B = UI copy. Spec changes are pending because repository agent 
 | 16 | arrangement_sheet | A | Add to spec-only sample data. |
 | 24 | arrangement_sheet | A | Add to spec-only sample data. |
 | 32 | arrangement_sheet | A | Add to spec-only sample data. |
-| − | arrangement_sheet | B | Prune: standalone glyph is absent from arrangement app controls. (pending: spec edits prohibited). |
+| − | arrangement_sheet | B | Prune: standalone glyph is absent from arrangement app controls. (pruned). |
 | Full Band | backing_sheet | A | Add to spec-only sample data. |
 | Piano & Bass | backing_sheet | A | Add to spec-only sample data. |
 | GROOVE42 | band_invite | A | Add to spec-only sample data. |
@@ -32,8 +32,8 @@ A = sample data; B = UI copy. Spec changes are pending because repository agent 
 | Imagine Dragons | create_setlist_sheet_l350 | A | Add to spec-only sample data. |
 | Radioactive | create_setlist_sheet_l350 | A | Add to spec-only sample data. |
 | checkbox | create_setlist_sheet_l350 | A | Add to spec-only sample data. |
-| Brand | event_kit_editor_brand_optional | B | Prune: dialog uses Brand (optional), already present; custom field is Custom brand. (pending: spec edits prohibited). |
-| Type a brand | event_kit_editor_brand_optional | B | Prune: custom field has no hint; label is Custom brand. (pending: spec edits prohibited). |
+| Brand | event_kit_editor_brand_optional | B | Prune: dialog uses Brand (optional), already present; custom field is Custom brand. (pruned). |
+| Type a brand | event_kit_editor_brand_optional | B | Prune: custom field has no hint; label is Custom brand. (pruned). |
 | Jordan Rivera | event_kit_editor_dialog_l103 | A | Add to spec-only sample data. |
 | Riley Park | event_kit_editor_dialog_l103 | A | Add to spec-only sample data. |
 | Sam Chen | event_kit_editor_dialog_l103 | A | Add to spec-only sample data. |
@@ -46,7 +46,7 @@ A = sample data; B = UI copy. Spec changes are pending because repository agent 
 | 🎸 Guitar | event_kit_editor_sheet_l154 | A | Add to spec-only sample data. |
 | 🔊 Amp | event_kit_editor_sheet_l154 | A | Add to spec-only sample data. |
 | 🥁 Drums | event_kit_editor_sheet_l154 | A | Add to spec-only sample data. |
-| Suggested | event_kit_editor_sheet_l191 | B | Prune: role picker has no such heading. (pending: spec edits prohibited). |
+| Suggested | event_kit_editor_sheet_l191 | B | Prune: role picker has no such heading. (pruned). |
 | 🎚️ Sound engineer | event_kit_editor_sheet_l191 | A | Add to spec-only sample data. |
 | 🎤 Client | event_kit_editor_sheet_l191 | A | Add to spec-only sample data. |
 | 🎥 Videographer | event_kit_editor_sheet_l191 | A | Add to spec-only sample data. |
@@ -61,8 +61,8 @@ A = sample data; B = UI copy. Spec changes are pending because repository agent 
 | Wonderwall rehearsal | practice_regions | A | Add to spec-only sample data. |
 | 3 proposed times | rehearsals_list | A | Add to spec-only sample data. |
 | Weekly rehearsal | rehearsals_list | A | Add to spec-only sample data. |
-| Keep the screen on during rehearsals and concerts | reliability_sheet_keep_timing_reliable | B | Prune: wording absent from app. (pending: spec edits prohibited). |
-| Plug in or keep charging if the set is long | reliability_sheet_keep_timing_reliable | B | Prune: wording absent from app. (pending: spec edits prohibited). |
+| Keep the screen on during rehearsals and concerts | reliability_sheet_keep_timing_reliable | B | Prune: wording absent from app. (pruned). |
+| Plug in or keep charging if the set is long | reliability_sheet_keep_timing_reliable | B | Prune: wording absent from app. (pruned). |
 | 🎤 Singer | role_picker_dialog | A | Add to spec-only sample data. |
 | 🎷 Saxophonist | role_picker_dialog | A | Add to spec-only sample data. |
 | 🎸 Bass Player | role_picker_dialog | A | Add to spec-only sample data. |
@@ -76,29 +76,29 @@ A = sample data; B = UI copy. Spec changes are pending because repository agent 
 | Rehearsal Fri 7pm | song_card_actions_sheet_l209 | A | Add to spec-only sample data. |
 | City Lights – Live at... | song_editor | A | Add to spec-only sample data. |
 | City Lights – Live at... | song_lab | A | Add to spec-only sample data. |
-| Problem | song_lab | B | Prune: no literal filter label in app; model type is problem. (pending: spec edits prohibited). |
-| Learn the solo | song_lab_sheet_l664 | B | Prune: task title field has no hint. (pending: spec edits prohibited). |
-| No due date | song_lab_sheet_l664 | B | Prune: app shows Due date (optional) on button. (pending: spec edits prohibited). |
+| Problem | song_lab | B | Prune: no literal filter label in app; model type is problem. (pruned). |
+| Learn the solo | song_lab_sheet_l664 | B | Prune: task title field has no hint. (pruned). |
+| No due date | song_lab_sheet_l664 | B | Prune: app shows Due date (optional) on button. (pruned). |
 | Clocks | song_library_block_sheet_l85 | A | Add to spec-only sample data. |
 | Coldplay | song_library_block_sheet_l85 | A | Add to spec-only sample data. |
 | Encore Jam | song_library_block_sheet_l85 | A | Add to spec-only sample data. |
 | Fix You | song_library_block_sheet_l85 | A | Add to spec-only sample data. |
 | Rehearsal Picks | song_library_block_sheet_l85 | A | Add to spec-only sample data. |
 | Summer Set 2024 | song_library_block_sheet_l85 | A | Add to spec-only sample data. |
-| 170 BPM ✓ | song_map_part | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_part_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_playing | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_playing_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_review | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_review_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_section | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| Shift + pad opens a section. ‹ Song goes back. | song_map_section | B | Prune: instructional copy absent from app. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_section_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| Shift + pad opens a section. ‹ Song goes back. | song_map_section_light | B | Prune: instructional copy absent from app. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_song | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| 170 BPM ✓ | song_map_song_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pending: spec edits prohibited). |
-| Rapido | song_map_tempo_sheet | B | Prune: tempo sheet has no such text. (pending: spec edits prohibited). |
-| Rapido | song_map_tempo_sheet_light | B | Prune: tempo sheet has no such text. (pending: spec edits prohibited). |
+| 170 BPM ✓ | song_map_part | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| 170 BPM ✓ | song_map_part_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| 170 BPM ✓ | song_map_playing | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| 170 BPM ✓ | song_map_playing_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| 170 BPM ✓ | song_map_review | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| 170 BPM ✓ | song_map_review_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| 170 BPM ✓ | song_map_section | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| Shift + pad opens a section. ‹ Song goes back. | song_map_section | B | Prune: instructional copy absent from app. (pruned). |
+| 170 BPM ✓ | song_map_section_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| Shift + pad opens a section. ‹ Song goes back. | song_map_section_light | B | Prune: instructional copy absent from app. (pruned). |
+| 170 BPM ✓ | song_map_song | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| 170 BPM ✓ | song_map_song_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
+| Rapido | song_map_tempo_sheet | A | Song title; added to spec-only sample data. |
+| Rapido | song_map_tempo_sheet_light | A | Song title; added to spec-only sample data. |
 | And all the roads we have to walk | song_page | A | Add to spec-only sample data. |
 | That they're gonna throw it back to you | song_page | A | Add to spec-only sample data. |
 | Today is gonna be the day | song_page | A | Add to spec-only sample data. |
@@ -106,5 +106,5 @@ A = sample data; B = UI copy. Spec changes are pending because repository agent 
 | A Thousand Lights | songs_list | A | Add to spec-only sample data. |
 | Burning Bridges | songs_list | A | Add to spec-only sample data. |
 | The Night Owls | songs_list | A | Add to spec-only sample data. |
-| Need help? | support_sheet_telegram | B | Prune: support heading absent from app. (pending: spec edits prohibited). |
+| Need help? | support_sheet_telegram | B | Prune: support heading absent from app. (pruned). |
 | 75% | tuner_settings_sheet | A | Add to spec-only sample data. |

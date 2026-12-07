@@ -29,7 +29,6 @@
           "cross": "center",
           "c": [
             {"t": "text", "v": "File starts at bar 4", "style": "bodyMedium", "w": "fill"},
-            {"t": "text", "v": "−", "style": "bodyMedium", "w": "hug"},
             {"t": "text", "v": "4", "style": "bodyMedium", "w": "hug"},
             {"t": "iconbtn", "v": "add", "size": 20}
           ]
@@ -40,7 +39,6 @@
           "cross": "center",
           "c": [
             {"t": "text", "v": "Intro bars", "style": "bodyMedium", "w": "fill"},
-            {"t": "text", "v": "−", "style": "bodyMedium", "w": "hug"},
             {"t": "text", "v": "16", "style": "bodyMedium", "w": "hug"},
             {"t": "iconbtn", "v": "add", "size": 20}
           ]
@@ -51,7 +49,6 @@
           "cross": "center",
           "c": [
             {"t": "text", "v": "Verse bars", "style": "bodyMedium", "w": "fill"},
-            {"t": "text", "v": "−", "style": "bodyMedium", "w": "hug"},
             {"t": "text", "v": "32", "style": "bodyMedium", "w": "hug"},
             {"t": "iconbtn", "v": "add", "size": 20}
           ]
@@ -62,7 +59,6 @@
           "cross": "center",
           "c": [
             {"t": "text", "v": "Chorus bars", "style": "bodyMedium", "w": "fill"},
-            {"t": "text", "v": "−", "style": "bodyMedium", "w": "hug"},
             {"t": "text", "v": "32", "style": "bodyMedium", "w": "hug"},
             {"t": "iconbtn", "v": "add", "size": 20}
           ]
@@ -73,7 +69,6 @@
           "cross": "center",
           "c": [
             {"t": "text", "v": "Bridge bars", "style": "bodyMedium", "w": "fill"},
-            {"t": "text", "v": "−", "style": "bodyMedium", "w": "hug"},
             {"t": "text", "v": "24", "style": "bodyMedium", "w": "hug"},
             {"t": "iconbtn", "v": "add", "size": 20}
           ]
@@ -84,7 +79,6 @@
           "cross": "center",
           "c": [
             {"t": "text", "v": "Outro bars", "style": "bodyMedium", "w": "fill"},
-            {"t": "text", "v": "−", "style": "bodyMedium", "w": "hug"},
             {"t": "text", "v": "24", "style": "bodyMedium", "w": "hug"},
             {"t": "iconbtn", "v": "add", "size": 20}
           ]

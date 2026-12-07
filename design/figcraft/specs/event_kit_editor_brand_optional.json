@@ -10,12 +10,6 @@
       "title": "Brand (optional)",
       "c": [
         {
-          "t": "text",
-          "v": "Brand",
-          "style": "labelMedium",
-          "color": "textSecondary"
-        },
-        {
           "t": "row",
           "gap": 8,
           "wrap": true,
@@ -36,7 +30,6 @@
         {
           "t": "input",
           "label": "Custom brand",
-          "hint": "Type a brand",
           "icon": "edit"
         }
       ],

@@ -32,7 +32,10 @@ fi
 if echo "$STAGED_ALL" | grep -Eq '^(design/figcraft/specs/.+\.json|design/tokens/tokens\.json|design/figcraft/build\.py)$'; then
   python3 design/tokens/tokens.py check || exit 1
   if [ -x /Applications/FigCraft.app/Contents/MacOS/figcraft-cli ]; then
-    FIGCRAFT_TRANSPORT=headless FIGCRAFT_OUTPUT=design/flowgroove-screens.figcraft python3 design/figcraft/build.py all || exit 1
+    # build.py only writes a new file in .scratch (guards the real doc); move it into place after.
+    out="$PWD/design/figcraft/.scratch/precommit-$$.figcraft"
+    FIGCRAFT_TRANSPORT=headless FIGCRAFT_OUTPUT="$out" python3 design/figcraft/build.py all || exit 1
+    mv "$out" design/flowgroove-screens.figcraft || exit 1
     python3 design/figcraft/build.py docdrift || exit 1
   else
     echo "ℹ️  FigCraft CLI unavailable; skipping headless rebuild and docdrift"
