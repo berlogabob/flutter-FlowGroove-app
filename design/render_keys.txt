@@ -135,6 +135,3 @@ song_card_actions_quick_action
 practice_regions_save_new_section_map
 create_setlist_discard_changes
 api_access_token_dialog
-
-event_share_live
-live_follow_setlist

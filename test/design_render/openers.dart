@@ -8,10 +8,6 @@ import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/instrument.dart';
-import 'package:flowgroove/models/live_session.dart';
-import 'package:flowgroove/providers/live_session_providers.dart';
-import 'package:flowgroove/screens/live/live_follow_screen.dart';
-import 'package:flowgroove/services/server_clock.dart';
 import 'package:flowgroove/models/midi_song.dart';
 import 'package:flowgroove/models/rehearsal.dart';
 import 'package:flowgroove/models/section.dart';
@@ -184,30 +180,31 @@ final kOpeners = <String, Opener>{
     then: (tester) async {
       await tester.enterText(find.byType(TextField).first, 'Friday Night');
       await tester.pump();
-      unawaited(
-        Navigator.of(tester.element(find.byType(Scaffold).last)).maybePop(),
-      );
+      unawaited(Navigator.of(tester.element(find.byType(Scaffold).last)).maybePop());
       await tester.pumpAndSettle();
     },
   ),
   // Real path: API access -> New key -> Create (the callable answers a token).
-  'api_access_token_dialog': Opener((context, _, _) {
-    setupRenderApiKeys().then((_) {
-      if (!context.mounted) return;
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push(MaterialPageRoute<void>(builder: (_) => const ApiAccessScreen()));
-      tapWhenBuilt(
-        find.byType(FloatingActionButton, skipOffstage: false),
-        (element) => (element.widget as FloatingActionButton).onPressed!(),
-      );
-      tapWhenBuilt(
-        find.widgetWithText(FilledButton, 'Create', skipOffstage: false),
-        (element) => (element.widget as FilledButton).onPressed!(),
-      );
-    });
-  }, realAsync: true),
+  'api_access_token_dialog': Opener(
+    (context, _, _) {
+      setupRenderApiKeys().then((_) {
+        if (!context.mounted) return;
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(builder: (_) => const ApiAccessScreen()),
+        );
+        tapWhenBuilt(
+          find.byType(FloatingActionButton, skipOffstage: false),
+          (element) =>
+              (element.widget as FloatingActionButton).onPressed!(),
+        );
+        tapWhenBuilt(
+          find.widgetWithText(FilledButton, 'Create', skipOffstage: false),
+          (element) => (element.widget as FilledButton).onPressed!(),
+        );
+      });
+    },
+    realAsync: true,
+  ),
   // Real path: the Setlists list opens the editor with the tapped setlist as extra.
   'setlist_edit': Opener(
     (_, _, router) => router.push(
@@ -816,79 +813,6 @@ final kOpeners = <String, Opener>{
       },
     );
   }),
-  'live_follow_setlist': Opener((context, tester, _) {
-    final session = LiveSession.fromJson('live1', {
-      'hostUid': 'host',
-      'status': 'live',
-      'song': {
-        'title': 'Hold On',
-        'artist': 'Band',
-        'bpm': 120,
-        'beatsPerBar': 4,
-        'sections': [
-          {'id': 'i', 'name': 'Intro'},
-          {
-            'id': 'v',
-            'name': 'Verse 2',
-            'chordChart': '[C]Streetlights on the avenue',
-          },
-          {
-            'id': 'c',
-            'name': 'Chorus',
-            'chordChart': '[Am]Hold on to the sound we made',
-          },
-          {'id': 'o', 'name': 'Outro'},
-        ],
-        'spans': [
-          {'sectionId': 'i', 'startBar': 0, 'bars': 4},
-          {'sectionId': 'v', 'startBar': 4, 'bars': 8},
-          {'sectionId': 'c', 'startBar': 12, 'bars': 8},
-          {'sectionId': 'v', 'startBar': 20, 'bars': 8},
-          {'sectionId': 'c', 'startBar': 28, 'bars': 8},
-          {'sectionId': 'o', 'startBar': 36, 'bars': 4},
-        ],
-      },
-      'setlist': {
-        'title': 'Set',
-        'index': 2,
-        'items': [
-          for (final title in [
-            'One',
-            'Two',
-            'Hold On',
-            'Wonderwall',
-            'Five',
-            'Six',
-            'Seven',
-            'Eight',
-          ])
-            {'title': title, 'artist': 'Band'},
-        ],
-      },
-      'transport': {
-        'playing': true,
-        'bpm': 120,
-        'beatsPerBar': 4,
-        'anchorBar': 16,
-        'anchorServerMs': 100000,
-        'playingId': 'c',
-      },
-    });
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ProviderScope(
-          overrides: [
-            liveSessionProvider('live1')
-                .overrideWith((ref) => Stream.value(session)),
-            serverClockProvider.overrideWithValue(
-              ServerClock(fetchServerMs: () async => 100000, now: () => 100000),
-            ),
-          ],
-          child: const LiveFollowScreen(sessionId: 'live1'),
-        ),
-      ),
-    );
-  }),
   'event_share': Opener((context, tester, _) {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
@@ -898,85 +822,6 @@ final kOpeners = <String, Opener>{
               EventShareService(
                 invoker: (_, _) async => {
                   'setlistId': 'setlist1',
-                  'name': 'Summer Garden Party',
-                  'eventDateTime': '2027-06-12T19:00:00',
-                  'eventLocation': 'The Garden House, Lisbon',
-                  'description': 'An evening of live music in the garden.',
-                  'viewer': {
-                    'name': 'Test User',
-                    'canSuggest': true,
-                    'access': {
-                      'eventInfo': 'view',
-                      'runningOrder': 'view',
-                      'songDetail': 'view',
-                      'stage': 'view',
-                      'rider': 'view',
-                    },
-                  },
-                  'people': [
-                    {'name': 'Maya Santos', 'role': 'vocalist'},
-                    {'name': 'Daniel Costa', 'role': 'guitarist'},
-                  ],
-                  'items': [
-                    {'id': 'item1', 'songId': 'song1'},
-                    {'id': 'item2', 'songId': 'song2'},
-                    {'id': 'break1', 'type': 'break'},
-                    {'id': 'item3', 'songId': 'song3'},
-                  ],
-                  'songs': [
-                    {
-                      'id': 'song1',
-                      'title': 'Valerie',
-                      'artist': 'Amy Winehouse',
-                      'ourKey': 'Eb',
-                      'ourBPM': 106,
-                    },
-                    {
-                      'id': 'song2',
-                      'title': 'Wonderwall',
-                      'artist': 'Oasis',
-                      'ourKey': 'F#m',
-                      'ourBPM': 87,
-                    },
-                    {
-                      'id': 'song3',
-                      'title': 'Seven Nation Army',
-                      'artist': 'The White Stripes',
-                      'ourKey': 'Em',
-                      'ourBPM': 124,
-                    },
-                  ],
-                  'stage': {
-                    'Front': [
-                      {'label': 'Vocals'},
-                      {'label': 'Guitar'},
-                    ],
-                  },
-                  'rider': [
-                    {'label': 'Vocal microphone', 'qty': 2},
-                  ],
-                  'mySuggestions': [
-                    {'text': 'Could you play an encore?', 'status': 'open'},
-                  ],
-                },
-              ),
-            ),
-          ],
-          child: const EventShareScreen(),
-        ),
-      ),
-    );
-  }),
-  'event_share_live': Opener((context, tester, _) {
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ProviderScope(
-          overrides: [
-            eventShareServiceProvider.overrideWithValue(
-              EventShareService(
-                invoker: (_, _) async => {
-                  'setlistId': 'setlist1',
-                  'liveSessionId': 'live1',
                   'name': 'Summer Garden Party',
                   'eventDateTime': '2027-06-12T19:00:00',
                   'eventLocation': 'The Garden House, Lisbon',

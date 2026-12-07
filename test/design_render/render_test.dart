@@ -33,10 +33,7 @@ const kFrameHeights = <String, double>{
 };
 
 // Add screen keys and reasons here if they have perpetual animations.
-const kNoSettle = <String>{
-  // Playing follower: the beat ticker runs every frame.
-  'live_follow_setlist',
-};
+const kNoSettle = <String>{};
 
 Future<void> pumpRender(WidgetTester tester, String key) async {
   if (kNoSettle.contains(key)) {
