@@ -433,6 +433,34 @@ exports.revokeEventShare = functions.https.onCall(async (request) => {
   return { revoked: true };
 });
 
+exports.setEventLive = functions.https.onCall(async (request) => {
+  const uid = requireAuth(request);
+  const scope = parseScope(request.data);
+  const { setlistId, sessionId } = request.data || {};
+  const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\\/]/.test(value);
+  if (!validId(scope.bandId || scope.ownerUid) || !validId(setlistId) || (sessionId !== null && !validId(sessionId))) {
+    throw new functions.https.HttpsError("invalid-argument", "Valid scope, setlistId and sessionId are required.");
+  }
+  await refuseDemo(request, "go live");
+  await requireScopeWriter(scope, uid);
+  const parent = setlistRef(scope, setlistId);
+  const publication = parent.collection("eventPublication").doc("live");
+  await db.runTransaction(async (tx) => {
+    const event = await tx.get(parent);
+    if (!event.exists) throw new functions.https.HttpsError("not-found", "Event not found.");
+    if (sessionId === null) {
+      tx.delete(publication);
+      return;
+    }
+    const session = await tx.get(db.collection("liveSessions").doc(sessionId));
+    if (!session.exists || session.data().hostUid !== uid) {
+      throw new functions.https.HttpsError("permission-denied", "Only the session host can link it.");
+    }
+    tx.set(publication, { sessionId, hostUid: uid, updatedAt: new Date().toISOString() });
+  });
+  return { sessionId };
+});
+
 exports.setEventSuggestionCandidate = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
   const scope = parseScope(request.data);
@@ -773,6 +801,12 @@ exports.getEventView = functions.https.onCall(async (request) => {
     }));
   }
 
+  const live = await setlistRef(viewer.scope, viewer.setlistId)
+    .collection("eventPublication").doc("live").get();
+  if (live.exists) {
+    const session = await db.collection("liveSessions").doc(live.data().sessionId).get();
+    if (session.exists && session.data().status === "live") view.liveSessionId = session.id;
+  }
   return view;
 });
 
