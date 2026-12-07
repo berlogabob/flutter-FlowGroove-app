@@ -11,7 +11,7 @@ FigCraft must run with its control channel:
   python3 design/figcraft/build.py pull [--file PATH] # pull tokens from an open or saved document
 Spec format: design/figcraft/SPEC.md
 """
-import atexit, glob, json, os, random, re, socket, subprocess, sys
+import atexit, difflib, glob, hashlib, json, os, random, re, socket, subprocess, sys
 from zipfile import ZipFile
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -3279,6 +3279,87 @@ def dryrun(path):
     return int(bool(failed or transport.problems))
 
 
+def resolved_frames(path):
+    """Read screen-page children and resolved descendants in FigCraft's traversal order."""
+    ex("file.open", {"path": os.path.abspath(path)})
+    screen_pages = set()
+    for spec_path in glob.glob(os.path.join(HERE, "specs", "*.json")):
+        with open(spec_path) as f:
+            screen_pages.add(json.load(f)["page"])
+    frames = {}
+    for page in ex("page.list"):
+        if page["name"] not in screen_pages:
+            continue
+        ex("page.select", {"id": page["id"]})
+        for frame in ex("node.get", {"id": page["id"], "outline": True}).get("children", []):
+            if frame["type"] != "FRAME":
+                continue
+            found = ex("node.find", {"root": frame["id"], "limit": 10000})
+            if found["total"] != len(found["ids"]):
+                raise RuntimeError(f"{frame['name']}: too many nodes")
+            commands = [{"command": "node.get", "params": {"id": i, "fields": ["type", "characters"]}}
+                        for i in found["ids"]]
+            nodes = ex("command.batch", {"commands": commands, "onError": "abort"}) if commands else []
+            frames.setdefault(frame["name"], []).append([(n["type"], n.get("characters", "")) for n in nodes])
+    return frames
+
+
+def expected_document():
+    scratch = os.path.join(HERE, ".scratch")
+    os.makedirs(scratch, exist_ok=True)
+    path = os.path.join(scratch, "docdrift-expected.figcraft")
+    stamp = path + ".sha256"
+    digest = hashlib.sha256()
+    for name in sorted(glob.glob(os.path.join(HERE, "specs", "*.json"))) + [TOKENS_JSON, __file__]:
+        with open(name, "rb") as f:
+            digest.update(name.encode() + b"\0" + f.read())
+    key = digest.hexdigest()
+    if not os.path.exists(path) or not os.path.exists(stamp) or open(stamp).read() != key:
+        if os.path.exists(path):
+            os.remove(path)
+        env = dict(os.environ, FIGCRAFT_TRANSPORT="headless", FIGCRAFT_OUTPUT=path)
+        subprocess.run([sys.executable, __file__, "all"], env=env, check=True)
+        with open(stamp, "w") as f:
+            f.write(key)
+    return path
+
+
+def docdrift(path):
+    os.environ["FIGCRAFT_TRANSPORT"] = "headless"
+    expected = resolved_frames(expected_document())
+    actual = resolved_frames(path)
+    differences = []
+    for name in sorted(set(expected) | set(actual)):
+        want, got = expected.get(name, []), actual.get(name, [])
+        for _ in range(max(0, len(want) - len(got))):
+            differences.append(f"{name}: missing frame")
+        for _ in range(max(0, len(got) - len(want))):
+            differences.append(f"{name}: extra frame")
+        for left, right in zip(want, got):
+            for kind, a, b in (("text", [v for t, v in left if t == "TEXT"],
+                                [v for t, v in right if t == "TEXT"]),
+                               ("node kind", [t for t, _ in left], [t for t, _ in right])):
+                for op, i, j, k, l in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+                    if op == "equal":
+                        continue
+                    old, new = a[i:j], b[k:l]
+                    while old and new:
+                        differences.append(f"{name}: {kind} {old.pop(0)!r} -> {new.pop(0)!r}")
+                    differences.extend(f"{name}: {kind} - {v!r}" for v in old)
+                    differences.extend(f"{name}: {kind} + {v!r}" for v in new)
+    tok, notes = doc_tokens(read_document(path))
+    differences.extend(token_diff(TOK, tok))
+    report = os.path.join(REPO, "design", "render", "docdrift.json")
+    os.makedirs(os.path.dirname(report), exist_ok=True)
+    with open(report, "w") as f:
+        json.dump({"file": os.path.relpath(path, REPO), "differences": differences, "notes": notes}, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    for line in notes + differences:
+        print(line)
+    print(f"docdrift: {len(differences)} difference(s); {report}")
+    return int(bool(differences))
+
+
 def main(a=None, dry_dir=None):
     if a is None:
         a = sys.argv[1:]
@@ -3371,6 +3452,10 @@ def main(a=None, dry_dir=None):
             import tokens as T
             T.gen()
         print("pull:", len(diff), "change(s) written" if diff else "nothing to pull")
+    elif a[0] == "docdrift":
+        if len(a) not in (1, 3) or (len(a) == 3 and a[1] != "--file"):
+            raise ValueError("usage: docdrift [--file PATH]")
+        return docdrift(a[2] if len(a) == 3 else os.path.join(REPO, "design", "flowgroove-screens.figcraft"))
     elif a[0] == "all":
         return scratch_run(lambda scratch: build_all(dry_dir, scratch))
     else:
