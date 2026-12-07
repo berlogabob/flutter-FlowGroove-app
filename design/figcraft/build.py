@@ -10,7 +10,7 @@ FigCraft must run with its control channel:
   python3 design/figcraft/build.py dryrun           # validate all commands without FigCraft
 Spec format: design/figcraft/SPEC.md
 """
-import glob, json, os, random, re, socket, subprocess, sys
+import atexit, glob, json, os, random, re, socket, subprocess, sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from contrast import matrix as contrast_matrix
@@ -24,10 +24,43 @@ MODES = {"dark": "Dark", "light": "Light"}
 
 # ---------------------------------------------------------------- transport
 _sock = _rf = None
+_mcp = None
+
+
+def mcp_request(process, method, params):
+    process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}) + "\n")
+    process.stdin.flush()
+    line = process.stdout.readline()
+    if not line:
+        raise RuntimeError("FigCraft MCP server closed its output")
+    response = json.loads(line)
+    if "error" in response:
+        raise RuntimeError(f"{method}: {response['error']}")
+    return response["result"]
+
+
+def headless_raw(process, method, params):
+    if method != "engine.execute":
+        raise ValueError(f"unsupported FigCraft method: {method}")
+    result = mcp_request(process, "tools/call", {"name": "run_command", "arguments": params})
+    content = result.get("content", [])
+    if result.get("isError"):
+        raise RuntimeError(f"{params['command']}: {content}")
+    return json.loads(content[0]["text"])
 
 
 def raw(method, params=None, timeout_ms=None):
-    global _sock, _rf
+    global _sock, _rf, _mcp
+    if os.environ.get("FIGCRAFT_TRANSPORT") == "headless":
+        if _mcp is None:
+            repo = os.path.abspath(os.path.join(HERE, "../.."))
+            _mcp = subprocess.Popen(["/Applications/FigCraft.app/Contents/MacOS/figcraft-cli", "mcp", "--headless",
+                                     "--automation-read-root", repo, "--automation-write-root", os.path.join(repo, "design")],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            atexit.register(_mcp.terminate)
+            mcp_request(_mcp, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                              "clientInfo": {"name": "flowgroove-builder", "version": "1"}})
+        return headless_raw(_mcp, method, params or {})
     if _sock is None:
         _sock = socket.create_connection(("127.0.0.1", PORT))
         _rf = _sock.makefile("rb")
@@ -2757,7 +2790,7 @@ def scratch_run(job):
             ex("doc.switch", {"index": back["index"]})
             scratch_docs = [d for d in docs if d["id"] != back["id"] and not d.get("path")]
             print(f"active document again: {back['name']!r} ({back.get('path') or 'unsaved'}); "
-                  f"scratch document(s) left open, unsaved: {[d['index'] for d in scratch_docs]}")
+                  f"unsaved document(s) left open: {[d['index'] for d in scratch_docs]}")
 
 
 SLOTS = {}  # page -> next index
@@ -3368,8 +3401,15 @@ def build_all(dry_dir, scratch):
           sorted(STATS["off_values"].items(), key=lambda x: -x[1])[:12])
     connect_file = export_connect(os.path.join(scratch, "figcraft.connect.json"))
     print("connect file:", connect_file)
-    # Not saved, not published: a scratch build must never replace the working file or the library.
-    print("scratch document built and left unsaved; failed:", len(failed), failed)
+    output = os.environ.get("FIGCRAFT_OUTPUT")
+    if output and not failed:
+        output = os.path.realpath(output)
+        if (os.path.dirname(output) != os.path.realpath(scratch) or
+                not output.endswith('.figcraft') or os.path.exists(output)):
+            raise ValueError("FIGCRAFT_OUTPUT must be a new .figcraft file in the scratch directory")
+        ex("file.saveAs", {"path": output})
+        print("scratch document saved:", output)
+    print("scratch document built; failed:", len(failed), failed)
     return len(failed)
 
 
