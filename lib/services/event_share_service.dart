@@ -111,6 +111,7 @@ class EventView {
     this.runningOrderReady = false,
     this.runningOrderItems,
     this.baseFingerprint,
+    this.liveSessionId,
   });
 
   factory EventView.fromMap(Map<String, dynamic> map) {
@@ -150,6 +151,7 @@ class EventView {
       runningOrderReady: isReady,
       runningOrderItems: isReady ? runningItems : null,
       baseFingerprint: isReady ? fingerprint : null,
+      liveSessionId: map['liveSessionId'] as String?,
     );
   }
 
@@ -192,6 +194,7 @@ class EventView {
   final bool runningOrderReady;
   final List<Map<String, dynamic>>? runningOrderItems;
   final String? baseFingerprint;
+  final String? liveSessionId;
 
   bool canSee(String area) => canViewArea(access, area);
   bool canChange(String area) => canEditArea(access, area);
@@ -340,15 +343,16 @@ class EventShareService {
 
   Future<Map<String, dynamic>> _call(
     String name,
-    Map<String, dynamic> args,
-  ) async {
+    Map<String, dynamic> args, {
+    Set<String> includeNull = const {},
+  }) async {
     // Nulls are stripped rather than sent: the callables treat a missing key
     // and an explicit null differently (token vs bandId/setlistId identify the
     // caller), so sending `token: null` alongside a bandId is not the same
     // request as sending no token at all.
     final payload = {
       for (final e in args.entries)
-        if (e.value != null) e.key: e.value,
+        if (e.value != null || includeNull.contains(e.key)) e.key: e.value,
     };
     final invoker = _invoker;
     if (invoker != null) return invoker(name, payload);
@@ -422,6 +426,22 @@ class EventShareService {
   /// path. Afterwards the security rules let them work directly.
   Future<Map<String, dynamic>> claimShare(String token) =>
       _call('claimEventShare', {'token': token});
+
+  Future<void> setEventLive({
+    required String setlistId,
+    required String? sessionId,
+    String? bandId,
+    String? ownerUid,
+  }) => _call(
+    'setEventLive',
+    {
+      'bandId': bandId,
+      'ownerUid': ownerUid,
+      'setlistId': setlistId,
+      'sessionId': sessionId,
+    },
+    includeNull: const {'sessionId'},
+  );
 
   Future<void> setSuggestionCandidate({
     required String setlistId,

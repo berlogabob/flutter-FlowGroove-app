@@ -577,10 +577,32 @@ class _LiveBar extends ConsumerWidget {
     final metronome = ref.read(metronomeProvider);
     final song = metronome.activeSong;
     if (song == null) return;
+    final loadedSetlist = metronome.loadedSetlist;
     final notifier = ref.read(liveHostControllerProvider.notifier);
     try {
       final id = await notifier.start(
         liveSongFrom(song, metronome, ref.read(backingTransportProvider).spans),
+        setlist: loadedSetlist == null
+            ? null
+            : LiveSetlist(
+                title: loadedSetlist.name,
+                items: [
+                  for (final item in metronome.loadedSetlistSongs)
+                    LiveSetlistItem(title: item.title, artist: item.artist),
+                ],
+                index: metronome.currentSetlistIndex,
+              ),
+        event: loadedSetlist == null
+            ? null
+            : (
+                bandId: loadedSetlist.bandId.isEmpty
+                    ? null
+                    : loadedSetlist.bandId,
+                ownerUid: loadedSetlist.bandId.isEmpty
+                    ? loadedSetlist.ownerUid
+                    : null,
+                setlistId: loadedSetlist.id,
+              ),
       );
       if (!context.mounted) return;
       await showLiveShareSheet(context, sessionId: id, onStop: notifier.end);

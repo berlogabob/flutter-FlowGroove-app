@@ -9,6 +9,7 @@ import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/live_session_providers.dart';
 import 'package:flowgroove/repositories/live_session_repository.dart';
+import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/server_clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +75,105 @@ class FakeMetronome extends MetronomeNotifier {
 }
 
 void main() {
+  test('event live state follows the hosted session lifecycle', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final calls = <({String name, Map<String, dynamic> args})>[];
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(FakeMetronome.new),
+        liveSessionRepositoryProvider.overrideWithValue(
+          FakeLiveSessionRepository(),
+        ),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 1000, now: () => 1000),
+        ),
+        eventShareServiceProvider.overrideWithValue(
+          EventShareService(
+            invoker: (name, args) async {
+              calls.add((name: name, args: args));
+              return {};
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(
+      const LiveSong(
+        title: 'Song',
+        artist: 'Artist',
+        bpm: 120,
+        beatsPerBar: 4,
+        sections: [],
+        spans: [],
+      ),
+      event: (bandId: 'band', ownerUid: null, setlistId: 'gig'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(1));
+    expect(calls.single.name, 'setEventLive');
+    expect(calls.single.args, {
+      'bandId': 'band',
+      'setlistId': 'gig',
+      'sessionId': 'session',
+    });
+    await controller.end();
+    expect(calls, hasLength(2));
+    expect(calls.last.args, {
+      'bandId': 'band',
+      'setlistId': 'gig',
+      'sessionId': null,
+    });
+  });
+
+  test('a failed setEventLive does not fail starting a session', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(FakeMetronome.new),
+        liveSessionRepositoryProvider.overrideWithValue(
+          FakeLiveSessionRepository(),
+        ),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 1000, now: () => 1000),
+        ),
+        eventShareServiceProvider.overrideWithValue(
+          EventShareService(
+            invoker: (name, args) async => throw StateError('offline'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final id = await container
+        .read(liveHostControllerProvider.notifier)
+        .start(
+          const LiveSong(
+            title: 'Song',
+            artist: 'Artist',
+            bpm: 120,
+            beatsPerBar: 4,
+            sections: [],
+            spans: [],
+          ),
+          event: (bandId: null, ownerUid: 'owner', setlistId: 'gig'),
+        );
+    expect(id, 'session');
+  });
+
   test('song changes write once and late spans republish once', () async {
     SharedPreferences.setMockInitialValues({});
     final auth = MockFirebaseAuth();

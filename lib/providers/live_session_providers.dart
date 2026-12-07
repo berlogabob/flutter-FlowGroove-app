@@ -19,6 +19,8 @@ final serverClockProvider = Provider<ServerClock>((ref) => ServerClock());
 final liveHostControllerProvider =
     NotifierProvider<LiveHostController, String?>(LiveHostController.new);
 
+typedef EventLink = ({String? bandId, String? ownerUid, String setlistId});
+
 class LiveHostController extends Notifier<String?> {
   ProviderSubscription<BackingTransportState>? _backingSub;
   ProviderSubscription<MetronomeState>? _metronomeSub;
@@ -32,6 +34,7 @@ class LiveHostController extends Notifier<String?> {
   int _latency = 0;
   int _lastBarWallMs = 0;
   bool _awaitingFirstBar = false;
+  EventLink? _eventLink;
 
   @override
   String? build() {
@@ -39,7 +42,11 @@ class LiveHostController extends Notifier<String?> {
     return null;
   }
 
-  Future<String> start(LiveSong song, {LiveSetlist? setlist}) async {
+  Future<String> start(
+    LiveSong song, {
+    LiveSetlist? setlist,
+    EventLink? event,
+  }) async {
     if (_starting || _ending || state != null) {
       throw StateError('A live session is already active');
     }
@@ -60,6 +67,24 @@ class LiveHostController extends Notifier<String?> {
         transport: initial,
         setlist: setlist,
       );
+      _eventLink = event;
+      if (event != null) {
+        // Not awaited: the session works without the event's Join live link.
+        unawaited(() async {
+          try {
+            await ref
+                .read(eventShareServiceProvider)
+                .setEventLive(
+                  bandId: event.bandId,
+                  ownerUid: event.ownerUid,
+                  setlistId: event.setlistId,
+                  sessionId: id,
+                );
+          } catch (error) {
+            debugPrint('Unable to publish live event: $error');
+          }
+        }());
+      }
       _hasSetlist = setlist != null;
       _songDirty = false;
       state = id;
@@ -182,6 +207,22 @@ class LiveHostController extends Notifier<String?> {
     try {
       await _updates;
       await ref.read(liveSessionRepositoryProvider).end(id);
+      final event = _eventLink;
+      if (event != null) {
+        try {
+          await ref
+              .read(eventShareServiceProvider)
+              .setEventLive(
+                bandId: event.bandId,
+                ownerUid: event.ownerUid,
+                setlistId: event.setlistId,
+                sessionId: null,
+              );
+        } catch (error) {
+          debugPrint('Unable to clear live event: $error');
+        }
+        _eventLink = null;
+      }
       _cancelListeners();
       state = null;
     } finally {
