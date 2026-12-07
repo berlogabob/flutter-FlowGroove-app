@@ -245,6 +245,16 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
                   ),
                 ),
               ),
+            if (view.liveSessionId != null) ...[
+              CustomButton(
+                label: 'Join live',
+                icon: Icons.podcasts,
+                onPressed: () => context.go(
+                  '/live?s=${Uri.encodeQueryComponent(view.liveSessionId!)}',
+                ),
+              ),
+              const SizedBox(height: MonoPulseSpacing.md),
+            ],
             if (view.canSee(EventArea.eventInfo)) ..._eventInfo(view),
             if (view.canSee(EventArea.runningOrder)) ..._runningOrder(view),
             if (view.stage != null) ..._stage(view),
