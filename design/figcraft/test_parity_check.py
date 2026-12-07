@@ -5,11 +5,23 @@ import sys
 import unittest
 from pathlib import Path
 
-from design.figcraft.parity_check import compare, dart_strings, debug_only_labels, fixture_literals, in_debug_conditional, lib_literals, row_ordered, static
+from design.figcraft.parity_check import compare, dart_strings, debug_only_labels, fixture_literals, in_debug_conditional, interpolation_patterns, lib_literals, row_ordered, static
 from design.figcraft.spec_tree import flatten
 
 
 class ParityCheckTests(unittest.TestCase):
+    def test_interpolation_icons_and_removed_metronome_label(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / 'source.dart'
+            path.write_text("'$name — $role'; 'Shared with $name'; '$name ($count)';")
+            patterns = interpolation_patterns([path])
+            result = compare({'texts': ['One', 'Two', 'Daniel Costa — Guitar',
+                                        'Shared with Alex Morgan', 'chevron_right',
+                                        'Beats (badge = count)'], 'kinds': []},
+                             {'texts': ['One', 'Two'], 'kinds': []}, {'One', 'Two'},
+                             icons={'chevron_right'}, patterns=patterns)
+            self.assertEqual(result['stale'], ['Beats (badge = count)'])
+
     def run_cli(self, *, rendered_text, lock_key):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -31,6 +43,45 @@ class ParityCheckTests(unittest.TestCase):
                 [sys.executable, str(script)], cwd=root, text=True,
                 capture_output=True, check=False,
             )
+
+    def test_stale_allowlist_and_prune_cli(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "design/figcraft/specs").mkdir(parents=True)
+            (root / "design/render").mkdir(parents=True)
+            (root / "lib").mkdir()
+            (root / "design/render_keys.txt").write_text("screen\n")
+            (root / "design/parity_lock.txt").write_text("screen\n")
+            spec_path = root / "design/figcraft/specs/screen.json"
+            spec = {"body": [{"t": "text", "v": "One"}, {"t": "text", "v": "Two"},
+                             {"t": "text", "v": "Obsolete é"}]}
+            spec_path.write_text(json.dumps(spec, indent=4, ensure_ascii=False) + "\n")
+            (root / "design/render/screen@dark-412-1.00.json").write_text(
+                json.dumps({"texts": ["One", "Two"], "kinds": []}))
+            (root / "lib/labels.dart").write_text("'One'; 'Two';")
+            script = Path(__file__).with_name("parity_check.py")
+
+            def run(*args):
+                return subprocess.run([sys.executable, str(script), *args], cwd=root,
+                                      text=True, capture_output=True, check=False)
+
+            result = run()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("Obsolete", result.stdout)
+            allowlist = root / "design/figcraft/spec_only.txt"
+            allowlist.write_text("Obsolete é\tdesign copy\n")
+            self.assertEqual(run().returncode, 0)
+            allowlist.unlink()
+            result = run("--prune")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(spec_path.read_text())["body"], spec["body"][:2])
+            self.assertTrue(spec_path.read_text().startswith('{\n    "body"'))
+            self.assertTrue(spec_path.read_text().endswith("\n"))
+
+    def test_fixture_label_is_known_even_in_a_strong_frame(self):
+        spec = {"texts": ["One", "Two", "Fixture"], "kinds": []}
+        dump = {"texts": ["One", "Two"], "kinds": []}
+        self.assertTrue(compare(spec, dump, {"One", "Two"}, fixtures={"Fixture"})["pass"])
 
     def test_dart_strings_skip_comments_and_keep_literals_after_them(self):
         source = "// don't count\nText('Any BPM'); /* \"no\" */ Text(\"a ${b('x')} c\"); Text('-- BPM');"
@@ -92,7 +143,7 @@ class ParityCheckTests(unittest.TestCase):
         spec = {"texts": [{"v": "All"}, {"v": "Edit"}], "kinds": []}
         dump = {"texts": [{"v": "All"}, {"v": "Edit"}], "kinds": []}
         self.assertEqual(compare(spec, dump, {"All", "Edit"}), {
-            "pass": True, "weak": False, "missing": [], "extra": [],
+            "pass": True, "weak": False, "missing": [], "stale": [], "extra": [],
             "kinds_missing": [], "kinds_extra": [], "order": 1.0,
         })
 

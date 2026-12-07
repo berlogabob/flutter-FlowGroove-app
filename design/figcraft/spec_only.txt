@@ -1,0 +1,78 @@
+# label<TAB>reason for design-only copy
+
+# sample data in specs (not app copy)
+110	sample data
+123	sample data
+16	sample data
+24	sample data
+3 proposed times	sample data
+32	sample data
+75%	sample data
+7th Heaven	sample data
+98	sample data
+A Thousand Lights	sample data
+Acoustic Rehearsal	sample data
+Acoustic Set	sample data
+Afterglow	sample data
+Alex Rivera	sample data
+And all the roads we have to walk	sample data
+Basement Static	sample data
+Burning Bridges	sample data
+Calabria	sample data
+Cedar & Rue	sample data
+City Lights – Live at...	sample data
+Clocks	sample data
+Coldplay	sample data
+Encore Jam	sample data
+Fix You	sample data
+Friday Night Gig	sample data
+Friday Night Set	sample data
+Full Band	sample data
+GROOVE42	sample data
+Gm	sample data
+Imagine Dragons	sample data
+Jordan Lee	sample data
+Jordan Rivera	sample data
+KQ7X2M	sample data
+Open Skies	sample data
+Paper Lanterns	sample data
+Piano & Bass	sample data
+Quiet Harbour	sample data
+Radioactive	sample data
+Rehearsal Favorites	sample data
+Rehearsal Fri 7pm	sample data
+Rehearsal Picks	sample data
+Riley Park	sample data
+Sam Chen	sample data
+Silver Lines	sample data
+Summer Festival	sample data
+Summer Set 2024	sample data
+That they're gonna throw it back to you	sample data
+The Midnight Grooves	sample data
+The Night Owls	sample data
+Through the Rain	sample data
+Today is gonna be the day	sample data
+Weekly rehearsal	sample data
+Wonderwall Oasis	sample data
+Wonderwall rehearsal	sample data
+[C]For love is [G]the thing that [Am]keeps me breathing	sample data
+checkbox	sample data
+🎚️ Sound engineer	sample data
+🎛️ Mixer	sample data
+🎤 Client	sample data
+🎤 Mic	sample data
+🎤 Singer	sample data
+🎥 Videographer	sample data
+🎧 Monitor	sample data
+🎷 Saxophonist	sample data
+🎸 Bass Player	sample data
+🎸 Guitar	sample data
+🎹 Performing guest	sample data
+🎹 Pianist	sample data
+🎺 Trumpeter	sample data
+🎻 Violinist	sample data
+🏞️ Venue	sample data
+📷 Photographer	sample data
+🔊 Amp	sample data
+🗂️ Manager	sample data
+🥁 Drums	sample data
