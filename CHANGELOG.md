@@ -4,6 +4,10 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
+## Unreleased
+
+- Metronome: the help lines under the beat and subdivision rows are gone. What the dot, star and ⊘ mean now lives on the Metronome wiki page.
+
 ## 0.38.0+2384 — 2026-12-05
 
 Live session: one musician plays, the band follows on their own phones.
