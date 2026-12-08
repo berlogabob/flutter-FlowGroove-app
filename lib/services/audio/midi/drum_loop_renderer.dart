@@ -45,10 +45,9 @@ Int16List renderDrumLoop(
       bpm,
       drumSample(lane, sampleRate: sampleRate),
       sampleRate: sampleRate,
-      frames: frames,
     );
     for (var i = 0; i < frames; i++) {
-      mix[i] += samples[i];
+      if (samples.isNotEmpty) mix[i] += samples[i % samples.length];
     }
   }
   return _pcm16(mix);

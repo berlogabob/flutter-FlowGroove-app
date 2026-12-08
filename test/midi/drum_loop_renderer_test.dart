@@ -53,4 +53,12 @@ void main() {
     expect(out[f], closeTo(1, 1e-6));
     expect(out.length, 96000);
   });
+  test('drum loop repeats over multiple bars', () {
+    final bar = renderDrumLoop(p, 120, sampleRate: 8000, frames: 16000);
+    final song = renderDrumLoop(p, 120, sampleRate: 8000, frames: 48000);
+    expect(bar.any((value) => value != 0), isTrue);
+    expect(song.sublist(0, 16000), bar);
+    expect(song.sublist(16000, 32000), bar);
+    expect(song.sublist(32000), bar);
+  });
 }

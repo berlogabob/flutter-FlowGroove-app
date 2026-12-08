@@ -825,15 +825,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     }
     if (_preparingSync || _stretched) return;
     setState(() => _preparingSync = true);
+    final resumePlayer = _player.playing; // play() is a no-op if still playing
     try {
-      await _player.pause();
-      _flushSession();
-      _metronome
-        ..stop()
-        ..setBpm(grid.bpm.round())
-        ..setTimeSignature(
-          TimeSignature(numerator: grid.beatsPerBar, denominator: 4),
-        );
       final transport = ref.read(backingTransportProvider.notifier);
       final rate = await transport.engineSampleRate();
       final bytes = await _readAudioBytes();
@@ -853,6 +846,14 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       }
       final drums = withDrums ? await _songDrums() : null;
       if (!mounted || _clickGrid != grid || _stretched) return;
+      await _player.pause();
+      _flushSession();
+      _metronome
+        ..stop()
+        ..setBpm(grid.bpm.round())
+        ..setTimeSignature(
+          TimeSignature(numerator: grid.beatsPerBar, denominator: 4),
+        );
       // The grid's own tempo goes along: where the click can follow the
       // song, the song plays at it and a pad reads it at its own place.
       final song = alignToDownbeat(pcm, _syncGrid.offsetMs, rate);
@@ -864,6 +865,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _withDrums = withDrums;
       });
     } catch (e) {
+      if (resumePlayer) unawaited(_player.play());
       if (mounted) {
         showAppSnackBar(
           context,
@@ -894,19 +896,17 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     return (song?.ourBPM ?? song?.originalBPM)?.toDouble();
   }
 
-  /// The song's first drum pattern from its Lab, if it has one.
+  /// The song's first Lab drum pattern, if any; lookup errors reach _setSync.
   Future<MidiPattern?> _songDrums() async {
     if (_entry.songId.isEmpty || _entry.songId == '_inbox') return null;
-    try {
-      final entries = await ref
-          .read(labRepositoryProvider)
-          .watchEntries(_entry.songId, bandId: widget.bandId)
-          .first
-          .timeout(const Duration(seconds: 5));
-      for (final e in entries) {
-        if (e.type == LabEntryType.midi && e.midi != null) return e.pattern;
-      }
-    } catch (_) {}
+    final entries = await ref
+        .read(labRepositoryProvider)
+        .watchEntries(_entry.songId, bandId: widget.bandId)
+        .first
+        .timeout(const Duration(seconds: 5));
+    for (final e in entries) {
+      if (e.type == LabEntryType.midi && e.midi != null) return e.pattern;
+    }
     return null;
   }
 

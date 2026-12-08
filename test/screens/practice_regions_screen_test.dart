@@ -1733,6 +1733,36 @@ void main() {
     expect(logged.songId, isNull); // inbox takes have no song
   });
 
+  testWidgets('failed click decode leaves normal playback running', (
+    tester,
+  ) async {
+    final previousDecode = PracticeRegionsScreen.decodePcm;
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => null;
+    addTearDown(() => PracticeRegionsScreen.decodePcm = previousDecode);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    final player = audio.players.values.single
+      ..position = const Duration(seconds: 5)
+      ..emit();
+    await settleAudio(tester);
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+    expect(player.position, const Duration(seconds: 5));
+    expect(engine.loads, isEmpty);
+    expect(
+      find.textContaining("This file can't play with the click"),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('click & drums mode loops a region on the bar grid', (
     tester,
   ) async {
