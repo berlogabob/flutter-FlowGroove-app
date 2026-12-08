@@ -23,7 +23,9 @@ P30 Chrome as host; A24 Chrome and Mac Chrome as followers, signed in as demo.
 - **Board:** #237 (slice 1) and #238 (slice 2) are in Needs Check, waiting for the user to mark them Done.
 - **Slice 2** merged into second01 as #241 (2026-12-08), not released yet. `setEventLive` and `getEventView` are deployed to prod. The P30 device test passed.
   - Q3 changed from the plan: the host keeps playing across next/previous, so the follower click keeps following.
-  - UX gaps: no next-song control on the launchpad (only Concert Mode); a song with no MIDI backing hides the launchpad, so LIVE/End disappear.
+  - UX gaps: no next-song control on the launchpad (only Concert Mode); a song with no MIDI backing hides the launchpad, so LIVE/End disappear. Tracked in #243 (Todo, B).
+  - Event link: the `setEventLive` callable writes the server-only `eventPublication/live`; `getEventView` returns `liveSessionId` only while the session is live.
+  - Deploy note: a non-interactive `firebase deploy --only functions` needs the Telegram params; use a temporary `functions/.env.repsync-app-8685c` and delete it afterwards.
 - **Next release** (0.39.0) carries slice 2, the metronome cleanup (#240) and the FigCraft sync system. Cut it from second01 via a release/0.39.0 PR.
 
 ## Where things are
