@@ -336,9 +336,10 @@ function parseToken(token) {
 }
 
 /** Resolve a raw token to its share, or throw. Never leaks why it failed. */
-async function resolveToken(token) {
+async function resolveToken(token, tx) {
   const { tokenId, secret } = parseToken(token);
-  const doc = await db.collection("eventShares").doc(tokenId).get();
+  const ref = db.collection("eventShares").doc(tokenId);
+  const doc = await (tx ? tx.get(ref) : ref.get());
   const share = doc.exists ? doc.data() : null;
   const expected = share && share.secretHash ? share.secretHash : "";
   const actual = hash(secret);
@@ -426,10 +427,13 @@ exports.revokeEventShare = functions.https.onCall(async (request) => {
     );
   }
   await refuseDemo(request, "revoke event links");
-  const doc = await db.collection("eventShares").doc(tokenId).get();
-  if (!doc.exists) return { revoked: true };
-  await requireScopeWriter(parseScope(doc.data()), uid);
-  await doc.ref.update({ revoked: true, revokedAt: new Date().toISOString() });
+  const ref = db.collection("eventShares").doc(tokenId);
+  await db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) return;
+    await requireScopeWriter(parseScope(doc.data()), uid);
+    tx.update(ref, { revoked: true, revokedAt: new Date().toISOString() });
+  });
   return { revoked: true };
 });
 
@@ -824,13 +828,14 @@ exports.getEventView = functions.https.onCall(async (request) => {
 exports.claimEventShare = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
   await refuseDemo(request, "join an event");
-  const share = await resolveToken(cleanString((request.data || {}).token));
-  const scope = parseScope(share);
-  const ref = setlistRef(scope, share.setlistId);
+  const token = cleanString((request.data || {}).token);
 
   // Read-check-write in one transaction so two people opening the same link
   // cannot both pass the "unclaimed" check (last write used to win).
-  const { next, index, setlist } = await db.runTransaction(async (tx) => {
+  const { share, scope, next, index, setlist } = await db.runTransaction(async (tx) => {
+    const share = await resolveToken(token, tx);
+    const scope = parseScope(share);
+    const ref = setlistRef(scope, share.setlistId);
     const snap = await tx.get(ref);
     if (!snap.exists) {
       throw new functions.https.HttpsError("not-found", "Event not found.");
@@ -858,7 +863,7 @@ exports.claimEventShare = functions.https.onCall(async (request) => {
       "eventKit.people": clean,
       updatedAt: new Date().toISOString(),
     });
-    return { next: clean, index: i, setlist: data };
+    return { share, scope, next: clean, index: i, setlist: data };
   });
   await writeGrants(scope, share.setlistId, next, setlist);
 
