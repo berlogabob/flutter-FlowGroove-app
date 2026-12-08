@@ -899,7 +899,11 @@ void main() {
     await runAnalysis(tester);
     expect(find.textContaining(RegExp(r'\d+ found$')), findsOneWidget);
     // The screen shows the new map's lines now. The click has to be on them
-    // too, and not on the saved grid it was started with.
+    // too, and not on the saved grid it was started with. The re-attach
+    // renders the drum loop on real time, which a loaded machine stretches.
+    for (var i = 0; i < 20 && engine.loads.length < 2; i++) {
+      await settleAudio(tester);
+    }
     expect(engine.loads, hasLength(2));
     expect(engine.loads.last.renderBpm, isNot(97));
   });
