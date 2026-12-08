@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/tuner_launch_context.dart';
 import '../models/tuner_preset.dart';
+import '../providers/permissions_provider.dart';
 import '../providers/tuner_provider.dart';
 import '../services/analytics_service.dart';
 import '../theme/mono_pulse_theme.dart';
@@ -231,9 +232,17 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
             _SongContextCard(
               songTitle: widget.launchContext!.song.title,
               isSetlistItem: widget.launchContext!.setlistItemId != null,
-              canSave: widget.launchContext!.setlistItemId != null
-                  ? widget.launchContext!.saveSetlist != null
-                  : widget.launchContext!.saveSong != null,
+              canSave:
+                  !ref.watch(isDemoUserProvider) &&
+                  (widget.launchContext!.effectiveBandId == null ||
+                      ref.watch(
+                        canEditBandProvider(
+                          widget.launchContext!.effectiveBandId!,
+                        ),
+                      )) &&
+                  (widget.launchContext!.setlistItemId != null
+                      ? widget.launchContext!.saveSetlist != null
+                      : widget.launchContext!.saveSong != null),
               onLink: _linkCurrentPreset,
             ),
           ],
@@ -293,7 +302,13 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
     final contextData = widget.launchContext;
     final presetId = ref.read(tunerProvider).selectedPresetId;
     final presetScope = ref.read(tunerProvider).selectedPresetScope;
-    if (contextData == null || presetId == null) return;
+    if (contextData == null ||
+        presetId == null ||
+        ref.read(isDemoUserProvider)) {
+      return;
+    }
+    final bandId = contextData.effectiveBandId;
+    if (bandId != null && !ref.read(canEditBandProvider(bandId))) return;
     if (presetScope == TunerPresetScope.local) {
       showAppSnackBar(
         context,

@@ -24,6 +24,7 @@ import '../../services/last_practice_context.dart';
 import '../../services/metronome_preferences.dart';
 import '../../services/wakelock_controller.dart';
 import '../haptics_provider.dart';
+import '../permissions_provider.dart';
 import 'data_providers.dart';
 
 /// Metronome Notifier class
@@ -902,8 +903,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   Future<void> _saveSessionSafely(MetronomeSession session) async {
-    // Signed-out and the read-only demo account both fail the write; swallow
-    // it rather than surfacing an error over a finished practice session.
+    if (ref.read(isDemoUserProvider)) return;
     try {
       await _sessionRepository.save(session);
     } catch (error) {

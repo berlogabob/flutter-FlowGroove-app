@@ -4,6 +4,7 @@ import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
+import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/repositories/repositories.dart';
 import 'package:flowgroove/screens/metronome_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -110,6 +111,17 @@ void main() {
       );
       await tester.pump();
     }
+
+    testWidgets('demo personal tempo changes do not write', (tester) async {
+      await pumpLoadedScreen(
+        tester,
+        song: buildSong(),
+        extraOverrides: [isDemoUserProvider.overrideWith((ref) => true)],
+      );
+      container.read(metronomeProvider.notifier).setBpm(140);
+      await tester.pump(const Duration(seconds: 3));
+      verifyNever(mockSongRepository.updateSong(any, uid: anyNamed('uid')));
+    });
 
     testWidgets('personal song: debounced tempo change saves via updateSong', (
       tester,

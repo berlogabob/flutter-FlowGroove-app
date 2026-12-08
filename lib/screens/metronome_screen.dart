@@ -188,7 +188,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     if (state.activeSong != null) {
       final userId = ref.watch(firebaseAuthProvider).currentUser?.uid;
       if (state.sourceBandId == null) {
-        canEditSource = userId != null;
+        canEditSource = userId != null && !ref.watch(isDemoUserProvider);
       } else {
         // Canonical band permission (adminUids/editorUids — the same arrays
         // the Firestore rules read), not the ad-hoc members[].role parse
@@ -337,6 +337,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     MetronomeState state, {
     bool silent = false,
   }) async {
+    if (ref.read(isDemoUserProvider)) return;
     final updatedSong = metronome.saveMetronomeToSong();
     if (updatedSong == null) {
       if (!silent) _showErrorSnackBar(context, 'No song loaded');
