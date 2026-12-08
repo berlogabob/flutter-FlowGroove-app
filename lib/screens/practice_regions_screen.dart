@@ -843,7 +843,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         );
         return;
       }
-      final drums = withDrums ? await _songDrums() : null;
+      final drums = withDrums ? await _songDrumsOrWarn() : null;
       if (!mounted || _clickGrid != grid || _stretched) return;
       await _player.pause();
       _flushSession();
@@ -3179,6 +3179,23 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       unawaited(_player.pause().then((_) => _pseek(Duration.zero)));
     }
     return true;
+  }
+
+  /// Drums without a pattern still play the song and the click: a lookup
+  /// error (offline, no Lab) is shown, not fatal.
+  Future<MidiPattern?> _songDrumsOrWarn() async {
+    try {
+      return await _songDrums();
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          "Couldn't load the drum pattern: $e",
+          error: true,
+        );
+      }
+      return null;
+    }
   }
 }
 
