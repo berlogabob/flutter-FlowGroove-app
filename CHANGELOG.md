@@ -4,6 +4,11 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
+## Unreleased — live session slice 2 (2026-12-08)
+
+- Live session: going live from a loaded setlist takes the setlist along. Followers see "Song n of m" and the next song's title, and they follow the host through song changes.
+- Events: while the host is live, the event page shows **Join live**. It disappears when the host ends the session.
+
 ## 0.38.0+2384 — 2026-12-05
 
 Live session: one musician plays, the band follows on their own phones.
