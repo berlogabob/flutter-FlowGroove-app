@@ -1,5 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+# launchd gives a bare PATH (system python 3.9, no dart); take the user's login-shell PATH.
+PATH="$(/bin/zsh -lc 'printf %s "$PATH"' 2>/dev/null || printf %s "$PATH")"
+export PATH
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 doc="$root/design/flowgroove-screens.figcraft"
