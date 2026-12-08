@@ -1763,6 +1763,43 @@ void main() {
     );
   });
 
+  testWidgets('turning click on while playing keeps playing', (tester) async {
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    final player = audio.players.values.single;
+    expect(player.playing, isTrue);
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    expect(player.playing, isFalse); // the synced transport took over
+    expect(engine.loads, hasLength(1));
+    expect(engine.commands.last.kind, BackingKind.launch);
+  });
+
+  testWidgets('turning click on while stopped stays stopped', (tester) async {
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    expect(engine.loads, hasLength(1));
+    expect(engine.commands, isEmpty);
+  });
+
   testWidgets('click & drums mode loops a region on the bar grid', (
     tester,
   ) async {
