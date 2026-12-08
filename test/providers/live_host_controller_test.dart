@@ -133,6 +133,64 @@ void main() {
     });
   });
 
+  test('a personal event without ownerUid is linked to the host', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final calls = <({String name, Map<String, dynamic> args})>[];
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(FakeMetronome.new),
+        liveSessionRepositoryProvider.overrideWithValue(
+          FakeLiveSessionRepository(),
+        ),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 1000, now: () => 1000),
+        ),
+        eventShareServiceProvider.overrideWithValue(
+          EventShareService(
+            invoker: (name, args) async {
+              calls.add((name: name, args: args));
+              return {};
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(
+      const LiveSong(
+        title: 'Song',
+        artist: 'Artist',
+        bpm: 120,
+        beatsPerBar: 4,
+        sections: [],
+        spans: [],
+      ),
+      event: (bandId: null, ownerUid: null, setlistId: 'gig'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(1));
+    expect(calls.single.name, 'setEventLive');
+    expect(calls.single.args, {
+      'ownerUid': 'host',
+      'setlistId': 'gig',
+      'sessionId': 'session',
+    });
+    await controller.end();
+    expect(calls, hasLength(2));
+    expect(calls.last.args, {
+      'ownerUid': 'host',
+      'setlistId': 'gig',
+      'sessionId': null,
+    });
+  });
+
   test('a failed setEventLive does not fail starting a session', () async {
     SharedPreferences.setMockInitialValues({});
     final auth = MockFirebaseAuth();

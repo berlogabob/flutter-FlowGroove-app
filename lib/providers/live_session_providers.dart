@@ -67,17 +67,25 @@ class LiveHostController extends Notifier<String?> {
         transport: initial,
         setlist: setlist,
       );
-      _eventLink = event;
-      if (event != null) {
+      // Personal setlists don't store ownerUid: the host owns them.
+      final link = event == null
+          ? null
+          : (
+              bandId: event.bandId,
+              ownerUid: event.bandId == null ? event.ownerUid ?? uid : null,
+              setlistId: event.setlistId,
+            );
+      _eventLink = link;
+      if (link != null) {
         // Not awaited: the session works without the event's Join live link.
         unawaited(() async {
           try {
             await ref
                 .read(eventShareServiceProvider)
                 .setEventLive(
-                  bandId: event.bandId,
-                  ownerUid: event.ownerUid,
-                  setlistId: event.setlistId,
+                  bandId: link.bandId,
+                  ownerUid: link.ownerUid,
+                  setlistId: link.setlistId,
                   sessionId: id,
                 );
           } catch (error) {
