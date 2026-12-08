@@ -243,7 +243,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
               children: [
                 if (widget.header != null) widget.header!,
                 if (widget.header != null) const Divider(),
-                const _LiveBar(),
+                const LiveHostBar(),
                 Row(
                   children: [
                     Expanded(
@@ -570,8 +570,10 @@ final _launchpadMetro = Provider(
 );
 
 /// Host's live-session bar above the pads: Go live, or LIVE + QR + End.
-class _LiveBar extends ConsumerWidget {
-  const _LiveBar();
+class LiveHostBar extends ConsumerWidget {
+  const LiveHostBar({super.key, this.hasBacking = true});
+
+  final bool hasBacking;
 
   Future<void> _goLive(BuildContext context, WidgetRef ref) async {
     final metronome = ref.read(metronomeProvider);
@@ -581,7 +583,11 @@ class _LiveBar extends ConsumerWidget {
     final notifier = ref.read(liveHostControllerProvider.notifier);
     try {
       final id = await notifier.start(
-        liveSongFrom(song, metronome, ref.read(backingTransportProvider).spans),
+        liveSongFrom(
+          song,
+          metronome,
+          hasBacking ? ref.read(backingTransportProvider).spans : [],
+        ),
         setlist: loadedSetlist == null
             ? null
             : LiveSetlist(
@@ -614,9 +620,17 @@ class _LiveBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = ref.watch(liveHostControllerProvider);
-    final hasSong = ref.watch(
-      metronomeProvider.select((s) => s.activeSong != null),
+    final metronome = ref.watch(
+      metronomeProvider.select(
+        (s) => (
+          hasSong: s.activeSong != null,
+          hasSetlist: s.loadedSetlist != null,
+          previous: s.canGoToPreviousSetlistSong,
+          next: s.canGoToNextSetlistSong,
+        ),
+      ),
     );
+    final notifier = ref.read(metronomeProvider.notifier);
     // One row height in both states (S1): the end-aligned button is always
     // there and sets it; a fixed height clipped the button's label.
     return ConstrainedBox(
@@ -624,7 +638,7 @@ class _LiveBar extends ConsumerWidget {
       child: Row(
         children: [
           if (id != null) ...[
-            AppBadge.solid(
+            const AppBadge.solid(
               label: 'LIVE',
               color: MonoPulseColors.accentOrange,
               labelColor: MonoPulseColors.charcoal,
@@ -641,12 +655,26 @@ class _LiveBar extends ConsumerWidget {
             ),
           ],
           const Spacer(),
+          if (id != null && metronome.hasSetlist) ...[
+            IconButton(
+              tooltip: 'Previous song',
+              icon: const Icon(Icons.skip_previous),
+              onPressed: metronome.previous
+                  ? notifier.previousSetlistSong
+                  : null,
+            ),
+            IconButton(
+              tooltip: 'Next song',
+              icon: const Icon(Icons.skip_next),
+              onPressed: metronome.next ? notifier.nextSetlistSong : null,
+            ),
+          ],
           CustomButton(
             label: id == null ? 'Go live' : 'End',
             icon: id == null ? Icons.podcasts : null,
             variant: ButtonVariant.text,
             onPressed: id == null
-                ? (hasSong ? () => _goLive(context, ref) : null)
+                ? (metronome.hasSong ? () => _goLive(context, ref) : null)
                 : ref.read(liveHostControllerProvider.notifier).end,
           ),
         ],

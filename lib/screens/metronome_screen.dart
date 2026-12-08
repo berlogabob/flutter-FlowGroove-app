@@ -624,7 +624,10 @@ class _MetronomeSongLibrary extends ConsumerWidget {
     }
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-      return const SongLibraryBlock();
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [SongLibraryBlock(), LiveHostBar(hasBacking: false)],
+      );
     }
 
     final entry = ref.watch(_activeMidiBackingProvider);
@@ -667,6 +670,7 @@ class _MetronomeSongLibrary extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SongLibraryBlock(),
+        const LiveHostBar(hasBacking: false),
         const SizedBox(height: MonoPulseSpacing.sm),
         backingButton,
       ],
