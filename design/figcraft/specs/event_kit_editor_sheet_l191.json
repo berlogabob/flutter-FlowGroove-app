@@ -9,7 +9,6 @@
       {"t": "text", "v": "Add crew / guest", "style": "titleLarge"},
       {"t": "input", "label": "Name", "v": "Sam Rivera"},
       {"t": "input", "label": "Role (Photographer, Manager, +1…)"},
-      {"t": "text", "v": "Suggested", "style": "labelMedium", "color": "textSecondary", "align": "left"},
       {"t": "row", "gap": 8, "wrap": true, "c": [
         {"t": "chip", "v": "🎤 Client", "icon": "mic"},
         {"t": "chip", "v": "🏞️ Venue", "icon": "location_on"},

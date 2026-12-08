@@ -34,12 +34,6 @@
        "gap": 4,
        "c": [
         {
-         "t": "text",
-         "v": "Beats (badge = count)",
-         "style": "bodyMedium",
-         "color": "textSecondary"
-        },
-        {
          "t": "row",
          "cross": "center",
          "gap": 8,
@@ -129,12 +123,6 @@
          "size": 8
         },
         {
-         "t": "text",
-         "v": "Subdivisions (badge = count)",
-         "style": "bodyMedium",
-         "color": "textSecondary"
-        },
-        {
          "t": "row",
          "cross": "center",
          "gap": 8,
@@ -202,12 +190,6 @@
            ]
           }
          ]
-        },
-        {
-         "t": "text",
-         "v": "Dot: normal · Star: accent · ⊘: silent. Tap to change; subdivisions can be changed while playing. The glowing circle is playing now.",
-         "style": "bodySmall",
-         "color": "textSecondary"
         }
        ]
       }

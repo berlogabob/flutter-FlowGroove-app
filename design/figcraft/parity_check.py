@@ -90,6 +90,23 @@ def fixture_literals(render_dir: Path) -> set[str]:
     return literals
 
 
+def interpolation_patterns(paths):
+    """Compile interpolated strings with enough fixed text to identify their shape."""
+    patterns = set()
+    variable = re.compile(r"\$\{[^{}]+\}|\$[A-Za-z_]\w*")
+    for path in paths:
+        for content, interpolated in dart_strings(path.read_text(encoding="utf-8")):
+            if not interpolated:
+                continue
+            parts = variable.split(content.strip())
+            fixed = ''.join(parts)
+            if len(parts) < 2 or (sum(char.isalnum() for char in fixed) < 2
+                                  and not any(char in fixed for char in '—·')):
+                continue
+            patterns.add(re.compile('.*?'.join(re.escape(part) for part in parts), re.DOTALL))
+    return patterns
+
+
 def static(texts: list[str], literals: set[str]) -> list[str]:
     """Keep text entries that occur as static source literals, preserving order."""
     return [text for text in texts if text in literals]
@@ -182,7 +199,8 @@ KIND_ALIASES = {"switchrow": "switch"}
 
 
 def compare(spec_flat: dict, dump: dict, literals: set[str], ignore: frozenset = frozenset(),
-            fixtures: set[str] = frozenset()) -> dict:
+            fixtures: set[str] = frozenset(), spec_only: set[str] = frozenset(),
+            icons: set[str] = frozenset(), patterns=()) -> dict:
     """Compare flattened spec labels and kinds with a rendered dump.
 
     ``ignore``: debug-only labels (see debug_only.txt); the dump shows them, the shipped app does not.
@@ -197,7 +215,10 @@ def compare(spec_flat: dict, dump: dict, literals: set[str], ignore: frozenset =
         literals = literals | set(fixtures)
 
     spec_texts = [label for label in labels(spec_flat.get("texts", []))]
-    spec_labels = [label for label in spec_texts if label in literals and label not in ignore]
+    stale = sorted(label for label in set(spec_texts) - set(labels(dump.get("texts", [])))
+                   - literals - set(fixtures) - set(ignore) - set(spec_only) - set(icons)
+                   if not any(pattern.fullmatch(label) for pattern in patterns))
+    spec_labels = [label for label in spec_texts if label in literals and label not in ignore and label not in spec_only]
     dump_labels = [label for label in labels(dump.get("texts", []))
                    if label in literals and label not in ignore]
     spec_set, dump_set = set(spec_labels), set(dump_labels)
@@ -232,11 +253,12 @@ def compare(spec_flat: dict, dump: dict, literals: set[str], ignore: frozenset =
 
     # Fewer than 2 shared static labels proves nothing about the screen: never a pass, never locked.
     weak = len(common) < MIN_LABELS
-    passed = not (missing or extra or kinds_missing or kinds_extra) and order == 1.0 and not weak
+    passed = not (stale or missing or extra or kinds_missing or kinds_extra) and order == 1.0 and not weak
     return {
         "pass": passed,
         "weak": weak,
         "missing": missing,
+        "stale": stale,
         "extra": extra,
         "kinds_missing": kinds_missing,
         "kinds_extra": kinds_extra,
@@ -248,8 +270,9 @@ def main(argv: list[str] | None = None) -> int:
     """Compare default render dumps against specs, enforcing the parity lock."""
     argv = list(sys.argv[1:] if argv is None else argv)
     lock_passing = "--lock-passing" in argv
-    if any(arg != "--lock-passing" for arg in argv):
-        print("usage: parity_check.py [--lock-passing]", file=sys.stderr)
+    prune = "--prune" in argv
+    if any(arg not in {"--lock-passing", "--prune"} for arg in argv):
+        print("usage: parity_check.py [--lock-passing] [--prune]", file=sys.stderr)
         return 2
 
     root = Path.cwd()
@@ -262,10 +285,13 @@ def main(argv: list[str] | None = None) -> int:
     literals = lib_literals(str(root / "lib"))
     fixtures = fixture_literals(root / "test/design_render")
     icons_path = root / "design/figcraft/icons.txt"
-    icons = {line.strip() for line in icons_path.read_text(encoding="utf-8").splitlines()
+    icons = {line.split()[0] for line in icons_path.read_text(encoding="utf-8").splitlines()
              if line.strip()} if icons_path.exists() else set()
+    paths = list((root / "lib").rglob("*.dart")) + list((root / "test/design_render").glob("*.dart"))
+    patterns = interpolation_patterns(paths)
 
     ignore = frozenset(debug_only_labels(root / "design/figcraft/debug_only.txt"))
+    spec_only = set(debug_only_labels(root / "design/figcraft/spec_only.txt"))
     results = {}
     rendered = passed = locked_failing = 0
     passing_keys = []
@@ -277,9 +303,28 @@ def main(argv: list[str] | None = None) -> int:
         spec_flat = flatten(spec, icons)
         if dump_path.exists():
             rendered += 1
-            result = compare(spec_flat, json.loads(dump_path.read_text(encoding="utf-8")), literals, ignore, fixtures)
+            dump = json.loads(dump_path.read_text(encoding="utf-8"))
+            result = compare(spec_flat, dump, literals, ignore, fixtures, spec_only, icons, patterns)
+            if prune and result["stale"]:
+                stale = set(result["stale"])
+
+                def prune_nodes(value):
+                    if isinstance(value, list):
+                        return [prune_nodes(item) for item in value
+                                if not (isinstance(item, dict) and item.get("t") == "text" and item.get("v") in stale)]
+                    if isinstance(value, dict):
+                        return {key: prune_nodes(item) for key, item in value.items()
+                                if not (isinstance(item, dict) and item.get("t") == "text" and item.get("v") in stale)}
+                    return value
+
+                pruned = prune_nodes(spec)
+                if pruned != spec:
+                    original = spec_path.read_text(encoding="utf-8")
+                    indent = re.search(r"\n([ \t]+)\S", original)
+                    spec_path.write_text(json.dumps(pruned, ensure_ascii=False, indent=indent.group(1) if indent else None) + "\n", encoding="utf-8")
+                    result = compare(flatten(pruned, icons), dump, literals, ignore, fixtures, spec_only, icons, patterns)
         else:
-            result = {"pass": False, "missing_dump": True, "missing": [], "extra": [],
+            result = {"pass": False, "missing_dump": True, "missing": [], "stale": [], "extra": [],
                       "kinds_missing": [], "kinds_extra": [], "order": 0.0}
         results[key] = result
         if result["pass"]:

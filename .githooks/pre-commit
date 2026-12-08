@@ -3,6 +3,7 @@
 echo "🔒 Running security checks..."
 
 STAGED_ADDED_MODIFIED=$(git diff --cached --name-only --diff-filter=AM)
+STAGED_ALL=$(git diff --cached --name-only)
 SECRET_FILES=$(echo "$STAGED_ADDED_MODIFIED" | grep -E "(env\.json$|\.env$|google-services\.json$|GoogleService-Info\.plist$)" | grep -v "\.example$" | grep -v "\.template$" || true)
 if [ -n "$SECRET_FILES" ]; then
   echo "❌ ERROR: Attempting to commit secret files!"
@@ -24,6 +25,23 @@ fi
 
 # Hooks run with GIT_DIR (worktrees) and GIT_INDEX_FILE (commit -a) set; the guard tests build scratch repos
 # and would write into this repo (F97: core.bare=true, test identity, lane branches rewritten).
+if echo "$STAGED_ALL" | grep -Eq '^lib/.+\.dart$'; then
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX -u GIT_COMMON_DIR make design-parity || exit 1
+fi
+
+if echo "$STAGED_ALL" | grep -Eq '^(design/figcraft/specs/.+\.json|design/tokens/tokens\.json|design/figcraft/build\.py)$'; then
+  python3 design/tokens/tokens.py check || exit 1
+  if [ -x /Applications/FigCraft.app/Contents/MacOS/figcraft-cli ]; then
+    # build.py only writes a new file in .scratch (guards the real doc); move it into place after.
+    out="$PWD/design/figcraft/.scratch/precommit-$$.figcraft"
+    FIGCRAFT_TRANSPORT=headless FIGCRAFT_OUTPUT="$out" python3 design/figcraft/build.py all || exit 1
+    mv "$out" design/flowgroove-screens.figcraft || exit 1
+    python3 design/figcraft/build.py docdrift || exit 1
+  else
+    echo "ℹ️  FigCraft CLI unavailable; skipping headless rebuild and docdrift"
+  fi
+fi
+
 env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX -u GIT_COMMON_DIR make design-guard || exit 1
 
 echo "✅ Security checks passed"

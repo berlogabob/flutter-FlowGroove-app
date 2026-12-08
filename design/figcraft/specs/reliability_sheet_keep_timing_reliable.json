@@ -14,12 +14,10 @@
           {"t": "text", "v": "Disable battery optimization for this app", "style": "bodyMedium", "color": "textSecondary"}
         ]},
         {"t": "row", "gap": 12, "cross": "min", "c": [
-          {"t": "icon", "v": "screen_rotation", "size": 20, "color": "accentOrange"},
-          {"t": "text", "v": "Keep the screen on during rehearsals and concerts", "style": "bodyMedium", "color": "textSecondary"}
+          {"t": "icon", "v": "screen_rotation", "size": 20, "color": "accentOrange"}
         ]},
         {"t": "row", "gap": 12, "cross": "min", "c": [
-          {"t": "icon", "v": "battery_std", "size": 20, "color": "accentOrange"},
-          {"t": "text", "v": "Plug in or keep charging if the set is long", "style": "bodyMedium", "color": "textSecondary"}
+          {"t": "icon", "v": "battery_std", "size": 20, "color": "accentOrange"}
         ]}
       ]},
       {"t": "button", "kind": "primary", "v": "Allow unrestricted battery", "w": "fill"},
