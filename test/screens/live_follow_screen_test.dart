@@ -17,40 +17,102 @@ import '../helpers/metronome_test_runtime.dart';
 
 const _now = 100000;
 
-LiveSession _session({required String status, required bool playing}) =>
-    LiveSession(
-      id: 's1',
-      hostUid: 'host',
-      status: status,
-      song: LiveSong(
-        title: 'Hold On',
-        artist: 'Band',
-        bpm: 120,
-        beatsPerBar: 4,
-        sections: [
-          Section(
-            id: 'v',
-            name: 'Verse',
-            chordChart: '[Am]Hold on to the sound',
-          ),
-          Section(id: 'c', name: 'Chorus', chordChart: '[F]We were born'),
-        ],
-        spans: const [
-          SectionSpan(sectionId: 'v', startBar: 0, bars: 8),
-          SectionSpan(sectionId: 'c', startBar: 8, bars: 8),
-        ],
-      ),
-      transport: LiveTransport(
-        playing: playing,
-        bpm: 120,
-        beatsPerBar: 4,
-        anchorBar: 0,
-        anchorServerMs: _now,
-        playingId: playing ? 'v' : null,
-      ),
-    );
+LiveSession _session({
+  required String status,
+  required bool playing,
+  LiveSetlist? setlist,
+}) => LiveSession(
+  id: 's1',
+  hostUid: 'host',
+  setlist: setlist,
+  status: status,
+  song: LiveSong(
+    title: 'Hold On',
+    artist: 'Band',
+    bpm: 120,
+    beatsPerBar: 4,
+    sections: [
+      Section(id: 'v', name: 'Verse', chordChart: '[Am]Hold on to the sound'),
+      Section(id: 'c', name: 'Chorus', chordChart: '[F]We were born'),
+    ],
+    spans: const [
+      SectionSpan(sectionId: 'v', startBar: 0, bars: 8),
+      SectionSpan(sectionId: 'c', startBar: 8, bars: 8),
+    ],
+  ),
+  transport: LiveTransport(
+    playing: playing,
+    bpm: 120,
+    beatsPerBar: 4,
+    anchorBar: 0,
+    anchorServerMs: _now,
+    playingId: playing ? 'v' : null,
+  ),
+);
 
 void main() {
+  testWidgets('setlist position and next song are shown', (tester) async {
+    final sessions = StreamController<LiveSession?>();
+    final runtime = MetronomeTestRuntime();
+    final container = ProviderContainer(
+      overrides: [
+        ...runtime.overrides,
+        liveSessionProvider('s1').overrideWith((ref) => sessions.stream),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => _now, now: () => _now),
+        ),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await runtime.dispose();
+      await sessions.close();
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const LiveFollowScreen(sessionId: 's1'),
+        ),
+      ),
+    );
+    sessions.add(_session(status: 'live', playing: true));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.textContaining('Song 3 of 8'), findsNothing);
+    expect(find.textContaining('Next song:'), findsNothing);
+    const items = [
+      LiveSetlistItem(title: 'One', artist: ''),
+      LiveSetlistItem(title: 'Two', artist: ''),
+      LiveSetlistItem(title: 'Hold On', artist: ''),
+      LiveSetlistItem(title: 'Wonderwall', artist: ''),
+      LiveSetlistItem(title: 'Five', artist: ''),
+      LiveSetlistItem(title: 'Six', artist: ''),
+      LiveSetlistItem(title: 'Seven', artist: ''),
+      LiveSetlistItem(title: 'Eight', artist: ''),
+    ];
+    sessions.add(
+      _session(
+        status: 'live',
+        playing: true,
+        setlist: const LiveSetlist(title: 'Set', items: items, index: 2),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.textContaining('Song 3 of 8'), findsOneWidget);
+    expect(find.text('Next song: Wonderwall'), findsOneWidget);
+    sessions.add(
+      _session(
+        status: 'live',
+        playing: false,
+        setlist: const LiveSetlist(title: 'Set', items: items, index: 7),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Last song', skipOffstage: false), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('follower moves from waiting to playing to ended', (
     tester,
   ) async {

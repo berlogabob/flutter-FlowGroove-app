@@ -87,9 +87,11 @@ EventView _view({
   bool canSuggest = false,
   bool withChart = false,
   bool ready = false,
+  String? liveSessionId,
   List<Map<String, dynamic>> candidates = const [],
 }) => EventView(
   setlistId: 'sl1',
+  liveSessionId: liveSessionId,
   ownerUid: 'owner',
   name: 'Sputnik Bar',
   access: access,
@@ -192,6 +194,14 @@ void main() {
     await tester.pumpAndSettle();
     return fake;
   }
+
+  testWidgets('Join live appears only for a live event', (tester) async {
+    await pump(tester, _view(access: const {}));
+    expect(find.text('Join live'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, _view(access: const {}, liveSessionId: 'live1'));
+    expect(find.text('Join live'), findsOneWidget);
+  });
 
   for (final entry in [
     (

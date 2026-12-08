@@ -43,13 +43,25 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   LiveSession? _session;
   (double, int, int, int, int)? _clickTiming;
   bool _click = false;
+  bool _showSong = false;
+  Timer? _songTimer;
 
   @override
   void initState() {
     super.initState();
     _metronome = ref.read(metronomeProvider.notifier);
     ref.listenManual(liveSessionProvider(widget.sessionId), (_, next) {
-      _session = next.asData?.value;
+      final incoming = next.asData?.value;
+      final oldIndex = _session?.setlist?.index;
+      final newIndex = incoming?.setlist?.index;
+      if (oldIndex != null && newIndex != null && oldIndex != newIndex) {
+        _showSong = true;
+        _songTimer?.cancel();
+        _songTimer = Timer(const Duration(seconds: 2), () {
+          if (mounted) setState(() => _showSong = false);
+        });
+      }
+      _session = incoming;
       _syncMetronome();
     }, fireImmediately: true);
     _ticker = createTicker((_) {
@@ -121,6 +133,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   @override
   void dispose() {
     _clickTimer?.cancel();
+    _songTimer?.cancel();
     if (_clickTiming != null) _metronome.stop();
     _ticker.dispose();
     super.dispose();
@@ -192,6 +205,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
       fontFeatures: const [FontFeature.tabularFigures()],
     );
 
+    final setlist = session.setlist;
     final ended = session.status == 'ended';
     return Scaffold(
       appBar: AppBar(
@@ -200,7 +214,11 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
           children: [
             Text(session.song.title, style: MonoPulseTypography.headlineLarge),
             Text(
-              ended ? 'Host has ended' : 'Live · following host',
+              ended
+                  ? 'Host has ended'
+                  : setlist == null
+                  ? 'Live · following host'
+                  : 'Song ${setlist.index + 1} of ${setlist.items.length} · following host',
               style: MonoPulseTypography.bodySmall,
             ),
           ],
@@ -230,7 +248,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                 fit: StackFit.expand,
                 children: [
                   Visibility(
-                    visible: playing,
+                    visible: playing && !_showSong,
                     maintainState: true,
                     maintainAnimation: true,
                     maintainSize: true,
@@ -320,11 +338,37 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                             },
                           ),
                         ),
+                        if (setlist != null) ...[
+                          const SizedBox(height: MonoPulseSpacing.lg),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.queue_music,
+                                size: 18,
+                                color: context.mp.textSecondary,
+                              ),
+                              const SizedBox(width: MonoPulseSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  setlist.index + 1 < setlist.items.length
+                                      ? 'Next song: ${setlist.items[setlist.index + 1].title}'
+                                      : 'Last song',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: MonoPulseTypography.labelMedium
+                                      .copyWith(
+                                        color: context.mp.textSecondary,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
                   Visibility(
-                    visible: !playing,
+                    visible: !playing || _showSong,
                     maintainState: true,
                     maintainAnimation: true,
                     maintainSize: true,
@@ -334,7 +378,9 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                           : Icons.stop_circle_outlined,
                       iconSize: MonoPulseSpacing.massive,
                       iconColor: context.mp.textSecondary,
-                      message: session.isLive
+                      message: _showSong
+                          ? session.song.title
+                          : session.isLive
                           ? 'Waiting for the host to start'
                           : 'Session ended',
                       hint:

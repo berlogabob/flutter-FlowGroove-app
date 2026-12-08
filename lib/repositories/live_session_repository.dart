@@ -12,6 +12,7 @@ class LiveSessionRepository {
     required String hostUid,
     required LiveSong song,
     required LiveTransport transport,
+    LiveSetlist? setlist,
   }) async {
     final doc = _db.collection('liveSessions').doc();
     final now = DateTime.now();
@@ -20,6 +21,7 @@ class LiveSessionRepository {
       'status': 'live',
       'song': song.toJson(),
       'transport': transport.toJson(),
+      if (setlist != null) 'setlist': setlist.toJson(),
       'createdAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 24))),
     });
@@ -29,6 +31,17 @@ class LiveSessionRepository {
   Future<void> updateTransport(String id, LiveTransport t) =>
       _db.collection('liveSessions').doc(id).update({'transport': t.toJson()});
 
+  Future<void> changeSong(
+    String id, {
+    required LiveSong song,
+    required int? index,
+    required LiveTransport transport,
+  }) => _db.collection('liveSessions').doc(id).update({
+    'song': song.toJson(),
+    'setlist.index': ?index,
+    'transport': transport.toJson(),
+  });
+
   Future<void> end(String id) =>
       _db.collection('liveSessions').doc(id).update({'status': 'ended'});
 
@@ -36,7 +49,9 @@ class LiveSessionRepository {
       .collection('liveSessions')
       .doc(id)
       .snapshots()
-      .map((snapshot) => snapshot.exists
-          ? LiveSession.fromJson(snapshot.id, snapshot.data()!)
-          : null);
+      .map(
+        (snapshot) => snapshot.exists
+            ? LiveSession.fromJson(snapshot.id, snapshot.data()!)
+            : null,
+      );
 }

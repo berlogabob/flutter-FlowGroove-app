@@ -19,17 +19,22 @@ final serverClockProvider = Provider<ServerClock>((ref) => ServerClock());
 final liveHostControllerProvider =
     NotifierProvider<LiveHostController, String?>(LiveHostController.new);
 
+typedef EventLink = ({String? bandId, String? ownerUid, String setlistId});
+
 class LiveHostController extends Notifier<String?> {
   ProviderSubscription<BackingTransportState>? _backingSub;
   ProviderSubscription<MetronomeState>? _metronomeSub;
   Future<void> _updates = Future.value();
   bool _starting = false;
   bool _ending = false;
+  bool _hasSetlist = false;
+  bool _songDirty = false;
   late ServerClock _clock;
   int _offset = 0;
   int _latency = 0;
   int _lastBarWallMs = 0;
   bool _awaitingFirstBar = false;
+  EventLink? _eventLink;
 
   @override
   String? build() {
@@ -37,7 +42,11 @@ class LiveHostController extends Notifier<String?> {
     return null;
   }
 
-  Future<String> start(LiveSong song) async {
+  Future<String> start(
+    LiveSong song, {
+    LiveSetlist? setlist,
+    EventLink? event,
+  }) async {
     if (_starting || _ending || state != null) {
       throw StateError('A live session is already active');
     }
@@ -56,9 +65,43 @@ class LiveHostController extends Notifier<String?> {
         hostUid: uid,
         song: song,
         transport: initial,
+        setlist: setlist,
       );
+      // Personal setlists don't store ownerUid: the host owns them.
+      final link = event == null
+          ? null
+          : (
+              bandId: event.bandId,
+              ownerUid: event.bandId == null ? event.ownerUid ?? uid : null,
+              setlistId: event.setlistId,
+            );
+      _eventLink = link;
+      if (link != null) {
+        // Not awaited: the session works without the event's Join live link.
+        unawaited(() async {
+          try {
+            await ref
+                .read(eventShareServiceProvider)
+                .setEventLive(
+                  bandId: link.bandId,
+                  ownerUid: link.ownerUid,
+                  setlistId: link.setlistId,
+                  sessionId: id,
+                );
+          } catch (error) {
+            debugPrint('Unable to publish live event: $error');
+          }
+        }());
+      }
+      _hasSetlist = setlist != null;
+      _songDirty = false;
       state = id;
       _backingSub = ref.listen(backingTransportProvider, (previous, next) {
+        // The new song's spans land after its backing loads.
+        if (_songDirty && previous?.spans != next.spans) {
+          _songDirty = false;
+          _publishSong(_transport());
+        }
         var reanchor = false;
         if (previous?.songBar != next.songBar) {
           _lastBarWallMs = _clock.serverNow(0);
@@ -77,6 +120,18 @@ class LiveHostController extends Notifier<String?> {
         }
       });
       _metronomeSub = ref.listen(metronomeProvider, (previous, next) {
+        if (previous?.activeSong?.id != next.activeSong?.id ||
+            previous?.currentSetlistIndex != next.currentSetlistIndex) {
+          if (next.activeSong != null) {
+            _songDirty = true;
+            // Next/previous keeps the click running: re-anchor on the new
+            // song's first bar instead of telling followers it stopped.
+            _lastBarWallMs = _clock.serverNow(0);
+            _awaitingFirstBar = next.isPlaying;
+            _publishSong(_transport());
+          }
+          return;
+        }
         if (previous?.isPlaying != true && next.isPlaying) {
           // Until the first bar ticks, the play moment is the best anchor.
           _lastBarWallMs = _clock.serverNow(0);
@@ -128,6 +183,31 @@ class LiveHostController extends Notifier<String?> {
     });
   }
 
+  void _publishSong(LiveTransport transport) {
+    final id = state;
+    final metronome = ref.read(metronomeProvider);
+    final song = metronome.activeSong;
+    if (id == null || _ending || song == null) return;
+    final snapshot = liveSongFrom(
+      song,
+      metronome,
+      ref.read(backingTransportProvider).spans,
+    );
+    final index = _hasSetlist ? metronome.currentSetlistIndex : null;
+    final repository = ref.read(liveSessionRepositoryProvider);
+    _updates = _updates.then(
+      (_) => repository.changeSong(
+        id,
+        song: snapshot,
+        index: index,
+        transport: transport,
+      ),
+    );
+    _updates = _updates.catchError((Object error) {
+      debugPrint('Unable to publish live song: $error');
+    });
+  }
+
   Future<void> end() async {
     final id = state;
     if (id == null || _ending) return;
@@ -135,6 +215,22 @@ class LiveHostController extends Notifier<String?> {
     try {
       await _updates;
       await ref.read(liveSessionRepositoryProvider).end(id);
+      final event = _eventLink;
+      if (event != null) {
+        try {
+          await ref
+              .read(eventShareServiceProvider)
+              .setEventLive(
+                bandId: event.bandId,
+                ownerUid: event.ownerUid,
+                setlistId: event.setlistId,
+                sessionId: null,
+              );
+        } catch (error) {
+          debugPrint('Unable to clear live event: $error');
+        }
+        _eventLink = null;
+      }
       _cancelListeners();
       state = null;
     } finally {
