@@ -36,6 +36,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(Scaffold), findsOneWidget);
+      expect(find.text('Go live'), findsOneWidget);
     });
 
     testWidgets('renders ToolScreenScaffold', (tester) async {
