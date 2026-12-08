@@ -6,6 +6,8 @@ Play Store `versionCode`).
 
 ## Unreleased
 
+- Live session: going live from a loaded setlist takes the setlist along. Followers see "Song n of m" and the next song's title, and they follow the host through song changes.
+- Events: while the host is live, the event page shows **Join live**. It disappears when the host ends the session.
 - Metronome: the help lines under the beat and subdivision rows are gone. What the dot, star and ⊘ mean now lives on the Metronome wiki page.
 
 ## 0.38.0+2384 — 2026-12-05
