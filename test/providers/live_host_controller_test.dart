@@ -1,6 +1,7 @@
 import 'package:flowgroove/models/live_session.dart';
 import 'package:flowgroove/models/live_transport.dart';
 import 'package:flowgroove/models/metronome_state.dart';
+import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/models/section_span.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
@@ -266,6 +267,7 @@ void main() {
         id: '2',
         title: 'Second',
         artist: 'B',
+        sections: [Section(id: 'verse', name: 'Verse')],
         createdAt: now,
         updatedAt: now,
       ),

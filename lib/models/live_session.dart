@@ -63,7 +63,12 @@ LiveSong liveSongFrom(Song song, MetronomeState m, List<SectionSpan> spans) =>
       bpm: m.bpm.toDouble(),
       beatsPerBar: m.beatsPerMeasure,
       sections: song.sections,
-      spans: spans,
+      // The backing keeps the previous song's spans when the new song has
+      // no backing of its own: drop any span that isn't this song's.
+      spans: [
+        for (final span in spans)
+          if (song.sections.any((s) => s.id == span.sectionId)) span,
+      ],
     );
 
 class LiveSetlistItem extends Equatable {

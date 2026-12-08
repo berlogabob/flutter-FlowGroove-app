@@ -1,7 +1,9 @@
 import 'package:flowgroove/models/live_session.dart';
 import 'package:flowgroove/models/live_transport.dart';
+import 'package:flowgroove/models/metronome_state.dart';
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/models/section_span.dart';
+import 'package:flowgroove/models/song.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -90,5 +92,22 @@ void main() {
       expect(json.containsKey('queuedId'), isFalse);
       expect(json.containsKey('queuedAtBar'), isFalse);
     });
+  });
+
+  test('liveSongFrom drops spans from another song', () {
+    final now = DateTime(2020);
+    final song = Song(
+      id: 's',
+      title: 'T',
+      artist: 'A',
+      createdAt: now,
+      updatedAt: now,
+      sections: [Section(id: 'mine', name: 'Verse')],
+    );
+    final live = liveSongFrom(song, MetronomeState.initial(), const [
+      SectionSpan(sectionId: 'mine', startBar: 0, bars: 4),
+      SectionSpan(sectionId: 'other', startBar: 4, bars: 4),
+    ]);
+    expect(live.spans.map((s) => s.sectionId), ['mine']);
   });
 }
