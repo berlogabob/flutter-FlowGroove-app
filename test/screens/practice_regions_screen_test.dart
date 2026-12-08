@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flowgroove/services/audio/midi/drum_samples.dart';
 import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/models/metronome_session.dart';
 import 'package:flowgroove/models/song_lab.dart';
@@ -400,6 +401,13 @@ class PracticeRegionsScreenFixture {
 }
 
 void main() {
+  // Drum samples load once per process; load them on real async so a cached
+  // future never belongs to one test's fake-async zone.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await preloadDrumSamples();
+  });
+
   final fixture = PracticeRegionsScreenFixture();
   final pump = fixture.pump;
   final settleAudio = fixture.settleAudio;
@@ -1823,7 +1831,7 @@ void main() {
     expect(decoded, hasLength(1));
     expect(decoded.single, await engine.engineSampleRate());
     expect(fetched, ['https://example.com/take.wav']);
-    expect(engine.loads.single.names, ['Song']);
+    expect(engine.loads.single.names, ['Song', 'Drums']);
 
     await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
     await settleAudio(tester);

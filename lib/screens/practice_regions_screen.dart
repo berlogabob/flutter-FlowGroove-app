@@ -3184,8 +3184,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   /// Drums without a pattern still play the song and the click: a lookup
   /// error (offline, no Lab) is shown, not fatal.
   Future<MidiPattern?> _songDrumsOrWarn() async {
+    final beatsPerBar = _syncGrid.beatsPerBar;
     try {
-      return await _songDrums();
+      return await _songDrums() ??
+          defaultDrumPattern(beatsPerBar: beatsPerBar);
     } catch (e) {
       if (mounted) {
         showAppSnackBar(
@@ -3194,7 +3196,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           error: true,
         );
       }
-      return null;
+      return defaultDrumPattern(beatsPerBar: beatsPerBar);
     }
   }
 }
