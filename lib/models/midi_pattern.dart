@@ -63,3 +63,19 @@ class MidiPattern {
     'hits': hits.map((hit) => hit.toJson()).toList(),
   };
 }
+
+/// One bar of a basic beat (kick/snare on alternate beats, 8th hats): what
+/// Song Map's Drums plays for a song without a Lab pattern.
+MidiPattern defaultDrumPattern({int beatsPerBar = 4}) => MidiPattern(
+  name: 'Basic beat',
+  bars: 1,
+  beatsPerBar: beatsPerBar,
+  stepsPerBeat: 4,
+  hits: [
+    for (var beat = 0; beat < beatsPerBar; beat++) ...[
+      MidiHit(step: beat * 4, note: beat.isEven ? 36 : 38, vel: 100),
+      MidiHit(step: beat * 4, note: 42, vel: 100),
+      MidiHit(step: beat * 4 + 2, note: 42, vel: 100),
+    ],
+  ],
+);

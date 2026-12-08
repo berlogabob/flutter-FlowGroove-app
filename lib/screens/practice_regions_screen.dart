@@ -825,21 +825,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     }
     if (_preparingSync || _stretched) return;
     setState(() => _preparingSync = true);
+    final resumePlayer = _player.playing; // play() is a no-op if still playing
     try {
-      await _player.pause();
-      _flushSession();
-      _metronome
-        ..stop()
-        ..setBpm(grid.bpm.round())
-        ..setTimeSignature(
-          TimeSignature(numerator: grid.beatsPerBar, denominator: 4),
-        );
       final transport = ref.read(backingTransportProvider.notifier);
       final rate = await transport.engineSampleRate();
       final bytes = await _readAudioBytes();
-      // Stereo where the engine plays stereo; elsewhere this decoder, or the
-      // one a test put in its place. A stereo buffer carries its channel
-      // count beside it (pcmChannels), so nothing below has to change.
+      // Stereo where the engine plays it, else this decoder (or a test's); a
+      // stereo buffer carries its channel count (pcmChannels) beside it.
       final decode = PracticeRegionsScreen.decodePcm;
       final pcm = await songForClick(decode, bytes, rate, _durationMs);
       if (!mounted) return;
@@ -851,8 +843,16 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         );
         return;
       }
-      final drums = withDrums ? await _songDrums() : null;
+      final drums = withDrums ? await _songDrumsOrWarn() : null;
       if (!mounted || _clickGrid != grid || _stretched) return;
+      await _player.pause();
+      _flushSession();
+      _metronome
+        ..stop()
+        ..setBpm(grid.bpm.round())
+        ..setTimeSignature(
+          TimeSignature(numerator: grid.beatsPerBar, denominator: 4),
+        );
       // The grid's own tempo goes along: where the click can follow the
       // song, the song plays at it and a pad reads it at its own place.
       final song = alignToDownbeat(pcm, _syncGrid.offsetMs, rate);
@@ -863,7 +863,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _sync = true;
         _withDrums = withDrums;
       });
+      if (resumePlayer) _syncLaunch(); // keep playing from the target bar
     } catch (e) {
+      if (resumePlayer) unawaited(_player.play());
       if (mounted) {
         showAppSnackBar(
           context,
@@ -894,19 +896,17 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     return (song?.ourBPM ?? song?.originalBPM)?.toDouble();
   }
 
-  /// The song's first drum pattern from its Lab, if it has one.
+  /// The song's first Lab drum pattern, if any; lookup errors reach _setSync.
   Future<MidiPattern?> _songDrums() async {
     if (_entry.songId.isEmpty || _entry.songId == '_inbox') return null;
-    try {
-      final entries = await ref
-          .read(labRepositoryProvider)
-          .watchEntries(_entry.songId, bandId: widget.bandId)
-          .first
-          .timeout(const Duration(seconds: 5));
-      for (final e in entries) {
-        if (e.type == LabEntryType.midi && e.midi != null) return e.pattern;
-      }
-    } catch (_) {}
+    final entries = await ref
+        .read(labRepositoryProvider)
+        .watchEntries(_entry.songId, bandId: widget.bandId)
+        .first
+        .timeout(const Duration(seconds: 5));
+    for (final e in entries) {
+      if (e.type == LabEntryType.midi && e.midi != null) return e.pattern;
+    }
     return null;
   }
 
@@ -3179,6 +3179,25 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       unawaited(_player.pause().then((_) => _pseek(Duration.zero)));
     }
     return true;
+  }
+
+  /// Drums without a pattern still play the song and the click: a lookup
+  /// error (offline, no Lab) is shown, not fatal.
+  Future<MidiPattern?> _songDrumsOrWarn() async {
+    final beatsPerBar = _syncGrid.beatsPerBar;
+    try {
+      return await _songDrums() ??
+          defaultDrumPattern(beatsPerBar: beatsPerBar);
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          "Couldn't load the drum pattern: $e",
+          error: true,
+        );
+      }
+      return defaultDrumPattern(beatsPerBar: beatsPerBar);
+    }
   }
 }
 

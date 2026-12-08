@@ -26,7 +26,13 @@ bool _isAdts(Uint8List bytes) =>
 /// analysis.
 String? _systemType(Uint8List bytes) {
   final type = audioTypeOf(bytes);
-  return type == 'aac' || Platform.isMacOS || Platform.isIOS ? type : null;
+  // Android's MediaExtractor path resamples every format it can open (#231).
+  return type == 'aac' ||
+          Platform.isAndroid ||
+          Platform.isMacOS ||
+          Platform.isIOS
+      ? type
+      : null;
 }
 
 /// [bytes], a file of [type], through the system's decoder: resampled to
@@ -128,12 +134,8 @@ Future<List<int>?> decodeSongPeaks(Uint8List bytes) async {
 ///
 /// Through the system's decoder where there is one for the file
 /// ([_systemType]), which resamples. Elsewhere through SoLoud's reader.
-// shortcut: SoLoud's reader takes every n-th frame of the file's left
-// channel, n whole: right for a file at the rate asked or a whole multiple
-// of it (44.1 kHz for the engine and the analysis), slow and low for any
-// other. Left on Android for files that are not AAC (imports there are
-// converted to AAC): read the file's rate and resample here, or use the
-// system's decoder for them, when a 48 kHz file has to play there.
+// shortcut: SoLoud's reader takes every n-th frame of the left channel
+// (no resampling); only used where the system decoder can't open the file.
 Future<Int16List?> decodeSongPcm(
   Uint8List bytes, {
   required int sampleRate,

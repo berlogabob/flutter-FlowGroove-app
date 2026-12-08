@@ -21,6 +21,20 @@ void main() {
       mockUser = MockDataHelper.createMockAppUser();
     });
 
+    testWidgets('demo users cannot leave a band', (tester) async {
+      mockUser = mockUser.copyWith(accessRole: 'demo');
+      final band = MockDataHelper.createMockBand(id: '1', name: 'Band');
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/bands',
+        overrides: overridesFor(Stream.value([band])),
+      );
+      await tester.tap(find.byTooltip('More actions for Band'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsNothing);
+      expect(find.text('Band'), findsWidgets);
+    });
+
     testWidgets('renders my bands screen with title and search', (
       tester,
     ) async {

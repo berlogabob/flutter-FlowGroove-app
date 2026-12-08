@@ -146,6 +146,7 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
 
   /// Handle band deletion with confirmation.
   Future<bool> _handleDelete(int index) async {
+    if (ref.read(isDemoUserProvider)) return false;
     final bands = ref.read(bandsProvider).value;
     if (bands == null) return false;
     // Resolve via the same filtered/sorted list the UI shows, not the raw list.
@@ -160,7 +161,7 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
       confirmLabel: 'Leave',
     );
 
-    if (confirmed) {
+    if (confirmed && !ref.read(isDemoUserProvider)) {
       final userAsync = ref.read(currentUserProvider);
       final user = userAsync.value;
       if (user != null) {
@@ -194,7 +195,7 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
         }
       }
     }
-    return confirmed;
+    return confirmed && !ref.read(isDemoUserProvider);
   }
 
   /// Handle band edit - navigate to edit screen. Saving the band doc is
@@ -374,15 +375,17 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
     // is invalid. The adapters come from the live bandsProvider stream, so
     // checking their adminUids matches isBandAdminProvider.
     final appUser = ref.read(appUserProvider).value;
-    final isDemo = appUser?.accessRole == AccessLevel.demo;
+    final isDemo = ref.watch(isDemoUserProvider);
     bool isAdminOf(Band band) =>
         !isDemo && appUser != null && band.adminUids.contains(appUser.uid);
     return UnifiedItemList<BandItemAdapter>(
       items: adapters,
-      padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance), // clear the FAB (F-004)
+      padding: const EdgeInsets.only(
+        bottom: MonoPulseSpacing.fabClearance,
+      ), // clear the FAB (F-004)
       enableReorder: _sortOption == SortOption.manual,
       onReorder: _sortOption == SortOption.manual ? _handleReorder : null,
-      onDelete: _handleDelete,
+      onDelete: isDemo ? null : _handleDelete,
       onEdit: _handleEdit,
       onTap: _handleTap,
       additionalActionsBuilder: (index) {
@@ -401,7 +404,8 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
               // member (server-authoritative removeMember).
               if (isAdminOf(adapter.band))
                 ('Edit band', Icons.edit, () => _handleEdit(index)),
-              ('Delete', Icons.delete, () => unawaited(_handleDelete(index))),
+              if (!isDemo)
+                ('Delete', Icons.delete, () => unawaited(_handleDelete(index))),
             ],
           ),
         ];

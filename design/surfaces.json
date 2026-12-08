@@ -403,7 +403,7 @@
   {
     "key": "metronome_screen.BackingSheet",
     "kind": "sheet",
-    "source": "lib/screens/metronome_screen.dart:602",
+    "source": "lib/screens/metronome_screen.dart:603",
     "widget": "BackingSheet",
     "spec": "design/figcraft/specs/backing_sheet.json"
   },
@@ -1013,29 +1013,29 @@
   {
     "key": "tuner_screen.InstrumentPicker",
     "kind": "sheet",
-    "source": "lib/screens/tuner_screen.dart:162",
+    "source": "lib/screens/tuner_screen.dart:163",
     "widget": "InstrumentPicker",
     "spec": "design/figcraft/specs/instrument_picker.json"
   },
   {
     "key": "tuner_screen.CustomTuningEditor",
     "kind": "sheet",
-    "source": "lib/screens/tuner_screen.dart:172",
+    "source": "lib/screens/tuner_screen.dart:173",
     "widget": "CustomTuningEditor",
     "spec": "design/figcraft/specs/custom_tuning_editor.json"
-  },
-  {
-    "key": "tuner_screen.TunerSettingsSheet",
-    "kind": "sheet",
-    "source": "lib/screens/tuner_screen.dart:184",
-    "widget": "TunerSettingsSheet",
-    "spec": "design/figcraft/specs/tuner_settings_sheet.json"
   },
   {
     "key": "tuner_settings_sheet",
     "kind": "state",
     "source": "lib/screens/tuner_screen.dart:184",
     "widget": "Tuner Settings Sheet",
+    "spec": "design/figcraft/specs/tuner_settings_sheet.json"
+  },
+  {
+    "key": "tuner_screen.TunerSettingsSheet",
+    "kind": "sheet",
+    "source": "lib/screens/tuner_screen.dart:185",
+    "widget": "TunerSettingsSheet",
     "spec": "design/figcraft/specs/tuner_settings_sheet.json"
   },
   {
