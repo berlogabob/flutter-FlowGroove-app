@@ -84,6 +84,7 @@ design-watch-install:
 	mkdir -p "$$(dirname "$$plist")" "$$(dirname "$$log")" "$$HOME/Applications"; \
 	osacompile -o "$$app" -e 'do shell script "/bin/bash " & quoted form of "'"$$root/scripts/design_sync.sh"'" & " >> " & quoted form of "'"$$log"'" & " 2>&1"'; \
 	plutil -replace CFBundleIdentifier -string app.flowgroove.design-sync "$$app/Contents/Info.plist"; \
+	codesign -f -s - --identifier app.flowgroove.design-sync "$$app"; \
 	{ printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' '<key>Label</key><string>app.flowgroove.design-sync</string>' '<key>ProgramArguments</key><array>'; \
 	  printf '<string>%s</string>\n' "$$executable"; \
 	  printf '%s\n' '</array><key>WatchPaths</key><array>'; \
