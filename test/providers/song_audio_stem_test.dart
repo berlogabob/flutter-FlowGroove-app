@@ -72,15 +72,29 @@ void main() {
     expect(container.read(backingTransportProvider).spans.single.bars, 8);
   });
 
-  test('a mono engine is never handed a stereo song', () async {
+  test(
+    'hands a stereo song and fractional grid to the backing engine',
+    () async {
+      final audio = Int16List(4000);
+      pcmChannels[audio] = 2;
+      await container
+          .read(backingTransportProvider.notifier)
+          .attachAudio(audio: audio, spans: const [], bpm: 120.05);
+      final loaded = engine.loads.single;
+      expect(loaded.stems.single, same(audio));
+      expect(loaded.channels, [2]);
+      expect(loaded.renderBpm, 120.05);
+      expect(loaded.intervalMicros, (60000000 / 120.05).round());
+    },
+  );
+
+  test('the platform engine receives a stereo song', () async {
     final transport = container.read(backingTransportProvider.notifier);
     final audio = Int16List(4000);
     pcmChannels[audio] = 2;
-    await expectLater(
-      transport.attachAudio(audio: audio, spans: const []),
-      throwsStateError,
-    );
-    expect(engine.loads, isEmpty);
+    await transport.attachAudio(audio: audio, spans: const []);
+    expect(engine.loads.single.stems.single, same(audio));
+    expect(engine.loads.single.channels, [2]);
   });
 
   test(
@@ -103,7 +117,7 @@ void main() {
   );
 
   test(
-    'a whole-BPM engine keeps the click tempo for a song of its own',
+    'the platform engine follows the fractional song tempo',
     () async {
       final transport = container.read(backingTransportProvider.notifier);
       await transport.attachAudio(
@@ -111,9 +125,8 @@ void main() {
         spans: const [],
         bpm: 119.6,
       );
-      // The metronome is at 120: this engine cannot follow a song.
-      expect(engine.loads.single.renderBpm, 120);
-      expect(engine.loads.single.intervalMicros, 500000);
+      expect(engine.loads.single.renderBpm, 119.6);
+      expect(engine.loads.single.intervalMicros, (60000000 / 119.6).round());
     },
   );
 
@@ -175,7 +188,7 @@ void main() {
       },
     );
 
-    testWidgets('any steady tempo locks; elsewhere only a whole one', (
+    testWidgets('any steady tempo locks on either engine', (
       tester,
     ) async {
       Future<bool> locks(List<Object?> overrides, AudioGrid? grid) async {
@@ -202,9 +215,9 @@ void main() {
       final wholeBpm = <Object?>[];
       const odd = AudioGrid(bpm: 98.5);
       expect(await locks(sequencer, odd), isTrue);
-      expect(await locks(wholeBpm, odd), isFalse);
+      expect(await locks(wholeBpm, odd), isTrue);
       expect(await locks(wholeBpm, const AudioGrid(bpm: 98)), isTrue);
-      // What the detector used to round to 120 still locks, at 120.
+      // A nearly whole tempo also locks without rounding.
       expect(await locks(wholeBpm, const AudioGrid(bpm: 119.96)), isTrue);
       expect(await locks(sequencer, null), isFalse);
       // The file's setUp sets it; a widget test must leave it unset.

@@ -51,6 +51,7 @@ class PlatformBackingEngine implements BackingEngine {
       }
       await _channel.invokeMethod<void>('backingLoad', {
         'paths': paths,
+        'channels': stems.channels ?? List.filled(stems.stems.length, 1),
         'sampleRate': stems.sampleRate,
         'renderBpm': stems.renderBpm,
         'ticksPerBar': stems.ticksPerBar,

@@ -25,6 +25,7 @@ class MetronomeState {
     required this.accentFrequency,
     required this.beatFrequency,
     required this.accentPattern,
+    this.exactBpm,
     this.accentBeatFrequency = 2000,
     this.subdivisionGain = 1.4,
     this.hapticsEnabled = true,
@@ -68,6 +69,8 @@ class MetronomeState {
   final bool isPlaying;
   @JsonKey(defaultValue: 120)
   final int bpm;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final double? exactBpm;
   @JsonKey(defaultValue: 0)
   final int currentBeat;
   final TimeSignature timeSignature;
@@ -137,6 +140,7 @@ class MetronomeState {
   MetronomeState copyWith({
     bool? isPlaying,
     int? bpm,
+    Object? exactBpm = _metronomeStateNoChange,
     int? currentBeat,
     TimeSignature? timeSignature,
     String? waveType,
@@ -168,6 +172,9 @@ class MetronomeState {
     return MetronomeState(
       isPlaying: isPlaying ?? this.isPlaying,
       bpm: bpm ?? this.bpm,
+      exactBpm: identical(exactBpm, _metronomeStateNoChange)
+          ? (bpm == null ? this.exactBpm : null)
+          : exactBpm as double?,
       currentBeat: currentBeat ?? this.currentBeat,
       timeSignature: timeSignature ?? this.timeSignature,
       waveType: waveType ?? this.waveType,

@@ -482,7 +482,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _songMap?.dispose();
     _auditionTimer?.cancel();
     _flushSession();
-    if (_sync) _metronome.stop();
+    if (_sync) _metronome..stop()..clearSongGridBpm();
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }
@@ -819,7 +819,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final grid = _clickGrid;
     if (!on || grid == null) {
       _flushSession();
-      _metronome.stop();
+      _metronome..stop()..clearSongGridBpm();
       setState(() => _sync = false);
       return;
     }
@@ -849,7 +849,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       _flushSession();
       _metronome
         ..stop()
-        ..setBpm(grid.bpm.round())
+        ..setSongGridBpm(grid.bpm)
         ..setTimeSignature(
           TimeSignature(numerator: grid.beatsPerBar, denominator: 4),
         );

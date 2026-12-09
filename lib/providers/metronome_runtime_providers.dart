@@ -237,8 +237,9 @@ final metronomeHapticsProvider = Provider<MetronomeHapticsClient>((ref) {
   return SystemMetronomeHapticsClient();
 });
 
-typedef MetronomePlaybackTickCallback =
-    void Function(MetronomePlaybackTick tick);
+typedef MetronomePlaybackTickCallback = void Function(
+  MetronomePlaybackTick tick,
+);
 
 class MetronomePlaybackTick {
   const MetronomePlaybackTick({
@@ -469,6 +470,7 @@ class MetronomePlaybackConfig {
     required this.beatFrequency,
     required this.accentBeatFrequency,
     required this.hapticsEnabled,
+    this.exactBpm,
     this.subdivisionGain = 1.4,
     this.countInBars = 0,
   });
@@ -476,6 +478,7 @@ class MetronomePlaybackConfig {
   factory MetronomePlaybackConfig.fromState(MetronomeState state) {
     return MetronomePlaybackConfig(
       bpm: state.bpm,
+      exactBpm: state.exactBpm,
       accentBeats: state.accentBeats,
       regularBeats: state.regularBeats,
       beatModes: state.beatModes,
@@ -492,6 +495,7 @@ class MetronomePlaybackConfig {
   }
 
   final int bpm;
+  final double? exactBpm;
   final int accentBeats;
   final int regularBeats;
   final List<List<BeatMode>> beatModes;
@@ -512,9 +516,10 @@ class MetronomePlaybackConfig {
   int get totalTicks => _safeAccentBeats * _safeRegularBeats;
 
   Duration get interval {
-    final micros = (60000000 / bpm.clamp(1, 600) / _safeRegularBeats)
-        .round()
-        .clamp(500, 1500000);
+    final micros =
+        (60000000 / (exactBpm ?? bpm).clamp(1, 600) / _safeRegularBeats)
+            .round()
+            .clamp(500, 1500000);
     return Duration(microseconds: micros);
   }
 
@@ -555,7 +560,7 @@ class MetronomePlaybackConfig {
   Map<String, Object?> toPlatformMap({required int initialTick}) {
     return <String, Object?>{
       'initialTick': initialTick,
-      'bpm': bpm.toDouble(),
+      'bpm': exactBpm ?? bpm.toDouble(),
       'ticksPerBar': _safeAccentBeats * _safeRegularBeats,
       'intervalMicros': interval.inMicroseconds,
       'waveType': waveType,

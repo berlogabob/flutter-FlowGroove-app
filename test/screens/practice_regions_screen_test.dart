@@ -1673,7 +1673,7 @@ void main() {
     expect(repo.saved.single.regions, hasLength(2));
   });
 
-  testWidgets('Click & drums is disabled without a whole-BPM grid', (
+  testWidgets('Click & drums is enabled with a fractional-BPM grid', (
     tester,
   ) async {
     await pump(tester, _entry(grid: const AudioGrid(bpm: 120.5)));
@@ -1685,9 +1685,9 @@ void main() {
             find.widgetWithText(SwitchListTile, 'Click & drums'),
           )
           .onChanged,
-      isNull,
+      isNotNull,
     );
-    expect(find.text('Needs a whole-number BPM grid'), findsOneWidget);
+    expect(find.text('Needs a whole-number BPM grid'), findsNothing);
   });
 
   testWidgets('removing the grid saves null without losing regions', (

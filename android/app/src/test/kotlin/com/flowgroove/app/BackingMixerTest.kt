@@ -58,6 +58,24 @@ class BackingMixerTest {
     }
 
     @Test
+    fun stereoAndMonoStemsKeepTheirChannels() {
+        val backing = BackingMixer(sampleRate)
+        backing.load(mapOf("stereo" to shortArrayOf(1000, -2000), "mono" to shortArrayOf(500)), bpm, ticks, interval, mapOf("stereo" to 2))
+        launch(backing)
+        val left = DoubleArray(1)
+        val right = DoubleArray(1)
+        backing.mix(left, 0, bpm, 0, ticks, interval, right)
+        assertEquals(1500.0 / 32768, left[0], 1e-10)
+        assertEquals(-1500.0 / 32768, right[0], 1e-10)
+    }
+
+    @Test
+    fun limiterIsLinearAndBounded() {
+        for (x in listOf(-0.8, -0.5, 0.0, 0.5, 0.8)) assertEquals(x, softLimit(x), 0.0)
+        for (x in listOf(-100.0, -1.0, 1.0, 100.0)) assertTrue(abs(softLimit(x)) <= 1.0)
+    }
+
+    @Test
     fun goldenFixtureStaysUnder200KB() {
         assertTrue(fixtureFile.length() < 200 * 1024)
         val rules = fixture.getJSONArray("stems")
