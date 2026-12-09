@@ -344,7 +344,7 @@ void main() {
     ]);
   });
 
-  testWidgets('failed token load logs nothing', (tester) async {
+  testWidgets('failed token load still logs the link open', (tester) async {
     final view = _view(access: const {});
     await pump(
       tester,
@@ -352,7 +352,11 @@ void main() {
       service: FakeEventShareService(view)..failLoad = true,
     );
     expect(find.textContaining('This link is not valid'), findsOneWidget);
-    expect(analyticsEvents, isEmpty);
+    expect(analyticsEvents, [
+      [
+        {'eventName': 'event_link_opened', 'parameters': null},
+      ],
+    ]);
   });
 
   testWidgets('refresh, rebuild and editor return do not repeat a token open', (

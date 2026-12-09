@@ -40,7 +40,7 @@ List<RouteBase> _routes() {
     GoRoute(
       path: '/event',
       name: 'event-share',
-      builder: (c, s) => marker('event:${s.uri.queryParameters['t']}'),
+      builder: (c, s) => marker('event:${eventTokenFromUri(s.uri)}'),
     ),
     GoRoute(
       path: '/main/home',
@@ -81,6 +81,11 @@ void main() {
       await pumpAt(tester, '/event?t=tok123.secret');
       expect(find.text('route:event:tok123.secret'), findsOneWidget);
       expect(find.text('route:login'), findsNothing);
+    });
+
+    testWidgets('opens a native fragment link', (tester) async {
+      await pumpAt(tester, '/event#t=tok123.secret');
+      expect(find.text('route:event:tok123.secret'), findsOneWidget);
     });
 
     testWidgets('also opens for a signed-in user', (tester) async {

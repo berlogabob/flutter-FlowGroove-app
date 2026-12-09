@@ -333,7 +333,7 @@ List<RouteBase> _buildAppRoutes() {
       path: '/event',
       name: 'event-share',
       builder: (context, state) => EventShareScreen(
-        token: state.uri.queryParameters['t'],
+        token: eventTokenFromUri(state.uri),
         ownerUid: state.uri.queryParameters['ownerUid'],
         setlistId: state.uri.queryParameters['setlistId'],
       ),
@@ -1004,3 +1004,7 @@ class SetlistRouteResolver extends ConsumerWidget {
     return builder(extra);
   }
 }
+
+/// Reads both legacy web links and native links with a fragment.
+String? eventTokenFromUri(Uri uri) =>
+    uri.queryParameters['t'] ?? Uri.splitQueryString(uri.fragment)['t'];
