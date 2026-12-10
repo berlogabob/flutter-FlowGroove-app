@@ -64,13 +64,18 @@ class _WebBackingSources implements BackingSourceFactory {
 
   @override
   void load(BackingStems stems) {
-    for (final pcm in stems.stems) {
-      final buffer = context.createBuffer(1, pcm.length, stems.sampleRate);
-      final samples = Float32List(pcm.length);
-      for (var i = 0; i < pcm.length; i++) {
-        samples[i] = pcm[i] / 32768;
+    for (var stem = 0; stem < stems.stems.length; stem++) {
+      final pcm = stems.stems[stem];
+      final channels = stems.channels?[stem] ?? 1;
+      final frames = pcm.length ~/ channels;
+      final buffer = context.createBuffer(channels, frames, stems.sampleRate);
+      for (var channel = 0; channel < channels; channel++) {
+        final samples = Float32List(frames);
+        for (var i = 0; i < frames; i++) {
+          samples[i] = pcm[i * channels + channel] / 32768;
+        }
+        buffer.copyToChannel(samples.toJS, channel);
       }
-      buffer.copyToChannel(samples.toJS, 0);
       _buffers.add(buffer);
       final gain = context.createGain()..connect(context.destination);
       _gains.add(gain);

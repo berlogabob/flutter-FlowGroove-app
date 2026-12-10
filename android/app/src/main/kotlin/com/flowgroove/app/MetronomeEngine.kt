@@ -26,6 +26,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+fun softLimit(value: Double): Double {
+    val magnitude = kotlin.math.abs(value)
+    if (magnitude <= 0.8) return value
+    return kotlin.math.sign(value) * (0.8 + 0.2 * kotlin.math.tanh((magnitude - 0.8) / 0.2))
+}
+
 internal data class NativeMetronomeTick(
     val index: Int,
     val shouldPlay: Boolean,
@@ -364,6 +370,8 @@ internal class AndroidMetronomeEngine(
         var headBase = 0L
         var rebuilds = 0
         val scratch = DoubleArray(chunkFrames)
+        val backingLeft = DoubleArray(chunkFrames)
+        val backingRight = DoubleArray(chunkFrames)
         val pcm = ShortArray(chunkFrames * channelCount)
         // (audibleFrame, tickIndex, shouldVibrate) for ticks awaiting UI dispatch.
         val uiQueue = ArrayDeque<Triple<Long, Int, Boolean>>()
@@ -410,6 +418,8 @@ internal class AndroidMetronomeEngine(
             }
 
             java.util.Arrays.fill(scratch, 0.0)
+            java.util.Arrays.fill(backingLeft, 0.0)
+            java.util.Arrays.fill(backingRight, 0.0)
             val chunkStart = framesWritten
             val chunkEnd = framesWritten + chunkFrames
 
@@ -445,8 +455,8 @@ internal class AndroidMetronomeEngine(
 
             synchronized(backing) {
                 backing.mix(
-                    scratch, chunkStart, active.bpm, epochFrame,
-                    active.ticksPerBar, active.intervalMicros.toDouble()
+                    backingLeft, chunkStart, active.bpm, epochFrame,
+                    active.ticksPerBar, active.intervalMicros.toDouble(), backingRight
                 )
             }
             while (true) {
@@ -460,9 +470,13 @@ internal class AndroidMetronomeEngine(
             }
 
             for (i in 0 until chunkFrames) {
-                val sample = (scratch[i].coerceIn(-1.0, 1.0) * 32767.0).toInt().toShort()
-                for (channel in 0 until channelCount) {
-                    pcm[i * channelCount + channel] = sample
+                val left = scratch[i] + 0.7 * backingLeft[i]
+                val right = scratch[i] + 0.7 * backingRight[i]
+                if (channelCount == 1) {
+                    pcm[i] = (softLimit((left + right) / 2) * 32767.0).toInt().toShort()
+                } else {
+                    pcm[i * channelCount] = (softLimit(left) * 32767.0).toInt().toShort()
+                    pcm[i * channelCount + 1] = (softLimit(right) * 32767.0).toInt().toShort()
                 }
             }
             AndroidMetronomeEngine.syncCapture?.let {

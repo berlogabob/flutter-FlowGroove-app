@@ -17,7 +17,7 @@ fun barStartFrame(
     epochFrame: Long
 ): Long = absoluteTickFrame(bar.toLong() * ticksPerBar, intervalMicros, sampleRate, epochFrame)
 
-/** Mono, additive backing playback on the engine's absolute frame grid. */
+/** Additive backing playback on the engine's absolute frame grid. */
 class BackingMixer(val sampleRate: Int) {
     init {
         require(sampleRate > 0) { "Invalid sampleRate" }
@@ -30,6 +30,7 @@ class BackingMixer(val sampleRate: Int) {
         private set
 
     private var stems: Map<String, ShortArray> = emptyMap()
+    private var channels: Map<String, Int> = emptyMap()
     private val gains = mutableMapOf<String, Gain>()
     private val commands = mutableListOf<Command>()
     private var playing: Command? = null
@@ -44,8 +45,11 @@ class BackingMixer(val sampleRate: Int) {
         stems: Map<String, ShortArray>,
         renderBpm: Double,
         ticksPerBar: Int,
-        intervalMicros: Double
+        intervalMicros: Double,
+        channels: Map<String, Int> = emptyMap()
     ) {
+        require(stems.all { (key, pcm) -> (channels[key] ?: 1) in 1..2 && pcm.size % (channels[key] ?: 1) == 0 })
+        this.channels = channels.toMap()
         validateGrid(ticksPerBar, intervalMicros)
         require(renderBpm.isFinite() && renderBpm > 0) { "Invalid renderBpm" }
         this.stems = stems.toMap()
@@ -102,8 +106,10 @@ class BackingMixer(val sampleRate: Int) {
         engineBpm: Double,
         epochFrame: Long,
         ticksPerBar: Int,
-        intervalMicros: Double
+        intervalMicros: Double,
+        right: DoubleArray? = null
     ) {
+        require(right == null || right.size == out.size)
         validateGrid(ticksPerBar, intervalMicros)
         fun start(bar: Int) = barStartFrame(bar, ticksPerBar, intervalMicros, sampleRate, epochFrame)
         fun barAt(frame: Long): Int {
@@ -143,10 +149,14 @@ class BackingMixer(val sampleRate: Int) {
                 val source = sourceStart + frame - start(bar)
                 for ((stem, pcm) in stems) {
                     val gain = gains.getValue(stem)
+                    val channelCount = channels[stem] ?: 1
                     for (i in 0 until count) {
                         val sample = source + i
-                        if (sample >= sourceStart && sample < sourceEnd && sample < pcm.size) {
-                            out[offset + i] += pcm[sample.toInt()] * gain.at(i.toLong()) / 32768.0
+                        if (sample >= sourceStart && sample < sourceEnd && sample < pcm.size / channelCount) {
+                            val index = sample.toInt() * channelCount
+                            val scale = gain.at(i.toLong()) / 32768.0
+                            out[offset + i] += pcm[index] * scale
+                            if (right != null) right[offset + i] += pcm[index + channelCount - 1] * scale
                         }
                     }
                 }

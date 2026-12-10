@@ -3,10 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
-    show debugPrint, defaultTargetPlatform, kDebugMode, kIsWeb;
+    show debugPrint, kDebugMode, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../config/metronome_feature_flags.dart';
 import '../../models/audio_region.dart';
 import '../../models/midi_pattern.dart';
 import '../../models/section.dart';
@@ -49,7 +48,9 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
       hooks = (
         context: audio.audioContextForBacking(),
         barTimeSeconds: client.barTimeSeconds,
-        bpm: () => ref.read(metronomeProvider).bpm.toDouble(),
+        bpm: () =>
+            ref.read(metronomeProvider).exactBpm ??
+            ref.read(metronomeProvider).bpm.toDouble(),
       );
     }
   }
@@ -58,20 +59,13 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
   return engine;
 });
 
-/// Whether a recorded song on [grid] can play locked to click and drums:
-/// at any steady tempo where the click follows the song, only at a whole BPM
-/// on the engines whose click cannot.
+/// Whether a recorded song on [grid] can play locked to click and drums.
 // Asked while a screen builds, so it reads the switch and not the engine:
 // reading the engine would make one.
 bool songLocks(WidgetRef ref, AudioGrid? grid) =>
     ref.read(sequencerEnabledProvider)
     ? canLockToSong(grid)
-    // A tempo measured to a thousandth is seldom whole. These engines play
-    // it at the nearest whole one, as they did when the detector rounded.
-    // A song with bars of its own holds no one tempo: not for them at all.
-    : grid?.bars == null &&
-          (canSyncToClick(grid) ||
-              (grid != null && (grid.bpm - grid.bpm.round()).abs() <= 0.05));
+    : grid?.bars == null && canLockToSong(grid);
 
 /// The song as PCM for play with the click: stereo where the engine plays
 /// stereo and the song is short enough to hold that way, else through [mono]
@@ -88,13 +82,7 @@ Future<Int16List?> songForClick(
   int sampleRate,
   int durationMs,
 ) async {
-  final stereo =
-      durationMs <= _stereoLimitMs &&
-      useSequencer(
-        built: MetronomeFeatureFlags.sequencerBuild,
-        isWeb: kIsWeb,
-        platform: defaultTargetPlatform,
-      );
+  final stereo = durationMs <= _stereoLimitMs;
   return (stereo
           ? await decodeSongStereo(bytes, sampleRate: sampleRate)
           : null) ??
@@ -206,7 +194,11 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         unawaited(stop());
         _commands.clear();
         _playing = null;
-        state = state.copyWith(playingId: null, queuedId: null, queuedAtBar: null);
+        state = state.copyWith(
+          playingId: null,
+          queuedId: null,
+          queuedAtBar: null,
+        );
       }
       if (previous?.bpm != next.bpm && _entry != null) {
         _resumeId = state.playingId ?? state.queuedId ?? _resumeId;
@@ -324,9 +316,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   /// only sounds stems rendered at the engine bpm. [drums], when given, is a
   /// pattern tiled under the whole song at that tempo.
   ///
-  /// [bpm] is the song's own tempo. An engine whose click follows the song
-  /// plays at it, so a pad reads the song at its own place even when the
-  /// tempo is not a whole number; the other engines keep the click's tempo.
+  /// [bpm] is the song's own tempo, including fractional BPM.
   ///
   /// [bars] is where bar 0, 1, 2 ... of the song start, in ms, for a song
   /// that holds no one tempo ([AudioGrid.bars]); bar 0 is frame 0 of [audio].
@@ -348,12 +338,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     final generation = _beginRender();
     final metro = ref.read(metronomeProvider);
     final channels = pcmChannels[audio] ?? 1;
-    if (channels != 1 && _engine is! SequencerBackingEngine) {
-      throw StateError('This engine plays mono stems only');
-    }
-    final tempo = bpm != null && _engine is SequencerBackingEngine
-        ? bpm
-        : metro.bpm.toDouble();
+    final tempo = bpm ?? metro.bpm.toDouble();
     final ticks = metro.beatsPerMeasure * metro.regularBeats;
     final interval = (60000000 / tempo / metro.regularBeats).round();
     final sampleRate = await _engine.engineSampleRate();
@@ -404,10 +389,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
                   frames: frames,
                 ),
       ],
-      names: [
-        'Song',
-        if (drums != null) 'Drums',
-      ],
+      names: ['Song', if (drums != null) 'Drums'],
       sampleRate: sampleRate,
       renderBpm: tempo,
       channels: channels == 1 ? null : [channels, if (drums != null) 1],
@@ -760,7 +742,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
           state = state.copyWith(
             playingId: null,
             queuedId: event.token == _token ? null : state.queuedId,
-          queuedAtBar: event.token == _token ? null : state.queuedAtBar,
+            queuedAtBar: event.token == _token ? null : state.queuedAtBar,
           );
           // A Once/Song run that finished takes the click with it; otherwise
           // the click keeps running under an idle "Play" button.

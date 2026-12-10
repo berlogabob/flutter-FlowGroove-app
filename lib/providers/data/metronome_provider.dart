@@ -132,6 +132,16 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     _persistManualSettings();
   }
 
+  void setSongGridBpm(double bpm) {
+    setBpm(bpm.round());
+    state = state.copyWith(exactBpm: bpm);
+    _syncPlaybackConfig();
+  }
+
+  void clearSongGridBpm() {
+    if (state.exactBpm != null) setBpm(state.bpm);
+  }
+
   /// Set number of BEATS (top row, first number of time signature)
   /// Examples: 4/4 → 4 beats, 2/2 → 2 beats, 6/8 → 2 beats
   /// INDEPENDENT: Does NOT affect subdivisions count
