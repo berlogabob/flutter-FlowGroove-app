@@ -23,9 +23,24 @@ object AudioTranscoder {
     private const val EOS_WAIT_US = 2_000_000L
     private const val PEAK_COUNT = 200 // waveformPeakCount in audio_note_edit.dart
 
-    /** Encodes [inPath] to ADTS AAC at [outPath]. Returns durationMs + peaks. */
-    fun toAac(inPath: String, outPath: String, bitrate: Int): Map<String, Any> {
+    /**
+     * Encodes [inPath] to ADTS AAC at [outPath]. Returns durationMs + peaks.
+     *
+     * At [sampleRate] when one is given (the copy of a song the app keeps is
+     * at 44.1 kHz), else at the file's own. [padFrames] of silence go in
+     * front: the caller's way to make the encoder's lead-in whole frames,
+     * which it then drops so that the copy starts where the file starts.
+     * One channel gets 128 kbps at most, what the recorder makes.
+     */
+    fun toAac(
+        inPath: String,
+        outPath: String,
+        bitrate: Int,
+        sampleRate: Int = 0,
+        padFrames: Int = 0
+    ): Map<String, Any> {
         var encoder: MediaCodec? = null
+        var resampler: Resampler? = null
         var rate = 0
         var channels = 0
         var frames = 0L
@@ -103,18 +118,23 @@ object AudioTranscoder {
 
         try {
             decode(inPath, { r, c ->
-                rate = r
+                rate = if (sampleRate > 0) sampleRate else r
                 channels = minOf(c, 2)
-                val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, r, channels)
+                resampler = Resampler(r, rate, channels)
+                val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, channels)
                 format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+                format.setInteger(
+                    MediaFormat.KEY_BIT_RATE,
+                    if (channels == 1) minOf(bitrate, 128_000) else bitrate
+                )
                 format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
                 encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
                     configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                     start()
                 }
+                if (padFrames > 0) feed(ShortArray(padFrames * channels), false)
             }) { samples, sourceChannels ->
-                val stereo = downmix(samples, sourceChannels, channels)
+                val stereo = resampler!!.feed(downmix(samples, sourceChannels, channels))
                 for (f in 0 until stereo.size / channels) {
                     val ms = (frames + f) * 1000.0 / rate
                     val bucket = if (totalMs > 0) (ms / totalMs * PEAK_COUNT).toInt() else 0
@@ -127,6 +147,7 @@ object AudioTranscoder {
                 feed(stereo, false)
             }
             if (encoder == null) throw IOException("no audio decoded")
+            feed(resampler!!.flush(), false)
             feed(ShortArray(0), true)
             drain(true)
         } finally {

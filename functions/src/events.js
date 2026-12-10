@@ -336,9 +336,10 @@ function parseToken(token) {
 }
 
 /** Resolve a raw token to its share, or throw. Never leaks why it failed. */
-async function resolveToken(token) {
+async function resolveToken(token, tx) {
   const { tokenId, secret } = parseToken(token);
-  const doc = await db.collection("eventShares").doc(tokenId).get();
+  const ref = db.collection("eventShares").doc(tokenId);
+  const doc = await (tx ? tx.get(ref) : ref.get());
   const share = doc.exists ? doc.data() : null;
   const expected = share && share.secretHash ? share.secretHash : "";
   const actual = hash(secret);
@@ -426,11 +427,42 @@ exports.revokeEventShare = functions.https.onCall(async (request) => {
     );
   }
   await refuseDemo(request, "revoke event links");
-  const doc = await db.collection("eventShares").doc(tokenId).get();
-  if (!doc.exists) return { revoked: true };
-  await requireScopeWriter(parseScope(doc.data()), uid);
-  await doc.ref.update({ revoked: true, revokedAt: new Date().toISOString() });
+  const ref = db.collection("eventShares").doc(tokenId);
+  await db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) return;
+    await requireScopeWriter(parseScope(doc.data()), uid);
+    tx.update(ref, { revoked: true, revokedAt: new Date().toISOString() });
+  });
   return { revoked: true };
+});
+
+exports.setEventLive = functions.https.onCall(async (request) => {
+  const uid = requireAuth(request);
+  const scope = parseScope(request.data);
+  const { setlistId, sessionId } = request.data || {};
+  const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\\/]/.test(value);
+  if (!validId(scope.bandId || scope.ownerUid) || !validId(setlistId) || (sessionId !== null && !validId(sessionId))) {
+    throw new functions.https.HttpsError("invalid-argument", "Valid scope, setlistId and sessionId are required.");
+  }
+  await refuseDemo(request, "go live");
+  await requireScopeWriter(scope, uid);
+  const parent = setlistRef(scope, setlistId);
+  const publication = parent.collection("eventPublication").doc("live");
+  await db.runTransaction(async (tx) => {
+    const event = await tx.get(parent);
+    if (!event.exists) throw new functions.https.HttpsError("not-found", "Event not found.");
+    if (sessionId === null) {
+      tx.delete(publication);
+      return;
+    }
+    const session = await tx.get(db.collection("liveSessions").doc(sessionId));
+    if (!session.exists || session.data().hostUid !== uid) {
+      throw new functions.https.HttpsError("permission-denied", "Only the session host can link it.");
+    }
+    tx.set(publication, { sessionId, hostUid: uid, updatedAt: new Date().toISOString() });
+  });
+  return { sessionId };
 });
 
 exports.setEventSuggestionCandidate = functions.https.onCall(async (request) => {
@@ -773,6 +805,12 @@ exports.getEventView = functions.https.onCall(async (request) => {
     }));
   }
 
+  const live = await setlistRef(viewer.scope, viewer.setlistId)
+    .collection("eventPublication").doc("live").get();
+  if (live.exists) {
+    const session = await db.collection("liveSessions").doc(live.data().sessionId).get();
+    if (session.exists && session.data().status === "live") view.liveSessionId = session.id;
+  }
   return view;
 });
 
@@ -790,13 +828,14 @@ exports.getEventView = functions.https.onCall(async (request) => {
 exports.claimEventShare = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
   await refuseDemo(request, "join an event");
-  const share = await resolveToken(cleanString((request.data || {}).token));
-  const scope = parseScope(share);
-  const ref = setlistRef(scope, share.setlistId);
+  const token = cleanString((request.data || {}).token);
 
   // Read-check-write in one transaction so two people opening the same link
   // cannot both pass the "unclaimed" check (last write used to win).
-  const { next, index, setlist } = await db.runTransaction(async (tx) => {
+  const { share, scope, next, index, setlist } = await db.runTransaction(async (tx) => {
+    const share = await resolveToken(token, tx);
+    const scope = parseScope(share);
+    const ref = setlistRef(scope, share.setlistId);
     const snap = await tx.get(ref);
     if (!snap.exists) {
       throw new functions.https.HttpsError("not-found", "Event not found.");
@@ -824,7 +863,7 @@ exports.claimEventShare = functions.https.onCall(async (request) => {
       "eventKit.people": clean,
       updatedAt: new Date().toISOString(),
     });
-    return { next: clean, index: i, setlist: data };
+    return { share, scope, next: clean, index: i, setlist: data };
   });
   await writeGrants(scope, share.setlistId, next, setlist);
 

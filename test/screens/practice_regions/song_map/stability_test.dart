@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flowgroove/services/audio/midi/drum_samples.dart';
 import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/screens/practice_regions/song_map/song_map_pads.dart';
 import 'package:flowgroove/screens/practice_regions/song_map/song_map_timeline.dart';
@@ -17,6 +18,12 @@ Finder _key(String key) => find.byKey(ValueKey(key));
 Finder _pad(String id) => _key('region-pad-$id');
 
 void main() {
+  // Load the drum samples on real async (see practice_regions_screen_test).
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await preloadDrumSamples();
+  });
+
   const duration = Duration(seconds: 40);
   const sectionMs = 4000;
   final fixture = PracticeRegionsScreenFixture(duration: duration);

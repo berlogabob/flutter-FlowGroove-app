@@ -8,9 +8,11 @@ FigCraft must run with its control channel:
   python3 design/figcraft/build.py screen specs/x.json [--png out.png]
   python3 design/figcraft/build.py all              # setup + every spec + save
   python3 design/figcraft/build.py dryrun           # validate all commands without FigCraft
+  python3 design/figcraft/build.py pull [--file PATH] # pull tokens from an open or saved document
 Spec format: design/figcraft/SPEC.md
 """
-import glob, json, os, random, re, socket, subprocess, sys
+import atexit, difflib, glob, hashlib, json, os, random, re, socket, subprocess, sys
+from zipfile import ZipFile
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from contrast import matrix as contrast_matrix
@@ -24,14 +26,51 @@ MODES = {"dark": "Dark", "light": "Light"}
 
 # ---------------------------------------------------------------- transport
 _sock = _rf = None
+_mcp = None
+
+
+def mcp_request(process, method, params):
+    process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}) + "\n")
+    process.stdin.flush()
+    line = process.stdout.readline()
+    if not line:
+        raise RuntimeError("FigCraft MCP server closed its output")
+    response = json.loads(line)
+    if "error" in response:
+        raise RuntimeError(f"{method}: {response['error']}")
+    return response["result"]
+
+
+def headless_raw(process, method, params):
+    if method != "engine.execute":
+        raise ValueError(f"unsupported FigCraft method: {method}")
+    result = mcp_request(process, "tools/call", {"name": "run_command", "arguments": params})
+    content = result.get("content", [])
+    if result.get("isError"):
+        raise RuntimeError(f"{params['command']}: {content}")
+    return json.loads(content[0]["text"])
 
 
 def raw(method, params=None, timeout_ms=None):
-    global _sock, _rf
+    global _sock, _rf, _mcp
+    if os.environ.get("FIGCRAFT_TRANSPORT") == "headless":
+        if _mcp is None:
+            repo = os.path.abspath(os.path.join(HERE, "../.."))
+            _mcp = subprocess.Popen(["/Applications/FigCraft.app/Contents/MacOS/figcraft-cli", "mcp", "--headless",
+                                     "--automation-read-root", repo, "--automation-write-root", os.path.join(repo, "design")],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            atexit.register(_mcp.terminate)
+            mcp_request(_mcp, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                              "clientInfo": {"name": "flowgroove-builder", "version": "1"}})
+        return headless_raw(_mcp, method, params or {})
     if _sock is None:
         _sock = socket.create_connection(("127.0.0.1", PORT))
         _rf = _sock.makefile("rb")
     req = {"id": 1, "method": method, "params": params or {}}
+    # newer FigCraft builds require the per-port token the app writes at launch
+    tok = os.path.expanduser(f"~/Library/Application Support/FigCraft/control/{PORT}.token")
+    if os.path.exists(tok):
+        req["token"] = open(tok).read().strip()
     if timeout_ms:
         req["timeoutMs"] = timeout_ms
     _sock.sendall((json.dumps(req) + "\n").encode())
@@ -1562,21 +1601,17 @@ comp("EmptyState", [], lambda v: {"t": "col", "name": "EmptyState", "main": "cen
 
 comp("TimeSignatureBlock", [], lambda v: {"t": "col", "name": "TimeSignatureBlock", "bg": "blackSurface",
      "border": "borderSubtle", "radius": 16, "pad": 16, "gap": 10, "c": [
-         {"t": "text", "v": "Beats (badge = count)", "style": "bodyMedium", "color": "textSecondary"},
          {"t": "row", "cross": "center", "gap": 8, "c": [
              {"t": "button", "kind": "secondary", "v": "−"},
              {"t": "icon", "v": "circle", "size": 16, "color": "beatModeNormal"},
              {"t": "icon", "v": "star", "size": 16, "color": "beatModeAccent"},
              {"t": "icon", "v": "block", "size": 16, "color": "textDisabled"},
              {"t": "button", "kind": "secondary", "v": "+", "badge": "4"}]},
-         {"t": "text", "v": "Subdivisions (badge = count)", "style": "bodyMedium", "color": "textSecondary"},
          {"t": "row", "cross": "center", "gap": 8, "c": [
              {"t": "button", "kind": "secondary", "v": "−"},
              {"t": "icon", "v": "circle", "size": 16, "color": "beatModeNormal"},
              {"t": "icon", "v": "circle", "size": 16, "color": "beatModeNormal"},
-             {"t": "button", "kind": "secondary", "v": "+", "badge": "2"}]},
-         {"t": "text", "v": "Dot: normal · Star: accent · ⊘: silent. Tap to change.",
-          "style": "bodySmall", "color": "textSecondary"}]},
+             {"t": "button", "kind": "secondary", "v": "+", "badge": "2"}]}]},
      _component_instance(lambda n: {}))
 
 def _tempo_step(label, x, y, name):
@@ -2757,7 +2792,7 @@ def scratch_run(job):
             ex("doc.switch", {"index": back["index"]})
             scratch_docs = [d for d in docs if d["id"] != back["id"] and not d.get("path")]
             print(f"active document again: {back['name']!r} ({back.get('path') or 'unsaved'}); "
-                  f"scratch document(s) left open, unsaved: {[d['index'] for d in scratch_docs]}")
+                  f"unsaved document(s) left open: {[d['index'] for d in scratch_docs]}")
 
 
 SLOTS = {}  # page -> next index
@@ -3044,14 +3079,19 @@ def _hex(c):
     return h if a == 255 else h + f"{a:02X}"
 
 
-def doc_tokens():
-    """The open document's variables + text styles, folded back onto tokens.json (a copy).
+def read_document(path):
+    with ZipFile(path) as archive:
+        return json.loads(archive.read("document.json"))
+
+
+def doc_tokens(document=None):
+    """A document's variables + text styles, folded back onto tokens.json (a copy).
 
     Returns (tokens, notes): changed values overwrite, new variables are added, variables missing
     from the document are reported in notes and kept (deleting one would break the code build).
     """
     tok = json.loads(json.dumps(TOK))
-    lst = ex("variable.list", {})
+    lst = document["variables"] if document is not None else ex("variable.list", {})
     colls = {c["id"]: c for c in lst["collections"]}
     names = {v["id"]: v["name"] for v in lst["variables"]}
     seen, notes = set(), []
@@ -3096,7 +3136,9 @@ def doc_tokens():
             if (key, name) not in seen:
                 notes.append(f"{coll}/{name} is not in the document (kept)")
     fam_key = {v: k for k, v in FAMILY.items()}
-    for st in ex("style.list", {"type": "text"}):
+    styles = ([st for st in document["styles"] if st.get("type") == "text"]
+              if document is not None else ex("style.list", {"type": "text"}))
+    for st in styles:
         name = st["name"].removeprefix("Type/")
         if name not in tok["type"]:
             continue
@@ -3237,6 +3279,87 @@ def dryrun(path):
     return int(bool(failed or transport.problems))
 
 
+def resolved_frames(path):
+    """Read screen-page children and resolved descendants in FigCraft's traversal order."""
+    ex("file.open", {"path": os.path.abspath(path)})
+    screen_pages = set()
+    for spec_path in glob.glob(os.path.join(HERE, "specs", "*.json")):
+        with open(spec_path) as f:
+            screen_pages.add(json.load(f)["page"])
+    frames = {}
+    for page in ex("page.list"):
+        if page["name"] not in screen_pages:
+            continue
+        ex("page.select", {"id": page["id"]})
+        for frame in ex("node.get", {"id": page["id"], "outline": True}).get("children", []):
+            if frame["type"] != "FRAME":
+                continue
+            found = ex("node.find", {"root": frame["id"], "limit": 10000})
+            if found["total"] != len(found["ids"]):
+                raise RuntimeError(f"{frame['name']}: too many nodes")
+            commands = [{"command": "node.get", "params": {"id": i, "fields": ["type", "characters"]}}
+                        for i in found["ids"]]
+            nodes = ex("command.batch", {"commands": commands, "onError": "abort"}) if commands else []
+            frames.setdefault(frame["name"], []).append([(n["type"], n.get("characters", "")) for n in nodes])
+    return frames
+
+
+def expected_document():
+    scratch = os.path.join(HERE, ".scratch")
+    os.makedirs(scratch, exist_ok=True)
+    path = os.path.join(scratch, "docdrift-expected.figcraft")
+    stamp = path + ".sha256"
+    digest = hashlib.sha256()
+    for name in sorted(glob.glob(os.path.join(HERE, "specs", "*.json"))) + [TOKENS_JSON, __file__]:
+        with open(name, "rb") as f:
+            digest.update(name.encode() + b"\0" + f.read())
+    key = digest.hexdigest()
+    if not os.path.exists(path) or not os.path.exists(stamp) or open(stamp).read() != key:
+        if os.path.exists(path):
+            os.remove(path)
+        env = dict(os.environ, FIGCRAFT_TRANSPORT="headless", FIGCRAFT_OUTPUT=path)
+        subprocess.run([sys.executable, __file__, "all"], env=env, check=True)
+        with open(stamp, "w") as f:
+            f.write(key)
+    return path
+
+
+def docdrift(path):
+    os.environ["FIGCRAFT_TRANSPORT"] = "headless"
+    expected = resolved_frames(expected_document())
+    actual = resolved_frames(path)
+    differences = []
+    for name in sorted(set(expected) | set(actual)):
+        want, got = expected.get(name, []), actual.get(name, [])
+        for _ in range(max(0, len(want) - len(got))):
+            differences.append(f"{name}: missing frame")
+        for _ in range(max(0, len(got) - len(want))):
+            differences.append(f"{name}: extra frame")
+        for left, right in zip(want, got):
+            for kind, a, b in (("text", [v for t, v in left if t == "TEXT"],
+                                [v for t, v in right if t == "TEXT"]),
+                               ("node kind", [t for t, _ in left], [t for t, _ in right])):
+                for op, i, j, k, l in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+                    if op == "equal":
+                        continue
+                    old, new = a[i:j], b[k:l]
+                    while old and new:
+                        differences.append(f"{name}: {kind} {old.pop(0)!r} -> {new.pop(0)!r}")
+                    differences.extend(f"{name}: {kind} - {v!r}" for v in old)
+                    differences.extend(f"{name}: {kind} + {v!r}" for v in new)
+    tok, notes = doc_tokens(read_document(path))
+    differences.extend(token_diff(TOK, tok))
+    report = os.path.join(REPO, "design", "render", "docdrift.json")
+    os.makedirs(os.path.dirname(report), exist_ok=True)
+    with open(report, "w") as f:
+        json.dump({"file": os.path.relpath(path, REPO), "differences": differences, "notes": notes}, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    for line in notes + differences:
+        print(line)
+    print(f"docdrift: {len(differences)} difference(s); {report}")
+    return int(bool(differences))
+
+
 def main(a=None, dry_dir=None):
     if a is None:
         a = sys.argv[1:]
@@ -3314,7 +3437,9 @@ def main(a=None, dry_dir=None):
               f"{sum(parity_note(r[2]) == 'parity pass' for r in got)} passing")
         ex("file.save", {})
     elif a[0] in ("pull", "drift"):  # FigCraft document -> tokens.json (pull) or just compare (drift)
-        tok, notes = doc_tokens()
+        if len(a) not in (1, 3) or (len(a) == 3 and a[1] != "--file"):
+            raise ValueError(f"usage: {a[0]} [--file PATH]")
+        tok, notes = doc_tokens(read_document(a[2]) if len(a) == 3 else None)
         diff = token_diff(TOK, tok)
         for line in notes + diff:
             print(line)
@@ -3327,6 +3452,10 @@ def main(a=None, dry_dir=None):
             import tokens as T
             T.gen()
         print("pull:", len(diff), "change(s) written" if diff else "nothing to pull")
+    elif a[0] == "docdrift":
+        if len(a) not in (1, 3) or (len(a) == 3 and a[1] != "--file"):
+            raise ValueError("usage: docdrift [--file PATH]")
+        return docdrift(a[2] if len(a) == 3 else os.path.join(REPO, "design", "flowgroove-screens.figcraft"))
     elif a[0] == "all":
         return scratch_run(lambda scratch: build_all(dry_dir, scratch))
     else:
@@ -3368,8 +3497,15 @@ def build_all(dry_dir, scratch):
           sorted(STATS["off_values"].items(), key=lambda x: -x[1])[:12])
     connect_file = export_connect(os.path.join(scratch, "figcraft.connect.json"))
     print("connect file:", connect_file)
-    # Not saved, not published: a scratch build must never replace the working file or the library.
-    print("scratch document built and left unsaved; failed:", len(failed), failed)
+    output = os.environ.get("FIGCRAFT_OUTPUT")
+    if output and not failed:
+        output = os.path.realpath(output)
+        if (os.path.dirname(output) != os.path.realpath(scratch) or
+                not output.endswith('.figcraft') or os.path.exists(output)):
+            raise ValueError("FIGCRAFT_OUTPUT must be a new .figcraft file in the scratch directory")
+        ex("file.saveAs", {"path": output})
+        print("scratch document saved:", output)
+    print("scratch document built; failed:", len(failed), failed)
     return len(failed)
 
 

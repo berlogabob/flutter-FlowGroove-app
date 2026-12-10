@@ -93,7 +93,9 @@ Future<Int16List?> cachedPcm22k(
   final dot = audio.path.lastIndexOf('.');
   final hasExtension = dot > audio.path.lastIndexOf(Platform.pathSeparator);
   final file = File(
-    '${hasExtension ? audio.path.substring(0, dot) : audio.path}.pcm22k',
+    // "2": what was kept before came from a reader that did not resample,
+    // and a song analysed on that is not the song the engine now plays.
+    '${hasExtension ? audio.path.substring(0, dot) : audio.path}.pcm22k2',
   );
   try {
     if (await file.exists()) {

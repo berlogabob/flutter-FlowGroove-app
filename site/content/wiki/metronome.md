@@ -13,7 +13,9 @@ Practice to a steady beat.
     (1 = just the beat, 2 = eighths, 3 = triplets, 4 = sixteenths).
   - Dot `i` of the bottom row sits under beat `i` of the top row.
 - Change the tempo by dragging the white knob on the dial, with the −5 / −1 / +1 / +5 buttons, or by tapping the BPM number to type it. Tapping elsewhere on the ring does nothing, so a stray touch cannot change a song's tempo.
-- Tap accents to emphasize beats.
+- Tap a dot to cycle its sound: dot = normal, star = accent, ⊘ = silent. It
+  works while playing. The badge on each row shows its count; the glowing dot
+  is the one playing now.
 - **Menu (⋯)** in the bottom bar holds Sound, Count-in, Ramp, Haptics and the
   save-to-song actions; toggles flip right inside the sheet.
 - Unloading the current song can be undone from the snackbar.
@@ -42,3 +44,20 @@ A pad that is waiting shows what it is waiting for ("Next bar", "Next block").
 
 The MIDI file of a song is kept on your phone after the first time it loads, so
 the launchpad also opens with no network. Open each gig song once while online.
+
+## Live session: everyone follows one player
+
+One person plays the launchpad; the rest of the band sees where the song is.
+
+- **Go live** sits above the pads once a song is loaded. It shows a link and a
+  QR code. Send the link, or let people scan the code.
+- Anyone who is signed in can open the link. They see the song's sections with
+  the current one lit, the bar and beat, the tempo, the chords and lyrics of
+  the part being played and of the next part, and a pulse on every beat.
+- Followers move when you do: a pad you tap switches on their screens at the
+  same bar it starts for you.
+- **Click** on the follower screen plays the beat on that phone, for someone on
+  headphones. It is off by default.
+- **End** (or **Stop session** in the link sheet) closes the session for
+  everyone. A session left open closes by itself after 24 hours.
+- The host can't be a demo account.

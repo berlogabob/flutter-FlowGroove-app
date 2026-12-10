@@ -1,0 +1,142 @@
+{
+ "name": "Live follow · Waiting",
+ "page": "Song Map",
+ "mode": "dark",
+ "source": "lib/screens/live/live_follow_screen.dart",
+ "slot": 16,
+ "top": [
+  {
+   "t": "appbar",
+   "v": "Hold On",
+   "sub": "Live · following Andre",
+   "actions": [
+    {
+     "t": "badge",
+     "v": "LIVE",
+     "bg": "accentOrange",
+     "color": "charcoal"
+    }
+   ]
+  }
+ ],
+ "body": [
+  {
+   "t": "col",
+   "pad": 16,
+   "gap": 16,
+   "h": "fill",
+   "c": [
+    {
+     "t": "row",
+     "gap": 0,
+     "name": "Section strip",
+     "c": [
+      {
+       "t": "secblock",
+       "letter": "I",
+       "color": "section1",
+       "w": 38,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "V",
+       "color": "section2",
+       "w": 76,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "C",
+       "color": "section3",
+       "w": 76,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "V",
+       "color": "section2",
+       "w": 76,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "C",
+       "color": "section3",
+       "w": 76,
+       "state": "confirmed"
+      },
+      {
+       "t": "secblock",
+       "letter": "O",
+       "color": "section4",
+       "w": 38,
+       "state": "confirmed"
+      }
+     ]
+    },
+    {
+     "t": "spacer"
+    },
+    {
+     "t": "col",
+     "gap": 8,
+     "cross": "center",
+     "c": [
+      {
+       "t": "icon",
+       "v": "hourglass_empty",
+       "size": 48,
+       "color": "textSecondary"
+      },
+      {
+       "t": "text",
+       "v": "Waiting for the host to start",
+       "style": "headlineSmall",
+       "align": "center"
+      },
+      {
+       "t": "text",
+       "v": "Hold On · 120 BPM · 4/4",
+       "style": "bodyMedium",
+       "color": "textSecondary",
+       "align": "center"
+      }
+     ]
+    },
+    {
+     "t": "spacer"
+    }
+   ]
+  }
+ ],
+ "bottom": [
+  {
+   "t": "row",
+   "pad": [
+    8,
+    16,
+    16,
+    16
+   ],
+   "gap": 12,
+   "cross": "center",
+   "c": [
+    {
+     "t": "chip",
+     "v": "Click",
+     "icon": "volume_up_outlined"
+    },
+    {
+     "t": "spacer"
+    },
+    {
+     "t": "button",
+     "v": "Leave",
+     "kind": "secondary",
+     "icon": "logout"
+    }
+   ]
+  }
+ ]
+}

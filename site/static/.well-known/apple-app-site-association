@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "RC6V8UPV6X.com.flowgroove.app",
+        "paths": ["/join*", "/event*"]
+      }
+    ]
+  }
+}

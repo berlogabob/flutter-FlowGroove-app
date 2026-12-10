@@ -99,7 +99,7 @@ class _SoundSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(metronomeProvider);
+    final state = ref.watch(_soundSettings);
     final notifier = ref.read(metronomeProvider.notifier);
 
     return _SheetScaffold(
@@ -542,3 +542,23 @@ class _NumField extends StatelessWidget {
 
 String _capitalize(String value) =>
     value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+
+/// The sound settings this sheet shows; the whole state changes on every
+/// click tick. Kept at the end of the file: design specs anchor to line
+/// numbers above.
+final _soundSettings = Provider(
+  (ref) => ref.watch(
+    metronomeProvider.select(
+      (m) => (
+        accentBeatFrequency: m.accentBeatFrequency,
+        accentFrequency: m.accentFrequency,
+        beatFrequency: m.beatFrequency,
+        hapticsEnabled: m.hapticsEnabled,
+        subdivisionGain: m.subdivisionGain,
+        visualFlashEnabled: m.visualFlashEnabled,
+        volume: m.volume,
+        waveType: m.waveType,
+      ),
+    ),
+  ),
+);

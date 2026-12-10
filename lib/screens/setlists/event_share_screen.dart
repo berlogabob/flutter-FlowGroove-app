@@ -48,11 +48,13 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   EventView? _view;
   String? _error;
   bool _loading = true;
-  bool _linkOpenLogged = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.token != null && widget.token!.isNotEmpty) {
+      AnalyticsService.logEventLinkOpened();
+    }
     _load();
   }
 
@@ -75,10 +77,6 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
         _view = view;
         _loading = false;
       });
-      if (widget.token != null && !_linkOpenLogged) {
-        _linkOpenLogged = true;
-        await AnalyticsService.logEventLinkOpened();
-      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -245,6 +243,16 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
                   ),
                 ),
               ),
+            if (view.liveSessionId != null) ...[
+              CustomButton(
+                label: 'Join live',
+                icon: Icons.podcasts,
+                onPressed: () => context.go(
+                  '/live?s=${Uri.encodeQueryComponent(view.liveSessionId!)}',
+                ),
+              ),
+              const SizedBox(height: MonoPulseSpacing.md),
+            ],
             if (view.canSee(EventArea.eventInfo)) ..._eventInfo(view),
             if (view.canSee(EventArea.runningOrder)) ..._runningOrder(view),
             if (view.stage != null) ..._stage(view),

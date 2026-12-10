@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/services/audio/backing_engine.dart';
 import 'package:flowgroove/services/audio/backing_engine_platform.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +62,7 @@ void main() {
       final paths = (args['paths']! as List<Object?>).cast<String>();
       expect(args, {
         'paths': paths,
+        'channels': [1, 1],
         'sampleRate': 48000,
         'renderBpm': 137.0,
         'ticksPerBar': 7,
@@ -85,6 +87,24 @@ void main() {
       expect(await File(paths[1]).readAsBytes(), [0, 1, 0, 255]);
     },
   );
+
+  test('passes stereo channel counts with the PCM', () async {
+    final input = stems();
+    final audio = Int16List.fromList([100, -100]);
+    pcmChannels[audio] = 2;
+    await engine.load(
+      BackingStems(
+        stems: [audio],
+        names: const ['Song'],
+        sampleRate: input.sampleRate,
+        renderBpm: input.renderBpm,
+        ticksPerBar: input.ticksPerBar,
+        intervalMicros: input.intervalMicros,
+        channels: [pcmChannels[audio]!],
+      ),
+    );
+    expect((calls.single.arguments as Map)['channels'], [2]);
+  });
 
   test('sends every command field and stem gain', () async {
     for (final kind in BackingKind.values) {

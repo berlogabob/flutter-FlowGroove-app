@@ -23,11 +23,15 @@ class MetronomeFeatureFlags {
 
   /// Route metronome playback through the new unified sample-accurate engine
   /// ([UnifiedEnginePlaybackClient]: MetronomeScheduler + PcmClickRenderer +
-  /// NativeSoLoudSink + AudioRouteMonitor). This is mutually exclusive with the
-  /// legacy SoLoud chain (the unified sink calls a process-wide SoLoud.deinit()
-  /// on recover/close), so when true the provider must NOT also build the legacy
-  /// clients. Default false; flipped after review.
+  /// NativeSoLoudSink + AudioRouteMonitor). When true the provider does not
+  /// build the legacy clients.
   static const bool enableUnifiedEngine = true;
+
+  /// The one-sequencer engine: click and drums as tracks on a shared
+  /// transport (lib/services/audio/seq). Off unless the build is made with
+  /// `--dart-define=FG_SEQUENCER=true`, and then only on the platforms
+  /// `useSequencer` names, so one build can be compared with another by ear.
+  static const bool sequencerBuild = bool.fromEnvironment('FG_SEQUENCER');
 
   /// Enable audio pre-initialization and pre-warm
   /// Impact: 10x faster first beat (<50ms vs 500ms)

@@ -93,6 +93,19 @@ class FakePendingEventTokenStore extends PendingEventTokenStore {
   }
 }
 
+class FakePendingLiveSessionStore extends PendingLiveSessionStore {
+  FakePendingLiveSessionStore([this.pendingId]);
+
+  String? pendingId;
+
+  @override
+  Future<String?> getAndClearPendingLiveSession() async {
+    final id = pendingId;
+    pendingId = null;
+    return id;
+  }
+}
+
 class TestAppUserNotifier extends AppUserNotifier {
   TestAppUserNotifier(this.mockUser);
 
@@ -308,7 +321,10 @@ Future<GoRouter> pumpRoutedTestApp(
           enableAuthRedirect: false,
           observers: const [],
         )
-      : createRoutedTestRouter(initialLocation: initialLocation, routes: routes);
+      : createRoutedTestRouter(
+          initialLocation: initialLocation,
+          routes: routes,
+        );
 
   addTearDown(container.dispose);
   addTearDown(router.dispose);

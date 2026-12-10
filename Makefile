@@ -27,7 +27,7 @@ release-check:
 
 .PHONY: help deploy-functions test-fast test-firebase-emulator deploy-rules deploy-stable deploy-hugo deploy-app-hosting build-web-hosting ftp-upload-hugo ftp-upload-app-redirect backup-production-hugo deploy-test release release-all build-all bump-version build-appbundle build-release-artifacts build-github-pages build-web build-web-github package-github-pages build-android hugo-build-prod check-env check-env-test check-env-prod preflight-prod help-env clean-exports
 
-.PHONY: design design-check design-parity stable-layout-check design-metrics design-guard design-render design-diff
+.PHONY: design design-check design-parity stable-layout-check design-metrics design-guard design-render design-diff design-watch-install design-watch-uninstall
 design:
 	python3 design/figcraft/build.py all
 
@@ -49,6 +49,7 @@ design-parity:
 	RENDER_OUT=design/render bash scripts/ftest.sh test/design_render/render_test.dart && python3 design/figcraft/parity_check.py
 
 design-check: stable-layout-check
+	python3 design/tokens/tokens.py check
 	python3 design/surfaces.py --check
 	python3 design/ratchet.py
 	python3 design/figcraft/build.py check
@@ -66,12 +67,42 @@ setup:
 	git config core.hooksPath .githooks
 
 design-guard: stable-layout-check
+	python3 design/tokens/tokens.py check
+	python3 -m unittest discover -s design/figcraft
 	python3 design/surfaces.py --check
 	python3 -m unittest design/test_gate_guard.py design/test_diff_lint.py
 	python3 design/gate_guard.py
 	python3 design/diff_lint.py
 	python3 design/ratchet.py
 	bash design/test_hooks.sh
+
+design-watch-install:
+	@set -euo pipefail; \
+	root="$$PWD"; plist="$$HOME/Library/LaunchAgents/app.flowgroove.design-sync.plist"; \
+	app="$$HOME/Applications/FlowGroove Design Sync.app"; executable="$$app/Contents/MacOS/applet"; \
+	log="$$HOME/Library/Logs/flowgroove-design-sync.log"; \
+	mkdir -p "$$(dirname "$$plist")" "$$(dirname "$$log")" "$$HOME/Applications"; \
+	osacompile -o "$$app" -e 'do shell script "/bin/bash " & quoted form of "'"$$root/scripts/design_sync.sh"'" & " >> " & quoted form of "'"$$log"'" & " 2>&1"'; \
+	plutil -replace CFBundleIdentifier -string app.flowgroove.design-sync "$$app/Contents/Info.plist"; \
+	codesign -f -s - --identifier app.flowgroove.design-sync "$$app"; \
+	{ printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' '<key>Label</key><string>app.flowgroove.design-sync</string>' '<key>ProgramArguments</key><array>'; \
+	  printf '<string>%s</string>\n' "$$executable"; \
+	  printf '%s\n' '</array><key>WatchPaths</key><array>'; \
+	  printf '<string>%s</string>\n' "$$root/design/flowgroove-screens.figcraft"; \
+	  printf '%s\n' '</array><key>ThrottleInterval</key><integer>10</integer>'; \
+	  printf '<key>StandardOutPath</key><string>%s</string>\n' "$$log"; \
+	  printf '<key>StandardErrorPath</key><string>%s</string>\n' "$$log"; \
+	  printf '%s\n' '</dict></plist>'; \
+	} > "$$plist"; \
+	launchctl bootstrap "gui/$$(id -u)" "$$plist"
+
+design-watch-uninstall:
+	@set -euo pipefail; \
+	plist="$$HOME/Library/LaunchAgents/app.flowgroove.design-sync.plist"; \
+	app="$$HOME/Applications/FlowGroove Design Sync.app"; \
+	launchctl bootout "gui/$$(id -u)/app.flowgroove.design-sync" 2>/dev/null || true; \
+	rm -f "$$plist"; \
+	rm -rf "$$app"
 
 DEPLOY_TIMESTAMP := $(shell date +%Y%m%d-%H%M%S)
 BACKUP_DIR := backup/production-$(DEPLOY_TIMESTAMP)

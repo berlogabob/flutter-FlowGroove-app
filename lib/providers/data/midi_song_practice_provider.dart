@@ -412,7 +412,7 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
                 duration:
                     (endTick /
                             song.ppq /
-                            ref.read(metronomeProvider).timeSignature.numerator)
+                            ref.read(metronomeProvider).beatsPerMeasure)
                         .ceil(),
               ),
             ]);

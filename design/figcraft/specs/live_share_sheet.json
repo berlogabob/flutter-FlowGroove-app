@@ -1,0 +1,80 @@
+{
+ "name": "Live share sheet",
+ "page": "Song Map",
+ "mode": "dark",
+ "source": "lib/widgets/live/live_share_sheet.dart:18",
+ "slot": 20,
+ "modal": "sheet",
+ "body": [
+  {
+   "t": "sheet",
+   "c": [
+    {
+     "t": "col",
+     "pad": [
+      8,
+      24,
+      24,
+      24
+     ],
+     "gap": 16,
+     "cross": "center",
+     "c": [
+      {
+       "t": "text",
+       "v": "Go live",
+       "style": "headlineMedium",
+       "align": "center"
+      },
+      {
+       "t": "text",
+       "v": "Anyone signed in with this link follows your song: sections, chords and beat.",
+       "style": "bodyMedium",
+       "color": "textSecondary",
+       "align": "center"
+      },
+      {
+       "t": "box",
+       "w": 176,
+       "h": 176,
+       "bg": "white",
+       "radius": 8,
+       "name": "QR code"
+      },
+      {
+       "t": "text",
+       "v": "app.flowgroove.app/#/live?s=Xk29fQ",
+       "style": "mono",
+       "align": "center"
+      },
+      {
+       "t": "row",
+       "gap": 12,
+       "c": [
+        {
+         "t": "button",
+         "v": "Copy link",
+         "kind": "tonal",
+         "icon": "copy",
+         "w": "fill"
+        },
+        {
+         "t": "button",
+         "v": "Share",
+         "kind": "primary",
+         "icon": "share",
+         "w": "fill"
+        }
+       ]
+      },
+      {
+       "t": "button",
+       "v": "Stop session",
+       "kind": "text"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

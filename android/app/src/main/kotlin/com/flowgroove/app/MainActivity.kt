@@ -90,7 +90,9 @@ class MainActivity : FlutterActivity() {
                         "toAac" -> AudioTranscoder.toAac(
                             call.argument<String>("in")!!,
                             call.argument<String>("out")!!,
-                            call.argument<Int>("bitrate") ?: 192_000
+                            call.argument<Int>("bitrate") ?: 192_000,
+                            call.argument<Int>("sampleRate") ?: 0,
+                            call.argument<Int>("padFrames") ?: 0
                         )
                         "toWav" -> AudioTranscoder.toWav(
                             call.argument<String>("in")!!,
@@ -150,15 +152,18 @@ class MainActivity : FlutterActivity() {
                     val paths = requireNotNull(args["paths"] as? List<*>) { "Expected paths list" }
                     val stems = paths.mapIndexed { index, path ->
                         val bytes = File(requireNotNull(path as? String) { "Invalid backing path" }).readBytes()
-                        require(bytes.size % 2 == 0) { "Expected raw Int16 mono PCM" }
+                        require(bytes.size % 2 == 0) { "Expected raw Int16 PCM" }
                         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                         index.toString() to ShortArray(buffer.remaining()).also { buffer.get(it) }
                     }.toMap()
+                    val channels = requireNotNull(args["channels"] as? List<*>) { "Missing channels" }
+                    require(channels.size == stems.size) { "Channel count mismatch" }
+                    val stemChannels = channels.mapIndexed { index, value -> index.toString() to (value as Number).toInt() }.toMap()
                     val renderBpm = requireNotNull(args["renderBpm"] as? Number) { "Missing renderBpm" }.toDouble()
                     val ticksPerBar = requireNotNull(args["ticksPerBar"] as? Number) { "Missing ticksPerBar" }.toInt()
                     val intervalMicros = requireNotNull(args["intervalMicros"] as? Number) { "Missing intervalMicros" }.toDouble()
                     synchronized(backing) {
-                        backing.load(stems, renderBpm, ticksPerBar, intervalMicros)
+                        backing.load(stems, renderBpm, ticksPerBar, intervalMicros, stemChannels)
                     }
                 }
                 "backingCommand" -> handleMetronomeCall(call, result) { args ->

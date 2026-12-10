@@ -71,7 +71,32 @@ Future<Map<String, Int16List>> buildBackingStems({
     tracks: song.tracks,
   );
   final mixes = <String, Float64List>{};
+  final stems = <String, Int16List>{};
   final pause = yieldHook ?? () => Future<void>.delayed(Duration.zero);
+
+  // Turns one finished mix into its Int16 stem and lets go of the Float64
+  // buffer, which is four times the size of the stem.
+  Future<void> finish(String name) async {
+    final mix = mixes.remove(name)!;
+    var peak = 0.0;
+    for (var offset = 0; offset < length; offset += sampleRate) {
+      final end = math.min(offset + sampleRate, length);
+      for (var i = offset; i < end; i++) {
+        peak = math.max(peak, mix[i].abs());
+      }
+      await pause();
+    }
+    final gain = peak > 32767 ? 32767 / peak : 1.0;
+    final pcm = Int16List(length);
+    for (var offset = 0; offset < length; offset += sampleRate) {
+      final end = math.min(offset + sampleRate, length);
+      for (var i = offset; i < end; i++) {
+        pcm[i] = (mix[i] * gain).round().clamp(-32768, 32767);
+      }
+      await pause();
+    }
+    stems[name] = pcm;
+  }
 
   for (var t = 0; t < song.tracks.length; t++) {
     final track = song.tracks[t];
@@ -91,67 +116,58 @@ Future<Map<String, Int16List>> buildBackingStems({
             };
       if (perTrack) {
         var suffix = 2;
-        while (mixes.containsKey(name)) {
+        while (mixes.containsKey(name) || stems.containsKey(name)) {
           name = '${setting.name} ${suffix++}';
         }
       }
       final mix = mixes.putIfAbsent(name, () => Float64List(length));
+      final gain = perTrack ? 1.0 : setting.volume;
       for (final note in notes) {
         if (note.tick < 0 || note.dur <= 0) continue;
         final start = (note.tick * secondsPerTick * sampleRate).round();
         if (start >= length) continue;
-        final voiceTrack = MidiTrackData(
-          index: track.index,
-          name: track.name,
-          channel: track.channel,
-          program: track.program,
-          notes: [
-            MidiNote(tick: 0, dur: note.dur, pitch: note.pitch, vel: note.vel),
-          ],
+        // Rendered once, cut where the stem ends (release tail included).
+        final pcm = renderMidiTrack(
+          song: gridSong,
+          track: MidiTrackData(
+            index: track.index,
+            name: track.name,
+            channel: track.channel,
+            program: track.program,
+            notes: [
+              MidiNote(
+                tick: 0,
+                dur: note.dur,
+                pitch: note.pitch,
+                vel: note.vel,
+              ),
+            ],
+          ),
+          role: role,
+          program: setting.effectiveProgram,
+          sampleRate: sampleRate,
+          bpmScale: bpmScale,
+          maxSeconds: (length - start) / sampleRate,
         );
-        // Re-render the prefix to preserve phase and release across yields.
-        for (var offset = 0; start + offset < length; offset += sampleRate) {
-          final end = math.min(offset + sampleRate, length - start);
-          final pcm = renderMidiTrack(
-            song: gridSong,
-            track: voiceTrack,
-            role: role,
-            program: setting.effectiveProgram,
-            sampleRate: sampleRate,
-            bpmScale: bpmScale,
-            maxSeconds: end / sampleRate,
-          );
-          for (var i = offset; i < math.min(end, pcm.length); i++) {
-            mix[start + i] += pcm[i] * (perTrack ? 1.0 : setting.volume);
+        // Mixed a second at a time so one long note cannot hold the isolate.
+        var offset = 0;
+        do {
+          final end = math.min(offset + sampleRate, pcm.length);
+          for (var i = offset; i < end; i++) {
+            mix[start + i] += pcm[i] * gain;
           }
+          offset = end;
           await pause();
-          if (pcm.length < end) break;
-        }
+        } while (offset < pcm.length);
       }
+      // A per-track stem is complete here; grouped stems wait for all tracks.
+      if (perTrack) await finish(name);
     }
     await pause();
   }
 
-  final stems = <String, Int16List>{};
-  for (final entry in mixes.entries) {
-    var peak = 0.0;
-    for (var offset = 0; offset < length; offset += sampleRate) {
-      final end = math.min(offset + sampleRate, length);
-      for (var i = offset; i < end; i++) {
-        peak = math.max(peak, entry.value[i].abs());
-      }
-      await pause();
-    }
-    final gain = peak > 32767 ? 32767 / peak : 1.0;
-    final pcm = Int16List(length);
-    for (var offset = 0; offset < length; offset += sampleRate) {
-      final end = math.min(offset + sampleRate, length);
-      for (var i = offset; i < end; i++) {
-        pcm[i] = (entry.value[i] * gain).round().clamp(-32768, 32767);
-      }
-      await pause();
-    }
-    stems[entry.key] = pcm;
+  for (final name in mixes.keys.toList()) {
+    await finish(name);
   }
   return stems;
 }

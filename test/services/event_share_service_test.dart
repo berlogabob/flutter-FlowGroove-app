@@ -23,6 +23,14 @@ class _RecordingInvoker {
 }
 
 void main() {
+  test('EventView parses the live session id', () {
+    expect(
+      EventView.fromMap({'liveSessionId': 'session-1'}).liveSessionId,
+      'session-1',
+    );
+    expect(EventView.fromMap({'liveSessionId': null}).liveSessionId, isNull);
+  });
+
   test('EventView retains typed own requests with their status and note', () {
     final view = EventView.fromMap({
       'mySuggestions': [

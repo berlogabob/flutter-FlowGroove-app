@@ -9,6 +9,7 @@ import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.PowerManager
 import android.os.Process
 import android.os.VibrationEffect
@@ -24,6 +25,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+fun softLimit(value: Double): Double {
+    val magnitude = kotlin.math.abs(value)
+    if (magnitude <= 0.8) return value
+    return kotlin.math.sign(value) * (0.8 + 0.2 * kotlin.math.tanh((magnitude - 0.8) / 0.2))
+}
 
 internal data class NativeMetronomeTick(
     val index: Int,
@@ -162,6 +169,9 @@ internal class AndroidMetronomeEngine(
     private val onStopped: () -> Unit
 ) {
     private val mainHandler = Handler(context.mainLooper)
+    // Vibrating is a binder call; the render thread has only ~2 bursts of slack.
+    private val hapticThread = HandlerThread("FlowGrooveHaptics").apply { start() }
+    private val hapticHandler = Handler(hapticThread.looper)
     private val backing = backingFor(context)
     private val sampleRate = backing.sampleRate
     private val renderer = ClickRenderer(sampleRate)
@@ -208,6 +218,7 @@ internal class AndroidMetronomeEngine(
         running?.set(false)
         running = null
         renderThread = null
+        synchronized(backing) { backing.endSession() }
         releaseWakeLock()
         abandonAudioFocus()
         mainHandler.post { onStopped() }
@@ -250,6 +261,8 @@ internal class AndroidMetronomeEngine(
     }
 
     fun stop(notifyFlutter: Boolean) {
+        // Only when a session really ran: a launch queued just before start() must survive.
+        val hadSession = running != null
         running?.set(false)
         running = null
         renderThread?.let { thread ->
@@ -260,6 +273,7 @@ internal class AndroidMetronomeEngine(
             }
         }
         renderThread = null
+        if (hadSession) synchronized(backing) { backing.endSession() }
         releaseWakeLock()
         abandonAudioFocus()
         // The render thread releases its own track in renderLoop's finally; stop()
@@ -340,6 +354,7 @@ internal class AndroidMetronomeEngine(
 
     fun dispose() {
         stop(notifyFlutter = false)
+        hapticThread.quitSafely()
     }
 
     private fun renderLoop(
@@ -355,6 +370,8 @@ internal class AndroidMetronomeEngine(
         var headBase = 0L
         var rebuilds = 0
         val scratch = DoubleArray(chunkFrames)
+        val backingLeft = DoubleArray(chunkFrames)
+        val backingRight = DoubleArray(chunkFrames)
         val pcm = ShortArray(chunkFrames * channelCount)
         // (audibleFrame, tickIndex, shouldVibrate) for ticks awaiting UI dispatch.
         val uiQueue = ArrayDeque<Triple<Long, Int, Boolean>>()
@@ -365,6 +382,8 @@ internal class AndroidMetronomeEngine(
         var framesWritten = 0L
         var epochFrame = -active.latencyOffsetFrames
         var nextBar = 0
+        // First tick of the current grid; earlier ticks belong to a grid that was replaced.
+        var gridStartTick = 0L
 
         try {
             // Default-priority threads get starved by aggressive vendor CPU
@@ -390,12 +409,17 @@ internal class AndroidMetronomeEngine(
                 } else {
                     active = pend
                     intervalFrames = active.intervalMicros * sampleRate / 1_000_000.0
-                    epochFrame = framesWritten - active.latencyOffsetFrames // restart the grid, gaplessly
-                    nextBar = 0
+                    // Restart the grid gaplessly: a new bar starts here and keeps the running
+                    // bar number, because Dart schedules launches by that number.
+                    gridStartTick = nextBar.toLong() * active.ticksPerBar
+                    epochFrame = framesWritten - active.latencyOffsetFrames -
+                        absoluteTickFrame(gridStartTick, active.intervalMicros.toDouble(), sampleRate, 0L)
                 }
             }
 
             java.util.Arrays.fill(scratch, 0.0)
+            java.util.Arrays.fill(backingLeft, 0.0)
+            java.util.Arrays.fill(backingRight, 0.0)
             val chunkStart = framesWritten
             val chunkEnd = framesWritten + chunkFrames
 
@@ -403,7 +427,7 @@ internal class AndroidMetronomeEngine(
                 val size = active.ticks.size
                 val firstJ = floor(
                     (chunkStart - epochFrame - renderer.voiceLen) / intervalFrames
-                ).toLong().coerceAtLeast(0L)
+                ).toLong().coerceAtLeast(gridStartTick)
                 val lastJ = floor((chunkEnd - epochFrame) / intervalFrames).toLong()
                 var j = firstJ
                 while (j <= lastJ) {
@@ -431,8 +455,8 @@ internal class AndroidMetronomeEngine(
 
             synchronized(backing) {
                 backing.mix(
-                    scratch, chunkStart, active.bpm, epochFrame,
-                    active.ticksPerBar, active.intervalMicros.toDouble()
+                    backingLeft, chunkStart, active.bpm, epochFrame,
+                    active.ticksPerBar, active.intervalMicros.toDouble(), backingRight
                 )
             }
             while (true) {
@@ -446,9 +470,13 @@ internal class AndroidMetronomeEngine(
             }
 
             for (i in 0 until chunkFrames) {
-                val sample = (scratch[i].coerceIn(-1.0, 1.0) * 32767.0).toInt().toShort()
-                for (channel in 0 until channelCount) {
-                    pcm[i * channelCount + channel] = sample
+                val left = scratch[i] + 0.7 * backingLeft[i]
+                val right = scratch[i] + 0.7 * backingRight[i]
+                if (channelCount == 1) {
+                    pcm[i] = (softLimit((left + right) / 2) * 32767.0).toInt().toShort()
+                } else {
+                    pcm[i * channelCount] = (softLimit(left) * 32767.0).toInt().toShort()
+                    pcm[i * channelCount + 1] = (softLimit(right) * 32767.0).toInt().toShort()
                 }
             }
             AndroidMetronomeEngine.syncCapture?.let {
@@ -538,11 +566,15 @@ internal class AndroidMetronomeEngine(
                 while (uiQueue.isNotEmpty() && uiQueue.first().first <= head) {
                     val (_, index, vibrate) = uiQueue.removeFirst()
                     mainHandler.post { onTick(index) }
-                    if (vibrate) vibrate()
+                    if (vibrate) hapticHandler.post { vibrate() }
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "render loop error", e)
+            // Tell Flutter, or it keeps showing a playing metronome with no sound.
+            mainHandler.post {
+                if (this@AndroidMetronomeEngine.running === running) stopWithoutJoin()
+            }
         } finally {
             AndroidMetronomeEngine.syncCapture?.let {
                 it.finish()

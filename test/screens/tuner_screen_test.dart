@@ -2,6 +2,7 @@ import 'package:flowgroove/models/instrument.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/tuner_launch_context.dart';
 import 'package:flowgroove/models/tuner_preset.dart';
+import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
 import 'package:flowgroove/screens/tuner_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,41 @@ class _Tuner extends TunerNotifier {
 }
 
 void main() {
+  for (final scenario in ['viewer', 'demo', 'editor']) {
+    testWidgets('$scenario preset linking follows permissions', (tester) async {
+      var calls = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            tunerProvider.overrideWith(_Tuner.new),
+            isDemoUserProvider.overrideWith((ref) => scenario == 'demo'),
+            canEditBandProvider.overrideWith(
+              (ref, bandId) => scenario != 'viewer',
+            ),
+          ],
+          child: MaterialApp(
+            home: TunerScreen(
+              launchContext: TunerLaunchContext(
+                song: MockDataHelper.createMockSong(),
+                bandId: 'band',
+                saveSong: (_) async {
+                  calls++;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final action = find.text('Use for song');
+      expect(action, scenario == 'editor' ? findsOneWidget : findsNothing);
+      if (scenario == 'editor') {
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+      }
+      expect(calls, scenario == 'editor' ? 1 : 0);
+    });
+  }
   for (final item in [false, true]) {
     testWidgets('failed ${item ? 'item' : 'song'} linking allows safe retry', (
       tester,
@@ -53,7 +89,11 @@ void main() {
       final notifier = _Tuner();
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [tunerProvider.overrideWith(() => notifier)],
+          overrides: [
+            tunerProvider.overrideWith(() => notifier),
+            isDemoUserProvider.overrideWith((ref) => false),
+            canEditBandProvider.overrideWith((ref, bandId) => true),
+          ],
           child: MaterialApp(
             home: TunerScreen(
               launchContext: TunerLaunchContext(

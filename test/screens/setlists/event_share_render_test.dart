@@ -87,9 +87,11 @@ EventView _view({
   bool canSuggest = false,
   bool withChart = false,
   bool ready = false,
+  String? liveSessionId,
   List<Map<String, dynamic>> candidates = const [],
 }) => EventView(
   setlistId: 'sl1',
+  liveSessionId: liveSessionId,
   ownerUid: 'owner',
   name: 'Sputnik Bar',
   access: access,
@@ -192,6 +194,14 @@ void main() {
     await tester.pumpAndSettle();
     return fake;
   }
+
+  testWidgets('Join live appears only for a live event', (tester) async {
+    await pump(tester, _view(access: const {}));
+    expect(find.text('Join live'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, _view(access: const {}, liveSessionId: 'live1'));
+    expect(find.text('Join live'), findsOneWidget);
+  });
 
   for (final entry in [
     (
@@ -334,7 +344,7 @@ void main() {
     ]);
   });
 
-  testWidgets('failed token load logs nothing', (tester) async {
+  testWidgets('failed token load still logs the link open', (tester) async {
     final view = _view(access: const {});
     await pump(
       tester,
@@ -342,7 +352,11 @@ void main() {
       service: FakeEventShareService(view)..failLoad = true,
     );
     expect(find.textContaining('This link is not valid'), findsOneWidget);
-    expect(analyticsEvents, isEmpty);
+    expect(analyticsEvents, [
+      [
+        {'eventName': 'event_link_opened', 'parameters': null},
+      ],
+    ]);
   });
 
   testWidgets('refresh, rebuild and editor return do not repeat a token open', (

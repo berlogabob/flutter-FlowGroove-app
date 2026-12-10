@@ -4,6 +4,29 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
+## 0.39.0+2385 — 2026-12-08
+
+Live session for jams: the host plays through a setlist and the band follows. Song Map's Click & drums works.
+
+- Live session: going live from a loaded setlist takes the setlist along. Followers see "Song n of m" and the next song's title, and they follow the host through song changes.
+- Live session: **previous / next song** sit in the live bar next to End, so the host can move through the setlist without Concert Mode. **LIVE** and **End** now also show on songs without a MIDI backing track. Before, they disappeared there.
+- Events: while the host is live, the event page shows **Join live**. It disappears when the host ends the session.
+- Song Map: turning on **Click** or **Click & drums** while the song plays keeps it playing. Before, playback stopped.
+- Song Map: **Drums** plays a pattern across the whole song, not just at the start. A song without a saved drum pattern gets a basic beat.
+- Song Map (Android): mp3, flac, ogg and wav songs play at the right speed and pitch against the click. Before, some played slow and low.
+- Event links: a revoked link can no longer be claimed in the moment the revoke lands.
+- Permissions: buttons that the server would refuse are hidden. This covers tuner preset linking for band viewers, and saving or leaving a band in the demo account.
+- Metronome: the help lines under the beat and subdivision rows are gone. What the dot, star and ⊘ mean now lives on the Metronome wiki page.
+
+## 0.38.0+2384 — 2026-12-05
+
+Live session: one musician plays, the band follows on their own phones.
+
+- Metronome: **Go live** above the launchpad shares a link and a QR code. Anyone signed in who opens it sees the song's sections with the current one lit, the bar and beat, the tempo, and the chords and lyrics of the part being played and the next one. A pad tapped by the host switches on every follower's screen at the same bar. Followers can turn on a click; it is off by default. Sessions close when the host ends them, or after 24 hours.
+- Backing tracks: **Add MIDI file** imports the file again. Before, the sheet closed before the file was read and nothing happened.
+- Launchpad: pads pick up section names and lengths edited in the song while the metronome is open, instead of showing "Song".
+- Song Map: the tempo chip shows whole BPM (170, not 169.6). Choosing a tempo for a new map hides the Stretch/Keep question, since the choice answers it.
+
 ## 0.37.1+2383 — 2026-11-25
 
 Nine fixes found by a new check that runs every main function of the app on Android and on the web and compares the results.

@@ -58,6 +58,24 @@ class BackingMixerTest {
     }
 
     @Test
+    fun stereoAndMonoStemsKeepTheirChannels() {
+        val backing = BackingMixer(sampleRate)
+        backing.load(mapOf("stereo" to shortArrayOf(1000, -2000), "mono" to shortArrayOf(500)), bpm, ticks, interval, mapOf("stereo" to 2))
+        launch(backing)
+        val left = DoubleArray(1)
+        val right = DoubleArray(1)
+        backing.mix(left, 0, bpm, 0, ticks, interval, right)
+        assertEquals(1500.0 / 32768, left[0], 1e-10)
+        assertEquals(-1500.0 / 32768, right[0], 1e-10)
+    }
+
+    @Test
+    fun limiterIsLinearAndBounded() {
+        for (x in listOf(-0.8, -0.5, 0.0, 0.5, 0.8)) assertEquals(x, softLimit(x), 0.0)
+        for (x in listOf(-100.0, -1.0, 1.0, 100.0)) assertTrue(abs(softLimit(x)) <= 1.0)
+    }
+
+    @Test
     fun goldenFixtureStaysUnder200KB() {
         assertTrue(fixtureFile.length() < 200 * 1024)
         val rules = fixture.getJSONArray("stems")
@@ -145,6 +163,28 @@ class BackingMixerTest {
         val out = doubleArrayOf(0.75, 0.75, 0.75)
         render(backing, out, 0L)
         assertArrayEquals(doubleArrayOf(1.75, 0.25, 0.75), out, 0.0)
+    }
+
+    @Test
+    fun endSessionDropsLeftoverTransportAndKeepsTheStems() {
+        val backing = mixer(mapOf("drums" to shortArrayOf(16384, 16384)))
+        launch(backing)
+        render(backing, doubleArrayOf(0.0, 0.0), 0L)
+        // A stop the render thread never reached before the session ended.
+        backing.command("s:9", "stop", 0, 0, false, 5)
+        backing.endSession()
+
+        val seen = mutableListOf<String>()
+        backing.onState = { token, state, _ -> seen += "$token:$state" }
+        val silent = doubleArrayOf(0.0, 0.0)
+        render(backing, silent, 0L)
+        assertArrayEquals(doubleArrayOf(0.0, 0.0), silent, 0.0)
+        assertTrue(seen.isEmpty())
+
+        launch(backing)
+        val out = doubleArrayOf(0.0, 0.0)
+        render(backing, out, 0L)
+        assertArrayEquals(doubleArrayOf(0.5, 0.5), out, 0.0)
     }
 
     @Test

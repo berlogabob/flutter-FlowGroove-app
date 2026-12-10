@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -38,16 +37,21 @@ class PlatformBackingEngine implements BackingEngine {
       final paths = <String>[];
       for (var i = 0; i < stems.stems.length; i++) {
         final samples = stems.stems[i];
-        final bytes = ByteData(samples.length * 2);
-        for (var j = 0; j < samples.length; j++) {
-          bytes.setInt16(j * 2, samples[j], Endian.little);
-        }
         final file = File('${directory.path}/$i.pcm');
-        await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+        // The stem's own bytes: Android is little-endian, which is what the
+        // native reader expects, so no per-sample copy is needed.
+        await file.writeAsBytes(
+          samples.buffer.asUint8List(
+            samples.offsetInBytes,
+            samples.lengthInBytes,
+          ),
+          flush: true,
+        );
         paths.add(file.path);
       }
       await _channel.invokeMethod<void>('backingLoad', {
         'paths': paths,
+        'channels': stems.channels ?? List.filled(stems.stems.length, 1),
         'sampleRate': stems.sampleRate,
         'renderBpm': stems.renderBpm,
         'ticksPerBar': stems.ticksPerBar,

@@ -18,7 +18,7 @@
       "actions": [
         {
           "t": "chip",
-          "v": "170 BPM ✓"
+          "v": "170 BPM"
         },
         {
           "t": "iconbtn",
@@ -136,12 +136,6 @@
           "v": "Range"
         }
       ]
-    },
-    {
-      "t": "text",
-      "v": "Shift + pad opens a section. ‹ Song goes back.",
-      "style": "caption",
-      "color": "textSecondary"
     },
     {
       "t": "row",

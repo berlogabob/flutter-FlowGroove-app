@@ -14,6 +14,8 @@ import '../../../services/audio/audio_file_cache.dart';
 import '../../../services/audio/audio_markers.dart';
 import '../../../services/audio/audio_note_edit.dart';
 import '../../../services/audio/audio_note_recorder.dart';
+import '../../../services/audio/song_copy.dart';
+import '../../../services/audio/song_encoder.dart';
 import '../../../services/audio/song_peaks.dart';
 import '../../../services/audio/take_splitter.dart';
 import '../../../theme/mono_pulse_theme.dart';
@@ -340,16 +342,42 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
       // Markers live in the original; the AAC copy can't carry them.
       final markers = readAudioMarkers(bytes);
       // Masters are huge (a 3 min 24-bit WAV is ~50MB); practice needs AAC.
-      final aac = ext == 'aac' || file.path == null
+      // One kind of file on every device, starting on the sample the
+      // original starts on, so nothing kept against it moves.
+      final kept = await songImportOf(
+        bytes,
+        ext,
+        copyOf: (source) =>
+            songCopier.copyOf(source, path: kIsWeb ? null : file.path),
+      );
+      // Android's older converter, for a phone whose encoder the copier
+      // could not vouch for: better its copy, which starts later by the
+      // encoder's lead-in (the markers are moved to match), than a master.
+      final aac =
+          kept.ext == 'aac' ||
+              kIsWeb ||
+              defaultTargetPlatform != TargetPlatform.android ||
+              file.path == null
           ? null
           : await transcodeToAac(file.path!);
+      final copyMs = aac?.durationMs ?? kept.durationMs;
+      // The picture of a copy the copier made: read back at 1 kHz, which a
+      // browser cannot do (there it is drawn when the song is first opened).
+      var peaks = aac?.peaks;
+      if (peaks == null && kept.durationMs != null && !kIsWeb) {
+        try {
+          peaks = await decodeSongPeaks(kept.bytes);
+        } catch (_) {
+          // No picture is no reason to lose the import.
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _bytes = aac?.bytes ?? bytes;
-        _ext = aac == null ? ext : 'aac';
-        _peaks = aac?.peaks ?? const [];
-        _durationMs = aac?.durationMs;
-        // The AAC copy starts later by the encoder's priming.
+        _bytes = aac?.bytes ?? kept.bytes;
+        _ext = aac != null ? 'aac' : kept.ext;
+        _peaks = peaks ?? const [];
+        _durationMs = copyMs;
+        // That older converter's copy starts later by the priming.
         _markers = [
           for (final m in markers)
             FileMarker(
@@ -358,21 +386,26 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
             ),
         ];
       });
-      if (aac != null && aac.durationMs > 20 * 60 * 1000) {
+      final copy = _bytes;
+      // The review of a long take is Android's, as before the copier: on a
+      // Mac or an iPad it would be a new step (the owner's call), and a
+      // browser cannot read audio at 2 kHz to find the gaps.
+      final reviewsParts =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      if (reviewsParts &&
+          copy != null &&
+          copyMs != null &&
+          copyMs > 20 * 60 * 1000) {
         setState(() => _analysing = true);
         Int16List? pcm;
         try {
-          pcm = await decodeSongPcm(
-            aac.bytes,
-            sampleRate: 2000,
-            durationMs: aac.durationMs,
-          );
+          pcm = await decodeSongPcm(copy, sampleRate: 2000, durationMs: copyMs);
         } catch (_) {
           // Decoder unavailable: still offer the one-part review step.
         }
         final cuts = pcm == null ? <int>[] : suggestTakeCuts(pcm, 2000);
         if (!mounted) return;
-        final boundaries = [0, ...cuts, aac.durationMs];
+        final boundaries = [0, ...cuts, copyMs];
         setState(() {
           _parts = [
             for (var i = 0; i < boundaries.length - 1; i++)
@@ -465,7 +498,10 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
           markers: [
             for (final marker in _markers)
               if (marker.ms >= part.startMs && marker.ms < part.endMs)
-                FileMarker(ms: marker.ms - part.startMs, name: marker.name),
+                FileMarker(
+                  ms: marker.ms - cutStartMs(_bytes!, part.startMs),
+                  name: marker.name,
+                ),
           ],
           durationMs: part.endMs - part.startMs,
         ),

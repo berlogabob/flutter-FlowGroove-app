@@ -371,6 +371,55 @@ void main() {
     });
   });
 
+  group('cutStartMs', () {
+    test('AAC is cut on the frame line at or before the place asked', () {
+      // 500 ms is inside frame 21, which starts at 487.6 ms.
+      expect(cutStartMs(_adts(100), 500), 488);
+      expect(cutStartMs(_adts(100), 0), 0);
+      expect(cutStartMs(_adts(100), 23), 0);
+      expect(cutStartMs(_adts(100), 24), 23);
+    });
+
+    test('it is where trimAdts cut', () {
+      final source = _adts(100);
+      for (final asked in [1, 111, 500, 999, 1500, 2300, 99999]) {
+        final kept = parseAdtsFrames(
+          trimAdts(source, startMs: asked, endMs: 999999)!,
+        )!;
+        final dropped = 100 - kept.length;
+        expect(
+          cutStartMs(source, asked),
+          (dropped * _frameMs).round(),
+          reason: 'asked for $asked ms',
+        );
+      }
+    });
+
+    test('a note on a hit is still on its hit after a trim', () {
+      // A hit one second into the take, and a note on it. Trim from 500 ms.
+      final source = _adts(100);
+      const hit = 44100;
+      final kept = parseAdtsFrames(
+        trimAdts(source, startMs: 500, endMs: 999999)!,
+      )!;
+      final hitAfterMs = (hit - (100 - kept.length) * 1024) * 1000 / 44100;
+      final moved = shiftMarkers(
+        [(ms: 1000, text: 'hit')],
+        startMs: 500,
+        durationMs: 999999,
+        zeroMs: cutStartMs(source, 500),
+      );
+      expect(moved.single.ms, closeTo(hitAfterMs, 1));
+      // Moved by the place asked for, it would be 12 ms early.
+      expect(1000 - 500, lessThan(hitAfterMs - 10));
+    });
+
+    test('a WAV, or a file that cannot be cut, is cut where asked', () {
+      expect(cutStartMs(_wav(1000), 333), 333);
+      expect(cutStartMs(Uint8List.fromList([0, 0, 0, 32]), 333), 333);
+    });
+  });
+
   group('peaksFromLevels', () {
     test('reduces to the bucket count and takes the loudest per bucket', () {
       final levels = [for (var i = 0; i < 1000; i++) i.isEven ? -60.0 : -30.0];

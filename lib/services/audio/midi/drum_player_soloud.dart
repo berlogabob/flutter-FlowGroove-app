@@ -1,6 +1,7 @@
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import '../../../models/midi_pattern.dart';
+import '../soloud_host.dart';
 import 'drum_loop_renderer.dart';
 import 'drum_map.dart';
 import 'drum_player.dart';
@@ -39,9 +40,7 @@ class _SoLoudDrumPlayer implements DrumPlayer {
       await SoLoud.instance.disposeSource(source);
     }
     if (operationId != _operationId) return;
-    if (!SoLoud.instance.isInitialized) {
-      await SoLoud.instance.init(bufferSize: 512, channels: Channels.mono);
-    }
+    await SoLoudHost.ensureInit();
     await preloadDrumSamples();
     final loaded = <DrumLane, AudioSource>{};
     try {

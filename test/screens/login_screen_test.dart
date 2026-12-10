@@ -22,6 +22,9 @@ void main() {
       analyticsClientProvider.overrideWithValue(analytics),
       pendingJoinCodeStoreProvider.overrideWithValue(pendingJoinCodeStore),
       pendingEventTokenStoreProvider.overrideWithValue(pendingEventTokenStore),
+      pendingLiveSessionStoreProvider.overrideWithValue(
+        FakePendingLiveSessionStore(),
+      ),
       appUserProvider.overrideWith(() => TestAppUserNotifier(null)),
     ];
 

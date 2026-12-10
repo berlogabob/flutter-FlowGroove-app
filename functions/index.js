@@ -29,6 +29,9 @@ exports.updateCanonicalSong = canonical.updateCanonicalSong;
 const metadataCallable = require("./src/metadata/callable");
 exports.lookupTrackMetadata = metadataCallable.lookupTrackMetadata;
 
+const time = require("./src/time");
+exports.serverTime = time.serverTime;
+
 // Band membership
 const bands = require("./src/bands");
 exports.joinBand = bands.joinBand;
@@ -42,6 +45,7 @@ exports.createEventShare = events.createEventShare;
 exports.revokeEventShare = events.revokeEventShare;
 exports.listEventShares = events.listEventShares;
 exports.setEventSuggestionCandidate = events.setEventSuggestionCandidate;
+exports.setEventLive = events.setEventLive;
 exports.getEventView = events.getEventView;
 exports.claimEventShare = events.claimEventShare;
 exports.submitSuggestion = events.submitSuggestion;

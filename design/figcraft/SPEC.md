@@ -256,6 +256,12 @@ Rebuild one screen: `build.py screen specs/x.json`. It needs `.components.json` 
 
 ## How a designer works with this
 
+## Sync
+
+Tokens sync both ways: `build.py pull --file design/flowgroove-screens.figcraft` brings FigCraft token edits into `tokens.json` and generated Dart, while `build.py docdrift` checks document tokens against the source. Layout and text follow code and the screen specs; `make design-parity` checks rendered screens against code and `docdrift` checks the document against generated specs. Intentional design-only copy belongs in `spec_only.txt`.
+
+Run `make design-check`, `make design-guard`, or `scripts/design_sync.sh` as appropriate. On macOS, `make design-watch-install` installs a launchd watcher for the local `.figcraft` file; the first run asks once to allow Documents access for “FlowGroove Design Sync”. `make design-watch-uninstall` removes the watcher and applet. The watcher only pulls tokens and reports layout/text drift; it never commits.
+
 1. Edit a spec in `design/figcraft/specs/`, or add one (set `source`, `route` or `also`, and add the key to `design/render_keys.txt` when the screen has a render opener).
 2. `python3 design/figcraft/build.py check design/figcraft/specs/<name>.json`.
 3. `python3 design/figcraft/build.py screen design/figcraft/specs/<name>.json --png out.png`, then look at the PNG and the frame.

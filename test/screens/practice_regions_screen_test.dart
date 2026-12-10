@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flowgroove/services/audio/midi/drum_samples.dart';
 import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/models/metronome_session.dart';
 import 'package:flowgroove/models/song_lab.dart';
@@ -400,6 +401,13 @@ class PracticeRegionsScreenFixture {
 }
 
 void main() {
+  // Drum samples load once per process; load them on real async so a cached
+  // future never belongs to one test's fake-async zone.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await preloadDrumSamples();
+  });
+
   final fixture = PracticeRegionsScreenFixture();
   final pump = fixture.pump;
   final settleAudio = fixture.settleAudio;
@@ -863,6 +871,41 @@ void main() {
     expect(map().view.regions, repo.saved.single.regions);
     expect(map().candidateBoundariesMs, isEmpty);
     expect(decodes, 1);
+  });
+
+  testWidgets('the click follows a map as soon as Analyze has found it', (
+    tester,
+  ) async {
+    final pcm = _clickTrack(seconds: 48);
+    _FakeAudioPlayer.sourceDuration = const Duration(seconds: 48);
+    final previousDecode = PracticeRegionsScreen.decodePcm;
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => pcm;
+    addTearDown(() => PracticeRegionsScreen.decodePcm = previousDecode);
+    // A saved grid the song is not on: what an older analysis left behind.
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 97, offsetMs: 40)));
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(engine.loads.single.renderBpm, 97);
+
+    await openMore(tester, 'Analyze song');
+    await runAnalysis(tester);
+    expect(find.textContaining(RegExp(r'\d+ found$')), findsOneWidget);
+    // The screen shows the new map's lines now. The click has to be on them
+    // too, and not on the saved grid it was started with. The re-attach
+    // renders the drum loop on real time, which a loaded machine stretches.
+    for (var i = 0; i < 20 && engine.loads.length < 2; i++) {
+      await settleAudio(tester);
+    }
+    expect(engine.loads, hasLength(2));
+    expect(engine.loads.last.renderBpm, isNot(97));
   });
 
   testWidgets(
@@ -1606,14 +1649,14 @@ void main() {
     expect(audio.players.values.single.speed, 1);
     await tester.tap(find.text('Keep'));
     await settleAudio(tester);
-    expect(find.text('80.49 BPM'), findsOneWidget);
+    expect(find.text('80 BPM'), findsOneWidget);
     expect(find.byType(SongMapTempoBanner), findsNothing);
     expect(audio.players.values.single.speed, 1);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await settleAudio(tester);
     await pump(tester, _entry(id: 'e2', songId: 'song-b', grid: grid));
-    expect(find.text('80.49 BPM'), findsOneWidget);
+    expect(find.text('80 BPM'), findsOneWidget);
     expect(find.byType(SongMapTempoBanner), findsNothing);
   });
 
@@ -1630,7 +1673,7 @@ void main() {
     expect(repo.saved.single.regions, hasLength(2));
   });
 
-  testWidgets('Click & drums is disabled without a whole-BPM grid', (
+  testWidgets('Click & drums is enabled with a fractional-BPM grid', (
     tester,
   ) async {
     await pump(tester, _entry(grid: const AudioGrid(bpm: 120.5)));
@@ -1642,9 +1685,9 @@ void main() {
             find.widgetWithText(SwitchListTile, 'Click & drums'),
           )
           .onChanged,
-      isNull,
+      isNotNull,
     );
-    expect(find.text('Needs a whole-number BPM grid'), findsOneWidget);
+    expect(find.text('Needs a whole-number BPM grid'), findsNothing);
   });
 
   testWidgets('removing the grid saves null without losing regions', (
@@ -1702,6 +1745,73 @@ void main() {
     expect(logged.songId, isNull); // inbox takes have no song
   });
 
+  testWidgets('failed click decode leaves normal playback running', (
+    tester,
+  ) async {
+    final previousDecode = PracticeRegionsScreen.decodePcm;
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => null;
+    addTearDown(() => PracticeRegionsScreen.decodePcm = previousDecode);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    final player = audio.players.values.single
+      ..position = const Duration(seconds: 5)
+      ..emit();
+    await settleAudio(tester);
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+    expect(player.position, const Duration(seconds: 5));
+    expect(engine.loads, isEmpty);
+    expect(
+      find.textContaining("This file can't play with the click"),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('turning click on while playing keeps playing', (tester) async {
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    final player = audio.players.values.single;
+    expect(player.playing, isTrue);
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    expect(player.playing, isFalse); // the synced transport took over
+    expect(engine.loads, hasLength(1));
+    expect(engine.commands.last.kind, BackingKind.launch);
+  });
+
+  testWidgets('turning click on while stopped stays stopped', (tester) async {
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.longPress(find.byKey(const ValueKey('play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Click & drums'));
+    await settleAudio(tester);
+    expect(engine.loads, hasLength(1));
+    expect(engine.commands, isEmpty);
+  });
+
   testWidgets('click & drums mode loops a region on the bar grid', (
     tester,
   ) async {
@@ -1725,7 +1835,7 @@ void main() {
     expect(decoded, hasLength(1));
     expect(decoded.single, await engine.engineSampleRate());
     expect(fetched, ['https://example.com/take.wav']);
-    expect(engine.loads.single.names, ['Song']);
+    expect(engine.loads.single.names, ['Song', 'Drums']);
 
     await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
     await settleAudio(tester);

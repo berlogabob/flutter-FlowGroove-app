@@ -41,7 +41,8 @@ else
 fi
 
 echo "📊 Checking config.js..."
-if curl -f -s https://flowgroove.app/app/config.js | grep -q "FIREBASE_API_KEY"; then
+# The app lives on app.flowgroove.app; flowgroove.app/app/ is only a redirect page.
+if curl -f -s https://app.flowgroove.app/config.js | grep -q "FIREBASE_API_KEY"; then
   echo "✅ config.js is present and valid"
 else
   echo "❌ ERROR: config.js missing or invalid!"

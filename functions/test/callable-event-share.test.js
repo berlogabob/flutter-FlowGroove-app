@@ -1128,6 +1128,38 @@ describe("event sharing callables", function () {
       assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
     });
 
+    it("rejects a claim when revocation wins before its transaction", async () => {
+      const token = await shareFor("p-eng");
+      const tokenId = token.split(".")[0];
+      const runTransaction = db.runTransaction;
+      let release;
+      let started;
+      const waiting = new Promise((resolve) => { release = resolve; });
+      const entered = new Promise((resolve) => { started = resolve; });
+      let first = true;
+      db.runTransaction = async function (...args) {
+        if (first) {
+          first = false;
+          started();
+          await waiting;
+        }
+        return runTransaction.apply(this, args);
+      };
+      try {
+        const claim = call(events.claimEventShare)(req({ token }, "eng"));
+        await entered;
+        await call(events.revokeEventShare)(req({ tokenId }, "member"));
+        release();
+        await assert.rejects(claim, /no longer valid/);
+        const event = await db.doc(`bands/${BAND}/setlists/${SETLIST}`).get();
+        assert.equal(event.data().eventKit.people.find((p) => p.id === "p-eng").uid, undefined);
+        assert.equal((await db.doc(`bands/${BAND}/setlists/${SETLIST}/grants/eng`).get()).exists, false);
+      } finally {
+        release();
+        db.runTransaction = runTransaction;
+      }
+    });
+
     it("is idempotent for the same person", async () => {
       const token = await shareFor("p-eng");
       await call(events.claimEventShare)(req({ token }, "eng"));
