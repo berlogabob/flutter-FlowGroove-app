@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>An event on FlowGroove</title>
+    <!-- Link preview in messengers and social networks -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FlowGroove" />
+    <meta property="og:title" content="An event on FlowGroove" />
+    <meta property="og:description" content="Songs, keys, tempos and notes, ready for every rehearsal." />
+    <meta property="og:image" content="https://flowgroove.app/images/og-cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://flowgroove.app/images/og-cover.jpg" />
+    <meta name="robots" content="noindex" />
+    <script>
+      // Web fallback for the event deep link. On Android with the app installed,
+      // the OS opens the app directly (App Links) and never loads this page.
+      // In a browser, forward into the Flutter web app (served at https://app.flowgroove.app/ with
+      // hash routing), preserving the token.
+      (function () {
+        var params = new URLSearchParams(window.location.hash.slice(1));
+        var token = params.get('t') || '';
+        var target =
+          'https://app.flowgroove.app/#/event?t=' + encodeURIComponent(token);
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Redirecting you to FlowGroove…</p>
+    <p><a id="fallback" href="https://app.flowgroove.app/">Open FlowGroove</a></p>
+    <script>
+      // Keep the manual fallback link in sync with the token, just in case.
+      (function () {
+        var params = new URLSearchParams(window.location.hash.slice(1));
+        var token = params.get('t') || '';
+        document.getElementById('fallback').href =
+          'https://app.flowgroove.app/#/event?t=' + encodeURIComponent(token);
+      })();
+    </script>
+  </body>
+</html>
