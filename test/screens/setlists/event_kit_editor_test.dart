@@ -532,10 +532,7 @@ void main() {
         'setlistId': 'sl1',
         'participantId': added['id'],
       });
-      expect(
-        copiedLink,
-        'https://app.flowgroove.app/#/event?t=personal.secret',
-      );
+      expect(copiedLink, 'https://flowgroove.app/event#t=personal.secret');
       expect(analyticsEvents, [
         [
           {'eventName': 'event_share_created', 'parameters': null},
@@ -648,7 +645,7 @@ void main() {
       }
       expect(creates, scenario == 'guest' || scenario == 'no access' ? 0 : 1);
       if (scenario == 'analytics failure' || scenario == 'consent off') {
-        expect(copied, 'https://app.flowgroove.app/#/event?t=private.secret');
+        expect(copied, 'https://flowgroove.app/event#t=private.secret');
         expect(find.textContaining('Link for Ana copied'), findsOneWidget);
       } else {
         expect(copied, isNull);

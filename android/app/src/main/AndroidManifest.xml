@@ -59,6 +59,7 @@
                     android:host="flowgroove.app"
                     android:pathPrefix="/join"
                 />
+                <data android:pathPrefix="/event" />
             </intent-filter>
         </activity>
         <service
