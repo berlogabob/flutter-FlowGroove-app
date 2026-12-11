@@ -212,7 +212,11 @@ service cloud.firestore {
     function isValidUserProfileCreate(userId) {
       return request.resource.data.uid == userId &&
         request.resource.data.accessRole == 'member' &&
-        !request.resource.data.keys().hasAny(serverOwnedUserFields());
+        // telegramConsent: false is the unlinked default some sign-up paths
+        // seed; only a true value (or any link field) is the server's to set.
+        !request.resource.data.keys().hasAny(serverOwnedUserFields()
+          .removeAll(['telegramConsent'])) &&
+        request.resource.data.get('telegramConsent', false) == false;
     }
 
     // Fields on users/{uid} that only the backend writes. The Telegram link is

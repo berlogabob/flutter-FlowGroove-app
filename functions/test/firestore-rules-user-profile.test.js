@@ -86,6 +86,26 @@ describe("User profile rules", function () {
       );
     });
 
+    it("refuses creating a profile with consent already granted", async () => {
+      await assertFails(
+        as("fresh").doc("users/fresh").set({
+          uid: "fresh",
+          accessRole: "member",
+          telegramConsent: true,
+        }),
+      );
+    });
+
+    it("accepts the unlinked default telegramConsent: false on create", async () => {
+      await assertSucceeds(
+        as("fresh").doc("users/fresh").set({
+          uid: "fresh",
+          accessRole: "member",
+          telegramConsent: false,
+        }),
+      );
+    });
+
     it("still allows ordinary profile edits", async () => {
       await assertSucceeds(
         as("linked").doc("users/linked").set({ displayName: "New" }, { merge: true }),
