@@ -422,6 +422,21 @@ describe("resolveTrack", () => {
     assert.equal(calls.some((u) => u.includes("deezer")), false);
   });
 
+  it("keeps the other sources when one site never answers", async () => {
+    // A hung lyrics site used to hold the whole lookup past the callable's
+    // timeout, losing the Spotify and MusicBrainz results with it.
+    const { result } = await resolve(
+      { "api.lyrics.ovh": () => new Promise(() => {}) },
+      { sourceBudgetMs: 50 },
+    );
+    assert.equal(result.found, true);
+    assert.equal(result.isrc, "USMC17446153");
+    assert.equal(result.bpm, 98);
+    assert.equal(result.sections, null);
+    assert.equal(result.sources.sections, undefined);
+    assert.ok(result.missing.includes("sections"));
+  });
+
   it("reports found:false for an unknown track without inventing fields", async () => {
     const { fetchImpl } = makeFetch({
       "api.spotify.com/v1/search": jsonRes({ tracks: { items: [] } }),
