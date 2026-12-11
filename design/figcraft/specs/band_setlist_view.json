@@ -10,6 +10,17 @@
       "pad": 16,
       "c": [
         {
+          "t": "button",
+          "v": "Perform",
+          "kind": "primary",
+          "icon": "play_arrow",
+          "w": "fill"
+        },
+        {
+          "t": "spacer",
+          "size": 12
+        },
+        {
           "t": "col",
           "name": "Song / First Song",
           "c": [
