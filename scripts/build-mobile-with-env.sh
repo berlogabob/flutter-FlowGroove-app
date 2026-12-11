@@ -87,14 +87,12 @@ add_define() {
     fi
 }
 
+# Only values the app is allowed to publish. Every --dart-define is compiled into
+# the binary and can be extracted from a shipped APK, so server credentials
+# (Spotify/Twitter secrets, TELEGRAM_BOT_TOKEN) must never be passed here even
+# though they sit in the same .env. They live in Cloud Functions config.
 for key in \
-    FIREBASE_API_KEY \
-    SPOTIFY_CLIENT_ID \
-    SPOTIFY_CLIENT_SECRET \
-    SPOTIFY_PROXY_URL \
-    TWITTER_API_KEY \
-    TWITTER_API_SECRET \
-    TELEGRAM_BOT_TOKEN
+    FIREBASE_API_KEY
 do
     add_define "$key"
 done

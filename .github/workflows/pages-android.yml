@@ -57,24 +57,17 @@ jobs:
       # "not configured" by the build script (feature stays disabled). The
       # Firebase API key falls back to the public project key when no secret is
       # set, so the build never hard-fails. This file is never committed.
+      #
+      # Only the public Firebase key goes in. Anything the build script turns
+      # into a --dart-define ends up inside the APK, which is attached to a
+      # public release, so server credentials (Spotify/Twitter secrets, the
+      # Telegram bot token) must never be handed to this job.
       - name: Create .env from secrets
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
-          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-          SPOTIFY_PROXY_URL: ${{ secrets.SPOTIFY_PROXY_URL }}
-          TWITTER_API_KEY: ${{ secrets.TWITTER_API_KEY }}
-          TWITTER_API_SECRET: ${{ secrets.TWITTER_API_SECRET }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           cat > .env <<EOF
           FIREBASE_API_KEY=${FIREBASE_API_KEY:-AIzaSyAxQ53DQzyEkKXjo3Ry2B9pcTMvcyk4d5o}
-          SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID}
-          SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET}
-          SPOTIFY_PROXY_URL=${SPOTIFY_PROXY_URL}
-          TWITTER_API_KEY=${TWITTER_API_KEY}
-          TWITTER_API_SECRET=${TWITTER_API_SECRET}
-          TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
           EOF
           echo "Wrote .env (values masked by GitHub Actions)."
 

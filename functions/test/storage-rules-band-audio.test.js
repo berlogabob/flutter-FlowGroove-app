@@ -25,6 +25,26 @@ describe("Storage rules: band lab audio", function () {
     await assertSucceeds(ref("member").put(bytes));
     await assertSucceeds(ref("member").delete());
   });
+  describe("profile pictures", () => {
+    const avatar = (uid, file) =>
+      env.authenticatedContext(uid).storage().ref(`profile_pictures/${file}`);
+    const jpeg = { contentType: "image/jpeg" };
+
+    it("owner can upload a small image", async () => {
+      await assertSucceeds(avatar("member", "member.jpg").put(bytes, jpeg));
+    });
+    it("rejects non-image content", async () => {
+      await assertFails(avatar("member", "member.jpg").put(bytes, { contentType: "application/zip" }));
+    });
+    it("rejects anything over 5 MB", async () => {
+      const big = new Uint8Array(5 * 1024 * 1024 + 1);
+      await assertFails(avatar("member", "member.jpg").put(big, jpeg));
+    });
+    it("rejects another user's slot", async () => {
+      await assertFails(avatar("member", "outsider.jpg").put(bytes, jpeg));
+    });
+  });
+
   it("non-member cannot write or delete", async () => {
     await assertFails(ref("outsider").put(bytes));
     await env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref("lab_audio/band/b1/s1/a.m4a").put(bytes); });

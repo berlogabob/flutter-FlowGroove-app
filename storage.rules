@@ -20,8 +20,13 @@ service firebase.storage {
 
     match /profile_pictures/{fileName} {
       allow read: if request.auth != null;
+      // Size and type capped like the server-side band avatar (5 MB): the app
+      // uploads a 512 px JPEG, so anything bigger or non-image is not ours and
+      // would otherwise turn a world-readable avatar slot into free file hosting.
       allow write: if request.auth != null && isNotDemo() &&
-        fileName == request.auth.uid + '.jpg';
+        fileName == request.auth.uid + '.jpg' &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
       allow delete: if request.auth != null && isNotDemo() &&
         fileName == request.auth.uid + '.jpg';
     }
