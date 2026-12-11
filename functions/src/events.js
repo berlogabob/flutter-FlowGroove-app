@@ -1111,6 +1111,15 @@ async function syncEventGrants(scope, setlistId, { before, after }) {
     };
   }
 
+  if (!after) {
+    // Undo on a swipe-delete writes the setlist back, and triggers are not
+    // delivered in order: this delete can run after the restore. Purging then
+    // would strip the restored setlist of its grants, links and suggestions.
+    const now = await setlistRef(scope, setlistId).get();
+    if (now.exists) return { deleted: 0, refreshed: 0 };
+    await purgeSetlistLeftovers(scope, setlistId);
+  }
+
   const grantsCol = setlistRef(scope, setlistId).collection("grants");
   const grants = await grantsCol.get();
   if (grants.empty) return { deleted: 0, refreshed: 0 };
@@ -1145,6 +1154,33 @@ async function syncEventGrants(scope, setlistId, { before, after }) {
   }
   await batch.commit();
   return { deleted: 0, refreshed: grants.size };
+}
+
+/**
+ * Everything a deleted setlist leaves behind besides its grants (the caller
+ * handles those): its suggestions, its published live/candidate state and the
+ * share links pointing at it. Firestore never cascades a delete, so without
+ * this they stay readable to nobody and billed forever, and a share token for
+ * the gone setlist keeps resolving until it expires.
+ */
+async function purgeSetlistLeftovers(scope, setlistId) {
+  const ref = setlistRef(scope, setlistId);
+  for (const sub of ["suggestions", "eventPublication"]) {
+    await db.recursiveDelete(ref.collection(sub));
+  }
+  // Single-field query (auto-indexed); the scope is checked in memory because
+  // setlist ids are only unique within their band or owner.
+  const shares = await db
+    .collection("eventShares")
+    .where("setlistId", "==", setlistId)
+    .get();
+  const inScope = shares.docs.filter((doc) => {
+    const share = doc.data();
+    return scope.bandId ?
+      share.bandId === scope.bandId :
+      !share.bandId && share.ownerUid === scope.ownerUid;
+  });
+  await Promise.all(inScope.map((doc) => doc.ref.delete()));
 }
 
 /**
@@ -1246,18 +1282,64 @@ async function purgeUserGrants(uid) {
   return invites.size;
 }
 
-/** Cascade every grant in a band when the band itself is deleted. */
+/**
+ * Everything a deleted band leaves behind. A band document can go three ways
+ * (the last member leaving, an account deletion emptying it, an admin deleting
+ * it from the app), and Firestore cascades none of them, so this runs from the
+ * delete trigger and catches all three:
+ *  - every event grant, with each guest's invite (purgeBandGrants);
+ *  - share links for the band's events;
+ *  - each former member's personal band ref (users/{uid}/bands/{bandId}), so
+ *    the band does not linger in their list;
+ *  - the subcollections (songs, setlists, rehearsals, …): recursiveDelete
+ *    reaches them even though the band document is already gone;
+ *  - the band avatar and band Song Lab audio in Storage, best effort.
+ * Every step is idempotent, so a trigger retry or a second caller is harmless.
+ * getBucket is injectable for tests.
+ */
+async function purgeDeletedBand(bandId, band = {}, { getBucket } = {}) {
+  const removed = await purgeBandGrants(bandId);
+
+  const shares = await db
+    .collection("eventShares")
+    .where("bandId", "==", bandId)
+    .get();
+  await Promise.all(shares.docs.map((doc) => doc.ref.delete()));
+
+  const formerMembers = new Set([
+    ...(Array.isArray(band.memberUids) ? band.memberUids : []),
+    ...(Array.isArray(band.members) ? band.members : [])
+      .map((m) => m && m.uid)
+      .filter(Boolean),
+  ]);
+  await Promise.all([...formerMembers].map((uid) =>
+    db.collection("users").doc(uid).collection("bands").doc(bandId).delete(),
+  ));
+
+  await db.recursiveDelete(db.collection("bands").doc(bandId));
+
+  try {
+    const bucket = (getBucket || (() => admin.storage().bucket()))();
+    await bucket.file(`band_avatars/${bandId}`).delete({ ignoreNotFound: true });
+    await bucket.deleteFiles({ prefix: `lab_audio/band/${bandId}/` });
+  } catch (e) {
+    // A leftover file is recoverable by hand; failing the trigger is not useful.
+    console.warn(`onBandDeleted ${bandId}: storage cleanup failed: ${e.message}`);
+  }
+  return removed;
+}
+
+/** Cascade a band's leftovers when the band document itself is deleted. */
 exports.onBandDeleted = functionsV1.firestore
   .document("bands/{bandId}")
   .onDelete(async (snap, context) => {
-    const removed = await purgeBandGrants(context.params.bandId);
-    if (removed) {
-      console.log(`onBandDeleted ${context.params.bandId}: purged ${removed} grant(s)`);
-    }
+    const removed = await purgeDeletedBand(context.params.bandId, snap.data() || {});
+    console.log(`onBandDeleted ${context.params.bandId}: purged ${removed} grant(s)`);
   });
 
 // Exported for tests.
 exports.purgeBandGrants = purgeBandGrants;
+exports.purgeDeletedBand = purgeDeletedBand;
 exports.purgeUserGrants = purgeUserGrants;
 exports.purgePersonalEventGrants = purgePersonalEventGrants;
 exports.grantedParticipants = grantedParticipants;

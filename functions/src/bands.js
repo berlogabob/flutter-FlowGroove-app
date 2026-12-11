@@ -316,8 +316,8 @@ exports.updateBandMember = functions.https.onCall(async (request) => {
       // the leaver's personal ref atomically. Without this a sole admin could
       // never get rid of their band — removeMember would hit the "last admin"
       // guard below forever, surfacing as an error on every leave attempt.
-      // ponytail: band subcollections (songs/setlists/commits) are not cascaded
-      // here; add a recursiveDelete if orphaned empty-band data shows up.
+      // The band's subcollections, event links and Storage files are cascaded
+      // by the onBandDeleted trigger (src/events.js).
       if (members.length === 1 && targetUid === callerUid) {
         transaction.delete(bandRef);
         transaction.delete(targetPersonalRef);

@@ -545,6 +545,10 @@ deploy-rules:
 		echo "❌ firebase CLI not installed — cannot deploy rules. Aborting release."; \
 		exit 1; \
 	}
+	@echo "🧪 Running the Firestore and Storage rules tests (emulator, needs JDK 21+)..."
+	@JH="$$(/usr/libexec/java_home -v 21+ 2>/dev/null || echo "$$JAVA_HOME")"; \
+		JAVA_HOME="$$JH" PATH="$$JH/bin:$$PATH" npm --prefix functions run test:rules && \
+		JAVA_HOME="$$JH" PATH="$$JH/bin:$$PATH" npm --prefix functions run test:storage-rules
 	firebase deploy --only firestore:rules,storage
 	@echo "✅ Firestore + Storage rules deployed"
 
