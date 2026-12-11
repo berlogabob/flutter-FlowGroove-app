@@ -19,6 +19,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'analytics/metronome_analytics.dart';
 import 'config/config_validator.dart';
+import 'config/firebase_emulator.dart';
 import 'firebase_options.dart';
 import 'models/user.dart';
 import 'providers/analytics_consent_provider.dart';
@@ -203,6 +204,9 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
   try {
     await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
   } catch (_) {}
+
+  // Local test builds only (--dart-define=USE_FIREBASE_EMULATOR=true).
+  await connectFirebaseEmulatorsIfAsked();
 
   // Suppress expected but non-critical Google Play Services errors in debug mode
   // These errors don't affect app functionality

@@ -161,6 +161,11 @@ GoRouter createRoutedTestRouter({
             name: 'join-band',
             builder: (context, state) => const TestRouteMarker('join-band'),
           ),
+          GoRoute(
+            path: '/live',
+            name: 'live-follow',
+            builder: (context, state) => const TestRouteMarker('live-follow'),
+          ),
           // Mirror production: the 5 main branches live under the real
           // MainShell, so tests exercise the bottom-first navigation (tab
           // bar / rail, Menu-in-bottom-bar sheet, pushed-mode Back).
