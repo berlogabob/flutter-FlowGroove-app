@@ -585,6 +585,24 @@ describe("event sharing callables", function () {
       assert.deepEqual(out, { deleted: 0, refreshed: 0 });
     });
 
+    it("keeps everything when the setlist was restored before the delete ran", async () => {
+      // Undo writes the setlist back; the delete trigger may still run after it.
+      const sl = `bands/${BAND}/setlists/${SETLIST}`;
+      await shareFor("p-couple");
+      await db.doc(`${sl}/suggestions/s1`).set({ status: "open" });
+      const before = (await db.doc(sl).get()).data();
+      const out = await events.syncEventGrants({ bandId: BAND }, SETLIST, {
+        before,
+        after: null,
+      });
+
+      assert.deepEqual(out, { deleted: 0, refreshed: 0 });
+      assert.deepEqual(await grantIds(), ["roume"]);
+      assert.equal((await db.doc(`users/roume/eventInvites/${SETLIST}`).get()).exists, true);
+      assert.equal((await db.collection(`${sl}/suggestions`).get()).size, 1);
+      assert.equal((await db.collection("eventShares").get()).size, 1);
+    });
+
     it("is a no-op for an event nobody is a guest on", async () => {
       const out = await events.syncEventGrants({ bandId: BAND }, "no-such-setlist", {
         before: null,

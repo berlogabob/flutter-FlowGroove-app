@@ -1111,7 +1111,14 @@ async function syncEventGrants(scope, setlistId, { before, after }) {
     };
   }
 
-  if (!after) await purgeSetlistLeftovers(scope, setlistId);
+  if (!after) {
+    // Undo on a swipe-delete writes the setlist back, and triggers are not
+    // delivered in order: this delete can run after the restore. Purging then
+    // would strip the restored setlist of its grants, links and suggestions.
+    const now = await setlistRef(scope, setlistId).get();
+    if (now.exists) return { deleted: 0, refreshed: 0 };
+    await purgeSetlistLeftovers(scope, setlistId);
+  }
 
   const grantsCol = setlistRef(scope, setlistId).collection("grants");
   const grants = await grantsCol.get();
