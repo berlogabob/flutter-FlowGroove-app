@@ -847,12 +847,21 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
 
   @override
   Future<void> resetPhase(MetronomePlaybackConfig config) async {
+    // Read on the old grid, before the base class swaps in the new config.
+    final nextBar = _barAfter(_clock() ?? 0);
     _webAudio.engine.cancelScheduled();
     await super.resetPhase(config);
     _audioTickIndex = -1;
     // Mirror the base class: resetPhase treats the count-in as consumed.
     _audioTickNumber = config.countInBars * config.totalTicks;
-    _anchorNextTick(config);
+    _anchorNextTick(config, firstBar: nextBar);
+  }
+
+  /// The bar after the one playing at [contextTime], or 0 with no grid.
+  int _barAfter(double contextTime) {
+    final barSeconds = ticksPerBar * tickIntervalSeconds;
+    if (!_anchored || barSeconds <= 0) return 0;
+    return max(0, ((contextTime - epochSeconds) / barSeconds).floor() + 1);
   }
 
   @override
@@ -873,11 +882,18 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
     super.dispose();
   }
 
-  void _anchorNextTick(MetronomePlaybackConfig config) {
+  /// Puts the next tick on the downbeat of bar [firstBar]. A phase reset
+  /// (Next song, the tab coming back) keeps counting bars: the backing
+  /// transport queues its launches by the metronome's running bar count, and a
+  /// grid back at bar 0 left every queued pad that many bars in the future.
+  void _anchorNextTick(MetronomePlaybackConfig config, {int firstBar = 0}) {
     final contextTime = _clock() ?? 0;
     _tickIntervalSeconds = config.interval.inMicroseconds / 1e6;
-    _epochSeconds = contextTime + tickIntervalSeconds;
-    _gridTickNumber = 0;
+    _gridTickNumber = firstBar * config.totalTicks;
+    _epochSeconds =
+        contextTime +
+        tickIntervalSeconds -
+        _gridTickNumber * tickIntervalSeconds;
     _anchored = true;
   }
 

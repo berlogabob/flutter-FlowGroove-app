@@ -30,6 +30,9 @@ class MainActivity : FlutterActivity() {
     // Args captured when 'start' arrives before the service has connected; applied
     // in onServiceConnected. Closes the start/connect race.
     private var pendingStartArgs: Map<*, *>? = null
+    private val stoppedListener: () -> Unit = {
+        channel?.invokeMethod("stopped", null)
+    }
 
     private val connection = object : android.content.ServiceConnection {
         override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
@@ -37,9 +40,6 @@ class MainActivity : FlutterActivity() {
             service = svc
             svc?.tickListener = { index ->
                 runOnUiThread { channel?.invokeMethod("tick", mapOf("index" to index)) }
-            }
-            svc?.stoppedListener = {
-                runOnUiThread { channel?.invokeMethod("stopped", null) }
             }
             pendingStartArgs?.let { args ->
                 svc?.startPlayback(args)
@@ -119,6 +119,7 @@ class MainActivity : FlutterActivity() {
             "com.flowgroove/metronome"
         )
         channel = ch
+        MetronomeForegroundService.stoppedListener = stoppedListener
         val backing = AndroidMetronomeEngine.backingFor(applicationContext)
         val mainHandler = Handler(mainLooper)
         synchronized(backing) {
@@ -269,8 +270,9 @@ class MainActivity : FlutterActivity() {
     override fun onStop() {
         // Unbind (do NOT stop the service) so playback continues in background.
         if (bound) {
+            // The stop listener stays: a stop from the notification or a
+            // call while in the background must still reach Flutter.
             service?.tickListener = null
-            service?.stoppedListener = null
             unbindService(connection)
             bound = false
             service = null
@@ -284,6 +286,10 @@ class MainActivity : FlutterActivity() {
         val backing = AndroidMetronomeEngine.backingFor(applicationContext)
         synchronized(backing) { backing.onState = null }
         AndroidMetronomeEngine.onBar = null
+        // Only our own: a newer Activity may already have set its listener.
+        if (MetronomeForegroundService.stoppedListener === stoppedListener) {
+            MetronomeForegroundService.stoppedListener = null
+        }
         channel = null
         super.onDestroy()
     }

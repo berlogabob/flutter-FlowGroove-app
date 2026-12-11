@@ -152,11 +152,23 @@ void main() {
       closeTo(fasterConfig.interval.inMicroseconds / 1e6, 1e-12),
     );
 
+    // The bar after the one playing now, on the grid before the reset.
+    final barSeconds = client.ticksPerBar * client.tickIntervalSeconds;
+    final nextBar = ((now - client.epochSeconds) / barSeconds).floor() + 1;
+    expect(nextBar, greaterThan(0));
     await client.resetPhase(fasterConfig);
-    expect(client.epochSeconds, now + client.tickIntervalSeconds);
+    // The new downbeat lands one tick from now, and the bar count carries on
+    // from there: the backing queues its pads by that count.
+    expect(
+      client.barTimeSeconds(nextBar),
+      closeTo(now + client.tickIntervalSeconds, 1e-9),
+    );
     expect(client.barTimeSeconds(0), client.epochSeconds);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(audio.engine.times.first, client.epochSeconds);
+    expect(
+      audio.engine.times.first,
+      closeTo(client.barTimeSeconds(nextBar), 1e-9),
+    );
     await client.stop();
   });
 

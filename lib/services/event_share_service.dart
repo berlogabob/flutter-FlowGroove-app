@@ -427,9 +427,13 @@ class EventShareService {
   Future<Map<String, dynamic>> claimShare(String token) =>
       _call('claimEventShare', {'token': token});
 
+  /// Links the event to [sessionId], or clears its link when that is null.
+  /// Pass [endedSessionId] when clearing: the link goes only if it still
+  /// points at that session, so ending never removes another host's link.
   Future<void> setEventLive({
     required String setlistId,
     required String? sessionId,
+    String? endedSessionId,
     String? bandId,
     String? ownerUid,
   }) => _call(
@@ -439,6 +443,7 @@ class EventShareService {
       'ownerUid': ownerUid,
       'setlistId': setlistId,
       'sessionId': sessionId,
+      'endedSessionId': endedSessionId,
     },
     includeNull: const {'sessionId'},
   );
