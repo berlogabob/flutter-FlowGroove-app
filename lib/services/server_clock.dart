@@ -20,7 +20,15 @@ class ServerClock {
 
   static int _defaultNow() => DateTime.now().millisecondsSinceEpoch;
 
-  Future<int> offsetMs() => _offset ??= _sampleOffset();
+  /// The server clock offset, sampled once and kept. A failed sample is not
+  /// kept: the next call tries again instead of failing for the whole run.
+  Future<int> offsetMs() => _offset ??= _sampleOffset().then(
+    (offset) => offset,
+    onError: (Object error, StackTrace stack) {
+      _offset = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
 
   Future<int> _sampleOffset() async {
     final samples = <ClockSample>[];

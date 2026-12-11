@@ -110,4 +110,22 @@ void main() {
     ]);
     expect(live.spans.map((s) => s.sectionId), ['mine']);
   });
+
+  test('hostGone reads the heartbeat against the live limit', () {
+    LiveSession at(String status, Object? beat) => LiveSession.fromJson('s', {
+      'hostUid': 'h',
+      'status': status,
+      'heartbeatAt': beat,
+    });
+    final limit = LiveSession.staleAfter.inMilliseconds;
+
+    expect(at('live', 1000).heartbeatMs, 1000);
+    expect(at('live', DateTime.fromMillisecondsSinceEpoch(5)).heartbeatMs, 5);
+    expect(at('live', 1000).hostGone(1000 + limit), isFalse);
+    expect(at('live', 1000).hostGone(1001 + limit), isTrue);
+    // An ended session is ended, not gone; no heartbeat is an older host app.
+    expect(at('ended', 1000).hostGone(1001 + limit), isFalse);
+    expect(at('live', null).hostGone(1 << 50), isFalse);
+    expect(at('live', 'garbage').heartbeatMs, isNull);
+  });
 }

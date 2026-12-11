@@ -437,12 +437,30 @@ exports.revokeEventShare = functions.https.onCall(async (request) => {
   return { revoked: true };
 });
 
+/**
+ * A host app sends a heartbeat every minute while it hosts. One that has not
+ * been heard from for this long has crashed, lost its network or been killed,
+ * and its session is not offered as live any more. Sessions from app versions
+ * without a heartbeat keep the old rule (status only).
+ */
+const LIVE_STALE_MS = 3 * 60 * 1000;
+
+function isSessionLive(session, nowMs = Date.now()) {
+  if (session.status !== "live") return false;
+  const beat = session.heartbeatAt;
+  if (!beat || typeof beat.toMillis !== "function") return true;
+  return nowMs - beat.toMillis() <= LIVE_STALE_MS;
+}
+// Exported for tests.
+exports.isSessionLive = isSessionLive;
+
 exports.setEventLive = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
   const scope = parseScope(request.data);
-  const { setlistId, sessionId } = request.data || {};
+  const { setlistId, sessionId, endedSessionId } = request.data || {};
   const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\\/]/.test(value);
-  if (!validId(scope.bandId || scope.ownerUid) || !validId(setlistId) || (sessionId !== null && !validId(sessionId))) {
+  if (!validId(scope.bandId || scope.ownerUid) || !validId(setlistId) || (sessionId !== null && !validId(sessionId)) ||
+      (endedSessionId !== undefined && !validId(endedSessionId))) {
     throw new functions.https.HttpsError("invalid-argument", "Valid scope, setlistId and sessionId are required.");
   }
   await refuseDemo(request, "go live");
@@ -453,7 +471,16 @@ exports.setEventLive = functions.https.onCall(async (request) => {
     const event = await tx.get(parent);
     if (!event.exists) throw new functions.https.HttpsError("not-found", "Event not found.");
     if (sessionId === null) {
-      tx.delete(publication);
+      // Ending one session must not unlink another host's newer one: clear
+      // only a link to the session that ended. Older apps send no
+      // endedSessionId; for them, only the host who set the link clears it.
+      const current = await tx.get(publication);
+      if (!current.exists) return;
+      const link = current.data();
+      const mine = endedSessionId !== undefined ?
+        link.sessionId === endedSessionId :
+        !link.hostUid || link.hostUid === uid;
+      if (mine) tx.delete(publication);
       return;
     }
     const session = await tx.get(db.collection("liveSessions").doc(sessionId));
@@ -809,7 +836,7 @@ exports.getEventView = functions.https.onCall(async (request) => {
     .collection("eventPublication").doc("live").get();
   if (live.exists) {
     const session = await db.collection("liveSessions").doc(live.data().sessionId).get();
-    if (session.exists && session.data().status === "live") view.liveSessionId = session.id;
+    if (session.exists && isSessionLive(session.data())) view.liveSessionId = session.id;
   }
   return view;
 });

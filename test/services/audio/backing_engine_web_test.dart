@@ -325,4 +325,30 @@ void main() {
       await stub.dispose();
     }
   });
+
+  test(
+    'a moved click grid drops the old bars and refills from the new one',
+    () async {
+      await engine.command(launch(fromBar: 4));
+      clock.currentTime = clock.barTimeSeconds(1);
+      engine.pump();
+      final before = List.of(sources.started);
+      expect(before, isNotEmpty);
+
+      // A phase reset: bar 2 now starts half a bar from here, not at its old time.
+      final now = clock.currentTime;
+      clock.epoch = now + 1 - 2 * clock.barSeconds;
+      engine.pump();
+
+      final unplayed = before.where((s) => s.time >= now).toList();
+      expect(unplayed, isNotEmpty);
+      for (final source in unplayed) {
+        expect(source.stoppedAt, now);
+      }
+      final refilled = sources.started.skip(before.length).toList();
+      expect(refilled.first.time, clock.barTimeSeconds(2));
+      // Bar 2 of a two-bar loop from song bar 4 is song bar 4 again.
+      expect(refilled.first.offset, 8);
+    },
+  );
 }

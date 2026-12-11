@@ -22,6 +22,7 @@ import 'auth_provider_test.mocks.dart';
 class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   final updates = <LiveTransport>[];
   final ended = <String>[];
+  final heartbeats = <String>[];
   final songs = <({LiveSong song, int? index, LiveTransport transport})>[];
 
   @override
@@ -45,6 +46,11 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
     required LiveTransport transport,
   }) async {
     songs.add((song: song, index: index, transport: transport));
+  }
+
+  @override
+  Future<void> heartbeat(String id) async {
+    heartbeats.add(id);
   }
 
   @override
@@ -131,6 +137,7 @@ void main() {
       'bandId': 'band',
       'setlistId': 'gig',
       'sessionId': null,
+      'endedSessionId': 'session',
     });
   });
 
@@ -189,6 +196,7 @@ void main() {
       'ownerUid': 'host',
       'setlistId': 'gig',
       'sessionId': null,
+      'endedSessionId': 'session',
     });
   });
 
@@ -428,4 +436,46 @@ void main() {
       expect(repository.updates.last.anchorServerMs, 48000);
     },
   );
+  testWidgets('a host sends a heartbeat every minute until it ends', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 1000, now: () => 1000),
+        ),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(FakeMetronome.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(
+      const LiveSong(
+        title: 'Song',
+        artist: 'Artist',
+        bpm: 120,
+        beatsPerBar: 4,
+        sections: [],
+        spans: [],
+      ),
+    );
+
+    await tester.pump(LiveSession.heartbeatInterval);
+    await tester.pump(LiveSession.heartbeatInterval);
+    expect(repository.heartbeats, ['session', 'session']);
+
+    await controller.end();
+    expect(repository.ended, ['session']);
+    await tester.pump(LiveSession.heartbeatInterval * 3);
+    expect(repository.heartbeats, hasLength(2));
+  });
 }

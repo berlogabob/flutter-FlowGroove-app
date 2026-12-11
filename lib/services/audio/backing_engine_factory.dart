@@ -46,6 +46,7 @@ class WebBackingScheduler implements BackingEngine {
   Timer? _timer;
   int? _nextBar;
   int? _lastBar;
+  ({double origin, double barSeconds})? _grid;
 
   @override
   Stream<BackingState> get states => _states.stream;
@@ -127,6 +128,17 @@ class WebBackingScheduler implements BackingEngine {
     final now = clock.currentTime;
     final barSeconds = clock.barTimeSeconds(1) - clock.barTimeSeconds(0);
     if (stems == null || now == null || barSeconds <= 0) return;
+    // The click moved its grid (a phase reset or a new start): what is queued
+    // sits on the old one. Drop it and fill again from the new grid.
+    final origin = clock.barTimeSeconds(0);
+    final grid = _grid;
+    if (grid != null &&
+        ((origin - grid.origin).abs() > 1e-6 ||
+            (barSeconds - grid.barSeconds).abs() > 1e-9)) {
+      _cancelFrom(0);
+      _nextBar = null;
+    }
+    _grid = (origin: origin, barSeconds: barSeconds);
     var currentBar = ((now - clock.barTimeSeconds(0)) / barSeconds).floor();
     // Division can land either side of an exact floating-point bar boundary.
     while (clock.barTimeSeconds(currentBar) > now) {
@@ -224,6 +236,7 @@ class WebBackingScheduler implements BackingEngine {
     _stems = null;
     _nextBar = null;
     _lastBar = null;
+    _grid = null;
     sources.clear();
   }
 

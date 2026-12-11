@@ -23,6 +23,7 @@ class LiveSessionRepository {
       'transport': transport.toJson(),
       if (setlist != null) 'setlist': setlist.toJson(),
       'createdAt': FieldValue.serverTimestamp(),
+      'heartbeatAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 24))),
     });
     return doc.id;
@@ -41,6 +42,12 @@ class LiveSessionRepository {
     'setlist.index': ?index,
     'transport': transport.toJson(),
   });
+
+  /// Tells followers the host is still there; see [LiveSession.hostGone].
+  Future<void> heartbeat(String id) => _db
+      .collection('liveSessions')
+      .doc(id)
+      .update({'heartbeatAt': FieldValue.serverTimestamp()});
 
   Future<void> end(String id) =>
       _db.collection('liveSessions').doc(id).update({'status': 'ended'});
