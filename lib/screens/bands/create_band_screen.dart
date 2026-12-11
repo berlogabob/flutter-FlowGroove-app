@@ -130,7 +130,7 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
         setState(() => _hasUnsavedChanges = false);
         // Show invite code dialog for new bands
         if (!_isEditing) {
-          _showInviteCodeDialog(band.inviteCode!);
+          _showInviteCodeDialog(band);
         } else {
           showAppSnackBar(
             context,
@@ -183,7 +183,9 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
   }
 
   /// Shows a dialog with the invite code and a copy button.
-  void _showInviteCodeDialog(String inviteCode) {
+  void _showInviteCodeDialog(Band band) {
+    final inviteCode = band.inviteCode!;
+    final router = GoRouter.of(context);
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -215,6 +217,22 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
           ],
         ),
         actions: [
+          // Peak invite intent: offer the full invite screen (QR, link,
+          // share sheet), not just the copy button above.
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              // One go: Bands list underneath, invite on top, so Back from
+              // the invite lands on the list like Done does.
+              router.goNamed(
+                'band-invite',
+                pathParameters: {'id': band.id},
+                extra: band,
+              );
+            },
+            icon: const Icon(Icons.qr_code),
+            label: const Text('Share / QR'),
+          ),
           TextButton(
             onPressed: () {
               // The dialog lives on the root navigator (showDialog defaults to

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
+import 'package:flowgroove/screens/login_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
@@ -44,6 +45,37 @@ void main() {
       );
       expect(find.text('Already have an account?'), findsOneWidget);
       expect(find.text('Sign In'), findsOneWidget);
+    });
+
+    testWidgets('back arrow falls back to login when nothing to pop', (
+      tester,
+    ) async {
+      // Login opens Register with goNamed (a replace): the stack is empty.
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/register',
+        overrides: overrides(),
+      );
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text('Join FlowGroove'), findsNothing);
+    });
+
+    testWidgets('password checklist updates while typing', (tester) async {
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/register',
+        overrides: overrides(),
+      );
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+
+      await tester.enterText(find.byType(TextFormField).at(1), 'secret1');
+      await tester.pump();
+
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
     });
 
     testWidgets('displays input icons and password requirement', (

@@ -17,6 +17,7 @@ import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/performance_sheet_view.dart';
+import '../../widgets/route_load_error.dart';
 import '../../widgets/unified_item/song_card_actions.dart';
 import '../performance_sheet_screen.dart';
 import 'add_song_screen.dart';
@@ -356,12 +357,21 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
               ],
             ),
           ),
-          if (activeTab == _SongTab.sheet && song.hasSheetContent)
+          if (activeTab == _SongTab.sheet && song.hasSheetContent) ...[
+            // Visible, not only in Menu: export is the other thing people do
+            // with a sheet (it carries the current transpose).
+            IconButton.filledTonal(
+              onPressed: () => _exportPdf(song),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              tooltip: 'Export PDF',
+            ),
+            const SizedBox(width: MonoPulseSpacing.sm),
             IconButton.filledTonal(
               onPressed: () => _openStage(song),
               icon: const Icon(Icons.fullscreen),
               tooltip: 'Stage mode',
             ),
+          ],
         ],
       ),
     );
@@ -406,6 +416,24 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
   Widget build(BuildContext context) {
     final song = _liveSong();
     if (song == null) {
+      final async = widget.bandId == null
+          ? ref.watch(songsProvider)
+          : ref.watch(bandSongsProvider(widget.bandId!));
+      final failed = async.hasError && !async.isLoading;
+      // Loaded, and the id is not in it: deleted, or a stale link.
+      final missing = !failed && async.hasValue && !async.isLoading;
+      if (failed || missing) {
+        return RouteLoadError(
+          message: failed
+              ? 'Could not load this song.'
+              : 'This song was deleted or you no longer have access.',
+          onRetry: !failed
+              ? null
+              : () => widget.bandId == null
+                    ? ref.invalidate(songsProvider)
+                    : ref.invalidate(bandSongsProvider(widget.bandId!)),
+        );
+      }
       // Deep link / refresh before the library stream has emitted.
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

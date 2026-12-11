@@ -12,7 +12,9 @@ import '../../../services/analytics_service.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../utils/member_label.dart';
 import '../../../utils/snackbar.dart';
+import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/custom_text_field.dart';
+import '../../../widgets/primary_action_bar.dart';
 import '../../../widgets/section_header.dart';
 import '../../../widgets/standard_screen_scaffold.dart';
 import 'rehearsal_format.dart';
@@ -44,6 +46,10 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
   late String _venueType;
   bool _saving = false;
 
+  /// Form state when the screen opened; Back asks before discarding anything
+  /// that differs from it.
+  late final String _initialSnapshot;
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +69,7 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
       }
       _setlistId = r.setlistId;
     }
+    _initialSnapshot = _snapshot();
   }
 
   @override
@@ -218,6 +225,19 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
   Widget build(BuildContext context) {
     final setlistsAsync = ref.watch(bandSetlistsProvider(widget.band.id));
 
+    // canPop is always false and the decision is made at pop time: text edits
+    // don't rebuild the screen, so a canPop computed in build would be stale.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) => _onBackRequested(didPop),
+      child: _buildForm(context, setlistsAsync),
+    );
+  }
+
+  Widget _buildForm(
+    BuildContext context,
+    AsyncValue<List<Setlist>> setlistsAsync,
+  ) {
     return StandardScreenScaffold(
       title: widget.rehearsal == null ? 'New Rehearsal' : 'Edit Rehearsal',
       body: ListView(
@@ -345,22 +365,50 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
             controller: _notes,
             maxLines: 3,
           ),
-          const SizedBox(height: MonoPulseSpacing.xxl),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Save'),
-          ),
         ],
+      ),
+      // Pinned like the setlist and band forms: this is the longest form in
+      // the app and its Save used to scroll out of reach.
+      bottomNavigationBar: PrimaryActionBar(
+        label: 'Save',
+        onPressed: _saving ? null : _save,
+        isLoading: _saving,
       ),
     );
   }
 
   Widget _sectionLabel(String text) =>
       SectionHeader(text, textStyle: Theme.of(context).textTheme.titleSmall);
+
+  String _snapshot() {
+    final roles = _roles.entries.map((e) => '${e.key}=${e.value}').toList()
+      ..sort();
+    return [
+      _title.text.trim(),
+      _location.text.trim(),
+      _notes.text.trim(),
+      for (final s in _slots)
+        '${s.startTime.toIso8601String()}/${s.endTime.toIso8601String()}',
+      ...roles,
+      _setlistId ?? '',
+      _responseDeadline?.toIso8601String() ?? '',
+      _venueType,
+    ].join('|');
+  }
+
+  bool get _hasUnsavedChanges => _snapshot() != _initialSnapshot;
+
+  Future<void> _onBackRequested(bool didPop) async {
+    if (didPop) return;
+    final navigator = Navigator.of(context);
+    if (!_hasUnsavedChanges ||
+        await ConfirmationDialog.showDeleteDialog(
+          context,
+          title: 'Discard changes?',
+          message: 'You have unsaved changes. Discard them?',
+          confirmLabel: 'Discard',
+        )) {
+      if (mounted) navigator.pop();
+    }
+  }
 }

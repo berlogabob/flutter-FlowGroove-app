@@ -224,4 +224,62 @@ void main() {
       expect(actionCalled, false);
     });
   });
+
+  group('showAppSnackBar - pending Undo', () {
+    Future<BuildContext> pumpHost(WidgetTester tester) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                ctx = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      return ctx;
+    }
+
+    testWidgets('a later toast queues behind Undo instead of replacing it', (
+      tester,
+    ) async {
+      final context = await pumpHost(tester);
+      var undone = false;
+      showAppSnackBar(
+        context,
+        'Setlist deleted',
+        actionLabel: 'Undo',
+        onAction: () => undone = true,
+      );
+      await tester.pumpAndSettle();
+      showAppSnackBar(context, 'Copied links');
+      await tester.pump();
+
+      // The Undo is still on screen and still works.
+      expect(find.text('Setlist deleted'), findsOneWidget);
+      expect(find.text('Copied links'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(undone, isTrue);
+
+      // The queued toast shows once the Undo snackbar is gone.
+      expect(find.text('Copied links'), findsOneWidget);
+    });
+
+    testWidgets('without a pending Undo a new toast replaces the old one', (
+      tester,
+    ) async {
+      final context = await pumpHost(tester);
+      showAppSnackBar(context, 'First');
+      await tester.pumpAndSettle();
+      showAppSnackBar(context, 'Second');
+      await tester.pumpAndSettle();
+
+      expect(find.text('First'), findsNothing);
+      expect(find.text('Second'), findsOneWidget);
+    });
+  });
 }

@@ -17,16 +17,17 @@ void showGlobalSnackBar(
   Color? backgroundColor,
   Duration duration = const Duration(seconds: 4),
 }) {
-  rootScaffoldMessengerKey.currentState
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor:
-            backgroundColor ?? (error ? MonoPulseColors.error : null),
-        duration: duration,
-      ),
-    );
+  final messenger = rootScaffoldMessengerKey.currentState;
+  if (messenger == null) return;
+  _hideUnlessUndoPending(messenger);
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      backgroundColor:
+          backgroundColor ?? (error ? MonoPulseColors.error : null),
+      duration: duration,
+    ),
+  );
 }
 
 /// Shows a MonoPulse-styled snackbar with [message].
@@ -53,26 +54,44 @@ void showAppSnackBar(
   if (actionLabel != null && analyticsAction != null) {
     AnalyticsService.logUndoShown(action: analyticsAction);
   }
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? MonoPulseColors.error : null,
-        duration: actionLabel != null
-            ? const Duration(seconds: 5)
-            : const Duration(seconds: 4),
-        action: actionLabel != null && onAction != null
-            ? SnackBarAction(
-                label: actionLabel,
-                onPressed: () {
-                  if (analyticsAction != null) {
-                    AnalyticsService.logUndoUsed(action: analyticsAction);
-                  }
-                  onAction();
-                },
-              )
-            : null,
-      ),
-    );
+  final messenger = ScaffoldMessenger.of(context);
+  _hideUnlessUndoPending(messenger);
+  final hasAction = actionLabel != null && onAction != null;
+  final controller = messenger.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      backgroundColor: error ? MonoPulseColors.error : null,
+      duration: actionLabel != null
+          ? const Duration(seconds: 5)
+          : const Duration(seconds: 4),
+      action: actionLabel != null && onAction != null
+          ? SnackBarAction(
+              label: actionLabel,
+              onPressed: () {
+                if (analyticsAction != null) {
+                  AnalyticsService.logUndoUsed(action: analyticsAction);
+                }
+                onAction();
+              },
+            )
+          : null,
+    ),
+  );
+  if (hasAction) {
+    _pendingUndo[messenger] = (_pendingUndo[messenger] ?? 0) + 1;
+    controller.closed.whenComplete(() {
+      _pendingUndo[messenger] = (_pendingUndo[messenger] ?? 1) - 1;
+    });
+  }
+}
+
+/// Action snackbars (Undo) still showing or queued, per messenger.
+final _pendingUndo = Expando<int>('pendingUndo');
+
+/// Replaces the visible snackbar, except while an Undo is pending: hiding it
+/// would make the delete it offers to revert permanent. The new snackbar then
+/// queues behind it instead.
+void _hideUnlessUndoPending(ScaffoldMessengerState messenger) {
+  if ((_pendingUndo[messenger] ?? 0) > 0) return;
+  messenger.hideCurrentSnackBar();
 }

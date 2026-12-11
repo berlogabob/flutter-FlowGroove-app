@@ -615,6 +615,14 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
   Widget build(BuildContext context) {
     final songsAsync = ref.watch(songsProvider);
     final bandsAsync = ref.watch(bandsProvider);
+    // Stream errors update state from a listener, never from build.
+    ref.listen(songsProvider, (_, next) {
+      if (next.hasError && !next.isLoading) {
+        _handleStreamError(next.error!, next.stackTrace ?? StackTrace.current);
+      } else if (next.hasValue && !next.hasError && _currentError != null) {
+        _clearError();
+      }
+    });
     // Rebuild cards when the pinned quick action changes.
     ref.watch(songQuickActionProvider);
     final canEdit = ref.watch(
@@ -641,34 +649,29 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     AsyncValue<List<Band>> bandsAsync,
   ) {
     return songsAsync.when(
-      data: (songs) {
-        // Clear error when data loads successfully
-        if (_currentError != null) {
-          _clearError();
-        }
-        return _buildContent(context, ref, songs, bandsAsync);
-      },
+      data: (songs) => _buildContent(context, ref, songs, bandsAsync),
       loading: () => const LoadingIndicator(),
-      error: (e, stack) {
-        _handleStreamError(e, stack);
-        return _buildErrorState();
-      },
+      // The listener in build records the error after this frame; derive the
+      // banner from the AsyncValue so the first error frame already shows it.
+      error: (e, stack) => _buildErrorState(
+        _currentError ?? ApiError.fromException(e, stackTrace: stack),
+      ),
     );
   }
 
-  Widget _buildErrorState() {
-    if (_currentError != null) {
+  Widget _buildErrorState(ApiError? error) {
+    if (error != null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
           child: ErrorBanner(
-            message: _currentError?.message ?? 'An unexpected error occurred',
+            message: error.message,
             onRetry: () {
               _clearError();
               // Trigger a refresh by re-watching the provider
               ref.invalidate(songsProvider);
             },
-            showRetry: _currentError!.isNetwork,
+            showRetry: error.isNetwork,
             style: ErrorBannerStyle.card,
           ),
         ),
@@ -691,10 +694,9 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     _maybeLogFilterZeroResults(songs, filteredSongs, state);
 
     // Initialize manual order when entering manual sort mode for the first time
+    // Plain assignment: this runs during build, where setState is illegal.
     if (state.sortOption == SortOption.manual && _manualOrder == null) {
-      setState(() {
-        _manualOrder = List<Song>.from(filteredSongs);
-      });
+      _manualOrder = List<Song>.from(filteredSongs);
     }
 
     // Convert songs to adapters with callbacks
@@ -1032,12 +1034,26 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     if (user == null) return;
 
     try {
-      await ref.read(songRepositoryProvider).deleteSong(song.id, uid: user.uid);
+      final repo = ref.read(songRepositoryProvider);
+      await repo.deleteSong(song.id, uid: user.uid);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Song deleted'),
-          backgroundColor: MonoPulseColors.success,
+      showAppSnackBar(
+        context,
+        'Song "${song.title}" deleted',
+        actionLabel: 'Undo',
+        analyticsAction: 'song_delete',
+        // Writing the song back under the same id restores it: its lab,
+        // comments and setlist entries reference the id and are left intact.
+        onAction: () => unawaited(
+          repo
+              .saveSong(song, uid: user.uid)
+              .then<void>(
+                (_) {},
+                onError: (Object e) => showGlobalSnackBar(
+                  'Could not restore "${song.title}": $e',
+                  error: true,
+                ),
+              ),
         ),
       );
     } on ApiError catch (e) {

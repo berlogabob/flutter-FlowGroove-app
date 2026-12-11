@@ -137,7 +137,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         title: const Text('Create Account'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
+          // Login opens this screen with goNamed (a replace), so there is
+          // usually nothing to pop: fall back to the login route.
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.goNamed('login'),
         ),
       ),
       body: SingleChildScrollView(
@@ -167,6 +170,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 label: 'Email',
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Please enter your email';
@@ -183,6 +187,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 label: 'Password',
                 controller: _passwordController,
                 obscureText: true,
+                textInputAction: TextInputAction.next,
+                // Rebuild so the requirement checklist updates while typing.
+                onChanged: (_) => setState(() {}),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Please enter a password';
@@ -201,6 +208,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 label: 'Confirm Password',
                 controller: _confirmPasswordController,
                 obscureText: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  if (!_isLoading) _register();
+                },
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Please confirm your password';

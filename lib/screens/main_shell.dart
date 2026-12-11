@@ -64,9 +64,6 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
-  DateTime? _lastTapTime;
-  int? _lastTappedIndex;
-
   // Pushed-mode detection needs BOTH signals:
   // - BranchStackObserver depth: intra-branch pushes never update the
   //   router's currentConfiguration.uri (device-verified), only the branch
@@ -278,32 +275,11 @@ class _MainShellState extends ConsumerState<MainShell> {
     }
   }
 
+  /// A tab tap opens that tab at its root, like the platform tab bars do.
+  /// It used to restore the tab's pushed child, and a 300ms double-tap was
+  /// the only way back to the root; the bar flips to Back/title/Menu after
+  /// the first tap, so the second tap never reached the tab.
   void _onTap(BuildContext context, int index) {
-    final now = DateTime.now();
-
-    // Check for double-tap on the same tab
-    if (_lastTappedIndex == index &&
-        _lastTapTime != null &&
-        now.difference(_lastTapTime!).inMilliseconds < 300) {
-      // Double-tap detected - navigate to root of branch
-      _navigateToRootOfBranch(context, index);
-      _lastTapTime = null;
-      _lastTappedIndex = null;
-      return;
-    }
-
-    // Single tap - normal navigation
-    _lastTapTime = now;
-    _lastTappedIndex = index;
-    widget.navigationShell.goBranch(index);
-  }
-
-  /// Navigate to the root screen of the specified branch.
-  /// Works on both web and mobile by directly navigating to the branch root URL.
-  void _navigateToRootOfBranch(BuildContext context, int branchIndex) {
-    // Direct URL navigation - most reliable for web
-    if (branchIndex >= 0 && branchIndex < _branchRootLocations.length) {
-      context.go(_branchRootLocations[branchIndex]);
-    }
+    widget.navigationShell.goBranch(index, initialLocation: true);
   }
 }

@@ -7,6 +7,7 @@ import '../../models/setlist.dart';
 import '../../models/song.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
+import '../../providers/data/manual_order_store.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../providers/permissions_provider.dart';
 import '../../services/export/pdf_service.dart';
@@ -35,13 +36,33 @@ class SetlistsListScreen extends ConsumerStatefulWidget {
 class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
   String _searchQuery = '';
   SortOption _sortOption = SortOption.manual;
-  List<Setlist>? _manualOrder; // Store manual order for manual sort mode
+  // Manual order: setlist ids saved on this device (setlist docs carry no
+  // order field). Null until loaded or when the user never reordered.
+  List<String>? _manualOrder;
+  String? _manualOrderKey;
+
+  /// Loads the saved order for the signed-in user once per user.
+  void _loadManualOrder(String? uid) {
+    if (uid == null) return;
+    final key = 'setlists.$uid';
+    if (_manualOrderKey == key) return;
+    _manualOrderKey = key;
+    ManualOrderStore.load(key).then((ids) {
+      if (mounted && _manualOrderKey == key) {
+        setState(() => _manualOrder = ids);
+      }
+    });
+  }
 
   List<SetlistItemAdapter> _filterAndSortSetlists(List<Setlist> setlists) {
     // Use manual order if in manual sort mode and we have it
     List<Setlist> setlistsToUse = setlists;
     if (_sortOption == SortOption.manual && _manualOrder != null) {
-      setlistsToUse = _manualOrder!;
+      setlistsToUse = ManualOrderStore.apply(
+        setlists,
+        _manualOrder!,
+        (s) => s.id,
+      );
     }
 
     // Card count = raw entry count (SetlistItemAdapter.songIdsLength reads
@@ -82,38 +103,32 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
   }
 
   void _handleReorder(int oldIndex, int newIndex) {
-    // Update manual order when reordering (same pattern as songs)
-    if (_manualOrder != null &&
-        oldIndex >= 0 &&
-        newIndex >= 0 &&
-        oldIndex < _manualOrder!.length &&
-        newIndex < _manualOrder!.length) {
-      // Create a copy to avoid modifying the original list directly
-      final newOrder = List<Setlist>.from(_manualOrder!);
-
-      // Move item from oldIndex to newIndex
-      final item = newOrder.removeAt(oldIndex);
-      newOrder.insert(newIndex, item);
-
-      setState(() {
-        _manualOrder = newOrder;
-      });
-
-      // Save to Firestore
-      _saveManualOrder(newOrder);
-    }
+    final key = _manualOrderKey;
+    if (key == null) return;
+    final all = ref.read(setlistsProvider).value ?? const <Setlist>[];
+    final full = [
+      for (final s
+          in _manualOrder == null
+              ? all
+              : ManualOrderStore.apply(all, _manualOrder!, (s) => s.id))
+        s.id,
+    ];
+    final visible = [for (final a in _filterAndSortSetlists(all)) a.setlist.id];
+    final next = ManualOrderStore.moveVisible(
+      full,
+      visible,
+      oldIndex,
+      newIndex,
+    );
+    if (identical(next, full)) return;
+    setState(() => _manualOrder = next);
+    _saveManualOrder(key, next);
   }
 
-  Future<void> _saveManualOrder(List<Setlist> order) async {
-    final user = ref.read(currentUserProvider).value;
-    if (user == null) return;
-    final service = ref.read(firestoreProvider);
-
-    // Save all setlists with new order
-    for (int i = 0; i < order.length; i++) {
-      await service.saveSetlist(order[i], uid: user.uid);
-    }
-  }
+  /// Saved on this device only. It used to re-save every setlist document,
+  /// which stored no order at all and could overwrite newer edits.
+  Future<void> _saveManualOrder(String key, List<String> ids) =>
+      ManualOrderStore.save(key, ids);
 
   Future<void> _handleDelete(int index) async {
     final adapters = _filterAndSortSetlists(
@@ -176,6 +191,7 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
   @override
   Widget build(BuildContext context) {
     final setlistsAsync = ref.watch(setlistsProvider);
+    _loadManualOrder(ref.watch(currentUserProvider).value?.uid);
     // Not used for the card count anymore (that's the raw entry count now —
     // see _filterAndSortSetlists) — kept watched so the row actions
     // (metronome/share/PDF export via _songsForSetlist) read from a warm
