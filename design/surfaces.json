@@ -2,7 +2,7 @@
   {
     "key": "song_form_provider.DuplicateWarning",
     "kind": "dialog",
-    "source": "lib/providers/song_form_provider.dart:677",
+    "source": "lib/providers/song_form_provider.dart:678",
     "widget": "DuplicateWarning",
     "spec": "design/figcraft/specs/song_form_provider_similar_song_exists.json"
   },
@@ -403,7 +403,7 @@
   {
     "key": "metronome_screen.BackingSheet",
     "kind": "sheet",
-    "source": "lib/screens/metronome_screen.dart:607",
+    "source": "lib/screens/metronome_screen.dart:646",
     "widget": "BackingSheet",
     "spec": "design/figcraft/specs/backing_sheet.json"
   },
@@ -747,7 +747,7 @@
   {
     "key": "create_setlist_screen.DiscardChangesDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:565",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:567",
     "widget": "DiscardChangesDialog",
     "spec": "design/figcraft/specs/create_setlist_discard_changes.json"
   },

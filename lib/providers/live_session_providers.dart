@@ -24,6 +24,7 @@ typedef EventLink = ({String? bandId, String? ownerUid, String setlistId});
 class LiveHostController extends Notifier<String?> {
   ProviderSubscription<BackingTransportState>? _backingSub;
   ProviderSubscription<MetronomeState>? _metronomeSub;
+  Timer? _heartbeat;
   Future<void> _updates = Future.value();
   bool _starting = false;
   bool _ending = false;
@@ -96,6 +97,16 @@ class LiveHostController extends Notifier<String?> {
       _hasSetlist = setlist != null;
       _songDirty = false;
       state = id;
+      // Without it a host whose app dies stays "live" for followers until
+      // the session expires a day later.
+      _heartbeat = Timer.periodic(LiveSession.heartbeatInterval, (_) {
+        if (state != id || _ending) return;
+        _updates = _updates.then((_) => repository.heartbeat(id)).catchError((
+          Object error,
+        ) {
+          debugPrint('Unable to send live heartbeat: $error');
+        });
+      });
       _backingSub = ref.listen(backingTransportProvider, (previous, next) {
         // The new song's spans land after its backing loads.
         if (_songDirty && previous?.spans != next.spans) {
@@ -225,6 +236,7 @@ class LiveHostController extends Notifier<String?> {
                 ownerUid: event.ownerUid,
                 setlistId: event.setlistId,
                 sessionId: null,
+                endedSessionId: id,
               );
         } catch (error) {
           debugPrint('Unable to clear live event: $error');
@@ -239,6 +251,8 @@ class LiveHostController extends Notifier<String?> {
   }
 
   void _cancelListeners() {
+    _heartbeat?.cancel();
+    _heartbeat = null;
     _backingSub?.close();
     _metronomeSub?.close();
     _backingSub = null;

@@ -45,6 +45,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   bool _click = false;
   bool _showSong = false;
   Timer? _songTimer;
+  Timer? _hostCheck;
 
   @override
   void initState() {
@@ -68,7 +69,17 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
       if (mounted) setState(() {});
     })..start();
     _syncClock();
+    // A host that dies sends nothing more: look again now and then, so the
+    // click stops once its heartbeat has gone stale.
+    _hostCheck = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) _syncMetronome();
+    });
   }
+
+  /// Live by status and still heard from (see [LiveSession.hostGone]).
+  bool _hostLive(LiveSession session) =>
+      session.isLive &&
+      !session.hostGone(ref.read(serverClockProvider).serverNow(_offset));
 
   Future<void> _syncClock() async {
     try {
@@ -87,7 +98,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     final transport = session?.transport;
     if (!_click ||
         session == null ||
-        !session.isLive ||
+        !_hostLive(session) ||
         transport == null ||
         !transport.playing ||
         transport.bpm <= 0 ||
@@ -134,6 +145,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   void dispose() {
     _clickTimer?.cancel();
     _songTimer?.cancel();
+    _hostCheck?.cancel();
     if (_clickTiming != null) _metronome.stop();
     _ticker.dispose();
     super.dispose();
@@ -174,7 +186,9 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
             ref.read(serverClockProvider).serverNow(_offset),
           )
         : (bar: transport.anchorBar, beat: 0, phase: 0.0);
-    final playing = session.isLive && transport.playing && valid;
+    final live = _hostLive(session);
+    final gone = session.isLive && !live;
+    final playing = live && transport.playing && valid;
     final currentId = playing ? liveSectionAt(transport, position.bar) : null;
     final byId = {
       for (final section in session.song.sections) section.id: section,
@@ -206,7 +220,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     );
 
     final setlist = session.setlist;
-    final ended = session.status == 'ended';
+    final ended = session.status == 'ended' || gone;
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -214,7 +228,9 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
           children: [
             Text(session.song.title, style: MonoPulseTypography.headlineLarge),
             Text(
-              ended
+              gone
+                  ? 'Host is offline'
+                  : ended
                   ? 'Host has ended'
                   : setlist == null
                   ? 'Live · following host'
@@ -373,14 +389,16 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                     maintainAnimation: true,
                     maintainSize: true,
                     child: EmptyState(
-                      icon: session.isLive
+                      icon: live
                           ? Icons.hourglass_empty
                           : Icons.stop_circle_outlined,
                       iconSize: MonoPulseSpacing.massive,
                       iconColor: context.mp.textSecondary,
                       message: _showSong
                           ? session.song.title
-                          : session.isLive
+                          : gone
+                          ? 'Host is offline'
+                          : live
                           ? 'Waiting for the host to start'
                           : 'Session ended',
                       hint:

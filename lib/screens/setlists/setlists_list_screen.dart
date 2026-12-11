@@ -15,6 +15,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../widgets/fab_variants.dart';
@@ -137,26 +138,32 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
     if (index >= adapters.length) return;
     final setlist = adapters[index].setlist;
     final user = ref.read(currentUserProvider).value;
-    if (user != null) {
-      await ref
-          .read(firestoreProvider)
-          .deleteSetlist(setlist.id, uid: user.uid);
+    if (user == null) return;
+    // A swipe is easy to do by accident, so ask first like every other
+    // delete in the app.
+    final confirmed = await ConfirmationDialog.showDeleteDialog(
+      context,
+      title: 'Delete Setlist',
+      message: 'Delete "${setlist.name}"?',
+    );
+    if (!confirmed || !mounted) return;
+    await ref.read(firestoreProvider).deleteSetlist(setlist.id, uid: user.uid);
 
-      // Show snackbar with undo action
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          'Setlist "${setlist.name}" deleted',
-          actionLabel: 'Undo',
-          analyticsAction: 'setlist_delete',
-          onAction: () async {
-            // Re-save the setlist via the same service call used by _saveManualOrder
-            await ref
-                .read(firestoreProvider)
-                .saveSetlist(setlist, uid: user.uid);
-          },
-        );
-      }
+    // Show snackbar with undo action
+    if (mounted) {
+      showAppSnackBar(
+        context,
+        'Setlist "${setlist.name}" deleted',
+        actionLabel: 'Undo',
+        analyticsAction: 'setlist_delete',
+        onAction: () async {
+          // restoreSetlist, not saveSetlist: a plain save drops the event
+          // kit (stage plot, rider, people).
+          await ref
+              .read(firestoreProvider)
+              .restoreSetlist(setlist, uid: user.uid);
+        },
+      );
     }
   }
 

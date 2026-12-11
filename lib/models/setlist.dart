@@ -255,6 +255,35 @@ class Setlist {
   /// precisely so that no save from any app build can destroy them.
   Map<String, dynamic> toJsonForSave() => toJson()..remove('eventKit');
 
+  /// The save-body fields of this setlist that differ from [original], plus
+  /// `updatedAt`. An edit form writes these instead of the whole document,
+  /// so a bandmate's change to a field this user did not touch (say the
+  /// running order, while this user fixes the venue) survives the save.
+  ///
+  /// See also [rebasedOn].
+  Map<String, dynamic> changedFieldsSince(Setlist original) {
+    final before = original.toJsonForSave();
+    final after = toJsonForSave();
+    final changed = <String, dynamic>{
+      for (final entry in after.entries)
+        if (!_jsonEquals(entry.value, before[entry.key]))
+          entry.key: entry.value,
+    };
+    changed['updatedAt'] = after['updatedAt'];
+    return changed;
+  }
+
+  /// This edit (everything that differs from [original]) applied on top of
+  /// [latest], the newest stored copy. Fields this edit did not touch come
+  /// from [latest], so saving the result does not undo a bandmate's change.
+  Setlist rebasedOn(Setlist latest, {required Setlist original}) {
+    if (identical(latest, original)) return this;
+    return Setlist.fromJson({
+      ...latest.toJson(),
+      ...changedFieldsSince(original),
+    });
+  }
+
   List<SetlistItem> get effectiveItems {
     if (items.isNotEmpty) return items;
     return List.generate(
@@ -402,3 +431,21 @@ EventKit? _eventKitFromJson(dynamic value) =>
     value is Map ? EventKit.fromJson(Map<String, dynamic>.from(value)) : null;
 
 Map<String, dynamic>? _eventKitToJson(EventKit? kit) => kit?.toJson();
+
+bool _jsonEquals(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || !_jsonEquals(a[key], b[key])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_jsonEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}

@@ -188,7 +188,61 @@ void main() {
       await tester.drag(find.text('Friday Gig'), const Offset(-500, 0));
       await tester.pumpAndSettle();
 
+      // A swipe asks first; nothing is deleted until the user confirms.
+      expect(find.text('Delete Setlist'), findsOneWidget);
+      verifyNever(firestore.deleteBandSetlist(any, any));
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
       verify(firestore.deleteBandSetlist('band-123', 'setlist-1')).called(1);
+    });
+
+    testWidgets('cancelling the swipe-delete confirm keeps the setlist', (
+      tester,
+    ) async {
+      final band = _bandWithRole(BandMember.roleAdmin);
+      final firebaseUser = MockUser();
+      when(firebaseUser.uid).thenReturn('test-user-id');
+
+      final firestore = MockFirestoreService();
+      when(firestore.deleteBandSetlist(any, any)).thenAnswer((_) async {});
+
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/bands/band-123/setlists',
+        routes: _routesFor(band),
+        overrides: [
+          currentUserProvider.overrideWithValue(
+            AsyncValue<User?>.data(firebaseUser),
+          ),
+          appUserProvider.overrideWith(
+            () => TestAppUserNotifier(MockDataHelper.createMockAppUser()),
+          ),
+          bandsProvider.overrideWith((ref) => Stream<List<Band>>.value([band])),
+          firestoreProvider.overrideWithValue(firestore),
+          bandSetlistsProvider.overrideWith(
+            (ref, bandId) => Stream<List<Setlist>>.value([
+              MockDataHelper.createMockSetlist(
+                id: 'setlist-1',
+                bandId: bandId,
+                name: 'Friday Gig',
+              ),
+            ]),
+          ),
+          bandSongsProvider.overrideWith(
+            (ref, bandId) => Stream<List<Song>>.value([]),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.text('Friday Gig'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      verifyNever(firestore.deleteBandSetlist(any, any));
+      expect(find.text('Friday Gig'), findsOneWidget);
     });
 
     testWidgets('viewers can see setlists but cannot create or edit', (

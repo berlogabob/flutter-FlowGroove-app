@@ -13,6 +13,8 @@ const call = (fn) => functionsTest.wrap(fn);
 const personal = { ownerUid: "owner", setlistId: "event" };
 const band = { bandId: "band", setlistId: "event" };
 const live = (scope, sessionId, uid) => call(events.setEventLive)(req({ ...scope, sessionId }, uid));
+const endLive = (scope, endedSessionId, uid) =>
+  call(events.setEventLive)(req({ ...scope, sessionId: null, endedSessionId }, uid));
 const denied = (promise, code) => assert.rejects(promise, (e) => e.code === code);
 
 describe("event live session callables", function () {
@@ -66,5 +68,42 @@ describe("event live session callables", function () {
     assert.equal(Object.hasOwn(await view(), "liveSessionId"), false);
     await db.doc("liveSessions/owner-session").delete();
     assert.equal(Object.hasOwn(await view(), "liveSessionId"), false);
+  });
+
+  it("ending a session leaves another host's newer link in place", async () => {
+    const ref = db.doc("bands/band/setlists/event/eventPublication/live");
+    await db.doc("liveSessions/editor-old").set({ hostUid: "editor", status: "live" });
+    await live(band, "editor-session", "editor");
+    // The old session ends after the new one went live: its link is gone already.
+    await endLive(band, "editor-old", "editor");
+    assert.equal((await ref.get()).data().sessionId, "editor-session");
+    // An older app sends no endedSessionId: only the linking host clears it.
+    await db.doc("bands/band").update({ editorUids: ["editor", "member"] });
+    await live(band, null, "member");
+    assert.equal((await ref.get()).data().sessionId, "editor-session");
+    await endLive(band, "editor-session", "editor");
+    assert.equal((await ref.get()).exists, false);
+    await denied(endLive(band, "a/b", "editor"), "invalid-argument");
+  });
+
+  it("stops offering a session whose host has gone quiet", async () => {
+    await db.doc("users/owner/setlists/event/grants/guest").set({ access: { eventInfo: "view" } });
+    await live(personal, "owner-session", "owner");
+    const view = () => call(events.getEventView)(req(personal, "guest"));
+    const beat = (msAgo) => db.doc("liveSessions/owner-session").update({
+      heartbeatAt: admin.firestore.Timestamp.fromMillis(Date.now() - msAgo),
+    });
+    await beat(30 * 1000);
+    assert.equal((await view()).liveSessionId, "owner-session");
+    await beat(10 * 60 * 1000);
+    assert.equal(Object.hasOwn(await view(), "liveSessionId"), false);
+  });
+
+  it("isSessionLive reads status and heartbeat", () => {
+    const at = (ms) => ({ toMillis: () => ms });
+    assert.equal(events.isSessionLive({ status: "live" }, 0), true);
+    assert.equal(events.isSessionLive({ status: "ended" }, 0), false);
+    assert.equal(events.isSessionLive({ status: "live", heartbeatAt: at(0) }, 3 * 60 * 1000), true);
+    assert.equal(events.isSessionLive({ status: "live", heartbeatAt: at(0) }, 3 * 60 * 1000 + 1), false);
   });
 });

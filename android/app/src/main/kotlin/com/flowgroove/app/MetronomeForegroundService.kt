@@ -22,10 +22,10 @@ class MetronomeForegroundService : Service() {
     private var engine: AndroidMetronomeEngine? = null
     private var currentBpm: Int = 0
     private var mediaSession: MediaSession? = null
+    private var running = false
 
     /** Set by the bound Activity to forward ticks to the Flutter channel. */
     var tickListener: ((Int) -> Unit)? = null
-    var stoppedListener: (() -> Unit)? = null
 
     inner class MetronomeBinder : Binder() {
         fun getService(): MetronomeForegroundService = this@MetronomeForegroundService
@@ -41,6 +41,9 @@ class MetronomeForegroundService : Service() {
             onStopped = {
                 mediaSession?.release()
                 mediaSession = null
+                // Audio focus loss (a call) stops the engine without going
+                // through stopPlayback: drop the notification there too.
+                if (running) stopForegroundAndSelf()
                 stoppedListener?.invoke()
             }
         )
@@ -58,6 +61,7 @@ class MetronomeForegroundService : Service() {
     }
 
     fun startPlayback(args: Map<*, *>) {
+        running = true
         markRunning(applicationContext)
         currentBpm = bpmFromArgs(args)
         startForegroundNotification()
@@ -73,10 +77,15 @@ class MetronomeForegroundService : Service() {
     }
 
     fun stopPlayback() {
-        markStopped(applicationContext)
         engine?.stop(notifyFlutter = true)
         mediaSession?.release()
         mediaSession = null
+        stopForegroundAndSelf()
+    }
+
+    private fun stopForegroundAndSelf() {
+        running = false
+        markStopped(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -93,7 +102,6 @@ class MetronomeForegroundService : Service() {
         engine?.dispose()
         engine = null
         tickListener = null
-        stoppedListener = null
         super.onDestroy()
     }
 
@@ -209,6 +217,14 @@ class MetronomeForegroundService : Service() {
         private const val NOTIFICATION_ID = 7711
         const val ACTION_START = "com.flowgroove.app.METRONOME_START"
         const val ACTION_STOP = "com.flowgroove.app.METRONOME_STOP"
+
+        /**
+         * Tells Flutter that playback stopped. Process-wide, not per binding:
+         * the Activity unbinds in onStop, and a stop from the notification or
+         * an incoming call happens exactly then. Set and cleared by the
+         * Activity with its Flutter engine. Main thread only.
+         */
+        var stoppedListener: (() -> Unit)? = null
 
         private const val RUN_PREFS = "flowgroove_engine_run"
         private const val RUN_KEY = "running"

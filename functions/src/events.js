@@ -437,12 +437,30 @@ exports.revokeEventShare = functions.https.onCall(async (request) => {
   return { revoked: true };
 });
 
+/**
+ * A host app sends a heartbeat every minute while it hosts. One that has not
+ * been heard from for this long has crashed, lost its network or been killed,
+ * and its session is not offered as live any more. Sessions from app versions
+ * without a heartbeat keep the old rule (status only).
+ */
+const LIVE_STALE_MS = 3 * 60 * 1000;
+
+function isSessionLive(session, nowMs = Date.now()) {
+  if (session.status !== "live") return false;
+  const beat = session.heartbeatAt;
+  if (!beat || typeof beat.toMillis !== "function") return true;
+  return nowMs - beat.toMillis() <= LIVE_STALE_MS;
+}
+// Exported for tests.
+exports.isSessionLive = isSessionLive;
+
 exports.setEventLive = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
   const scope = parseScope(request.data);
-  const { setlistId, sessionId } = request.data || {};
+  const { setlistId, sessionId, endedSessionId } = request.data || {};
   const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\\/]/.test(value);
-  if (!validId(scope.bandId || scope.ownerUid) || !validId(setlistId) || (sessionId !== null && !validId(sessionId))) {
+  if (!validId(scope.bandId || scope.ownerUid) || !validId(setlistId) || (sessionId !== null && !validId(sessionId)) ||
+      (endedSessionId !== undefined && !validId(endedSessionId))) {
     throw new functions.https.HttpsError("invalid-argument", "Valid scope, setlistId and sessionId are required.");
   }
   await refuseDemo(request, "go live");
@@ -453,7 +471,16 @@ exports.setEventLive = functions.https.onCall(async (request) => {
     const event = await tx.get(parent);
     if (!event.exists) throw new functions.https.HttpsError("not-found", "Event not found.");
     if (sessionId === null) {
-      tx.delete(publication);
+      // Ending one session must not unlink another host's newer one: clear
+      // only a link to the session that ended. Older apps send no
+      // endedSessionId; for them, only the host who set the link clears it.
+      const current = await tx.get(publication);
+      if (!current.exists) return;
+      const link = current.data();
+      const mine = endedSessionId !== undefined ?
+        link.sessionId === endedSessionId :
+        !link.hostUid || link.hostUid === uid;
+      if (mine) tx.delete(publication);
       return;
     }
     const session = await tx.get(db.collection("liveSessions").doc(sessionId));
@@ -809,7 +836,7 @@ exports.getEventView = functions.https.onCall(async (request) => {
     .collection("eventPublication").doc("live").get();
   if (live.exists) {
     const session = await db.collection("liveSessions").doc(live.data().sessionId).get();
-    if (session.exists && session.data().status === "live") view.liveSessionId = session.id;
+    if (session.exists && isSessionLive(session.data())) view.liveSessionId = session.id;
   }
   return view;
 });
@@ -1111,6 +1138,15 @@ async function syncEventGrants(scope, setlistId, { before, after }) {
     };
   }
 
+  if (!after) {
+    // Undo on a swipe-delete writes the setlist back, and triggers are not
+    // delivered in order: this delete can run after the restore. Purging then
+    // would strip the restored setlist of its grants, links and suggestions.
+    const now = await setlistRef(scope, setlistId).get();
+    if (now.exists) return { deleted: 0, refreshed: 0 };
+    await purgeSetlistLeftovers(scope, setlistId);
+  }
+
   const grantsCol = setlistRef(scope, setlistId).collection("grants");
   const grants = await grantsCol.get();
   if (grants.empty) return { deleted: 0, refreshed: 0 };
@@ -1145,6 +1181,33 @@ async function syncEventGrants(scope, setlistId, { before, after }) {
   }
   await batch.commit();
   return { deleted: 0, refreshed: grants.size };
+}
+
+/**
+ * Everything a deleted setlist leaves behind besides its grants (the caller
+ * handles those): its suggestions, its published live/candidate state and the
+ * share links pointing at it. Firestore never cascades a delete, so without
+ * this they stay readable to nobody and billed forever, and a share token for
+ * the gone setlist keeps resolving until it expires.
+ */
+async function purgeSetlistLeftovers(scope, setlistId) {
+  const ref = setlistRef(scope, setlistId);
+  for (const sub of ["suggestions", "eventPublication"]) {
+    await db.recursiveDelete(ref.collection(sub));
+  }
+  // Single-field query (auto-indexed); the scope is checked in memory because
+  // setlist ids are only unique within their band or owner.
+  const shares = await db
+    .collection("eventShares")
+    .where("setlistId", "==", setlistId)
+    .get();
+  const inScope = shares.docs.filter((doc) => {
+    const share = doc.data();
+    return scope.bandId ?
+      share.bandId === scope.bandId :
+      !share.bandId && share.ownerUid === scope.ownerUid;
+  });
+  await Promise.all(inScope.map((doc) => doc.ref.delete()));
 }
 
 /**
@@ -1246,18 +1309,64 @@ async function purgeUserGrants(uid) {
   return invites.size;
 }
 
-/** Cascade every grant in a band when the band itself is deleted. */
+/**
+ * Everything a deleted band leaves behind. A band document can go three ways
+ * (the last member leaving, an account deletion emptying it, an admin deleting
+ * it from the app), and Firestore cascades none of them, so this runs from the
+ * delete trigger and catches all three:
+ *  - every event grant, with each guest's invite (purgeBandGrants);
+ *  - share links for the band's events;
+ *  - each former member's personal band ref (users/{uid}/bands/{bandId}), so
+ *    the band does not linger in their list;
+ *  - the subcollections (songs, setlists, rehearsals, …): recursiveDelete
+ *    reaches them even though the band document is already gone;
+ *  - the band avatar and band Song Lab audio in Storage, best effort.
+ * Every step is idempotent, so a trigger retry or a second caller is harmless.
+ * getBucket is injectable for tests.
+ */
+async function purgeDeletedBand(bandId, band = {}, { getBucket } = {}) {
+  const removed = await purgeBandGrants(bandId);
+
+  const shares = await db
+    .collection("eventShares")
+    .where("bandId", "==", bandId)
+    .get();
+  await Promise.all(shares.docs.map((doc) => doc.ref.delete()));
+
+  const formerMembers = new Set([
+    ...(Array.isArray(band.memberUids) ? band.memberUids : []),
+    ...(Array.isArray(band.members) ? band.members : [])
+      .map((m) => m && m.uid)
+      .filter(Boolean),
+  ]);
+  await Promise.all([...formerMembers].map((uid) =>
+    db.collection("users").doc(uid).collection("bands").doc(bandId).delete(),
+  ));
+
+  await db.recursiveDelete(db.collection("bands").doc(bandId));
+
+  try {
+    const bucket = (getBucket || (() => admin.storage().bucket()))();
+    await bucket.file(`band_avatars/${bandId}`).delete({ ignoreNotFound: true });
+    await bucket.deleteFiles({ prefix: `lab_audio/band/${bandId}/` });
+  } catch (e) {
+    // A leftover file is recoverable by hand; failing the trigger is not useful.
+    console.warn(`onBandDeleted ${bandId}: storage cleanup failed: ${e.message}`);
+  }
+  return removed;
+}
+
+/** Cascade a band's leftovers when the band document itself is deleted. */
 exports.onBandDeleted = functionsV1.firestore
   .document("bands/{bandId}")
   .onDelete(async (snap, context) => {
-    const removed = await purgeBandGrants(context.params.bandId);
-    if (removed) {
-      console.log(`onBandDeleted ${context.params.bandId}: purged ${removed} grant(s)`);
-    }
+    const removed = await purgeDeletedBand(context.params.bandId, snap.data() || {});
+    console.log(`onBandDeleted ${context.params.bandId}: purged ${removed} grant(s)`);
   });
 
 // Exported for tests.
 exports.purgeBandGrants = purgeBandGrants;
+exports.purgeDeletedBand = purgeDeletedBand;
 exports.purgeUserGrants = purgeUserGrants;
 exports.purgePersonalEventGrants = purgePersonalEventGrants;
 exports.grantedParticipants = grantedParticipants;

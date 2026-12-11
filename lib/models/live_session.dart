@@ -131,6 +131,7 @@ class LiveSession extends Equatable {
     required this.song,
     required this.transport,
     this.setlist,
+    this.heartbeatMs,
   });
 
   /// Create from a Firestore document.
@@ -151,7 +152,27 @@ class LiveSession extends Equatable {
           json['transport'] as Map<String, dynamic>? ??
               const <String, dynamic>{},
         ),
+        heartbeatMs: _millis(json['heartbeatAt']),
       );
+
+  // A Firestore Timestamp (or a pending server timestamp, read as null),
+  // kept free of the Firestore import like the rest of the models.
+  static int? _millis(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is DateTime) return value.millisecondsSinceEpoch;
+    try {
+      return ((value as dynamic).millisecondsSinceEpoch as num).toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// How long a host may go without a heartbeat before followers treat it as
+  /// gone. The host beats every [heartbeatInterval]; the server uses the same
+  /// limit when it offers an event's live session.
+  static const staleAfter = Duration(minutes: 3);
+  static const heartbeatInterval = Duration(minutes: 1);
 
   /// Firestore doc id; not written by [toJson].
   final String id;
@@ -161,8 +182,21 @@ class LiveSession extends Equatable {
   final LiveTransport transport;
   final LiveSetlist? setlist;
 
+  /// Server time of the host's last heartbeat; null for a session from an app
+  /// version without heartbeats, or a write still waiting for its timestamp.
+  final int? heartbeatMs;
+
   /// Whether this session is currently live.
   bool get isLive => status == 'live';
+
+  /// Live by status, but the host has not been heard from for [staleAfter]:
+  /// its app crashed, was killed or lost its network without ending.
+  bool hostGone(int serverNowMs) {
+    final beat = heartbeatMs;
+    return isLive &&
+        beat != null &&
+        serverNowMs - beat > staleAfter.inMilliseconds;
+  }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'hostUid': hostUid,
@@ -173,5 +207,13 @@ class LiveSession extends Equatable {
   };
 
   @override
-  List<Object?> get props => [id, hostUid, status, song, transport, setlist];
+  List<Object?> get props => [
+    id,
+    hostUid,
+    status,
+    song,
+    transport,
+    setlist,
+    heartbeatMs,
+  ];
 }

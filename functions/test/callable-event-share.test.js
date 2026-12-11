@@ -585,6 +585,24 @@ describe("event sharing callables", function () {
       assert.deepEqual(out, { deleted: 0, refreshed: 0 });
     });
 
+    it("keeps everything when the setlist was restored before the delete ran", async () => {
+      // Undo writes the setlist back; the delete trigger may still run after it.
+      const sl = `bands/${BAND}/setlists/${SETLIST}`;
+      await shareFor("p-couple");
+      await db.doc(`${sl}/suggestions/s1`).set({ status: "open" });
+      const before = (await db.doc(sl).get()).data();
+      const out = await events.syncEventGrants({ bandId: BAND }, SETLIST, {
+        before,
+        after: null,
+      });
+
+      assert.deepEqual(out, { deleted: 0, refreshed: 0 });
+      assert.deepEqual(await grantIds(), ["roume"]);
+      assert.equal((await db.doc(`users/roume/eventInvites/${SETLIST}`).get()).exists, true);
+      assert.equal((await db.collection(`${sl}/suggestions`).get()).size, 1);
+      assert.equal((await db.collection("eventShares").get()).size, 1);
+    });
+
     it("is a no-op for an event nobody is a guest on", async () => {
       const out = await events.syncEventGrants({ bandId: BAND }, "no-such-setlist", {
         before: null,
@@ -693,6 +711,60 @@ describe("event sharing callables", function () {
 
     it("is a no-op for someone holding no grants", async () => {
       assert.equal(await events.purgeUserGrants("nobody"), 0);
+    });
+
+    it("clears a deleted setlist's suggestions, publication and share links", async () => {
+      const sl = `bands/${BAND}/setlists/${SETLIST}`;
+      await shareFor("p-couple");
+      await db.doc(`${sl}/suggestions/s1`).set({ status: "open" });
+      await db.doc(`${sl}/eventPublication/live`).set({ sessionId: "x" });
+      // Same setlist id in another band: not this setlist, must survive.
+      await db.collection("eventShares").doc("other-band").set({
+        bandId: "band-2", setlistId: SETLIST,
+      });
+      const before = (await db.doc(sl).get()).data();
+      await db.doc(sl).delete();
+      await events.syncEventGrants({ bandId: BAND }, SETLIST, { before, after: null });
+
+      assert.equal((await db.collection(`${sl}/suggestions`).get()).size, 0);
+      assert.equal((await db.collection(`${sl}/eventPublication`).get()).size, 0);
+      const shares = await db.collection("eventShares").get();
+      assert.deepEqual(shares.docs.map((d) => d.id), ["other-band"]);
+    });
+
+    it("cascades a deleted band's data, links, member refs and files", async () => {
+      await shareFor("p-couple");
+      await db.doc("users/member/bands/" + BAND).set({ bandId: BAND });
+      await db.doc(`bands/${BAND}/rehearsals/r1/votes/member`).set({ vote: "yes" });
+      const band = (await db.doc(`bands/${BAND}`).get()).data();
+      await db.doc(`bands/${BAND}`).delete();
+
+      const deletedFiles = [];
+      const deletedPrefixes = [];
+      const bucket = {
+        file: (p) => ({ delete: async () => deletedFiles.push(p) }),
+        deleteFiles: async ({ prefix }) => deletedPrefixes.push(prefix),
+      };
+      await events.purgeDeletedBand(BAND, band, { getBucket: () => bucket });
+
+      for (const col of ["songs", "setlists", "rehearsals"]) {
+        assert.equal((await db.collection(`bands/${BAND}/${col}`).get()).size, 0, col);
+      }
+      assert.equal((await db.doc(`bands/${BAND}/rehearsals/r1/votes/member`).get()).exists, false);
+      assert.equal((await db.collection("eventShares").get()).size, 0);
+      assert.equal((await db.doc(`users/member/bands/${BAND}`).get()).exists, false);
+      assert.equal((await db.doc(`users/roume/eventInvites/${SETLIST}`).get()).exists, false);
+      assert.deepEqual(deletedFiles, [`band_avatars/${BAND}`]);
+      assert.deepEqual(deletedPrefixes, [`lab_audio/band/${BAND}/`]);
+    });
+
+    it("does not fail the band cascade when Storage cleanup fails", async () => {
+      const bucket = {
+        file: () => ({ delete: async () => { throw new Error("boom"); } }),
+        deleteFiles: async () => {},
+      };
+      await events.purgeDeletedBand(BAND, {}, { getBucket: () => bucket });
+      assert.equal((await db.collection(`bands/${BAND}/setlists`).get()).size, 0);
     });
   });
 

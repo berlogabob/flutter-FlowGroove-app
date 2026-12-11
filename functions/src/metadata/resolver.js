@@ -303,6 +303,29 @@ const PROVENANCE_FIELDS = {
 // half-resolved.
 const OPTIONAL_FIELDS = new Set(["disambiguation"]);
 
+// Wall-clock budget for each source. Sources run in parallel, so this bounds
+// the whole lookup well inside the callable's 60 s limit. Without it one slow
+// site sinks everything: the lyrics.ovh ladder alone can take 3 spellings × 2
+// attempts × 20 s, the callable times out, and the Spotify and MusicBrainz
+// results that came back in a second are thrown away with it.
+const SOURCE_BUDGET_MS = 25000;
+
+/** Resolves to the source's result, or to null once `ms` has passed. */
+async function withinBudget(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`[metadata] ${label} skipped: no answer within ${ms} ms`);
+      resolve(null);
+    }, ms);
+  });
+  try {
+    return await Promise.race([Promise.resolve(promise), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Resolve everything findable about one track.
  *
@@ -318,7 +341,10 @@ async function resolveTrack({ title, artist }, options = {}) {
     return { found: false, error: "title is required", sources: {}, missing: [] };
   }
 
-  const { spotifyCredentials, fetchImpl, sleepImpl, cache, skip = [] } = options;
+  const {
+    spotifyCredentials, fetchImpl, sleepImpl, cache, skip = [],
+    sourceBudgetMs = SOURCE_BUDGET_MS,
+  } = options;
   // `cache` is threaded into every provider call. http.js only consults it for
   // GETs, so the Spotify token POST is never cached.
   const opts = { fetchImpl, sleepImpl, cache };
@@ -326,15 +352,15 @@ async function resolveTrack({ title, artist }, options = {}) {
 
   // Independent upstreams, so fan out. The per-host gate in http.js keeps each
   // one inside its own rate limit regardless of ordering here.
+  // Each source gets its own budget, so a slow one comes back empty instead of
+  // holding up the rest.
+  const budget = (name, run) => (want(name) && cleanArtist
+    ? withinBudget(run(), sourceBudgetMs, name) : null);
   const [spotify, musicbrainz, deezer, lyrics] = await Promise.all([
-    want("spotify") && cleanArtist
-      ? fromSpotify(cleanTitle, cleanArtist, spotifyCredentials, opts) : null,
-    want("musicbrainz") && cleanArtist
-      ? fromMusicBrainz(cleanTitle, cleanArtist, opts) : null,
-    want("deezer") && cleanArtist
-      ? fromDeezer(cleanTitle, cleanArtist, opts) : null,
-    want("lyrics") && cleanArtist
-      ? fromLyrics(cleanTitle, cleanArtist, opts) : null,
+    budget("spotify", () => fromSpotify(cleanTitle, cleanArtist, spotifyCredentials, opts)),
+    budget("musicbrainz", () => fromMusicBrainz(cleanTitle, cleanArtist, opts)),
+    budget("deezer", () => fromDeezer(cleanTitle, cleanArtist, opts)),
+    budget("lyrics", () => fromLyrics(cleanTitle, cleanArtist, opts)),
   ]);
 
   const allFields = Object.values(PROVENANCE_FIELDS).flat();

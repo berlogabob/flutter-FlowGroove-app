@@ -28,7 +28,8 @@ async function isDemoUser(uid, token) {
  * Removes `uid` from every band. Per band, in a transaction:
  *  - drop them from members + all effective uid arrays;
  *  - if the band is left with no members or grants, delete it (its songs/setlists
- *    subcollections are cascaded afterwards with recursiveDelete);
+ *    subcollections are cascaded afterwards with recursiveDelete; the
+ *    onBandDeleted trigger also clears its event links and Storage files);
  *  - if the band is left with members but no admin, promote the first remaining
  *    member so the band is never orphaned.
  *    ponytail: promote-first-member is the simplest non-orphan rule; swap for an

@@ -39,8 +39,13 @@ class SongNormalizer {
     // Step 4: Remove version suffixes
     result = _removeVersionSuffixes(result);
 
-    // Step 5: Remove special characters (keep alphanumeric, spaces, hyphens)
-    result = result.replaceAll(RegExp(r'[^\w\s\-]'), ' ');
+    // Step 5: Remove special characters (keep letters and digits in any
+    // script, spaces, hyphens). Dart's \w is ASCII-only, so it turned every
+    // Cyrillic title into an empty key and imports matched them as duplicates.
+    result = result.replaceAll(
+      RegExp(r'[^\p{L}\p{M}\p{N}_\s\-]', unicode: true),
+      ' ',
+    );
 
     // Step 6: Final whitespace cleanup
     result = result.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -61,8 +66,11 @@ class SongNormalizer {
     // Step 1: Lowercase
     result = result.toLowerCase();
 
-    // Step 2: Remove special characters
-    result = result.replaceAll(RegExp(r'[^\w\s\-&]'), ' ');
+    // Step 2: Remove special characters (any-script letters and digits stay).
+    result = result.replaceAll(
+      RegExp(r'[^\p{L}\p{M}\p{N}_\s\-&]', unicode: true),
+      ' ',
+    );
 
     // Step 3: Remove "The" prefix
     result = result.replaceFirst(RegExp(r'^the\s+'), '');

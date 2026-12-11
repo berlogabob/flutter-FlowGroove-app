@@ -709,7 +709,17 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
     );
 
     try {
-      await ref.read(firestoreProvider).saveBand(updatedBand, uid: user.uid);
+      // The About fields live on the shared `bands/{id}` document (the one
+      // every member watches). This used to write the whole band into the
+      // caller's personal `users/{uid}/bands` reference, so nobody, not even
+      // the admin after a reload, ever saw the change.
+      await ref
+          .read(firestoreProvider)
+          .updateBandDetails(
+            updatedBand.id,
+            description: updatedBand.description,
+            tags: updatedBand.tags,
+          );
       if (mounted) {
         setState(() {
           _band = updatedBand;

@@ -164,6 +164,27 @@ void main() {
       expect(saved.last.latestCommitId, 'commit-2');
     });
 
+    testWidgets('a tempo save keeps edits saved since the song was loaded', (
+      tester,
+    ) async {
+      final song = buildSong();
+      // A bandmate (or another device) changed the notes after this screen
+      // loaded the song. The tempo save must not put the old notes back.
+      when(mockSongRepository.getSongs(uid)).thenAnswer(
+        (_) async => [song.copyWith(notes: 'newer notes', ourBPM: 100)],
+      );
+      await pumpLoadedScreen(tester, song: song, extraOverrides: const []);
+
+      container.read(metronomeProvider.notifier).setBpm(140);
+      await tester.pump(const Duration(seconds: 3));
+
+      final saved = verify(mockSongRepository.updateSong(captureAny, uid: uid))
+          .captured
+          .cast<Song>();
+      expect(saved.first.notes, 'newer notes');
+      expect(saved.first.ourBPM, 140);
+    });
+
     testWidgets(
       'band song with edit rights: debounced tempo change saves via updateBandSong',
       (tester) async {

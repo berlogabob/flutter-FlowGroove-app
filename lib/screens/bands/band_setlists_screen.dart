@@ -15,6 +15,7 @@ import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
 import '../../widgets/app_menu_sheet.dart';
+import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../widgets/fab_variants.dart';
@@ -144,6 +145,12 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
 
   Future<void> _deleteSetlist(Setlist setlist) async {
     if (!_canDelete) return;
+    final confirmed = await ConfirmationDialog.showDeleteDialog(
+      context,
+      title: 'Delete Setlist',
+      message: 'Delete "${setlist.name}" for the whole band?',
+    );
+    if (!confirmed || !mounted) return;
     await ref
         .read(firestoreProvider)
         .deleteBandSetlist(widget.band.id, setlist.id);
@@ -155,9 +162,10 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
         actionLabel: 'Undo',
         analyticsAction: 'setlist_delete',
         onAction: () async {
+          // restoreSetlist puts the event kit back too.
           await ref
               .read(firestoreProvider)
-              .saveBandSetlist(setlist, widget.band.id);
+              .restoreSetlist(setlist, bandId: widget.band.id);
         },
       );
     }
