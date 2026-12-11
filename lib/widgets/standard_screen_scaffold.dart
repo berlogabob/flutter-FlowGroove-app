@@ -40,6 +40,7 @@ class StandardScreenScaffold extends StatelessWidget {
     this.showBackButton = true,
     this.menuItems,
     this.floatingActionButton,
+    this.bottomNavigationBar,
   });
 
   /// Screen title displayed in the slim top bar and the bottom bar.
@@ -53,6 +54,10 @@ class StandardScreenScaffold extends StatelessWidget {
 
   /// Optional floating action button.
   final Widget? floatingActionButton;
+
+  /// Pinned form action (e.g. a [PrimaryActionBar] Save) that stays visible
+  /// while the body scrolls.
+  final Widget? bottomNavigationBar;
 
   /// Whether to show offline indicator banner.
   final bool showOfflineIndicator;
@@ -77,6 +82,7 @@ class StandardScreenScaffold extends StatelessWidget {
           ),
         ),
         floatingActionButton: floatingActionButton,
+        bottomNavigationBar: bottomNavigationBar,
       ),
     );
   }

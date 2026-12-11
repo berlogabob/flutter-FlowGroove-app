@@ -8,6 +8,7 @@ import '../../models/song.dart';
 import '../../models/song_suggestion.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
+import '../../providers/permissions_provider.dart';
 import '../../providers/song_form_provider.dart';
 import '../../services/metadata_function_service.dart';
 import '../../theme/mono_pulse_theme.dart';
@@ -18,6 +19,7 @@ import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner;
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/primary_action_bar.dart';
+import '../../widgets/route_load_error.dart';
 import '../../widgets/suggestion_selection_dialog.dart';
 import '../performance_sheet_screen.dart';
 import 'components/import_lyrics_dialog.dart';
@@ -518,6 +520,17 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     final formData = formState.formData;
     final error = formState.error;
     final isSaving = formState.isSaving;
+
+    // The shared demo account can't save (rules deny it): don't let it fill a
+    // whole form first, e.g. from a deep link to /main/songs/add.
+    if (!widget.embedded && ref.watch(isDemoUserProvider)) {
+      return const RouteLoadError(
+        title: 'Demo mode',
+        message:
+            'The demo account is read-only. Sign up to add and edit your '
+            'own songs.',
+      );
+    }
 
     return PopScope(
       onPopInvokedWithResult: (didPop, result) async {

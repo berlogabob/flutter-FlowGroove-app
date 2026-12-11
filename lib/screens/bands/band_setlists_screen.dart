@@ -6,6 +6,7 @@ import '../../models/band.dart';
 import '../../models/setlist.dart';
 import '../../models/song.dart';
 import '../../providers/data/data_providers.dart';
+import '../../providers/data/manual_order_store.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../providers/permissions_provider.dart';
 import '../../services/export/pdf_service.dart';
@@ -39,7 +40,18 @@ class BandSetlistsScreen extends ConsumerStatefulWidget {
 class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
   String _searchQuery = '';
   SortOption _sortOption = SortOption.manual;
-  List<Setlist>? _manualOrder;
+  // Manual order: setlist ids saved on this device (setlist docs carry no
+  // order field). Null until loaded or when nobody reordered here.
+  List<String>? _manualOrder;
+  late final String _manualOrderKey = 'band_setlists.${widget.band.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    ManualOrderStore.load(_manualOrderKey).then((ids) {
+      if (mounted) setState(() => _manualOrder = ids);
+    });
+  }
 
   // Live-array gates (what Firestore rules read), not the widget.band.members
   // snapshot. Getters use ref.read so event handlers may call them; build
@@ -51,7 +63,11 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
   List<SetlistItemAdapter> _filterAndSortSetlists(List<Setlist> setlists) {
     List<Setlist> setlistsToUse = setlists;
     if (_sortOption == SortOption.manual && _manualOrder != null) {
-      setlistsToUse = _manualOrder!;
+      setlistsToUse = ManualOrderStore.apply(
+        setlists,
+        _manualOrder!,
+        (s) => s.id,
+      );
     }
 
     var adapters = setlistsToUse.map(SetlistItemAdapter.new).toList();
@@ -99,33 +115,33 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
   }
 
   void _handleReorder(int oldIndex, int newIndex) {
-    if (!_canEdit ||
-        _manualOrder == null ||
-        oldIndex < 0 ||
-        newIndex < 0 ||
-        oldIndex >= _manualOrder!.length ||
-        newIndex >= _manualOrder!.length) {
-      return;
-    }
-
-    final newOrder = List<Setlist>.from(_manualOrder!);
-    final item = newOrder.removeAt(oldIndex);
-    newOrder.insert(newIndex, item);
-
-    setState(() {
-      _manualOrder = newOrder;
-    });
-
-    _saveManualOrder(newOrder);
-  }
-
-  Future<void> _saveManualOrder(List<Setlist> order) async {
     if (!_canEdit) return;
-    final service = ref.read(firestoreProvider);
-    for (final setlist in order) {
-      await service.saveBandSetlist(setlist, widget.band.id);
-    }
+    final all =
+        ref.read(bandSetlistsProvider(widget.band.id)).value ??
+        const <Setlist>[];
+    final full = [
+      for (final s
+          in _manualOrder == null
+              ? all
+              : ManualOrderStore.apply(all, _manualOrder!, (s) => s.id))
+        s.id,
+    ];
+    final visible = [for (final a in _filterAndSortSetlists(all)) a.setlist.id];
+    final next = ManualOrderStore.moveVisible(
+      full,
+      visible,
+      oldIndex,
+      newIndex,
+    );
+    if (identical(next, full)) return;
+    setState(() => _manualOrder = next);
+    _saveManualOrder(next);
   }
+
+  /// Saved on this device only. It used to re-save every band setlist, which
+  /// stored no order and could overwrite a bandmate's newer edits.
+  Future<void> _saveManualOrder(List<String> ids) =>
+      ManualOrderStore.save(_manualOrderKey, ids);
 
   Future<void> _deleteSetlist(Setlist setlist) async {
     if (!_canDelete) return;

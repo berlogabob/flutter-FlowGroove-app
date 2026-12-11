@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
+import '../../widgets/demo_mode_banner.dart';
 import '../../widgets/offline_indicator.dart';
 
 /// Responsive breakpoint system for tool screens.
@@ -152,8 +153,10 @@ class ToolScreenScaffold extends StatelessWidget {
           child: Column(
             children: [
               if (showOfflineIndicator) const OfflineIndicator.banner(),
-              // Main tool widget (expandable)
-              Expanded(child: mainWidget),
+              // Main tool widget (expandable). Tools sit on the root
+              // navigator, above the shell's demo banner: show it here too
+              // so demo users know nothing is saved.
+              Expanded(child: DemoModeBanner(child: mainWidget)),
               // Secondary widget (optional, fixed height)
               if (secondaryWidget != null) ...[
                 const SizedBox(height: MonoPulseSpacing.sm),

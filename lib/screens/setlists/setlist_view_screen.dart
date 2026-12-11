@@ -287,7 +287,25 @@ class SetlistViewScreen extends ConsumerWidget {
       // Leading inbox and, when needed, an unavailable-songs notice.
       itemCount: items.length + 1 + (hasNotice ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == 0) return inbox;
+        if (index == 0) {
+          // The screen a musician opens at the gig: its main action is a
+          // visible button, not a row behind Menu. The bar keeps the name.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              inbox,
+              if (items.any((item) => !item.isBreak))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: MonoPulseSpacing.md),
+                  child: FilledButton.icon(
+                    onPressed: () => _openInMetronome(context, ref, setlist),
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('Perform'),
+                  ),
+                ),
+            ],
+          );
+        }
         if (hasNotice && index == 1) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,

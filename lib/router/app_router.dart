@@ -53,8 +53,7 @@ import '../screens/songs/songs_list_screen.dart';
 import '../screens/tuner_screen.dart';
 import '../services/analytics_service.dart';
 import '../services/event_share_service.dart';
-import '../theme/mono_pulse_theme.dart';
-import '../widgets/custom_button.dart';
+import '../widgets/route_load_error.dart';
 import 'branch_stack_observer.dart';
 
 /// Builds the Song Page from a songs-branch route state. `extra` may be a
@@ -913,7 +912,8 @@ class BandRouteResolver extends ConsumerWidget {
     // description, member roles) show up without re-navigating. `extra` is only a
     // navigation-time snapshot, used as a fallback while the stream loads or if
     // the band isn't in the list yet.
-    final bands = ref.watch(bandsProvider).asData?.value;
+    final bandsAsync = ref.watch(bandsProvider);
+    final bands = bandsAsync.asData?.value;
     if (bands != null) {
       for (final candidate in bands) {
         if (candidate.id == bandId) return builder(candidate);
@@ -925,30 +925,17 @@ class BandRouteResolver extends ConsumerWidget {
     }
 
     if (extra != null) return builder(extra!);
+    if (bandsAsync.hasError && !bandsAsync.isLoading) {
+      return RouteLoadError(
+        message: 'Could not load this band.',
+        onRetry: () => ref.invalidate(bandsProvider),
+      );
+    }
     return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 
-  Widget _bandLoadError(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Error')),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text('Failed to load band data'),
-            const SizedBox(height: MonoPulseSpacing.lg),
-            CustomButton(
-              // This screen can be the first history entry (direct URL /
-              // browser-restored), where pop() would throw.
-              onPressed: () =>
-                  context.canPop() ? context.pop() : context.go('/main/home'),
-              label: 'Go Back',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _bandLoadError(BuildContext context) =>
+      const RouteLoadError(message: 'Failed to load band data');
 }
 
 /// Resolves the [Setlist] for the setlist-view and edit-setlist routes.
@@ -993,15 +980,33 @@ class SetlistRouteResolver extends ConsumerWidget {
       return builder(extra);
     }
 
-    final setlists = bandId != null
-        ? ref.watch(bandSetlistsProvider(bandId!)).asData?.value
-        : ref.watch(setlistsProvider).asData?.value;
+    final setlistsAsync = bandId != null
+        ? ref.watch(bandSetlistsProvider(bandId!))
+        : ref.watch(setlistsProvider);
+    final setlists = setlistsAsync.asData?.value;
     if (setlists != null) {
       for (final candidate in setlists) {
         if (candidate.id == setlistId) return builder(candidate);
       }
     }
-    return builder(extra);
+    if (extra != null) return builder(extra);
+    // No snapshot to fall back to: a loaded list without this id means the
+    // setlist is gone, and an errored stream will not recover on its own.
+    // Either used to leave the screen on a spinner for ever.
+    if (setlistsAsync.hasError && !setlistsAsync.isLoading) {
+      return RouteLoadError(
+        message: 'Could not load this setlist.',
+        onRetry: () => bandId != null
+            ? ref.invalidate(bandSetlistsProvider(bandId!))
+            : ref.invalidate(setlistsProvider),
+      );
+    }
+    if (setlists != null && !setlistsAsync.isLoading) {
+      return const RouteLoadError(
+        message: 'This setlist was deleted or you no longer have access.',
+      );
+    }
+    return builder(null);
   }
 }
 

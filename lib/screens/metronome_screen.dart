@@ -94,6 +94,10 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
       final state = ref.read(metronomeProvider);
       final song = state.activeSong;
       if (song == null) return;
+      // Playing a setlist is a gig or rehearsal: a tempo nudge there is for
+      // tonight, not a new tempo for the song in every setlist and for every
+      // bandmate. The explicit ⋮ "Save to …" item still saves it.
+      if (state.loadedSetlist != null) return;
       if (state.bpm == (song.ourBPM ?? song.originalBPM)) return;
       _saveMetronomeToSong(context, _metronome, state, silent: true);
     });
