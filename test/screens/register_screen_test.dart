@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 
@@ -13,13 +14,64 @@ import '../helpers/test_helpers.dart';
 void main() {
   group('RegisterScreen', () {
     late MockFirebaseAuth mockAuth;
+    late FakePendingLiveSessionStore pendingLiveSession;
+    late FakePendingJoinCodeStore pendingJoinCode;
 
     List<dynamic> overrides() => [
       firebaseAuthProvider.overrideWithValue(mockAuth),
+      pendingLiveSessionStoreProvider.overrideWithValue(pendingLiveSession),
+      pendingJoinCodeStoreProvider.overrideWithValue(pendingJoinCode),
     ];
 
     setUp(() {
       mockAuth = MockFirebaseAuth();
+      pendingLiveSession = FakePendingLiveSessionStore();
+      pendingJoinCode = FakePendingJoinCodeStore();
+    });
+
+    Future<GoRouter> registerNewcomer(WidgetTester tester) async {
+      when(
+        mockAuth.createUserWithEmailAndPassword(
+          email: 'test@example.com',
+          password: 'password123',
+        ),
+      ).thenAnswer((_) async => createMockUserCredential());
+      final router = await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/register',
+        overrides: overrides(),
+      );
+      final textFields = find.byType(TextFormField);
+      await tester.enterText(textFields.at(0), 'test@example.com');
+      await tester.enterText(textFields.at(1), 'password123');
+      await tester.enterText(textFields.at(2), 'password123');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Create Account'));
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    // Live jam role 3 (docs/testing/live-jam-test-roles.md): a newcomer opens
+    // the host's live link, is sent to login, signs up, and must land on the
+    // session instead of the home screen.
+    testWidgets('registration resumes a pending live session', (tester) async {
+      pendingLiveSession.pendingId = 'session-1';
+
+      final router = await registerNewcomer(tester);
+
+      expect(currentRouterUri(router).path, '/live');
+      expect(currentRouterUri(router).queryParameters['s'], 'session-1');
+      expect(pendingLiveSession.pendingId, isNull);
+      expect(pendingJoinCode.readCount, 0);
+    });
+
+    testWidgets('registration resumes a pending band invite', (tester) async {
+      pendingJoinCode.pendingCode = 'ABC123';
+
+      final router = await registerNewcomer(tester);
+
+      expect(currentRouterUri(router).path, '/main/join-band');
+      expect(currentRouterUri(router).queryParameters['code'], 'ABC123');
+      expect(pendingJoinCode.pendingCode, isNull);
     });
 
     testWidgets('renders register screen with all elements', (tester) async {
