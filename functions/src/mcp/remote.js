@@ -69,8 +69,8 @@ function prmDoc() {
   };
 }
 
-/** Look up the user's email via the WorkOS Management API by their WorkOS user id (token `sub`). */
-async function workosEmail(sub) {
+/** Fetch the WorkOS user (by token `sub`) via the Management API; null on failure. */
+async function workosUser(sub) {
   const apiKey = workosApiKey();
   if (!apiKey) {
     console.warn("[mcp] WORKOS_API_KEY unset");
@@ -86,12 +86,33 @@ async function workosEmail(sub) {
       console.warn("[mcp] workos user lookup HTTP", r.status);
       return null;
     }
-    const j = await r.json();
-    return j.email || null;
+    return await r.json();
   } catch (e) {
     console.warn("[mcp] workos user lookup error", e.message);
     return null;
   }
+}
+
+/**
+ * The email this token may act as, or null. Only a VERIFIED email counts.
+ *
+ * The email is what selects the Firebase account (getUserByEmail), so it is the
+ * whole authorization decision. An identity provider that lets someone sign up
+ * with an address they do not own (email+password without verification) would
+ * otherwise hand them the real owner's FlowGroove library. So: a token's own
+ * email claim is used only with email_verified === true, and the WorkOS user
+ * record only with email_verified === true; anything else fails closed.
+ * `lookup` is injectable for tests.
+ */
+async function verifiedEmail(payload, lookup = workosUser) {
+  if (payload && payload.email && payload.email_verified === true) {
+    return String(payload.email);
+  }
+  const user = await lookup(payload && payload.sub);
+  if (user && user.email && user.email_verified === true) {
+    return String(user.email);
+  }
+  return null;
 }
 
 /** Validates the bearer JWT and maps the user's email to a Firebase uid. */
@@ -106,12 +127,12 @@ async function resolveUid(req) {
       audience: AUDIENCE,
     });
     // AuthKit access tokens have no email claim; resolve it via WorkOS Management API.
-    const email = payload.email || (await workosEmail(payload.sub));
+    const email = await verifiedEmail(payload);
     if (!email) {
-      console.warn("[mcp] token ok but no email (token+userinfo)", { sub: payload.sub });
+      console.warn("[mcp] token ok but no verified email", { sub: payload.sub });
       return null;
     }
-    const user = await admin.auth().getUserByEmail(String(email));
+    const user = await admin.auth().getUserByEmail(email);
     return user.uid;
   } catch (e) {
     // Keep a lean reason — the original silent null made this hard to debug.
@@ -172,6 +193,7 @@ app.get("/mcp", (req, res) =>
 );
 
 exports.app = app;
+exports.verifiedEmail = verifiedEmail; // for tests
 // The lookup_metadata and enrich_song tools reach Spotify through the shared
 // resolver, so this function must mount the Spotify secrets. Without them the
 // resolver silently skips Spotify and those tools return no album, release year

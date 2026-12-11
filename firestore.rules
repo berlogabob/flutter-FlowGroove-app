@@ -36,9 +36,14 @@ service cloud.firestore {
       return getUserRole(userId) != 'demo';
     }
 
-    // Helper function to check if user is admin or owner
-    function isAdminOrOwner(userId) {
-      let role = getUserRole(userId);
+    // True when the CALLER holds an app-wide admin/owner accessRole.
+    //
+    // This used to take the path's userId — the account being READ, not the
+    // account reading. So the check asked "is the target an admin?", and anyone
+    // signed in could read the profile, songs, commits and Song Lab of every
+    // admin/owner account. The role must be looked up for request.auth.uid.
+    function isAppAdmin() {
+      let role = getUserRole(request.auth.uid);
       return role == 'admin' || role == 'owner';
     }
 
@@ -206,7 +211,25 @@ service cloud.firestore {
 
     function isValidUserProfileCreate(userId) {
       return request.resource.data.uid == userId &&
-        request.resource.data.accessRole == 'member';
+        request.resource.data.accessRole == 'member' &&
+        // telegramConsent: false is the unlinked default some sign-up paths
+        // seed; only a true value (or any link field) is the server's to set.
+        !request.resource.data.keys().hasAny(serverOwnedUserFields()
+          .removeAll(['telegramConsent'])) &&
+        request.resource.data.get('telegramConsent', false) == false;
+    }
+
+    // Fields on users/{uid} that only the backend writes. The Telegram link is
+    // proven by a single-use token (createTelegramLinkToken → bot /start) and
+    // then written by the bot with the admin SDK. If the client could write
+    // telegramId itself, it could point its account at anyone's Telegram id:
+    // receive nothing, but squat the id (the real owner's link then fails as
+    // "already linked"), import that person's photo via importTelegramAvatar,
+    // and route bot notifications meant for this account to a stranger.
+    function serverOwnedUserFields() {
+      return ['telegramId', 'telegramUsername', 'telegramFirstName',
+        'telegramLastName', 'telegramLinkedAt', 'telegramConsent',
+        'telegramConsentDate', 'telegramPhotoURL'];
     }
 
     function canReadTunerPreset(data) {
@@ -506,7 +529,7 @@ service cloud.firestore {
     // ============================================================
     match /users/{userId} {
       // Users can read their own user document; admins can read any user
-      allow read: if isAuthenticated() && (isOwner(userId) || isAdminOrOwner(userId));
+      allow read: if isAuthenticated() && (isOwner(userId) || isAppAdmin());
 
       // Users can create their own initial profile, but cannot grant elevated roles.
       allow create: if isAuthenticated() &&
@@ -520,7 +543,9 @@ service cloud.firestore {
         isNotDemo(userId) &&
         // Prevent users from escalating their own accessRole
         (request.resource.data.accessRole == resource.data.accessRole ||
-         request.resource.data.accessRole == 'member');
+         request.resource.data.accessRole == 'member') &&
+        !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(serverOwnedUserFields());
 
       // Practice sessions (metronome logbook, #133) — strictly private to the
       // owner; nobody else reads them, not even a band admin. Demo is the
@@ -534,7 +559,7 @@ service cloud.firestore {
 
       // Songs subcollection — owner can manage; demo users read-only
       match /songs/{songId} {
-        allow read: if isAuthenticated() && (isOwner(userId) || isAdminOrOwner(userId));
+        allow read: if isAuthenticated() && (isOwner(userId) || isAppAdmin());
         allow create, update: if isAuthenticated() &&
           isOwner(userId) &&
           isNotDemo(userId) &&
@@ -543,7 +568,7 @@ service cloud.firestore {
 
         // v2 linked song commit history is append-only from clients.
         match /commits/{commitId} {
-          allow read: if isAuthenticated() && (isOwner(userId) || isAdminOrOwner(userId));
+          allow read: if isAuthenticated() && (isOwner(userId) || isAppAdmin());
           allow create: if isAuthenticated() &&
             isOwner(userId) &&
             isNotDemo(userId) &&
@@ -554,7 +579,7 @@ service cloud.firestore {
         // Song Lab (#66) on personal songs: owner-only.
         match /{labCollection}/{labDocId} {
           allow read: if labCollection in ['labEntries', 'tasks', 'versions'] &&
-            isAuthenticated() && (isOwner(userId) || isAdminOrOwner(userId));
+            isAuthenticated() && (isOwner(userId) || isAppAdmin());
           allow create, update, delete: if labCollection in ['labEntries', 'tasks', 'versions'] &&
             isAuthenticated() && isOwner(userId) && isNotDemo(userId);
         }

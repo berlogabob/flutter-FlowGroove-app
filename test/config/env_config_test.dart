@@ -151,6 +151,29 @@ void main() {
       });
     });
 
+    // Same rule as Spotify above: a server credential compiled into the app is
+    // a published credential, so these must not resolve even when the build
+    // passes them as dart-defines.
+    group('Server credentials are absent by design', () {
+      test('no Twitter or Telegram secrets resolve through dart-define', () {
+        final config = EnvConfig();
+        for (final key in const [
+          'TWITTER_API_KEY',
+          'TWITTER_API_SECRET',
+          'TELEGRAM_BOT_TOKEN',
+        ]) {
+          expect(
+            config.get(key),
+            isEmpty,
+            reason: '$key must not be readable by the client',
+          );
+        }
+        expect(config.twitterApiKey, isEmpty);
+        expect(config.twitterApiSecret, isEmpty);
+        expect(config.telegramBotToken, isEmpty);
+      });
+    });
+
     group('Twitter Configuration', () {
       test('should return twitterApiKey from getter', () {
         final config = EnvConfig();

@@ -56,17 +56,25 @@ class EnvConfig {
   // third-party credential and needs no CORS shim. Do not re-add them: a client
   // secret in the bundle is a published secret.
 
-  /// Get Twitter API Key for non-web use only.
-  String get twitterApiKey => _getClientSecret('TWITTER_API_KEY');
+  // TWITTER_API_KEY / TWITTER_API_SECRET / TELEGRAM_BOT_TOKEN are no longer
+  // read from dart-defines either. They were compiled into every mobile build
+  // that had them in .env (and the release workflow put them there), and
+  // anything compiled into an APK can be pulled out of it. The bot token in
+  // particular lets anyone drive the FlowGroove bot. The bot runs in Cloud
+  // Functions with its own config; nothing in the app ever used these, so the
+  // getters stay only as always-empty stubs. Do not wire them back up.
 
-  /// Get Twitter API Secret for non-web use only.
-  String get twitterApiSecret => _getClientSecret('TWITTER_API_SECRET');
+  /// Always empty: Twitter credentials never ship in the client.
+  String get twitterApiKey => '';
+
+  /// Always empty: Twitter credentials never ship in the client.
+  String get twitterApiSecret => '';
 
   /// Track analysis is disabled on the client until it moves behind a backend.
   String get trackAnalysisApiKey => '';
 
-  /// Get Telegram Bot Token for non-web/backend migration only.
-  String get telegramBotToken => _getClientSecret('TELEGRAM_BOT_TOKEN');
+  /// Always empty: the bot token lives only in Cloud Functions config.
+  String get telegramBotToken => '';
 
   /// Check if Twitter credentials are configured
   bool get isTwitterConfigured {
@@ -98,23 +106,9 @@ class EnvConfig {
     switch (key) {
       case 'FIREBASE_API_KEY':
         return const String.fromEnvironment('FIREBASE_API_KEY');
-      case 'TWITTER_API_KEY':
-        return const String.fromEnvironment('TWITTER_API_KEY');
-      case 'TWITTER_API_SECRET':
-        return const String.fromEnvironment('TWITTER_API_SECRET');
-      case 'TELEGRAM_BOT_TOKEN':
-        return const String.fromEnvironment('TELEGRAM_BOT_TOKEN');
       default:
         return '';
     }
-  }
-
-  // Helper: client secrets must never come from the web runtime config.
-  String _getClientSecret(String key) {
-    if (kIsWeb) {
-      return '';
-    }
-    return get(key);
   }
 
   // Helper: Check if value is a placeholder
