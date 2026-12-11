@@ -470,6 +470,13 @@
       "template": "const Icon(Icons.done)"
     },
     {
+      "component": "Icon/download",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.download)"
+    },
+    {
       "component": "Icon/download_done",
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
@@ -790,6 +797,13 @@
       "language": "flutter",
       "name": "Icon",
       "template": "const Icon(Icons.horizontal_rule)"
+    },
+    {
+      "component": "Icon/hourglass_empty",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.hourglass_empty)"
     },
     {
       "component": "Icon/how_to_vote",
@@ -1184,6 +1198,13 @@
       "template": "const Icon(Icons.playlist_play_outlined)"
     },
     {
+      "component": "Icon/podcasts",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.podcasts)"
+    },
+    {
       "component": "Icon/push_pin",
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
@@ -1427,6 +1448,13 @@
       "language": "flutter",
       "name": "Icon",
       "template": "const Icon(Icons.stop)"
+    },
+    {
+      "component": "Icon/stop_circle_outlined",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.stop_circle_outlined)"
     },
     {
       "component": "Icon/table_rows",
@@ -1700,6 +1728,13 @@
       "language": "flutter",
       "name": "ListTile",
       "template": "ListTile(title: Text({Title}), subtitle: {Show subtitle ? \"Text(\" : \"null /* \"}{Subtitle}{Show subtitle ? \")\" : \" */\"},{Show leading ? \" leading: /* Leading slot */ const Icon(Icons.circle),\" : \"\"}{Show trailing ? \" trailing: /* Trailing slot */ const Icon(Icons.chevron_right),\" : \"\"})"
+    },
+    {
+      "component": "LiveNowCard",
+      "importPath": "package:flowgroove/widgets/live/live_now_card.dart",
+      "language": "flutter",
+      "name": "LiveNowCard",
+      "template": "LiveNowCard(setlistId: null)"
     },
     {
       "component": "LoadingIndicator",

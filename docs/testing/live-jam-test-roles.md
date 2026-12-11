@@ -61,10 +61,12 @@ session is.
 Expect: no sign-in step (already signed in); the follow screen in one tap
 from the link.
 
-Note: there is no in-app way for a band member to find the session. The band's
-setlist page has no "Join live", and the event page that has one
-(`event_share_live`) only opens for personal events and share-link guests.
-Without the link the drummer cannot join (see Findings).
+Without the link: when the organizer went live from the band setlist, the
+drummer sees "Live now · Jam night" at the top of Home, of the band setlist
+page and of the confirmed rehearsal that uses it, and gets a Telegram message
+with the link if they linked Telegram. One tap on Join opens the follow
+screen. A session started from a single song (no setlist) still needs the
+link.
 
 ## Role 3: Newcomer (never used the app)
 
@@ -131,8 +133,8 @@ per role.
 
 1. Fixed: a newcomer who signed up with email lost the live link (and a band
    invite code) and landed on Home.
-2. Open: band members have no in-app entry to a running session; only the
-   link or QR works. A "Join live" on the band setlist page needs a design.
+2. Fixed by A and B below: band members had no in-app entry to a running
+   session; only the link or QR worked.
 3. Open: a newcomer who signs up from an event share link that grants editing
    still loses that link (only login claims it).
 
@@ -140,7 +142,10 @@ per role.
 
 There are no user journeys in the repo yet. FigCraft holds one spec per
 screen state (`live_follow*`, `live_share_sheet`, `event_share_live`), not
-the paths between them. These are proposals to choose from.
+the paths between them. These were the proposals; **A and B are chosen and
+built** (2026-12-11): `LiveNowCard` (specs `home_live_now`,
+`band_setlist_view_live`), the `getMyLiveSessions` callable and the
+`onEventLiveLinked` Telegram ping.
 
 What already exists: when the organizer goes live with a band setlist loaded
 ("Open in Metronome" from the setlist), the app links the session to that

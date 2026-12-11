@@ -8,6 +8,7 @@ import 'package:flowgroove/models/section_span.dart';
 import 'package:flowgroove/models/canonical_song.dart';
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/repositories/canonical_song_repository.dart';
+import 'package:flowgroove/models/live_session.dart';
 import 'package:flowgroove/models/metronome_state.dart';
 import 'package:flowgroove/models/metronome_session.dart';
 import 'package:flowgroove/models/midi_pattern.dart';
@@ -29,6 +30,7 @@ import 'package:flowgroove/providers/data/midi_song_practice_provider.dart';
 import 'package:flowgroove/providers/haptics_provider.dart';
 import 'package:flowgroove/providers/homework_provider.dart';
 import 'package:flowgroove/providers/keep_screen_on_provider.dart';
+import 'package:flowgroove/providers/live_session_providers.dart';
 import 'package:flowgroove/providers/practice_stats_provider.dart';
 import 'package:flowgroove/providers/theme_mode_provider.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
@@ -380,7 +382,17 @@ List<Object> _pasteListLibrary() => [
   ),
 ];
 
-final kKeyOverrides = <String, List<Object> Function()>{
+const _liveNow = BandLiveSession(
+  sessionId: 'jam-live',
+  bandId: 'band1',
+  bandName: 'FlowGroove',
+  setlistId: 'setlist1',
+  setlistName: 'Jam night',
+  hostName: 'Keys',
+  isHost: false,
+);
+
+final Map<String, List<Object> Function()> kKeyOverrides = {
   // The frame shows a practised week: 1h 24m over 5 sessions, a 3-day streak.
   'home': () => [
     practiceStatsProvider.overrideWith(
@@ -392,6 +404,11 @@ final kKeyOverrides = <String, List<Object> Function()>{
         perSongSeconds: {},
       ),
     ),
+  ],
+  // Someone in the band hosts "Jam night" live: Live now leads Home.
+  'home_live_now': () => [
+    ...kKeyOverrides['home']!(),
+    myLiveSessionsProvider.overrideWith((ref) async => [_liveNow]),
   ],
   // The Songs tab behind the paste sheets; one pasted line is already in the
   // library, so its review row carries no NEW tag.
@@ -621,6 +638,10 @@ final kKeyOverrides = <String, List<Object> Function()>{
     setlistSuggestionsProvider(
       ('band1', 'setlist1'),
     ).overrideWith((ref) => Stream.value(const [])),
+  ],
+  'band_setlist_view_live': () => [
+    ...kKeyOverrides['band_setlist_view']!(),
+    myLiveSessionsProvider.overrideWith((ref) async => [_liveNow]),
   ],
   'profile': _profileOverrides,
   // The band picker offers the bands the user can write to.

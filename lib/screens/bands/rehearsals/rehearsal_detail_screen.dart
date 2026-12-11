@@ -15,6 +15,7 @@ import '../../../utils/rehearsal_scoring.dart';
 import '../../../utils/snackbar.dart';
 import '../../../widgets/custom_button.dart';
 import '../../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
+import '../../../widgets/live/live_now_card.dart';
 import '../../../widgets/loading_indicator.dart';
 import '../../../widgets/standard_screen_scaffold.dart';
 import 'rehearsal_format.dart';
@@ -549,6 +550,8 @@ class _ConfirmedCard extends ConsumerWidget {
                 'Setlist: ${setlist.name}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
+              // Join live, when someone hosts this rehearsal's setlist now.
+              LiveNowCard(setlistId: setlist.id),
               const SizedBox(height: MonoPulseSpacing.xs),
               for (final item in setlist.effectiveItems)
                 _songLine(ref, songsById[item.songId]),

@@ -135,3 +135,5 @@ song_card_actions_quick_action
 practice_regions_save_new_section_map
 create_setlist_discard_changes
 api_access_token_dialog
+home_live_now
+band_setlist_view_live

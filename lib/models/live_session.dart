@@ -217,3 +217,49 @@ class LiveSession extends Equatable {
     heartbeatMs,
   ];
 }
+
+/// A live session linked to an event of one of the user's bands, as
+/// `getMyLiveSessions` lists it for the "Live now" card.
+class BandLiveSession extends Equatable {
+  const BandLiveSession({
+    required this.sessionId,
+    required this.bandId,
+    required this.bandName,
+    required this.setlistId,
+    required this.setlistName,
+    required this.hostName,
+    required this.isHost,
+  });
+
+  factory BandLiveSession.fromJson(Map<String, dynamic> json) =>
+      BandLiveSession(
+        sessionId: json['sessionId'] as String? ?? '',
+        bandId: json['bandId'] as String? ?? '',
+        bandName: json['bandName'] as String? ?? '',
+        setlistId: json['setlistId'] as String? ?? '',
+        setlistName: json['setlistName'] as String? ?? '',
+        hostName: json['hostName'] as String? ?? '',
+        isHost: json['isHost'] as bool? ?? false,
+      );
+
+  final String sessionId;
+  final String bandId;
+  final String bandName;
+  final String setlistId;
+  final String setlistName;
+  final String hostName;
+
+  /// The caller hosts it: their own session is not offered to them.
+  final bool isHost;
+
+  @override
+  List<Object?> get props => [
+    sessionId,
+    bandId,
+    bandName,
+    setlistId,
+    setlistName,
+    hostName,
+    isHost,
+  ];
+}

@@ -47,6 +47,7 @@ exports.listEventShares = events.listEventShares;
 exports.setEventSuggestionCandidate = events.setEventSuggestionCandidate;
 exports.setEventLive = events.setEventLive;
 exports.getEventView = events.getEventView;
+exports.getMyLiveSessions = events.getMyLiveSessions;
 exports.claimEventShare = events.claimEventShare;
 exports.submitSuggestion = events.submitSuggestion;
 exports.resolveSuggestion = events.resolveSuggestion;
@@ -88,6 +89,7 @@ exports.shareToTelegram = telegramShare.shareToTelegram;
 const telegramReminders = require("./src/telegram/reminders");
 exports.onBandSetlistCreated = telegramReminders.onBandSetlistCreated;
 exports.dailyEventReminder = telegramReminders.dailyEventReminder;
+exports.onEventLiveLinked = require("./src/telegram/live_notify").onEventLiveLinked;
 
 // Rehearsal plan notifications + actions
 const rehearsals = require("./src/rehearsals");
