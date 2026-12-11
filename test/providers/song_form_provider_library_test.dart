@@ -330,6 +330,55 @@ void main() {
       expect(state.hasUnsavedChanges, isFalse);
     });
 
+    test('offline edit to a linked song is failed and stays dirty', () async {
+      // Linked songs are updated in a transaction, which is never queued
+      // offline: saying "queued" here lost the edit.
+      final existing = Song(
+        id: 'song-1',
+        title: 'Song',
+        artist: 'Artist',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        canonicalSongId: 'canonical-1',
+      );
+      final notifier = container.read(songFormStateProvider.notifier)
+        ..initFromSong(existing)
+        ..updateTitle('Song (edited)');
+      final outcome = await notifier.autoSave(
+        songRepo: _ThrowingSongRepository(ApiError.network()),
+        uid: 'user-1',
+        isEditing: true,
+        existingSong: existing,
+      );
+      expect(outcome, AutoSaveOutcome.failed);
+      final state = container.read(songFormStateProvider);
+      expect(state.error?.isNetwork, isTrue);
+      expect(state.isAutoSaving, isFalse);
+      expect(state.hasUnsavedChanges, isTrue);
+    });
+
+    test('a form save keeps the song tuning preset', () async {
+      final existing = Song(
+        id: 'song-1',
+        title: 'Song',
+        artist: 'Artist',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        defaultTuningPresetId: 'drop-d',
+      );
+      final repository = _RecordingSongRepository();
+      final notifier = container.read(songFormStateProvider.notifier)
+        ..initFromSong(existing)
+        ..updateTitle('Song (edited)');
+      await notifier.autoSave(
+        songRepo: repository,
+        uid: 'user-1',
+        isEditing: true,
+        existingSong: existing,
+      );
+      expect(repository.updatedSong?.defaultTuningPresetId, 'drop-d');
+    });
+
     test('setters no-op on identical values (resume re-sync)', () {
       final notifier = container.read(songFormStateProvider.notifier)
         ..updateTitle('Song');

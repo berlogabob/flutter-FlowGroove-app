@@ -22,6 +22,15 @@ abstract class BandRepository {
   /// Saves a band to the global 'bands' collection.
   Future<void> saveBandToGlobal(Band band);
 
+  /// Updates only the About fields (`description`, `tags`) of the shared
+  /// `bands/{id}` document. Field-level, so it never rewrites the member list
+  /// or anything else a bandmate may have changed since the screen loaded.
+  Future<void> updateBandDetails(
+    String bandId, {
+    required String? description,
+    required List<String> tags,
+  });
+
   /// Writes a band to BOTH the global `bands/{id}` collection and the user's
   /// `users/{uid}/bands/{id}` reference in a single atomic batch (one round
   /// trip) instead of two sequential `set` calls — used on band create/edit.

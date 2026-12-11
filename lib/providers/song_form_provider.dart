@@ -410,7 +410,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       final error = e is ApiError
           ? e
           : ApiError.fromException(e, stackTrace: stackTrace);
-      if (error.isNetwork) {
+      if (error.isNetwork && !_isLinkedEdit(isEditing, existingSong)) {
         // Offline / no server ack: the write sits in Firestore's persistent
         // local queue and syncs later. The form data is safe — don't keep it
         // "dirty" (that would retry + re-alert on every resume).
@@ -555,6 +555,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       contributedBy: existingSong.contributedBy,
       isCopy: existingSong.isCopy,
       contributedAt: existingSong.contributedAt,
+      defaultTuningPresetId: existingSong.defaultTuningPresetId,
       spotifyId: preserveExternalMetadata ? existingSong.spotifyId : null,
       musicbrainzId: preserveExternalMetadata
           ? existingSong.musicbrainzId
@@ -712,4 +713,14 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
     return result ?? false;
   }
+
+  /// Whether this save edits a linked (canonical-backed) song.
+  ///
+  /// Linked songs are updated in a Firestore transaction (it checks the
+  /// latest commit first). Transactions need the server and are NOT kept in
+  /// the offline queue, so a network error there means the edit is gone, not
+  /// pending. autoSave used to call that "queued" and drop the edit; now it
+  /// is a failure and the form stays dirty.
+  bool _isLinkedEdit(bool isEditing, Song? existingSong) =>
+      isEditing && (existingSong?.canonicalSongId ?? '').isNotEmpty;
 }

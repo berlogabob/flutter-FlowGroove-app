@@ -167,6 +167,17 @@ class MockBandRepository implements BandRepository {
   }
 
   @override
+  Future<void> updateBandDetails(
+    String bandId, {
+    required String? description,
+    required List<String> tags,
+  }) async {
+    final band = _bands[bandId];
+    if (band == null) return;
+    _bands[bandId] = band.copyWith(description: description, tags: tags);
+  }
+
+  @override
   Future<Band?> getBandByInviteCode(String code) async {
     try {
       return _bands.values.firstWhere((band) => band.inviteCode == code);

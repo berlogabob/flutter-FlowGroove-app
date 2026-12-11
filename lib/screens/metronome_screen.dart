@@ -353,10 +353,16 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
       }
 
       final repository = ref.read(songRepositoryProvider);
+      final toWrite = await _rebaseOnLatest(
+        repository,
+        updatedSong,
+        bandId: state.sourceBandId,
+        uid: user.uid,
+      );
       if (state.sourceBandId != null) {
-        await repository.updateBandSong(updatedSong, state.sourceBandId!);
+        await repository.updateBandSong(toWrite, state.sourceBandId!);
       } else {
-        await repository.updateSong(updatedSong, uid: user.uid);
+        await repository.updateSong(toWrite, uid: user.uid);
       }
       await _refreshSavedRevision(
         repository,
@@ -381,6 +387,39 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
         return;
       }
       _showErrorSnackBar(context, 'Failed to save: $e');
+    }
+  }
+
+  /// The song as stored now, with only this screen's fields (tempo, meter,
+  /// beat grid) applied on top.
+  ///
+  /// The save writes a whole song document. [updated] is the copy that was
+  /// loaded into the metronome, possibly long ago, so writing it as is put
+  /// back the notes, sections, links and key from that moment and erased
+  /// whatever a bandmate (or this user on another device) saved since.
+  /// Falls back to [updated] when the read fails (offline): that is the old
+  /// behaviour, and the write still queues.
+  Future<Song> _rebaseOnLatest(
+    SongRepository repository,
+    Song updated, {
+    required String? bandId,
+    required String uid,
+  }) async {
+    try {
+      final songs = bandId != null
+          ? await repository.getBandSongs(bandId)
+          : await repository.getSongs(uid);
+      final latest = songs.where((song) => song.id == updated.id).firstOrNull;
+      if (latest == null) return updated;
+      return latest.copyWith(
+        accentBeats: updated.accentBeats,
+        regularBeats: updated.regularBeats,
+        beatModes: updated.beatModes,
+        ourBPM: updated.ourBPM,
+        updatedAt: updated.updatedAt,
+      );
+    } on Object {
+      return updated;
     }
   }
 

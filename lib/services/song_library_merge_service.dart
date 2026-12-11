@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../models/setlist.dart';
 import '../models/song.dart';
@@ -57,38 +58,11 @@ class SongLibraryMergeService {
       );
       if (!containsDuplicate) continue;
 
-      // Rewrite items (the source of truth once a setlist has any) — this is
-      // what toJson()/effectiveItems actually persist. Rewriting only
-      // songIds here is a no-op for a setlist that already has items, since
-      // effectiveItems prefers items over songIds.
-      final seenItemSongIds = <String>{};
-      final rewrittenItems = <SetlistItem>[];
-      for (final item in setlist.items) {
-        final newSongId = item.songId == duplicate.id
-            ? keeperBefore.id
-            : item.songId;
-        if (!seenItemSongIds.add(newSongId)) continue; // dedupe, keep first
-        rewrittenItems.add(
-          newSongId == item.songId ? item : item.copyWith(songId: newSongId),
-        );
-      }
-
-      // Keep the legacy songIds rewrite too: for a setlist whose items are
-      // still empty, effectiveItems falls back to songIds, so this is what
-      // actually gets persisted for those.
-      final rewrittenSongIds = <String>[];
-      for (final id in setlist.songIds) {
-        final replacement = id == duplicate.id ? keeperBefore.id : id;
-        if (!rewrittenSongIds.contains(replacement)) {
-          rewrittenSongIds.add(replacement);
-        }
-      }
-
       await setlistRepository.saveSetlist(
-        setlist.copyWith(
-          items: rewrittenItems,
-          songIds: rewrittenSongIds,
-          updatedAt: DateTime.now(),
+        rewriteSetlistForMerge(
+          setlist,
+          duplicateIds: {duplicate.id},
+          keeperId: keeperBefore.id,
         ),
         uid: uid,
       );
@@ -135,30 +109,11 @@ class SongLibraryMergeService {
       );
       if (!touches) continue;
 
-      final seenItemSongIds = <String>{};
-      final rewrittenItems = <SetlistItem>[];
-      for (final item in setlist.items) {
-        final newSongId = duplicateIds.contains(item.songId)
-            ? keeperBefore.id
-            : item.songId;
-        if (!seenItemSongIds.add(newSongId)) continue;
-        rewrittenItems.add(
-          newSongId == item.songId ? item : item.copyWith(songId: newSongId),
-        );
-      }
-      final rewrittenSongIds = <String>[];
-      for (final id in setlist.songIds) {
-        final replacement = duplicateIds.contains(id) ? keeperBefore.id : id;
-        if (!rewrittenSongIds.contains(replacement)) {
-          rewrittenSongIds.add(replacement);
-        }
-      }
-
       await setlistRepository.saveSetlist(
-        setlist.copyWith(
-          items: rewrittenItems,
-          songIds: rewrittenSongIds,
-          updatedAt: DateTime.now(),
+        rewriteSetlistForMerge(
+          setlist,
+          duplicateIds: duplicateIds,
+          keeperId: keeperBefore.id,
         ),
         uid: uid,
       );
@@ -183,6 +138,60 @@ class SongLibraryMergeService {
           'rewrittenSetlistIds': changedSetlists,
           'createdAt': FieldValue.serverTimestamp(),
         });
+  }
+
+  /// Points every entry of [duplicateIds] in [setlist] at [keeperId].
+  ///
+  /// Items are the source of truth once a setlist has any (that is what
+  /// toJson()/effectiveItems persist); songIds is rewritten too for legacy
+  /// setlists whose items are still empty.
+  ///
+  /// Only the keeper is de-duplicated (two merged duplicates in one setlist
+  /// become one entry). Break dividers carry no song id, so the old
+  /// "dedupe every song id" pass treated every break after the first as a
+  /// repeat of '' and deleted it, and it also dropped any song the band had
+  /// deliberately placed twice.
+  @visibleForTesting
+  static Setlist rewriteSetlistForMerge(
+    Setlist setlist, {
+    required Set<String> duplicateIds,
+    required String keeperId,
+  }) {
+    var keeperSeen = false;
+    final rewrittenItems = <SetlistItem>[];
+    for (final item in setlist.items) {
+      if (item.isBreak) {
+        rewrittenItems.add(item);
+        continue;
+      }
+      final newSongId = duplicateIds.contains(item.songId)
+          ? keeperId
+          : item.songId;
+      if (newSongId == keeperId) {
+        if (keeperSeen) continue; // merged duplicates collapse, keep first
+        keeperSeen = true;
+      }
+      rewrittenItems.add(
+        newSongId == item.songId ? item : item.copyWith(songId: newSongId),
+      );
+    }
+
+    var keeperIdSeen = false;
+    final rewrittenSongIds = <String>[];
+    for (final id in setlist.songIds) {
+      final replacement = duplicateIds.contains(id) ? keeperId : id;
+      if (replacement == keeperId) {
+        if (keeperIdSeen) continue;
+        keeperIdSeen = true;
+      }
+      rewrittenSongIds.add(replacement);
+    }
+
+    return setlist.copyWith(
+      items: rewrittenItems,
+      songIds: rewrittenSongIds,
+      updatedAt: DateTime.now(),
+    );
   }
 
   Future<Set<String>> loadDismissedPairs(String uid) async {
