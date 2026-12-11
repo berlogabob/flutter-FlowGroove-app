@@ -135,3 +135,34 @@ per role.
    link or QR works. A "Join live" on the band setlist page needs a design.
 3. Open: a newcomer who signs up from an event share link that grants editing
    still loses that link (only login claims it).
+
+## Proposed: how a band member finds a running session
+
+There are no user journeys in the repo yet. FigCraft holds one spec per
+screen state (`live_follow*`, `live_share_sheet`, `event_share_live`), not
+the paths between them. These are proposals to choose from.
+
+What already exists: when the organizer goes live with a band setlist loaded
+("Open in Metronome" from the setlist), the app links the session to that
+setlist (`eventPublication/live`), and `getEventView` already returns its id
+to band members. Only the in-app place to show it is missing.
+
+**A. "Live now" where the band's gig already shows (recommended).**
+Organizer: setlist → Open in Metronome → Go live (unchanged). Drummer: opens
+the app → Home shows a "Live now · Jam night" card above everything else →
+taps it → follow screen. The same "Join live" row sits at the top of the band
+setlist page and on the rehearsal card when the rehearsal uses that setlist.
+Newcomer: still joins by link the first time; once in the band, gets A.
+Cost: one read per upcoming band event, a card and a row, two new specs.
+
+**B. Ping in the band's Telegram group.** When the organizer goes live on a
+band setlist, the bot posts "Live now: Jam night, tap to follow" with the
+link. Works with the app closed and reaches everyone at once. No new screen.
+Complements A; it does not replace it, because not every band uses Telegram.
+
+**C. Band tab badge only.** A LIVE dot on the band in My bands, the session
+behind one more tap. Cheapest, but the drummer has to know to look there.
+
+Gaps for every option: a session started from a single song (no setlist)
+links to no event, so only the link finds it; and a plain member who hosts
+cannot link the event (`setEventLive` needs an admin or editor).
