@@ -125,6 +125,36 @@ class FirestoreService {
     );
   }
 
+  /// Puts back a setlist that was just deleted (the Undo on a swipe-delete).
+  ///
+  /// A normal save drops `eventKit` on purpose (see [Setlist.toJsonForSave]),
+  /// so restoring with [saveSetlist] alone brought the setlist back without its
+  /// stage plot, rider and people. The kit goes back area by area, through the
+  /// same dotted-path writes its editor uses.
+  Future<void> restoreSetlist(
+    Setlist setlist, {
+    String? bandId,
+    String? uid,
+  }) async {
+    if (bandId != null) {
+      await saveBandSetlist(setlist, bandId);
+    } else {
+      await saveSetlist(setlist, uid: uid);
+    }
+    final kit = setlist.eventKit;
+    if (kit == null || kit.isEmpty) return;
+    final json = kit.toJson();
+    for (final area in const ['stage', 'rider', 'people']) {
+      await updateEventKitArea(
+        setlistId: setlist.id,
+        area: area,
+        value: json[area],
+        bandId: bandId,
+        uid: uid,
+      );
+    }
+  }
+
   /// Deletes a setlist from a band's shared collection.
   Future<void> deleteBandSetlist(String bandId, String setlistId) async {
     await _setlistRepository.deleteBandSetlist(bandId, setlistId);
@@ -137,6 +167,19 @@ class FirestoreService {
   /// Saves a band to the global 'bands' collection.
   Future<void> saveBandToGlobal(Band band) async {
     await _bandRepository.saveBandToGlobal(band);
+  }
+
+  /// Updates only `description` and `tags` on the shared `bands/{id}` doc.
+  Future<void> updateBandDetails(
+    String bandId, {
+    required String? description,
+    required List<String> tags,
+  }) async {
+    await _bandRepository.updateBandDetails(
+      bandId,
+      description: description,
+      tags: tags,
+    );
   }
 
   /// Writes a band to BOTH the global `bands/{id}` collection and the user's

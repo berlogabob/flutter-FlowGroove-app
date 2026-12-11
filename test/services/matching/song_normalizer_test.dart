@@ -131,4 +131,23 @@ void main() {
       expect(SongNormalizer.normalizeArtist(''), equals(''));
     });
   });
+
+  group('non-Latin scripts', () {
+    test('Cyrillic titles keep their letters and stay distinct', () {
+      final a = SongNormalizer.normalizeTitle('Группа крови');
+      final b = SongNormalizer.normalizeTitle('Звезда по имени Солнце');
+      expect(a, 'группа крови');
+      expect(b, 'звезда по имени солнце');
+      expect(a, isNot(b));
+    });
+
+    test('accented Latin letters are kept, punctuation still goes', () {
+      expect(SongNormalizer.normalizeTitle('Café, Olé!'), 'café olé');
+    });
+
+    test('Cyrillic artists keep their letters', () {
+      expect(SongNormalizer.normalizeArtist('Кино'), 'кино');
+      expect(SongNormalizer.normalizeArtist('ДДТ'), isNot(''));
+    });
+  });
 }

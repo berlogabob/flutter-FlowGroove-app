@@ -513,9 +513,11 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       // future can hang while the write sits in the local queue — say
       // "queued", never a false "saved".
       final ack = await awaitServerAck(
-        _isBandScope
-            ? ref.read(firestoreProvider).saveBandSetlist(setlist, bandId!)
-            : ref.read(firestoreProvider).saveSetlist(setlist, uid: user.uid),
+        _writeSetlist(
+          setlist,
+          bandId: _isBandScope ? bandId : null,
+          uid: user.uid,
+        ),
       );
 
       await AnalyticsService.logSetlistCreatedFromSetlist(setlist);
@@ -582,6 +584,78 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
           ),
         ) ??
         false;
+  }
+
+  /// The newest stored copy of the setlist being edited, from the live list
+  /// the app already holds; the copy this form opened with when there is none.
+  Setlist? _latestStored(String? bandId) {
+    final saved = bandId != null
+        ? ref.read(bandSetlistsProvider(bandId)).value
+        : ref.read(setlistsProvider).value;
+    return saved?.where((s) => s.id == _setlistId).firstOrNull ??
+        widget.setlist;
+  }
+
+  /// Writes the form. An edit is applied on top of the newest stored copy:
+  /// saving the copy this form opened with used to put back the running
+  /// order, venue and notes as they were then, erasing whatever a bandmate
+  /// saved in the meantime.
+  ///
+  /// Both writes are started before either is awaited so that, offline, they
+  /// enter Firestore's queue together and in order.
+  Future<void> _writeSetlist(
+    Setlist edited, {
+    required String? bandId,
+    required String uid,
+  }) {
+    final service = ref.read(firestoreProvider);
+    final original = widget.setlist;
+    final latest = _latestStored(bandId);
+    final setlist = original != null && latest != null
+        ? edited.rebasedOn(latest, original: original)
+        : edited;
+    final body = bandId != null
+        ? service.saveBandSetlist(setlist, bandId)
+        : service.saveSetlist(setlist, uid: uid);
+    final roster = _rosterToSave(bandId);
+    if (roster == null) return body;
+    final people = service.updateEventKitArea(
+      setlistId: setlist.id,
+      area: 'people',
+      value: [for (final p in roster) p.toJson()],
+      bandId: bandId,
+      uid: uid,
+    );
+    return Future.wait([body, people]);
+  }
+
+  /// The roster to write when the performer sheet added or changed people,
+  /// else null.
+  ///
+  /// A setlist save leaves `eventKit` out on purpose (see
+  /// [Setlist.toJsonForSave]), so guests added from the performer sheet were
+  /// never stored: the songs kept their ids and showed nobody. Only the
+  /// people this form touched are written, on top of the newest copy of the
+  /// roster the app has, so a change made in the event kit editor meanwhile
+  /// is kept.
+  List<EventPerson>? _rosterToSave(String? bandId) {
+    final before = {
+      for (final p in widget.setlist?.eventKit?.people ?? const <EventPerson>[])
+        p.id: p.toJson().toString(),
+    };
+    final touched = [
+      for (final p in _eventKit?.people ?? const <EventPerson>[])
+        if (before[p.id] != p.toJson().toString()) p,
+    ];
+    if (touched.isEmpty) return null;
+
+    final latest =
+        _latestStored(bandId)?.eventKit?.people ?? const <EventPerson>[];
+    final touchedById = {for (final p in touched) p.id: p};
+    return [
+      for (final p in latest) touchedById.remove(p.id) ?? p,
+      ...touchedById.values,
+    ];
   }
 
   @override

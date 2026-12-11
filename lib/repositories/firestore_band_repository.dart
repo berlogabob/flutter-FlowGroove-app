@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../models/api_error.dart';
 import '../models/band.dart';
 import 'band_repository.dart';
@@ -131,6 +132,35 @@ class FirestoreBandRepository implements BandRepository {
             .collection('bands')
             .doc(band.id)
             .set(band.toJson(), SetOptions(merge: true)),
+      );
+    } on FirebaseException catch (e, stackTrace) {
+      if (e.code == 'permission-denied') {
+        throw ApiError.permission(
+          message: 'You do not have permission to modify this band.',
+          exception: e,
+          stackTrace: stackTrace,
+        );
+      }
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    } catch (e, stackTrace) {
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    }
+  }
+
+  @override
+  Future<void> updateBandDetails(
+    String bandId, {
+    required String? description,
+    required List<String> tags,
+  }) async {
+    try {
+      _requireAuth();
+      await withFirestoreTimeout(
+        'updateBandDetails $bandId',
+        () => _firestore.collection('bands').doc(bandId).update({
+          'description': description,
+          'tags': tags,
+        }),
       );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
