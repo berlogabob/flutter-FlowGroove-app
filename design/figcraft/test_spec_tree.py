@@ -47,7 +47,8 @@ class FlattenTest(unittest.TestCase):
             set(),
         )
         self.assertEqual(flat["texts"], ["Song", "Tuner", "Back", "Menu", "Save", "Back"])
-        self.assertEqual(flat["kinds"], ["appbar", "iconbtn"])
+        # The bar's primary action is a button in the app (a form's Save, UX audit P1-8).
+        self.assertEqual(flat["kinds"], ["appbar", "iconbtn", "button"])
         self.assertEqual(flatten({"top": [{"t": "appbar", "v": "S", "back": False, "actions": ["add"]}]}, {"add"})["kinds"],
                          ["appbar", "iconbtn"])
 

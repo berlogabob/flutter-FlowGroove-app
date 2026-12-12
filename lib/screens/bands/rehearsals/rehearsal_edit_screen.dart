@@ -369,7 +369,7 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
       ),
       // Pinned like the setlist and band forms: this is the longest form in
       // the app and its Save used to scroll out of reach.
-      bottomNavigationBar: PrimaryActionBar(
+      primaryAction: PrimaryActionBar(
         label: 'Save',
         onPressed: _saving ? null : _save,
         isLoading: _saving,

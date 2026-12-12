@@ -284,22 +284,9 @@
   ],
   "bottom": [
     {
-      "t": "col",
-      "bg": "surface",
-      "pad": 16,
-      "c": [
-        {
-          "t": "button",
-          "v": "Save Changes",
-          "kind": "primary",
-          "w": "fill"
-        }
-      ]
-    },
-    {
       "t": "actionbar",
       "menu": false,
-      "title": "Edit Band Setlist"
+      "primary": "Save Changes"
     }
   ]
 }

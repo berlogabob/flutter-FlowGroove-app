@@ -51,21 +51,9 @@
   ],
   "bottom": [
     {
-      "t": "col",
-      "bg": "surface",
-      "pad": 16,
-      "c": [
-        {
-          "t": "button",
-          "v": "Save Changes",
-          "w": "fill"
-        }
-      ]
-    },
-    {
       "t": "actionbar",
       "menu": false,
-      "title": "Edit Band"
+      "primary": "Save Changes"
     }
   ]
 }

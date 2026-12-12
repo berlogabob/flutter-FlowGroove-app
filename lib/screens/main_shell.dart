@@ -125,7 +125,31 @@ class _MainShellState extends ConsumerState<MainShell> {
                 thickness: 1,
                 color: context.mp.borderSubtle,
               ),
-              Expanded(child: content),
+              Expanded(
+                // Pushed screens get their title and primary action (Save)
+                // in a top bar here: the rail has no slot for them (P3-12).
+                child: ValueListenableBuilder<int>(
+                  valueListenable: MenuScopeRegistry.revision,
+                  builder: (context, _, child) {
+                    final entry = _pushed ? _currentMenu() : null;
+                    // Same tree shape either way, so the branch navigator
+                    // below is never remounted when the bar comes and goes.
+                    return Column(
+                      children: [
+                        if (entry == null)
+                          const SizedBox.shrink()
+                        else
+                          RailTitleBar(
+                            title: entry.title,
+                            primaryAction: entry.primaryAction,
+                          ),
+                        Expanded(child: child!),
+                      ],
+                    );
+                  },
+                  child: content,
+                ),
+              ),
             ],
           ),
         ),

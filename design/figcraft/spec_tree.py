@@ -84,6 +84,9 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             # AppBottomBar draws [Back] [title | primary] [Menu]; the title sits above the nav labels.
             add(node.get("title"))
             add(node.get("primary"))
+            if node.get("primary"):
+                # The primary action is a CustomButton in the middle slot.
+                kinds.append("button")
             add("Back")
             if node.get("menu", True):
                 add("Menu")
