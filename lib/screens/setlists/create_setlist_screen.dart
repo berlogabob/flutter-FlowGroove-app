@@ -521,7 +521,8 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       );
 
       await AnalyticsService.logSetlistCreatedFromSetlist(setlist);
-      await AnalyticsService.logSetlistSaved(isBand: _isBandScope);
+      await AnalyticsService.logSetlistSaved(
+          isBand: _isBandScope, bandId: bandId);
 
       if (!mounted) return;
       // Invalidate the setlists provider to ensure UI refresh

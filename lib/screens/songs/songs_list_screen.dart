@@ -751,6 +751,11 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
                   },
                   filterText: state.filterText,
                   onFilterChanged: (value) {
+                    // song_search: once per search, when the query starts.
+                    if (state.filterText.trim().isEmpty &&
+                        (value ?? '').trim().isNotEmpty) {
+                      AnalyticsService.logSongSearch();
+                    }
                     ref
                         .read(songsFilterSortProvider.notifier)
                         .setFilterText(value ?? '');

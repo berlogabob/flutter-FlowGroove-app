@@ -365,8 +365,11 @@ consent-guarded `_log` choke point (`AnalyticsService.enabled`, driven by
 Settings ▸ Privacy, default on). Event set per the audit's HEART section:
 `back_used{ui|system}`, `menu_opened`, `undo_shown/undo_used`,
 `filter_zero_results`, `search_song_open`, invite funnel
-(`invite_generated`→`invite_link_opened`→`join_completed`→`band_opened`),
-`tool_opened`, `practice_session`, `rehearsal_created`, `setlist_edited`.
+(`invite_generated`→`invite_link_opened`→`band_joined`→`band_opened`),
+`tool_opened`, `practice_session`, `rehearsal_created`, `setlist_saved`, plus
+`song_search` (denominator for `search_song_open`). Bool parameters are sent as
+1/0 (GA4 takes only text and numbers). The Goals-Signals-Metrics table and the
+dashboard recipe are in `docs/plans/heart/HEART_METRICS.md`.
 
 Consent is enforced **twice**: `_log` checks the Dart-side flag, and the consent
 provider also calls `AnalyticsService.setAnalyticsCollectionEnabled(value)`. The

@@ -150,8 +150,7 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
       // Log analytics event
       await AnalyticsService.logBandJoined(
         bandId: result.bandId,
-        bandName: result.bandName.isNotEmpty ? result.bandName : _band!.name,
-        inviteCode: _codeController.text.trim().toUpperCase(),
+        source: (widget.inviteCode?.isNotEmpty ?? false) ? 'link' : 'code',
       );
 
       if (mounted) {
