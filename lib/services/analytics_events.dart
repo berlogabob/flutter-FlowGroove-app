@@ -88,6 +88,7 @@ class AnalyticsEvents {
   static const String stageModeEntered = 'stage_mode_entered';
   static const String concertModeStarted = 'concert_mode_started';
   static const String setlistPerformed = 'setlist_performed';
+  static const String gigOverrideSet = 'gig_override_set';
 
   // Rehearsal funnel (P2-3)
   static const String availabilityVoted = 'availability_voted';

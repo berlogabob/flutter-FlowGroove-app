@@ -499,14 +499,23 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
   void _navigateToEditSong(BuildContext context, MetronomeState state) {
     final song = state.activeSong;
     if (song == null) return;
+    // A setlist can play the song in its own key/BPM (P1-4): the queued copy
+    // carries those, so the editor must load the stored song by id instead.
+    final gigCopy =
+        state.loadedSetlist?.effectiveItems.any(
+          (item) => item.songId == song.id && item.hasGigOverride,
+        ) ??
+        false;
 
     context.pushNamed(
       'song',
       pathParameters: {'id': song.id},
       queryParameters: {'tab': 'edit', 'bandId': ?state.sourceBandId},
-      extra: state.sourceBandId == null
-          ? song
-          : {'song': song, 'bandId': state.sourceBandId},
+      extra: gigCopy
+          ? null
+          : (state.sourceBandId == null
+                ? song
+                : {'song': song, 'bandId': state.sourceBandId}),
     );
   }
 }

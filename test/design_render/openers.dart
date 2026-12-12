@@ -35,6 +35,7 @@ import 'package:flowgroove/screens/profile_screen.dart';
 import 'package:flowgroove/screens/recorder_screen.dart';
 import 'package:flowgroove/screens/setlists/event_kit_editor_screen.dart';
 import 'package:flowgroove/screens/setlists/event_share_screen.dart';
+import 'package:flowgroove/screens/setlists/gig_override_sheet.dart';
 import 'package:flowgroove/screens/setlists/performer_sheet.dart';
 import 'package:flowgroove/screens/settings/api_access_screen.dart';
 import 'package:flowgroove/screens/songs/add_song_screen.dart';
@@ -1000,6 +1001,22 @@ final kOpeners = <String, Opener>{
       expect(find.text('Who plays #1', skipOffstage: false), findsOneWidget);
     });
   }),
+  'gig_override_sheet': Opener(
+    (context, _, _) => showGigOverrideSheet(
+      context: context,
+      song: Song(
+        id: 'song1',
+        title: 'Wonderwall',
+        artist: 'Oasis',
+        ourKey: 'F#m',
+        ourBPM: 87,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      ),
+      keyOverride: 'Em',
+      bpmOverride: 92,
+    ),
+  ),
   'performer_sheet_sheet_l32': Opener(
     (context, _, _) => showPerformerSheet(
       context: context,

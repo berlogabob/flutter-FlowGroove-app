@@ -813,6 +813,17 @@ class AnalyticsService {
     AnalyticsParams.songCount: songCount,
   });
 
+  /// E: a setlist song got (or lost) its own key/BPM for this gig (P1-4).
+  static Future<void> logGigOverrideSet({
+    required bool isBand,
+    required bool hasKey,
+    required bool hasBpm,
+  }) => _log(AnalyticsEvents.gigOverrideSet, {
+    'is_band': isBand,
+    'has_key': hasKey,
+    'has_bpm': hasBpm,
+  });
+
   /// R: a member answered a rehearsal time slot.
   static Future<void> logAvailabilityVoted({required String answer}) =>
       _log(AnalyticsEvents.availabilityVoted, {'answer': answer});

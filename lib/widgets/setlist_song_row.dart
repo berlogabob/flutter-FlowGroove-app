@@ -215,3 +215,70 @@ class SetlistKeySlot extends StatelessWidget {
     ),
   );
 }
+
+/// Key and BPM of a setlist row as one control (UX audit P1-4). When the
+/// setlist plays the song in its own key or tempo, a dot in front marks it;
+/// the dot's slot is always there so rows never shift (S1, S5). With [onTap]
+/// it opens the per-gig override sheet.
+class SetlistKeyBpmSlots extends StatelessWidget {
+  const SetlistKeyBpmSlots({
+    required this.songKey,
+    required this.bpm,
+    required this.overridden,
+    this.onTap,
+    super.key,
+  });
+
+  final String? songKey;
+  final int? bpm;
+
+  /// This gig changes the song's key or BPM.
+  final bool overridden;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final values = [
+      'Key ${songKey ?? 'not set'}',
+      'BPM ${bpm ?? 'not set'}',
+      if (overridden) 'set for this gig',
+    ].join(', ');
+    return Semantics(
+      button: onTap != null,
+      label: values,
+      hint: onTap == null ? null : 'Change key and BPM for this gig',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(MonoPulseRadius.small),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.square(
+                dimension: MonoPulseSpacing.sm,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: overridden
+                        ? MonoPulseColors.info
+                        : MonoPulseColors.transparent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: MonoPulseSpacing.xs),
+              SetlistKeySlot(
+                songKey,
+                color: MonoPulseColors.selectionInk,
+                background: MonoPulseColors.selection,
+              ),
+              const SizedBox(width: MonoPulseSpacing.sm),
+              SetlistBpmSlot(bpm, color: context.mp.textPrimary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

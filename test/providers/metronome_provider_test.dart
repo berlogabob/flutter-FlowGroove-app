@@ -369,6 +369,45 @@ void main() {
         ]);
       });
 
+      test('plays a song in the setlist entry\'s gig key and BPM', () {
+        final container = createContainer();
+        final song = Song(
+          id: 'song-1',
+          title: 'Song 1',
+          artist: '',
+          ourKey: 'F#m',
+          ourBPM: 87,
+          createdAt: DateTime(2024),
+          updatedAt: DateTime(2024),
+        );
+        final setlist = Setlist(
+          id: 'setlist-1',
+          bandId: 'band-1',
+          name: 'Test Setlist',
+          songIds: ['song-1'],
+          items: const [
+            SetlistItem(
+              id: 'i1',
+              songId: 'song-1',
+              keyOverride: 'Em',
+              bpmOverride: 92,
+            ),
+          ],
+          createdAt: DateTime(2024),
+          updatedAt: DateTime(2024),
+        );
+
+        container
+            .read(metronomeProvider.notifier)
+            .loadSetlistQueue(setlist, availableSongs: [song]);
+
+        final state = container.read(metronomeProvider);
+        expect(state.bpm, 92);
+        expect(state.loadedSetlistSongs.single.ourKey, 'Em');
+        // The stored song is untouched.
+        expect(song.ourBPM, 87);
+      });
+
       test('fails only when zero entries resolve', () {
         final container = createContainer();
 

@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/beat_mode.dart';
+import '../../models/gig_override.dart';
 import '../../models/metronome_preset.dart';
 import '../../models/metronome_runtime_state.dart';
 import '../../models/metronome_session.dart';
@@ -307,7 +308,13 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
             )
             .toList(growable: false);
     final songsById = {for (final song in resolvedSongs) song.id: song};
-    final queue = [for (final item in items) ?songsById[item.songId]];
+    // A song plays in this gig's key and tempo when the setlist sets one
+    // (UX audit P1-4); the song itself is untouched.
+    final queue = [
+      for (final item in items)
+        if (songsById[item.songId] case final song?)
+          item.applyGigOverride(song),
+    ];
     if (queue.isEmpty) return null;
     return queue;
   }

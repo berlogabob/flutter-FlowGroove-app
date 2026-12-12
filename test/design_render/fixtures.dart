@@ -633,6 +633,31 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
       ),
     ],
   ),
+  // The second song plays in another key and tempo at this gig (UX audit
+  // P1-4): its row shows the gig values and the override dot.
+  'setlist_view': () => [
+    setlistsProvider.overrideWith(
+      (ref) => Stream.value([
+        MockDataHelper.createMockSetlist(
+          id: 'setlist1',
+          bandId: 'band1',
+          name: 'Gig Setlist',
+          songIds: const ['song1', 'song2', 'song3'],
+        ).copyWith(
+          items: const [
+            SetlistItem(id: 'i1', songId: 'song1'),
+            SetlistItem(
+              id: 'i2',
+              songId: 'song2',
+              keyOverride: 'E',
+              bpmOverride: 120,
+            ),
+            SetlistItem(id: 'i3', songId: 'song3'),
+          ],
+        ),
+      ]),
+    ),
+  ],
   // The band setlist page shows the requests inbox: a band with none shows nothing.
   'band_setlist_view': () => [
     setlistSuggestionsProvider(
