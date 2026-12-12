@@ -7,10 +7,14 @@
   "body": [
     {
       "t": "dialog",
+      "icon": "warning_amber",
       "title": "Replace 9 regions?",
+      "c": [
+        {"t": "text", "v": "Your current regions will be replaced.", "style": "bodyMedium", "color": "textSecondary", "align": "center"}
+      ],
       "actions": [
         {"t": "button", "kind": "text", "v": "Cancel"},
-        {"t": "button", "kind": "primary", "v": "Replace"}
+        {"t": "button", "kind": "danger", "v": "Replace"}
       ]
     }
   ]

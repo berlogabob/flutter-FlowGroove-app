@@ -207,6 +207,41 @@
         },
         {
           "t": "spacer",
+          "size": 12
+        },
+        {
+          "t": "card",
+          "dir": "h",
+          "pad": [
+            0,
+            0,
+            0,
+            16
+          ],
+          "gap": 12,
+          "cross": "center",
+          "name": "First-run hint",
+          "c": [
+            {
+              "t": "icon",
+              "v": "more_horiz",
+              "color": "accentOrange"
+            },
+            {
+              "t": "text",
+              "v": "Tap More for your tools, profile, settings and Help. Inside a screen it becomes Menu; a dot on it means that screen has its own actions.",
+              "style": "bodySmall",
+              "color": "textSecondary",
+              "w": "fill"
+            },
+            {
+              "t": "iconbtn",
+              "v": "close"
+            }
+          ]
+        },
+        {
+          "t": "spacer",
           "size": 32
         },
         {

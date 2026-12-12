@@ -1,7 +1,7 @@
 {
   "name": "Band about: Remove member",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/bands/band_about_screen.dart:630",
+  "source": "lib/screens/bands/band_about_screen.dart:631",
   "slot": 5,
   "modal": "dialog",
   "body": [
@@ -14,7 +14,8 @@
           "t": "text",
           "v": "Remove Sarah Jenkins from \"The Groove Machine\"?",
           "style": "bodyMedium",
-          "color": "textSecondary"
+          "color": "textSecondary",
+          "align": "center"
         }
       ],
       "actions": [

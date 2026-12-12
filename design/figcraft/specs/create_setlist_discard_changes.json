@@ -1,19 +1,21 @@
 {
   "name": "Create setlist: Discard Changes?",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/setlists/create_setlist_screen.dart:566",
+  "source": "lib/screens/setlists/create_setlist_screen.dart:567",
   "slot": 41,
   "modal": "dialog",
   "body": [
     {
       "t": "dialog",
+      "icon": "warning_amber",
       "title": "Discard Changes?",
       "c": [
         {
           "t": "text",
           "v": "You have unsaved changes. Are you sure you want to discard them?",
           "style": "bodyMedium",
-          "color": "textSecondary"
+          "color": "textSecondary",
+          "align": "center"
         }
       ],
       "actions": [
@@ -24,7 +26,7 @@
         },
         {
           "t": "button",
-          "kind": "text",
+          "kind": "danger",
           "v": "Discard"
         }
       ]

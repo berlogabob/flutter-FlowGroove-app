@@ -184,6 +184,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 keyboardType: TextInputType.emailAddress,
                 enabled: !_isLoading && !_emailSent,
                 prefixIcon: Icons.email_outlined,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  if (!_isLoading && !_emailSent) _resetPassword();
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Please enter your email';

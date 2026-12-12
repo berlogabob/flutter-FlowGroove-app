@@ -1,0 +1,39 @@
+{
+  "name": "Help sheet",
+  "page": "Sheets & Dialogs",
+  "source": "lib/widgets/help_sheet.dart:24",
+  "slot": 44,
+  "modal": "sheet",
+  "body": [
+    {
+      "t": "sheet",
+      "c": [
+        {
+          "t": "col",
+          "pad": 24,
+          "gap": 8,
+          "c": [
+            {
+              "t": "text",
+              "v": "Songs",
+              "style": "headlineSmall",
+              "color": "textPrimary"
+            },
+            {
+              "t": "text",
+              "v": "Your personal song library.",
+              "style": "bodyMedium",
+              "color": "textSecondary"
+            },
+            {
+              "t": "text",
+              "v": "Tap + to add a song (title, BPM, key, structure, links).",
+              "style": "bodyMedium",
+              "color": "textSecondary"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

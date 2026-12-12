@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../providers/auth/auth_provider.dart';
 import '../services/analytics_service.dart';
 import '../theme/mono_pulse_theme.dart';
+import 'help_sheet.dart';
 import 'support_sheet.dart';
 import 'user_avatar.dart';
 
@@ -107,6 +108,15 @@ Future<void> showAppMenuSheet(
                         Divider(height: 1, color: sheetContext.mp.borderSubtle),
                         _ProfileRow(ref: ref, sheetContext: sheetContext),
                         _SettingsRow(sheetContext: sheetContext),
+                        if (!wikiPanelShown(context))
+                          _AppMenuRow(
+                            sheetContext: sheetContext,
+                            item: AppMenuItem(
+                              icon: Icons.menu_book_outlined,
+                              label: 'Help for this screen',
+                              onTap: () => showHelpSheet(context),
+                            ),
+                          ),
                         _AppMenuRow(
                           sheetContext: sheetContext,
                           item: AppMenuItem(

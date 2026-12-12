@@ -56,6 +56,7 @@ class _SectionPickerState extends State<SectionPicker>
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close, size: 28),
                   onPressed: () => Navigator.pop(context),
                 ),

@@ -177,6 +177,7 @@ class _CustomTuningEditorState extends ConsumerState<CustomTuningEditor> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close, size: 24),
                   color: context.mp.textSecondary,
                   onPressed: () => Navigator.of(context).pop(),
