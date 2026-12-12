@@ -111,6 +111,7 @@ class SectionCard extends StatelessWidget {
           ),
         if (!enableDrag) ...[
           IconButton(
+            tooltip: 'Delete section',
             key: Key('section_delete_${section.id}'),
             icon: const Icon(Icons.delete_outline, size: 20),
             onPressed: onDelete,

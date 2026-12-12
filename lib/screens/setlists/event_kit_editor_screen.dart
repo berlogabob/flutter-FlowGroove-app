@@ -354,6 +354,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                         onPressed: () => _share(p),
                       ),
                       IconButton(
+                        tooltip: 'Remove person',
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () => _mutate(
                           _kit.copyWith(people: [..._kit.people]..remove(p)),
@@ -402,6 +403,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                   secondary: !_canEdit(EventArea.rider)
                       ? null
                       : IconButton(
+                          tooltip: 'Remove rider item',
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => _mutate(
                             _kit.copyWith(rider: [..._kit.rider]..remove(r)),
@@ -884,6 +886,7 @@ class _AddPlacementSheetState extends State<_AddPlacementSheet> {
                     prefixIcon: const Icon(Icons.search, size: 20),
                     suffixIcon: _search.text.isNotEmpty
                         ? IconButton(
+                            tooltip: 'Clear search',
                             icon: const Icon(Icons.clear, size: 20),
                             onPressed: () {
                               _search.clear();

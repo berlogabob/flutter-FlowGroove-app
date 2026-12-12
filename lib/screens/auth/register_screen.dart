@@ -171,6 +171,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       appBar: AppBar(
         title: const Text('Create Account'),
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           // Login opens this screen with goNamed (a replace), so there is
           // usually nothing to pop: fall back to the login route.

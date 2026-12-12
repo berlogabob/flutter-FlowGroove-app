@@ -77,6 +77,7 @@ class ToolTransportBar extends StatelessWidget {
           if (showNavigation)
             _TransportButton(
               icon: Icons.skip_previous,
+              label: 'Previous',
               onTap: onPrevious,
               size: touchSize,
             ),
@@ -92,6 +93,7 @@ class ToolTransportBar extends StatelessWidget {
           if (showNavigation)
             _TransportButton(
               icon: Icons.skip_next,
+              label: 'Next',
               onTap: onNext,
               size: touchSize,
             ),
@@ -100,6 +102,7 @@ class ToolTransportBar extends StatelessWidget {
           if (showSettings && onSettings != null)
             _TransportButton(
               icon: Icons.settings,
+              label: 'Settings',
               onTap: onSettings,
               size: touchSize,
             ),
@@ -160,11 +163,13 @@ class _PlayPauseButton extends StatelessWidget {
 class _TransportButton extends StatelessWidget {
   const _TransportButton({
     required this.icon,
+    required this.label,
     required this.onTap,
     required this.size,
   });
 
   final IconData icon;
+  final String label;
   final VoidCallback? onTap;
   final double size;
 
@@ -174,6 +179,7 @@ class _TransportButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
+      label: label,
       child: GestureDetector(
         onTap: () {
           if (!enabled) return;

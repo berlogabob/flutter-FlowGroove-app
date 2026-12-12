@@ -828,6 +828,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                         children: [
                           if (_eventDate != null)
                             IconButton(
+                              tooltip: 'Clear date',
                               icon: Icon(
                                 Icons.clear,
                                 color: context.mp.textSecondary,

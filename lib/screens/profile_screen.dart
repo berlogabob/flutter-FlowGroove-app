@@ -548,11 +548,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 ),
                               ),
                               IconButton(
+                                tooltip: 'Save name',
                                 icon: const Icon(Icons.check),
                                 onPressed: _saveDisplayName,
                                 color: MonoPulseColors.accentOrange,
                               ),
                               IconButton(
+                                tooltip: 'Cancel',
                                 icon: const Icon(Icons.close),
                                 onPressed: () =>
                                     setState(() => _isEditingName = false),
@@ -577,6 +579,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ),
                               if (!isDemo)
                                 IconButton(
+                                  tooltip: 'Edit name',
                                   icon: const Icon(Icons.edit, size: 16),
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () {

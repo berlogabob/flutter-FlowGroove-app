@@ -711,19 +711,19 @@
   {
     "key": "profile_screen.build",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:636",
+    "source": "lib/screens/profile_screen.dart:639",
     "widget": "build",
     "spec": "design/figcraft/specs/profile_sign_out.json"
   },
   {
     "key": "profile_screen._confirmAndDeleteAccount",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:679",
+    "source": "lib/screens/profile_screen.dart:682",
     "widget": "_confirmAndDeleteAccount",
     "spec": "design/figcraft/specs/profile_delete_account.json",
     "sources": [
-      "lib/screens/profile_screen.dart:679",
-      "lib/screens/profile_screen.dart:706"
+      "lib/screens/profile_screen.dart:682",
+      "lib/screens/profile_screen.dart:709"
     ]
   },
   {
@@ -782,7 +782,7 @@
   {
     "key": "event_kit_editor_screen._revoke",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1361",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1364",
     "widget": "_revoke",
     "spec": "design/figcraft/specs/event_kit_editor_revoke_share_link.json"
   },
@@ -817,7 +817,7 @@
   {
     "key": "event_kit_editor_screen.CustomButton",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:714",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:716",
     "widget": "CustomButton",
     "spec": "design/figcraft/specs/event_kit_editor_brand_optional.json"
   },
@@ -929,7 +929,7 @@
   {
     "key": "section_picker.ColorPickerDialog",
     "kind": "dialog",
-    "source": "lib/screens/songs/components/song_constructor/widgets/section_picker.dart:256",
+    "source": "lib/screens/songs/components/song_constructor/widgets/section_picker.dart:257",
     "widget": "ColorPickerDialog",
     "spec": "design/figcraft/specs/color_picker_dialog.json"
   },

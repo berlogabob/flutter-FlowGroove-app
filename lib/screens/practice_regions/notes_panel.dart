@@ -220,6 +220,7 @@ class _MarkerRow extends StatelessWidget {
       trailing: onDelete == null
           ? null
           : IconButton(
+              tooltip: 'Delete note',
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.close, size: 18),
               onPressed: onDelete,
