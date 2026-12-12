@@ -445,7 +445,7 @@
   {
     "key": "file_actions.ConfirmationDialog#3",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:392",
+    "source": "lib/screens/practice_regions/file_actions.dart:376",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
@@ -722,7 +722,7 @@
   {
     "key": "recorder_screen._linkToSong",
     "kind": "sheet",
-    "source": "lib/screens/recorder_screen.dart:186",
+    "source": "lib/screens/recorder_screen.dart:187",
     "widget": "_linkToSong",
     "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
   },

@@ -1,16 +1,22 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flowgroove/models/audio_region.dart';
+import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/song_lab.dart';
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/repositories/firestore_lab_repository.dart';
 import 'package:flowgroove/screens/recorder_screen.dart';
 import 'package:flowgroove/services/audio/audio_file_cache.dart';
 import 'package:flowgroove/services/idea_recorder.dart';
 import 'package:flowgroove/services/pending_storage_deletes.dart';
+import 'package:flowgroove/services/storage_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
@@ -93,6 +99,28 @@ class _PausedPendingDeletes extends PendingStorageDeletes {
     flushed.add(url);
     gracePeriods.add(grace);
   }
+
+  @override
+  Future<void> flush(String url) async => flushed.add(url);
+}
+
+class _UploadStorage extends StorageService {
+  final uploads =
+      <({String? bandId, String songId, String entryId, String ext})>[];
+
+  @override
+  Future<String> uploadLabAudio(
+    Uint8List bytes, {
+    required String? bandId,
+    required String songId,
+    required String entryId,
+    String? objectSuffix,
+    String ext = 'm4a',
+    String contentType = 'audio/mp4',
+  }) async {
+    uploads.add((bandId: bandId, songId: songId, entryId: entryId, ext: ext));
+    return 'https://example.test/band/$entryId.$ext?token=band';
+  }
 }
 
 void main() {
@@ -127,6 +155,7 @@ void main() {
     _Identity? identity,
     _PausedPendingDeletes? pending,
     bool autoStart = false,
+    List<Override> extra = const [],
   }) async {
     final auth = MockFirebaseAuth();
     final user = MockUser();
@@ -146,6 +175,7 @@ void main() {
             pending ?? (_PausedPendingDeletes()..release.complete()),
           ),
           songsProvider.overrideWith((ref) => Stream.value([song])),
+          ...extra,
         ],
         child: MaterialApp(home: RecorderScreen(autoStart: autoStart)),
       ),
@@ -300,6 +330,85 @@ void main() {
       expect(repo.entries['s1']!.single.title, 'Riff in E');
       expect(repo.entries['s1']!.single.notes, [(ms: 4425, text: 'chorus')]);
       expect(find.textContaining('Linked'), findsOneWidget);
+    });
+
+    testWidgets('link keeps regions and the tempo grid made before linking', (
+      tester,
+    ) async {
+      final edited = recording().copyWith(
+        regions: const [
+          AudioRegion(id: 'r1', name: 'Intro', startMs: 0, endMs: 900),
+        ],
+        grid: const AudioGrid(bpm: 96, offsetMs: 120),
+      );
+      final repo = await pump(tester, inbox: [edited]);
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Link to song…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hey Joe'));
+      await tester.pumpAndSettle();
+
+      final linked = repo.entries['s1']!.single;
+      expect(linked.regions.single.name, 'Intro');
+      expect(linked.grid?.bpm, 96);
+    });
+
+    testWidgets('linking to a band song shares a band copy of the audio', (
+      tester,
+    ) async {
+      final band = Band(
+        id: 'b1',
+        name: 'The Band',
+        createdBy: 'u1',
+        createdAt: DateTime(2026),
+      );
+      final bandSong = Song(
+        id: 'bs1',
+        title: 'Band Tune',
+        artist: 'Us',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+      final storage = _UploadStorage();
+      final pending = _PausedPendingDeletes()..release.complete();
+      final repo = await pump(
+        tester,
+        inbox: [recording()],
+        pending: pending,
+        extra: [
+          bandsProvider.overrideWith((ref) => Stream.value([band])),
+          canEditBandProvider.overrideWith((ref, bandId) => true),
+          bandSongsProvider.overrideWith(
+            (ref, bandId) => Stream.value([bandSong]),
+          ),
+          storageServiceProvider.overrideWithValue(storage),
+          audioBytesFetcherProvider.overrideWithValue(
+            (url) async => Uint8List(8),
+          ),
+        ],
+      );
+      await tester.pump();
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Link to song…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Us · The Band'), findsOneWidget);
+      await tester.tap(find.text('Band Tune'));
+      await tester.pumpAndSettle();
+
+      expect(storage.uploads.single.bandId, 'b1');
+      expect(storage.uploads.single.songId, 'bs1');
+      expect(storage.uploads.single.ext, 'aac');
+      final shared = repo.entries['bs1']!.single;
+      expect(shared.bandId, 'b1');
+      expect(shared.attachmentIds.single, contains('/band/'));
+      expect(shared.notes, [(ms: 4425, text: 'chorus')]);
+      expect(repo.entries[ideaInboxSongId], isEmpty);
+      expect(pending.flushed, ['https://example.test/audio.aac?token=private']);
+      expect(find.textContaining('Shared with The Band'), findsOneWidget);
     });
 
     testWidgets('Undo cannot restore a recording after identity change', (

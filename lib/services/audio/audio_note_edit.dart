@@ -511,3 +511,24 @@ int activeMarkerIndex(List<AudioMarker> markers, int positionMs) {
   }
   return active;
 }
+
+/// Extension of a stored audio object. Download URLs percent-encode the path
+/// separators but leave `.ext` intact, so a plain suffix match works. Empty
+/// for anything without one.
+String audioExtensionOf(String? url) {
+  if (url == null) return '';
+  final path = Uri.tryParse(url)?.path ?? url.split('?').first;
+  return RegExp(r'\.(\w{1,5})$').firstMatch(path)?.group(1)?.toLowerCase() ??
+      '';
+}
+
+/// Content type to store an audio object with, by extension.
+String audioMimeOf(String ext) => switch (ext) {
+  'm4a' => 'audio/mp4', // RFC 4337; what a messenger checks for playback
+  'aac' => 'audio/aac',
+  'wav' => 'audio/wav',
+  'mp3' => 'audio/mpeg',
+  'ogg' => 'audio/ogg',
+  'flac' => 'audio/flac',
+  _ => 'audio/mp4',
+};

@@ -11,13 +11,13 @@ import '../providers/data/data_providers.dart';
 import '../providers/permissions_provider.dart';
 import '../screens/songs/components/lab_recording_sheet.dart';
 import '../services/analytics_service.dart';
+import '../services/audio/audio_note_edit.dart';
 import '../utils/snackbar.dart';
 
 /// The virtual song id holding unlinked audio ideas (#145). The parent doc
 /// is never created, so it can't surface in the library; the deployed
 /// Firestore/Storage rules already cover the path (plain songId wildcards).
 const ideaInboxSongId = '_inbox';
-
 const _uuid = Uuid();
 
 /// Cue points of a converted file become its regions (they're lost from the
@@ -233,37 +233,97 @@ Future<void> captureIdea(
   await uploadPart(0);
 }
 
-/// Links an inbox idea to a song: same entry (and id — the Storage object
-/// name still matches) written under the target song, then removed from the
-/// inbox. `// ponytail: the audio object stays under _inbox; its URL keeps
-/// working — move Storage objects only if it ever matters.`
+/// Links an inbox idea to a song: same entry (and id) written under the
+/// target song, then removed from the inbox.
+///
+/// Everything made on the take so far travels with it: regions (named parts,
+/// skipped edges), timestamp notes, the tempo grid and tags. Building a fresh
+/// entry from a handful of fields used to drop them, so trimming or
+/// commenting before linking was silently undone.
+///
+/// A personal song keeps the audio where it is (`// ponytail: the object
+/// stays under _inbox; its URL keeps working`). A band song gets its own copy
+/// of the audio under the band's storage path, so bandmates can trim, split
+/// and delete it like any band recording; the personal object is deleted once
+/// the band entry is saved.
 Future<void> linkIdeaToSong(
   WidgetRef ref,
   SongLabEntry idea, {
   required String songId,
+  String? bandId,
 }) async {
   final uid = ref.read(appUserProvider).asData?.value?.uid;
-  if (!_hasAuthority(ref, uid, null) || idea.authorId != uid) {
+  if (!_hasAuthority(ref, uid, bandId) || idea.authorId != uid) {
     throw StateError(_accessChanged);
   }
   final repo = ref.read(labRepositoryProvider);
-  final now = DateTime.now();
+  final personalUrl = idea.attachmentIds.firstOrNull;
+  var attachments = idea.attachmentIds;
+  if (bandId != null && personalUrl != null) {
+    final bytes = await ref.read(audioBytesFetcherProvider)(personalUrl);
+    if (!_hasAuthority(ref, uid, bandId)) throw StateError(_accessChanged);
+    final ext = audioExtensionOf(personalUrl);
+    final bandUrl = await ref
+        .read(storageServiceProvider)
+        .uploadLabAudio(
+          bytes,
+          bandId: bandId,
+          songId: songId,
+          entryId: idea.id,
+          ext: ext.isEmpty ? 'm4a' : ext,
+          contentType: audioMimeOf(ext),
+        );
+    attachments = [bandUrl, ...idea.attachmentIds.skip(1)];
+  }
   await repo.saveEntry(
-    SongLabEntry(
-      id: idea.id,
+    linkedEntry(
+      idea,
       songId: songId,
-      type: idea.type,
-      title: idea.title,
-      body: idea.body,
-      notes: idea.notes,
-      authorId: idea.authorId,
-      createdAt: idea.createdAt,
-      updatedAt: now,
-      attachmentIds: idea.attachmentIds,
-      peaks: idea.peaks,
-      peaksRms: idea.peaksRms,
+      bandId: bandId,
+      attachmentIds: attachments,
     ),
+    bandId: bandId,
   );
-  if (!_hasAuthority(ref, uid, null)) throw StateError(_accessChanged);
+  if (!_hasAuthority(ref, uid, bandId)) throw StateError(_accessChanged);
   await repo.deleteEntry(ideaInboxSongId, idea.id);
+  if (bandId != null && personalUrl != null) {
+    try {
+      final pending = ref.read(pendingStorageDeletesProvider);
+      await pending.enqueue(personalUrl);
+      unawaited(pending.flush(personalUrl));
+    } catch (_) {
+      // A failed deletion stays queued for the next sweep.
+    }
+  }
 }
+
+/// [idea] moved under [songId] (and [bandId]), every edit made on it kept.
+SongLabEntry linkedEntry(
+  SongLabEntry idea, {
+  required String songId,
+  String? bandId,
+  List<String>? attachmentIds,
+}) => SongLabEntry(
+  id: idea.id,
+  songId: songId,
+  bandId: bandId,
+  type: idea.type,
+  title: idea.title,
+  body: idea.body,
+  sectionId: idea.sectionId,
+  versionId: idea.versionId,
+  status: idea.status,
+  tags: idea.tags,
+  authorId: idea.authorId,
+  visibility: idea.visibility,
+  createdAt: idea.createdAt,
+  updatedAt: DateTime.now(),
+  attachmentIds: attachmentIds ?? idea.attachmentIds,
+  peaks: idea.peaks,
+  peaksRms: idea.peaksRms,
+  midi: idea.midi,
+  midiSong: idea.midiSong,
+  grid: idea.grid,
+  regions: idea.regions,
+  notes: idea.notes,
+);
