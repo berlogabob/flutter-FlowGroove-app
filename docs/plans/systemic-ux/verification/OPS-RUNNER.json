@@ -1,7 +1,7 @@
 {
   "task": "OPS-RUNNER",
   "verified_at": "2026-10-24T04:09:54.507290+01:00",
-  "isolated_worktree": "/Users/berloga/Documents/GitHub/flutter_repsync_systemic_ux",
+  "isolated_worktree": "~/Documents/GitHub/flutter_repsync_systemic_ux",
   "branch": "fix/systemic-ux",
   "start_commit": "e198a54d520ac7f2cce99ab0b7e02e54ff40f91b",
   "clean_after_offline_pub_get": true,

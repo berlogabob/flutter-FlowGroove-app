@@ -3,7 +3,7 @@
 import subprocess, re, json, sys, os, time, html
 ADB=os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"); S="XPH0219904001750"
 RUN=os.environ.get("AUDIT_RUN") or open("/private/tmp/claude-501/sp/rundir").read().strip()
-BASE="/Users/berloga/Documents/GitHub/flutter_repsync_app/"
+BASE=os.path.expanduser("~/Documents/GitHub/flutter_repsync_app/")
 def adb(*a, **k): return subprocess.run([ADB,"-s",S,*a],capture_output=True,**k)
 def dump():
     for _ in range(4):

@@ -15,7 +15,7 @@ Date: 2026-10-23. Scope correction: Practice mode only. This research concerns i
 
 ## 1. Existing skill found
 
-Path: `/Users/berloga/.claude/skills/app-audit/SKILL.md`.
+Path: `~/.claude/skills/app-audit/SKILL.md`.
 
 It is not listed as an available skill in this Hermes profile; a direct skill_view lookup failed. The actual files were read directly, not installed/copied/modified. They cover Nielsen's ten heuristics; Fitts/Hick/Miller/Jakob rules; interaction feedback, visibility and predictability; visual design/design systems; empty/loading/success/error/idle states; navigation; Maestro regression flows; HEART/ISO mappings and evidence-traceable reports.
 
@@ -139,7 +139,7 @@ No full-app crawl, device interaction, competitor installation, purchase, user s
 
 ## Bounded worker verification
 
-The previous native Ornith delegation path failed authentication, so it was not retried or silently relabelled. A separate bounded Claude CLI worker received only the metric/interaction reference excerpts and the Practice-specific question. Requested alias `haiku`; runtime result metadata reports `claude-haiku-5-5`, one turn, nonempty successful final, 13.82 seconds wall time. It had no tools or project access. The parent parsed the returned JSON and inspected the substantive answer. It corroborated the invalid HEART proxy problem and the distinction between automated regression, human observation and product return metrics. Its answer is a review draft, not an external authority; Google’s original paper remains the primary framework source. The worker's statement that analytics are unavailable is interpreted only as no analytics dataset supplied to this review, not a claim that the application has no analytics implementation. Record: `/Users/berloga/.hermes/cache/scratch/fg_practice_ux_review.json`.
+The previous native Ornith delegation path failed authentication, so it was not retried or silently relabelled. A separate bounded Claude CLI worker received only the metric/interaction reference excerpts and the Practice-specific question. Requested alias `haiku`; runtime result metadata reports `claude-haiku-5-5`, one turn, nonempty successful final, 13.82 seconds wall time. It had no tools or project access. The parent parsed the returned JSON and inspected the substantive answer. It corroborated the invalid HEART proxy problem and the distinction between automated regression, human observation and product return metrics. Its answer is a review draft, not an external authority; Google’s original paper remains the primary framework source. The worker's statement that analytics are unavailable is interpreted only as no analytics dataset supplied to this review, not a claim that the application has no analytics implementation. Record: `~/.hermes/cache/scratch/fg_practice_ux_review.json`.
 
 ## Sources (first-party, checked 2026-10-23)
 

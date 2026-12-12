@@ -72,7 +72,7 @@ Do not treat `make deploy-test` as the normal site deploy path. That command per
 
 ## Related Docs
 
-- [README.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/README.md)
-- [ARCHITECTURE.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/ARCHITECTURE.md)
-- [DEPLOYMENT_GUIDE.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/DEPLOYMENT_GUIDE.md)
-- [docs/project-audit-2026-04-24.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/docs/project-audit-2026-04-24.md)
+- [README.md](~/Documents/GitHub/flutter_repsync_app/README.md)
+- [ARCHITECTURE.md](~/Documents/GitHub/flutter_repsync_app/ARCHITECTURE.md)
+- [DEPLOYMENT_GUIDE.md](~/Documents/GitHub/flutter_repsync_app/DEPLOYMENT_GUIDE.md)
+- [docs/project-audit-2026-04-24.md](~/Documents/GitHub/flutter_repsync_app/docs/project-audit-2026-04-24.md)

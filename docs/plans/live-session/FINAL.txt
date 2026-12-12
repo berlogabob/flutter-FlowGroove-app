@@ -1,16 +1,16 @@
 flutter test exit=1
 [Wakelock] Controller disposed
-03:33 +3905 ~4 -5: /Users/berloga/Documents/GitHub/flutter_repsync_live/test/router/band_add_flows_return_to_band_test.dart: band add flows (cross-branch push) add-song pushed from band-songs returns on back
-03:34 +3906 ~4 -5: /Users/berloga/Documents/GitHub/flutter_repsync_live/test/router/band_add_flows_return_to_band_test.dart: band add flows (cross-branch push) create-setlist pushed from band-setlists returns on back
-03:34 +3907 ~4 -5: /Users/berloga/Documents/GitHub/flutter_repsync_live/test/router/band_subscreens_return_to_band_test.dart: band sub-screens return to band-detail on back band-songs pushed from the-band returns to the-band on back
-03:34 +3908 ~4 -5: /Users/berloga/Documents/GitHub/flutter_repsync_live/test/router/band_subscreens_return_to_band_test.dart: band sub-screens return to band-detail on back band-setlists pushed from the-band returns to the-band on back
-03:35 +3909 ~4 -5: /Users/berloga/Documents/GitHub/flutter_repsync_live/test/router/branch_stack_observer_test.dart: BranchStackObserver root = depth 0, pushed child = depth 1, pop = depth 0
-03:35 +3910 ~4 -5: /Users/berloga/Documents/GitHub/flutter_repsync_live/test/router/branch_stack_observer_test.dart: BranchStackObserver a re-mounted branch navigator heals a leaked count (logout→login)
+03:33 +3905 ~4 -5: ~/Documents/GitHub/flutter_repsync_live/test/router/band_add_flows_return_to_band_test.dart: band add flows (cross-branch push) add-song pushed from band-songs returns on back
+03:34 +3906 ~4 -5: ~/Documents/GitHub/flutter_repsync_live/test/router/band_add_flows_return_to_band_test.dart: band add flows (cross-branch push) create-setlist pushed from band-setlists returns on back
+03:34 +3907 ~4 -5: ~/Documents/GitHub/flutter_repsync_live/test/router/band_subscreens_return_to_band_test.dart: band sub-screens return to band-detail on back band-songs pushed from the-band returns to the-band on back
+03:34 +3908 ~4 -5: ~/Documents/GitHub/flutter_repsync_live/test/router/band_subscreens_return_to_band_test.dart: band sub-screens return to band-detail on back band-setlists pushed from the-band returns to the-band on back
+03:35 +3909 ~4 -5: ~/Documents/GitHub/flutter_repsync_live/test/router/branch_stack_observer_test.dart: BranchStackObserver root = depth 0, pushed child = depth 1, pop = depth 0
+03:35 +3910 ~4 -5: ~/Documents/GitHub/flutter_repsync_live/test/router/branch_stack_observer_test.dart: BranchStackObserver a re-mounted branch navigator heals a leaked count (logout→login)
 03:35 +3911 ~4 -5: Some tests failed.
 
 Failing tests:
-  /Users/berloga/Documents/GitHub/flutter_repsync_live/test/design_render/render_test.dart: song_map_tempo@dark-412-1.00
-  /Users/berloga/Documents/GitHub/flutter_repsync_live/test/design_render/render_test.dart: song_map_tempo_light@light-412-1.00
-  /Users/berloga/Documents/GitHub/flutter_repsync_live/test/screens/login_screen_test.dart: LoginScreen shows loading indicator while login is pending
-  /Users/berloga/Documents/GitHub/flutter_repsync_live/test/screens/login_screen_test.dart: LoginScreen successful login logs analytics and navigates home
-  /Users/berloga/Documents/GitHub/flutter_repsync_live/test/screens/login_screen_test.dart: LoginScreen successful login with pending join code navigates to join band
+  ~/Documents/GitHub/flutter_repsync_live/test/design_render/render_test.dart: song_map_tempo@dark-412-1.00
+  ~/Documents/GitHub/flutter_repsync_live/test/design_render/render_test.dart: song_map_tempo_light@light-412-1.00
+  ~/Documents/GitHub/flutter_repsync_live/test/screens/login_screen_test.dart: LoginScreen shows loading indicator while login is pending
+  ~/Documents/GitHub/flutter_repsync_live/test/screens/login_screen_test.dart: LoginScreen successful login logs analytics and navigates home
+  ~/Documents/GitHub/flutter_repsync_live/test/screens/login_screen_test.dart: LoginScreen successful login with pending join code navigates to join band

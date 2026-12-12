@@ -10,7 +10,7 @@
 set -u
 
 # launchd gives a minimal PATH; add Homebrew + pyenv shims so make/hugo/lftp/gcloud resolve.
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/Users/berloga/.pyenv/shims:$PATH"
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$HOME/.pyenv/shims:$PATH"
 export CLOUDSDK_PYTHON="${CLOUDSDK_PYTHON:-$(ls /opt/homebrew/bin/python3.[0-9]* 2>/dev/null | grep -E 'python3\.[0-9]+$' | sort -V | tail -1)}"
 
 cd "$(dirname "$0")/.." || exit 1

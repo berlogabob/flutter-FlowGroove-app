@@ -1,6 +1,6 @@
 # Evidence and verification
 
-2026-10-23. Repository: `/Users/berloga/Documents/GitHub/flutter_repsync_app`, branch `second01`, initial clean working tree. Baseline HEAD observed at session start: `e01797d8`; no app code was edited. Android target selected explicitly by serial `XPH0219904001750` (Huawei ELE-L29 / P30); another Android device was connected and not used.
+2026-10-23. Repository: `~/Documents/GitHub/flutter_repsync_app`, branch `second01`, initial clean working tree. Baseline HEAD observed at session start: `e01797d8`; no app code was edited. Android target selected explicitly by serial `XPH0219904001750` (Huawei ELE-L29 / P30); another Android device was connected and not used.
 
 ## Evidence labels
 

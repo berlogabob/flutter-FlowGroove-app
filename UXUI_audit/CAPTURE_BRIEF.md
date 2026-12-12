@@ -1,6 +1,6 @@
 # FlowGroove screenshot capture brief (for codex)
 
-You are driving a REAL Android phone over adb to screenshot every screen, menu, popup, bottom sheet, and dialog of the FlowGroove app (package `com.flowgroove.app`). Work from the repo root `/Users/berloga/Documents/GitHub/flutter_repsync_app`.
+You are driving a REAL Android phone over adb to screenshot every screen, menu, popup, bottom sheet, and dialog of the FlowGroove app (package `com.flowgroove.app`). Work from the repo root `~/Documents/GitHub/flutter_repsync_app`.
 
 ## Device
 - adb: `~/Library/Android/sdk/platform-tools/adb`

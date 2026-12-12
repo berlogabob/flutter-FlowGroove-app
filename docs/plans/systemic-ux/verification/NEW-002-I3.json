@@ -14,13 +14,13 @@
     "exit_code": 1,
     "actual_label": "",
     "expected": "Propose rehearsal",
-    "report": "/Users/berloga/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I3-20261024-180956/red-test.json"
+    "report": "~/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I3-20261024-180956/red-test.json"
   },
   "green": {
     "worktree_tests": 2,
     "primary_related_tests": 68,
     "primary_process": "proc_e052664fe359",
-    "report": "/Users/berloga/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I3-20261024-180956/primary-related.json",
+    "report": "~/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I3-20261024-180956/primary-related.json",
     "includes": "rehearsal merged name and band route, readonly guard; related songs/bands/setlists/launchpad/drums"
   },
   "analyze_exit_code": 0,

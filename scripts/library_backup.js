@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const admin = require('firebase-admin');
 
-const DEFAULT_UID = '7RPi5xPJV5XeTm0SIWubea9DVjJ3'; // berloga.bob@gmail.com
+const DEFAULT_UID = '7RPi5xPJV5XeTm0SIWubea9DVjJ3'; // owner account
 const PROJECT_ID = 'repsync-app-8685c';
 
 function parseArgs(argv) {

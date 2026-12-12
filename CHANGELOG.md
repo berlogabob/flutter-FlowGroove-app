@@ -102,7 +102,7 @@ Audit 2026-11-13 remediation + Flutter 3.50 / Dart 3.14 migration. Trace: `docs/
 - `record` pinned to 7.1.2 (`record_android` 2.3.0 fails the release build); same-major dependency upgrade reverted.
 - Known open: setlist swipe-delete has no confirmation (N-015); Wasm interop warning (M-10); removed-song titles not stored (F-004, F-017); major dependency bumps not attempted.
 
-## Unreleased — verified UX implementation slices (2026-10-24)
+## Before 0.34.1 — verified UX implementation slices (2026-10-24)
 
 - UX-007: create-song FAB tooltip and rendered accessible name; issue remains open for device/TalkBack acceptance.
 - NEW-003-I: non-tappable Practice card no longer announces a tap action; tappable Home label and navigation preserved. Seven focused /75 primary related tests passed; device/screen-reader acceptance pending.
@@ -111,7 +111,7 @@ Audit 2026-11-13 remediation + Flutter 3.50 / Dart 3.14 migration. Trace: `docs/
 - UX-006: keep the existing backing chooser with active MIDI without replacing the pinned launchpad transport. Portrait/landscape regression verifies opening the chooser, returning to the launchpad and no transport launch; 64 related tests pass on second01.
 - No dependency, engine, permission, version or release change. UX-006 device recheck remains blocked, and the publication hold is unchanged.
 
-## Unreleased — systemic UX/UI work plan and publication hold (2026-10-23)
+## Before 0.34.1 — systemic UX/UI work plan and publication hold (2026-10-23)
 
 - Added a single activity registry for nine UX findings, existing open GitHub work
   and uncovered verification areas; new problems extend the same scope/history.
@@ -120,7 +120,7 @@ Audit 2026-11-13 remediation + Flutter 3.50 / Dart 3.14 migration. Trace: `docs/
 - Publication/version-bump hold in both Makefiles and the Android release workflow;
   registry/gate regression checks added to development CI. No release or deploy.
 
-## Unreleased — MIDI drum practice + audit round 3 (2026-10-15)
+## Before 0.34.1 — MIDI drum practice + audit round 3 (2026-10-15)
 
 ### Drum practice (new)
 - **Drums in practice mode.** On the Metronome screen, with a song loaded, a **Drums**
@@ -149,7 +149,7 @@ Audit 2026-11-13 remediation + Flutter 3.50 / Dart 3.14 migration. Trace: `docs/
   "-- BPM" when a song has none; fast tempos (240+) get a "double-time?" hint.
 - Android cold start no longer flashes a white starting window.
 
-## Unreleased — analytics instrumentation repair + cloud practice history (2026-08-11)
+## Before 0.34.1 — analytics instrumentation repair + cloud practice history (2026-08-11)
 
 ### Analytics — most of it was never being recorded
 - **Screen tracking existed nowhere.** The root `GoRouter` had no navigator
@@ -186,7 +186,7 @@ Audit 2026-11-13 remediation + Flutter 3.50 / Dart 3.14 migration. Trace: `docs/
 - Practice and Settings wiki pages can now open in the in-app wiki panel (they
   were missing from the allowlist, so their links escaped to a browser tab).
 
-## Unreleased — UX audit remediation + setlist/navigation fixes (2026-07-19)
+## Before 0.34.1 — UX audit remediation + setlist/navigation fixes (2026-07-19)
 
 Branch `fix/ux-audit-2026-07` (PR #174 → `second01`). On-device verified on a real
 Android device.

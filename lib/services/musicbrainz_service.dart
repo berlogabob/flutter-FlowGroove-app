@@ -22,7 +22,7 @@ class MusicBrainzService {
   final http.Client _client;
 
   static const String _baseUrl = 'https://musicbrainz.org/ws/2';
-  static const String _userAgent = 'FlowGroove/1.0 (berloga.bob@gmail.com)';
+  static const String _userAgent = 'FlowGroove/1.0 ( https://flowgroove.app )';
   static const Map<String, String> _headers = {
     'User-Agent': _userAgent,
     'Accept': 'application/json',
