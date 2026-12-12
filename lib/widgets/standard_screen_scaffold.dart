@@ -4,6 +4,7 @@ import '../theme/mono_pulse_theme.dart';
 import 'app_menu_sheet.dart';
 import 'menu_items_scope.dart';
 import 'offline_indicator.dart';
+import 'primary_action_bar.dart';
 
 /// Standard screen scaffold providing consistent layout across all screens.
 ///
@@ -41,6 +42,7 @@ class StandardScreenScaffold extends StatelessWidget {
     this.menuItems,
     this.floatingActionButton,
     this.bottomNavigationBar,
+    this.primaryAction,
   });
 
   /// Screen title displayed in the slim top bar and the bottom bar.
@@ -59,6 +61,11 @@ class StandardScreenScaffold extends StatelessWidget {
   /// while the body scrolls.
   final Widget? bottomNavigationBar;
 
+  /// The screen's one Save-like action. Inside the shell it rides in the
+  /// shell's bar (portrait: middle slot; landscape: top bar beside the rail),
+  /// elsewhere it is pinned at the bottom (UX audit P1-8, P3-12).
+  final PrimaryActionBar? primaryAction;
+
   /// Whether to show offline indicator banner.
   final bool showOfflineIndicator;
 
@@ -69,7 +76,11 @@ class StandardScreenScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MenuScopePublisher(
-      data: MenuScopeData(title: title, items: menuItems ?? const []),
+      data: MenuScopeData(
+        title: title,
+        items: menuItems ?? const [],
+        primaryAction: primaryAction?.shellAction(),
+      ),
       child: Scaffold(
         backgroundColor: context.mp.black,
         body: SafeArea(
@@ -82,7 +93,8 @@ class StandardScreenScaffold extends StatelessWidget {
           ),
         ),
         floatingActionButton: floatingActionButton,
-        bottomNavigationBar: bottomNavigationBar,
+        bottomNavigationBar:
+            bottomNavigationBar ?? primaryAction?.unlessShownByShell(context),
       ),
     );
   }

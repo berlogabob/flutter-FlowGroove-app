@@ -470,6 +470,7 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
   /// publishing here would overwrite the page's menu (same route location).
   Widget _wrapWithMenu({
     required SongFormData formData,
+    required PrimaryActionBar saveBar,
     required Widget child,
   }) {
     if (widget.embedded) return child;
@@ -508,6 +509,8 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
             onTap: _importLyrics,
           ),
         ],
+        // Save rides in the shell bar (P1-8): one bar, never hidden.
+        primaryAction: saveBar.shellAction(),
       ),
       child: child,
     );
@@ -520,6 +523,11 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     final formData = formState.formData;
     final error = formState.error;
     final isSaving = formState.isSaving;
+    final saveBar = PrimaryActionBar(
+      label: _isEditing ? 'Save Changes' : 'Save Song',
+      onPressed: isSaving ? null : _saveSong,
+      isLoading: isSaving,
+    );
 
     // The shared demo account can't save (rules deny it): don't let it fill a
     // whole form first, e.g. from a deep link to /main/songs/add.
@@ -546,6 +554,7 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
       // screen publishes nothing and renders bare.
       child: _wrapWithMenu(
         formData: formData,
+        saveBar: saveBar,
         child: Scaffold(
           body: SafeArea(
             bottom: false,
@@ -670,11 +679,11 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
                     ],
                   ),
           ),
-          bottomNavigationBar: PrimaryActionBar(
-            label: _isEditing ? 'Save Changes' : 'Save Song',
-            onPressed: isSaving ? null : _saveSong,
-            isLoading: isSaving,
-          ),
+          // Embedded in the Song Page, the page owns the shell bar: keep the
+          // pinned bar there.
+          bottomNavigationBar: widget.embedded
+              ? saveBar
+              : saveBar.unlessShownByShell(context),
         ),
       ),
     );

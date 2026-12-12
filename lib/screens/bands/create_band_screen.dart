@@ -255,6 +255,13 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
       canEditProvider,
     ); // false for the shared demo account
     final isDemo = ref.watch(isDemoUserProvider);
+    final saveBar = isDemo
+        ? null
+        : PrimaryActionBar(
+            label: _isEditing ? 'Save Changes' : 'Create Band',
+            onPressed: (_isLoading || !canEdit) ? null : _saveBand,
+            isLoading: _isLoading,
+          );
     return PopScope(
       canPop: !_hasUnsavedChanges,
       onPopInvokedWithResult: (didPop, result) async {
@@ -270,7 +277,11 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
         }
       },
       child: MenuScopePublisher(
-        data: MenuScopeData(title: _isEditing ? 'Edit Band' : 'Create Band'),
+        data: MenuScopeData(
+          title: _isEditing ? 'Edit Band' : 'Create Band',
+          // Save rides in the shell bar (P1-8): one bar, never hidden.
+          primaryAction: saveBar?.shellAction(),
+        ),
         child: Scaffold(
           body: SafeArea(
             bottom: false,
@@ -383,13 +394,7 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
                     ),
             ),
           ),
-          bottomNavigationBar: isDemo
-              ? null
-              : PrimaryActionBar(
-                  label: _isEditing ? 'Save Changes' : 'Create Band',
-                  onPressed: (_isLoading || !canEdit) ? null : _saveBand,
-                  isLoading: _isLoading,
-                ),
+          bottomNavigationBar: saveBar?.unlessShownByShell(context),
         ),
       ),
     );

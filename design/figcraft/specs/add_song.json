@@ -278,21 +278,8 @@
   ],
   "bottom": [
     {
-      "t": "col",
-      "bg": "surface",
-      "pad": 16,
-      "c": [
-        {
-          "t": "button",
-          "v": "Save Song",
-          "kind": "primary",
-          "w": "fill"
-        }
-      ]
-    },
-    {
       "t": "actionbar",
-      "primary": "Add Song"
+      "primary": "Save Song"
     }
   ],
   "overlay": [

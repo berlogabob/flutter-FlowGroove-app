@@ -705,6 +705,13 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   Widget build(BuildContext context) {
     final availableSongsAsync = _watchAvailableSongs();
     _keepLatestStoredFresh();
+    final saveBar = PrimaryActionBar(
+      label: _isSaving
+          ? 'Saving...'
+          : (_isEditing ? 'Save Changes' : 'Create Setlist'),
+      onPressed: !_isSaving ? _saveSetlist : null,
+      isLoading: _isSaving,
+    );
 
     return PopScope(
       canPop: !_hasUnsavedChanges,
@@ -725,6 +732,8 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
           title: _isEditing
               ? (_isBandScope ? 'Edit Band Setlist' : 'Edit Setlist')
               : (_isBandScope ? 'Create Band Setlist' : 'Create Setlist'),
+          // Save rides in the shell bar (P1-8): one bar, never hidden.
+          primaryAction: saveBar.shellAction(),
         ),
         child: Scaffold(
           body: SafeArea(
@@ -1108,13 +1117,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
               ),
             ),
           ),
-          bottomNavigationBar: PrimaryActionBar(
-            label: _isSaving
-                ? 'Saving...'
-                : (_isEditing ? 'Save Changes' : 'Create Setlist'),
-            onPressed: !_isSaving ? _saveSetlist : null,
-            isLoading: _isSaving,
-          ),
+          bottomNavigationBar: saveBar.unlessShownByShell(context),
         ),
       ),
     );

@@ -295,3 +295,59 @@ class NavTab extends StatelessWidget {
     );
   }
 }
+
+/// Landscape companion of [AppBottomBar.actions] (UX audit P1-8, P3-12): in
+/// landscape the bottom bar becomes the side rail, which has room for Back
+/// and Menu but not for the title or the screen's primary action. This bar
+/// sits on top of the pushed screen beside the rail and shows both, so the
+/// title stays visible and Save is never hidden.
+///
+/// Same chrome as [AppBottomBar] (black, subtle border, 48 px row) so the two
+/// modes read as one bar that moved.
+class RailTitleBar extends StatelessWidget {
+  const RailTitleBar({required this.title, this.primaryAction, super.key});
+
+  final String title;
+  final Widget? primaryAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.mp.black,
+        border: Border(bottom: BorderSide(color: context.mp.borderSubtle)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: MonoPulseSpacing.lg,
+          vertical: MonoPulseSpacing.sm,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MonoPulseTypography.labelLarge.copyWith(
+                      color: context.mp.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              if (primaryAction != null) ...[
+                const SizedBox(width: MonoPulseSpacing.md),
+                primaryAction!,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

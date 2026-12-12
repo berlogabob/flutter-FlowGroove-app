@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/mono_pulse_theme.dart';
 import 'custom_button.dart';
+import 'menu_items_scope.dart';
 
 /// A persistent bottom action bar for form screens.
 ///
@@ -67,6 +68,32 @@ class PrimaryActionBar extends StatelessWidget {
 
   /// Elevation/shadow of the action bar
   final double elevation;
+
+  /// Whether the shell shows this screen's action for it (UX audit P1-8,
+  /// P3-12): inside the shell, Save sits in the shell's own bar (the middle
+  /// slot of `[Back] [Save] [Menu]` in portrait, the top bar beside the rail
+  /// in landscape), so the screen drops this bar and there is one bar, not
+  /// two stacked. Outside the shell (an imperative push, a bare widget test)
+  /// nothing else would show Save, so this bar stays.
+  static bool shownByShell(BuildContext context) =>
+      CurrentBranchScope.indexOf(context) != null;
+
+  /// This bar where the shell doesn't show [shellAction], else null. Pass it
+  /// as the screen's `bottomNavigationBar`.
+  PrimaryActionBar? unlessShownByShell(BuildContext context) =>
+      shownByShell(context) ? null : this;
+
+  /// The same action as a compact button for the shell bar slot. Publish it
+  /// as `MenuScopeData.primaryAction`.
+  Widget shellAction() {
+    return CustomButton(
+      label: label,
+      onPressed: onPressed,
+      variant: variant,
+      isLoading: isLoading,
+      icon: icon,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
