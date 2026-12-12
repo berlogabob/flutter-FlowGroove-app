@@ -1,3 +1,5 @@
+> The screenshot images were moved off the main branches to keep the repo small. They live on the `archive/uxui-audit-screenshots` branch, same paths.
+
 - 00_probe.png — Home tab, default state.
 - 01_home__overflow-menu.png — Home top-right overflow menu with Keep screen on, Profile, and Sign out.
 - 02_home__menu-closed.png — Home tab after closing the overflow menu.
