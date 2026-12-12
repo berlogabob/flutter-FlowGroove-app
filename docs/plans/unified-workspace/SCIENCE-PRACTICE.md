@@ -196,6 +196,6 @@ No application code, migrations, saved songs or device state was changed for thi
 
 ### Verification and procedural provenance
 
-Bibliographic identifiers/metadata were checked at `https://api.crossref.org/works/{doi}`. Local retrieval snapshots and records used during this review are temporary research material at `/Users/berloga/.hermes/cache/scratch/flowgroove-science/`; the references above, not those temporary paths, are the durable sources. No user/project data was sent in literature-search requests.
+Bibliographic identifiers/metadata were checked at `https://api.crossref.org/works/{doi}`. Local retrieval snapshots and records used during this review are temporary research material at `~/.hermes/cache/scratch/flowgroove-science/`; the references above, not those temporary paths, are the durable sources. No user/project data was sent in literature-search requests.
 
 Citation verification used the citation-management procedural skill from Scientific Agent Skills. This is research tooling, not evidence for any music-learning recommendation: Kassis, T., Agarwal, V., He, Y., Patel, D., & Brueckner, A. M. (2026). *Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents*. arXiv:2609.00065. https://doi.org/10.48550/arXiv.2609.00065 . The live arXiv record was checked; it currently reports v2. Author metadata was independently checked before the report's finalization.

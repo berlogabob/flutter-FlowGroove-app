@@ -13,13 +13,13 @@
     "exit_code": 1,
     "actual_rendered_label": "",
     "expected_label": "Create Setlist",
-    "report": "/Users/berloga/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I1-20261024-170510/red-test.json"
+    "report": "~/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I1-20261024-170510/red-test.json"
   },
   "green": {
     "worktree_tests": 12,
     "primary_tests": 12,
     "primary_process": "proc_ba23aa3a455b",
-    "report": "/Users/berloga/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I1-20261024-170510/primary-test.json",
+    "report": "~/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I1-20261024-170510/primary-test.json",
     "role_guard_checked": true
   },
   "analyze_exit_code": 0,

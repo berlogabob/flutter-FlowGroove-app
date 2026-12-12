@@ -218,8 +218,8 @@ Historical snapshots are archived under `oldarchive/` and excluded from analyzer
 
 ## Documentation
 
-- [README.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/README.md)
-- [ARCHITECTURE.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/ARCHITECTURE.md)
-- [docs/README.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/docs/README.md)
-- [site/README.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/site/README.md)
-- [docs/project-audit-2026-04-24.md](/Users/berloga/Documents/GitHub/flutter_repsync_app/docs/project-audit-2026-04-24.md)
+- [README.md](~/Documents/GitHub/flutter_repsync_app/README.md)
+- [ARCHITECTURE.md](~/Documents/GitHub/flutter_repsync_app/ARCHITECTURE.md)
+- [docs/README.md](~/Documents/GitHub/flutter_repsync_app/docs/README.md)
+- [site/README.md](~/Documents/GitHub/flutter_repsync_app/site/README.md)
+- [docs/project-audit-2026-04-24.md](~/Documents/GitHub/flutter_repsync_app/docs/project-audit-2026-04-24.md)

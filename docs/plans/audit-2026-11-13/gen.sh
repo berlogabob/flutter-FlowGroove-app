@@ -1,9 +1,9 @@
 #!/bin/zsh
 # usage: gen.sh <problem-id> [extra decision text]   — one read-only codex call -> gen/<id>.json
-ID=$1; EXTRA=$2; IMGARG=$3; REPO=/Users/berloga/Documents/GitHub/flutter_repsync_app; WT=$REPO/../flutter_repsync_a1113; P=$REPO/docs/plans/audit-2026-11-13; A=$REPO/audit/2026-11-13-1417
+ID=$1; EXTRA=$2; IMGARG=$3; REPO=$HOME/Documents/GitHub/flutter_repsync_app; WT=$REPO/../flutter_repsync_a1113; P=$REPO/docs/plans/audit-2026-11-13; A=$REPO/audit/2026-11-13-1417
 DESC=$(python3 - "$ID" <<'PY'
-import json,sys,re
-i=sys.argv[1]; R="/Users/berloga/Documents/GitHub/flutter_repsync_app/"
+import json,os,sys,re
+i=sys.argv[1]; R=os.path.expanduser("~/Documents/GitHub/flutter_repsync_app/")
 for f in json.load(open(R+"audit/2026-11-13-1417/findings.json"))["findings"]:
     if f["id"]==i: print(json.dumps({k:f[k] for k in ("id","criterion","screen","severity","evidence","recommendation","screenshot")},ensure_ascii=False)); sys.exit()
 for l in open(R+"docs/plans/audit-2026-11-13/PROBLEMS.md"):

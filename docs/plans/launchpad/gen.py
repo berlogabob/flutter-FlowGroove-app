@@ -1,4 +1,4 @@
-import json
+import json, os
 R = "Match surrounding style. Change only the allowed files. No new dependencies. "
 T = []
 def add(id, ex, title, files, prompt, verify, after=(), timeout=240, suite=False):
@@ -151,7 +151,7 @@ add("L34","codex","Distinct instrument names in the mixer",
 
 
 # ---- K: OEM task killers (P30 finding F14: Huawei PowerGenie froze the app after screen-off) ----
-KT="/Users/berloga/Documents/GitHub/flutter_repsync_lp/android"
+KT=os.path.expanduser("~/Documents/GitHub/flutter_repsync_lp/android")
 add("L35","codex","MediaSession + media-style notification",
 ["android/app/src/main/kotlin/com/flowgroove/app/MetronomeForegroundService.kt"],
 "Chinese ROM battery managers (Huawei PowerGenie, MIUI, ColorOS, Funtouch) spare apps that hold an ACTIVE PLAYING media session. In MetronomeForegroundService create an android.media.session.MediaSession (tag 'FlowGroove', no new dependency) when the service starts: setFlags for transport controls, setPlaybackState(PlaybackState.Builder with STATE_PLAYING, position 0, speed 1f, actions ACTION_STOP|ACTION_PAUSE|ACTION_PLAY_PAUSE), setMetadata(title 'FlowGroove', artist = '$currentBpm BPM' when known), setCallback so onStop/onPause/onPlay-pause stop the service the same way ACTION_STOP does, isActive = true; keep the playback state and metadata in step whenever the notification is rebuilt; release the session in onDestroy and whenever playback stops. buildNotification uses android.app.Notification.MediaStyle with setMediaSession(session.sessionToken) and setShowActionsInCompactView(0), category CATEGORY_TRANSPORT, keep the Stop action, ongoing, silent, channel unchanged. Keep startForeground with FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK. Do not change other behaviour.",

@@ -1,7 +1,7 @@
 # Audit Report
 
 Дата: 2026-06-18
-Репозиторий: /Users/berloga/Documents/GitHub/flutter_repsync_app
+Репозиторий: ~/Documents/GitHub/flutter_repsync_app
 Ветка: second01
 Режим: read-only audit
 Язык отчёта: русский

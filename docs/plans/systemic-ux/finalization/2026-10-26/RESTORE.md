@@ -1,7 +1,7 @@
 # Восстановление FlowGroove
 
-Checkpoint: /Users/berloga/MyHermes/FlowGrooveFreeze/20261026-085617
-Primary checkout: /Users/berloga/Documents/GitHub/flutter_repsync_app
+Checkpoint: ~/MyHermes/FlowGrooveFreeze/20261026-085617
+Primary checkout: ~/Documents/GitHub/flutter_repsync_app
 HEAD: 7274057d6bca9a2544d4a8e4c630d6b26fe015a3
 
 ## До очистки
@@ -15,9 +15,9 @@ HEAD: 7274057d6bca9a2544d4a8e4c630d6b26fe015a3
 
 ## После reboot
 1. Не возобновлять cron. Прочитать REPORT.md и task-matrix.csv.
-2. `git -C /Users/berloga/Documents/GitHub/flutter_repsync_app status --short` и `git -C /Users/berloga/Documents/GitHub/flutter_repsync_app rev-parse HEAD`.
+2. `git -C ~/Documents/GitHub/flutter_repsync_app status --short` и `git -C ~/Documents/GitHub/flutter_repsync_app rev-parse HEAD`.
 3. Проверить `MANIFEST.json`: SHA-256 всех файлов checkpoint.
-4. Если исходный checkout утерян: `git clone /Users/berloga/MyHermes/FlowGrooveFreeze/20261026-085617/repository.bundle /ABSOLUTE/NEW/flowgroove`, затем `git -C /ABSOLUTE/NEW/flowgroove switch second01`.
+4. Если исходный checkout утерян: `git clone ~/MyHermes/FlowGrooveFreeze/20261026-085617/repository.bundle /ABSOLUTE/NEW/flowgroove`, затем `git -C /ABSOLUTE/NEW/flowgroove switch second01`.
 5. Архив сначала распаковать в отдельную папку, не поверх живого checkout. Каждый worktree восстановить на записанный head, затем проверить `git apply --check` для staged/unstaged patches. Не применять один patch дважды и не копировать старую ветку поверх primary.
 6. Восстановление untracked — из worktrees/<name>/ архива; node_modules/.venv/build не архивировались и восстанавливаются пакетным менеджером. Не запускать установку до проверки SSD и нужного окружения.
 7. Текущий незавершённый task сверить с exact terminal evidence/source hashes; исходные статусы не подделывать в verified.

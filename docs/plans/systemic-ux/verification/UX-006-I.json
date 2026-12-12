@@ -22,7 +22,7 @@
     "baseline_test_count": 13,
     "original_final_fixture_exit_code": 1,
     "original_failure": "Missing OutlinedButton Backing tracks at both 390x844 and 844x390",
-    "original_log": "/Users/berloga/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/UX-006-I-20261024-144503/final-fixture-red.log",
+    "original_log": "~/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/UX-006-I-20261024-144503/final-fixture-red.log",
     "worktree_related_tests_passed": 17,
     "worktree_process": "proc_5d473e2ade8a",
     "primary_related_tests_passed": 64,

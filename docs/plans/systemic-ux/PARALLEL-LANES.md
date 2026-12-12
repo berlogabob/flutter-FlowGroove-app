@@ -4,7 +4,7 @@ Owner authorization: 2026-10-24, add Luna to accelerate independent work. No rel
 
 ## Execution
 - Parent Hermes: only writer of activity.json/PLAN/integration history; owns test acceptance and commits.
-- Luna: Hermes CLI, per-invocation `--provider openai-codex --model gpt-6-luna --reasoning low`, isolated `/Users/berloga/Documents/GitHub/flutter_repsync_luna`, branch `fix/luna-ux`.
+- Luna: Hermes CLI, per-invocation `--provider openai-codex --model gpt-6-luna --reasoning low`, isolated `~/Documents/GitHub/flutter_repsync_luna`, branch `fix/luna-ux`.
 - Project memory: resumable Hermes session plus private PROJECT-CONTEXT.md in the lane's run directory. `--ignore-rules` excludes personal memory/global rules; only task file tools are enabled for read-only triage. These allowlists are instructions, not an OS sandbox; parent verifies output/diff.
 - Ornith: one Studio request at a time. Preserve failed code attempts and do not retry their prompts. After repeated code timeouts (including 540 s without tools), do not leave critical-path implementation waiting for another blind retry. Parent directly completes the failed slice. Healthy bounded source research may continue independently.
 - No shared mutable checkout, registry edits by workers, personal-memory synchronization, global provider/delegation changes, credentials, release/push/tag/deploy.

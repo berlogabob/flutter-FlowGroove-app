@@ -13,13 +13,13 @@
     "exit_code": 1,
     "actual_label": "",
     "expected": "Create Band Setlist",
-    "report": "/Users/berloga/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I2-20261024-174427/red-test.json"
+    "report": "~/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I2-20261024-174427/red-test.json"
   },
   "green": {
     "worktree_tests": 6,
     "primary_tests": 6,
     "primary_process": "proc_06091a3664dc",
-    "report": "/Users/berloga/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I2-20261024-174427/primary-test.json",
+    "report": "~/Documents/GitHub/flutter_repsync_app/audit/2026-10-23-systemic-ux/workers/NEW-002-I2-20261024-174427/primary-test.json",
     "includes": "band-scope create/edit; viewer and demo-admin guards"
   },
   "analyze_exit_code": 0,

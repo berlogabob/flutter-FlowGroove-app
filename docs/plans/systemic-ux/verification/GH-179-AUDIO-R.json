@@ -21,7 +21,7 @@
       "arguments": {
         "limit": 2000,
         "offset": 1,
-        "path": "/Users/berloga/Documents/GitHub/flutter_repsync_luna/storage.rules"
+        "path": "~/Documents/GitHub/flutter_repsync_luna/storage.rules"
       }
     },
     {
@@ -29,7 +29,7 @@
       "arguments": {
         "limit": 2000,
         "offset": 1,
-        "path": "/Users/berloga/Documents/GitHub/flutter_repsync_luna/firestore.rules"
+        "path": "~/Documents/GitHub/flutter_repsync_luna/firestore.rules"
       }
     },
     {
@@ -37,7 +37,7 @@
       "arguments": {
         "limit": 2000,
         "offset": 1,
-        "path": "/Users/berloga/Documents/GitHub/flutter_repsync_luna/lib/services/storage_service.dart"
+        "path": "~/Documents/GitHub/flutter_repsync_luna/lib/services/storage_service.dart"
       }
     },
     {
@@ -45,7 +45,7 @@
       "arguments": {
         "limit": 2000,
         "offset": 1,
-        "path": "/Users/berloga/Documents/GitHub/flutter_repsync_luna/lib/services/idea_recorder.dart"
+        "path": "~/Documents/GitHub/flutter_repsync_luna/lib/services/idea_recorder.dart"
       }
     }
   ],

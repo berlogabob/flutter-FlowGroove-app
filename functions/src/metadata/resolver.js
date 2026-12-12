@@ -22,7 +22,7 @@
 
 const { fetchJson } = require("./http");
 
-const USER_AGENT = "FlowGroove/1.0 ( berloga.bob@gmail.com )";
+const USER_AGENT = "FlowGroove/1.0 ( https://flowgroove.app )";
 const MB = "https://musicbrainz.org/ws/2";
 
 // Trailing "(2025 Remaster)" / "(Deluxe Version)" / "(Expanded Edition)" etc.

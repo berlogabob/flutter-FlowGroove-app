@@ -44,7 +44,7 @@ hugo version
 ### Step 2: Add PaperMod Theme (2 minutes)
 
 ```bash
-cd /Users/berloga/Documents/GitHub/flutter_repsync_app/site
+cd ~/Documents/GitHub/flutter_repsync_app/site
 git submodule add https://github.com/adityatelange/hugo-PaperMod themes/PaperMod
 ```
 

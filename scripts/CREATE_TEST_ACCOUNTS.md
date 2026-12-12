@@ -25,7 +25,7 @@
 ### Owner Account (optional — your real account)
 | Field | Value |
 |-------|-------|
-| Email | `berloga.bob@gmail.com` |
+| Email | *(your own sign-in email)* |
 | Password | *(set during account creation — not stored here)* |
 | **UID** | `7RPi5xPJV5XeTm0SIWubea9DVjJ3` |
 
