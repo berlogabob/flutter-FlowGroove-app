@@ -25,6 +25,7 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   final heartbeats = <String>[];
   final songs = <({LiveSong song, int? index, LiveTransport transport})>[];
   final hostRoles = <String>[];
+  final createdBandIds = <String?>[];
 
   @override
   Future<void> setHostRole(String id, String role) async {
@@ -38,7 +39,11 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
     required LiveTransport transport,
     LiveSetlist? setlist,
     String hostName = '',
-  }) async => 'session';
+    String? bandId,
+  }) async {
+    createdBandIds.add(bandId);
+    return 'session';
+  }
 
   @override
   Future<void> updateTransport(String id, LiveTransport transport) async {
@@ -515,5 +520,40 @@ void main() {
     expect(repository.hostRoles, ['Keys']);
     await controller.end();
     expect(repository.ended, ['session']);
+  });
+
+  test('a one-song session carries its band for "Live now"', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(FakeMetronome.new),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 0, now: () => 0),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(
+      const LiveSong(
+        title: 'Song',
+        artist: '',
+        bpm: 120,
+        beatsPerBar: 4,
+        sections: [],
+        spans: [],
+      ),
+      bandId: 'band',
+    );
+    expect(repository.createdBandIds, ['band']);
+    await controller.end();
   });
 }

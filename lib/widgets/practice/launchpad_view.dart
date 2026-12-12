@@ -611,6 +611,9 @@ class LiveHostBar extends ConsumerWidget {
                     : null,
                 setlistId: loadedSetlist.id,
               ),
+        // A band song played on its own has no event to link: tag the
+        // session with its band so band mates see it in "Live now".
+        bandId: loadedSetlist == null ? song?.bandId : null,
       );
       if (!context.mounted) return;
       await showLiveShareSheet(context, sessionId: id, onStop: notifier.end);

@@ -47,6 +47,7 @@ class LiveHostController extends Notifier<String?> {
     LiveSong song, {
     LiveSetlist? setlist,
     EventLink? event,
+    String? bandId,
   }) async {
     if (_starting || _ending || state != null) {
       throw StateError('A live session is already active');
@@ -68,6 +69,7 @@ class LiveHostController extends Notifier<String?> {
         transport: initial,
         setlist: setlist,
         hostName: ref.read(appUserProvider).value?.displayName ?? '',
+        bandId: bandId,
       );
       // Personal setlists don't store ownerUid: the host owns them.
       final link = event == null

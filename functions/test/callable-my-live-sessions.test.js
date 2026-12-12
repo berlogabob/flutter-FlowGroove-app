@@ -62,6 +62,26 @@ describe("getMyLiveSessions", function () {
     assert.deepEqual(await mine("drummer"), []);
   });
 
+  it("lists a single band-song session with no event, but not a stranger's claim", async () => {
+    await db.doc("liveSessions/song-live").set({
+      hostUid: "organizer", status: "live", heartbeatAt: now(), bandId: "jam-band",
+      song: { title: "Blue Bossa", artist: "" },
+    });
+    await db.doc("liveSessions/fake-live").set({
+      hostUid: "outsider", status: "live", heartbeatAt: now(), bandId: "jam-band",
+      song: { title: "Spam", artist: "" },
+    });
+    const sessions = await mine("drummer");
+    assert.deepEqual(sessions.map((s) => s.sessionId), ["song-live"]);
+    assert.equal(sessions[0].setlistId, "");
+    assert.equal(sessions[0].setlistName, "Blue Bossa");
+    assert.equal(sessions[0].hostName, "Keys");
+    await db.doc("liveSessions/song-live").update({ status: "ended" });
+    assert.deepEqual(await mine("drummer"), []);
+    await db.recursiveDelete(db.doc("liveSessions/song-live"));
+    await db.recursiveDelete(db.doc("liveSessions/fake-live"));
+  });
+
   it("requires sign-in", async () => {
     await assert.rejects(call(events.getMyLiveSessions, {}, null), (e) => e.code === "unauthenticated");
   });
