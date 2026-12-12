@@ -107,6 +107,7 @@ note_editor_sheet
 arrangement_sheet
 share_sheet_copy_to_clipboard
 support_sheet_telegram
+help_sheet
 setlist_card_actions_quick_action
 song_card_actions_sheet_l209
 songs_list_filter_options

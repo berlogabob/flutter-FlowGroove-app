@@ -13,14 +13,18 @@ import 'wiki_content.dart';
 /// current location from the global [appRouter] and renders the bundled
 /// markdown that doubles as the Hugo wiki source.
 class WikiPanel extends StatefulWidget {
-  const WikiPanel({super.key});
+  const WikiPanel({super.key, this.path});
+
+  /// Show the page for this app path and stay on it (the phone help sheet).
+  /// Null: follow the app's current screen (the desktop panel).
+  final String? path;
 
   @override
   State<WikiPanel> createState() => _WikiPanelState();
 }
 
 class _WikiPanelState extends State<WikiPanel> {
-  late final Listenable _location = appRouter.routeInformationProvider;
+  Listenable? _location;
   String _key = '';
   Future<String>? _content;
 
@@ -31,13 +35,16 @@ class _WikiPanelState extends State<WikiPanel> {
   @override
   void initState() {
     super.initState();
-    _location.addListener(_onRouteChanged);
+    if (widget.path == null) {
+      _location = appRouter.routeInformationProvider
+        ..addListener(_onRouteChanged);
+    }
     _sync();
   }
 
   @override
   void dispose() {
-    _location.removeListener(_onRouteChanged);
+    _location?.removeListener(_onRouteChanged);
     super.dispose();
   }
 
@@ -58,7 +65,7 @@ class _WikiPanelState extends State<WikiPanel> {
     // default hash strategy the raw `routeInformationProvider.value.uri` is the
     // whole browser URL (`/app/#/main/home`) whose `.path` is `/app/`, so the
     // mapping always fell back to `_index`. `appRouter.state.uri` is `/main/home`.
-    final path = appRouter.state.uri.path;
+    final path = widget.path ?? appRouter.state.uri.path;
     final key = wikiKeyForPath(path);
     if (key == _key && _content != null) return;
     _key = key;
@@ -88,32 +95,33 @@ class _WikiPanelState extends State<WikiPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              MonoPulseSpacing.lg,
-              MonoPulseSpacing.sm,
-              MonoPulseSpacing.sm,
-              0,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton.icon(
-                  onPressed: _togglePin,
-                  icon: Icon(
-                    _pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                    size: 16,
+          if (widget.path == null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MonoPulseSpacing.lg,
+                MonoPulseSpacing.sm,
+                MonoPulseSpacing.sm,
+                0, // ds-allow: existing zero top inset, only re-indented
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton.icon(
+                    onPressed: _togglePin,
+                    icon: Icon(
+                      _pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      size: 16,
+                    ),
+                    label: Text(_pinned ? 'Pinned' : 'Following app'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: _pinned
+                          ? MonoPulseColors.accentOrange
+                          : context.mp.textSecondary,
+                    ),
                   ),
-                  label: Text(_pinned ? 'Pinned' : 'Following app'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: _pinned
-                        ? MonoPulseColors.accentOrange
-                        : context.mp.textSecondary,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Expanded(
             child: FutureBuilder<String>(
               future: _content,

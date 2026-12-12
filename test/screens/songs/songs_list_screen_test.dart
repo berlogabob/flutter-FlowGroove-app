@@ -101,6 +101,7 @@ void main() {
             'Progress',
             'Test User',
             'Settings',
+            'Help for this screen',
             'Support',
           ],
         );

@@ -266,11 +266,13 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      tooltip: 'Decrease latency',
                       icon: const Icon(Icons.remove),
                       onPressed: () => _setLatency(_latencyMs - 10),
                     ),
                     Text('$_latencyMs ms'),
                     IconButton(
+                      tooltip: 'Increase latency',
                       icon: const Icon(Icons.add),
                       onPressed: () => _setLatency(_latencyMs + 10),
                     ),

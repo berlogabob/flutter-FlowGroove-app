@@ -205,6 +205,7 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// One "Add to band…" entry instead of one per band — opens a picker.
   /// Only bands the user can actually write to are offered.
   Future<void> pickBandAndAdd(Song song, List<Band> bands) async {
+    final all = _batch;
     final targetBands = editableBands(bands);
     if (targetBands.isEmpty) return _explainNoEditableBand(bands);
     final uid = ref.read(appUserProvider).value?.uid;
@@ -237,7 +238,9 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   Text(
-                    'Choose the band to save "${song.title}" to',
+                    all == null
+                        ? 'Choose the band to save "${song.title}" to'
+                        : 'Choose the band to save ${all.length} songs to',
                     style: MonoPulseTypography.bodyMedium.copyWith(
                       color: context.mp.textSecondary,
                     ),
@@ -272,12 +275,26 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         ),
       ),
     );
-    if (bandId != null) await _addToBand(song, bandId);
+    if (bandId == null) return;
+    if (all == null) {
+      await _addToBand(song, bandId);
+      return;
+    }
+    var added = 0;
+    for (final each in all) {
+      if (await _addToBand(each, bandId, quiet: true)) added++;
+    }
+    if (!mounted) return;
+    showAppSnackBar(context, 'Added $added of ${all.length} songs to the band');
   }
 
-  Future<void> _addToBand(Song song, String bandId) async {
+  Future<bool> _addToBand(
+    Song song,
+    String bandId, {
+    bool quiet = false,
+  }) async {
     final user = ref.read(currentUserProvider).value;
-    if (user == null) return;
+    if (user == null) return false;
 
     try {
       await ref
@@ -289,21 +306,21 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             contributorName: user.displayName ?? user.email ?? 'Unknown',
           );
 
-      if (!mounted) return;
+      if (!mounted || quiet) return true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Added "${song.title}" to band'),
           backgroundColor: MonoPulseColors.success,
         ),
       );
+      return true;
     } on ApiError catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(context, e.message);
+      if (mounted) showAppSnackBar(context, e.message);
     } catch (e, stackTrace) {
       final error = ApiError.fromException(e, stackTrace: stackTrace);
-      if (!mounted) return;
-      showAppSnackBar(context, error.message);
+      if (mounted) showAppSnackBar(context, error.message);
     }
+    return false;
   }
 
   Future<void> openSpotify(Song song) async {
@@ -417,5 +434,20 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       'Only band editors can add songs. Ask a band admin to make you an '
       'editor.',
     );
+  }
+
+  /// Songs for a batch "Add to band" (Songs list selection, UX audit P3-11);
+  /// read by [pickBandAndAdd] while it runs.
+  List<Song>? _batch;
+
+  /// Adds every song in [songs] to one band picked in the same sheet.
+  Future<void> pickBandAndAddAll(List<Song> songs, List<Band> bands) async {
+    if (songs.isEmpty) return;
+    _batch = songs;
+    try {
+      await pickBandAndAdd(songs.first, bands);
+    } finally {
+      _batch = null;
+    }
   }
 }

@@ -21,6 +21,8 @@ class UnifiedItemList<T extends UnifiedItemModel> extends StatefulWidget {
     this.enableReorder = false,
     this.additionalActionsBuilder,
     this.padding,
+    this.selectedIds,
+    this.onToggleSelected,
   });
   final List<T> items;
   final VoidCallback? onRefresh;
@@ -32,6 +34,11 @@ class UnifiedItemList<T extends UnifiedItemModel> extends StatefulWidget {
   final bool enableReorder;
   final List<UnifiedItemAction> Function(int)? additionalActionsBuilder;
   final EdgeInsets? padding;
+
+  /// Selection mode when non-null: each row shows a checkbox, a tap toggles
+  /// it through [onToggleSelected], and swipe, drag and row actions are off.
+  final Set<String>? selectedIds;
+  final void Function(int)? onToggleSelected;
 
   @override
   State<UnifiedItemList<T>> createState() => _UnifiedItemListState<T>();
@@ -53,6 +60,16 @@ class _UnifiedItemListState<T extends UnifiedItemModel>
       itemCount: widget.items.length,
       itemBuilder: (context, index) {
         final item = widget.items[index];
+        final selection = widget.selectedIds;
+        if (selection != null) {
+          return _SelectableRow<T>(
+            key: ValueKey('select_${item.id}'),
+            item: item,
+            selected: selection.contains(item.id),
+            showCompact: widget.showCompact,
+            onToggle: () => widget.onToggleSelected?.call(index),
+          );
+        }
 
         return ReorderableDelayedDragStartListener(
           key: ValueKey('drag_${item.id}'),
@@ -109,6 +126,44 @@ class _UnifiedItemListState<T extends UnifiedItemModel>
           widget.onReorder!(oldIndex, newIndex);
         }
       },
+    );
+  }
+}
+
+/// A row in selection mode: checkbox plus the plain card, tap toggles.
+class _SelectableRow<T extends UnifiedItemModel> extends StatelessWidget {
+  const _SelectableRow({
+    required this.item,
+    required this.selected,
+    required this.showCompact,
+    required this.onToggle,
+    super.key,
+  });
+
+  final T item;
+  final bool selected;
+  final bool showCompact;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Checkbox(
+          value: selected,
+          onChanged: (_) => onToggle(),
+          semanticLabel: 'Select ${item.title}',
+        ),
+        Expanded(
+          child: ExcludeSemantics(
+            child: UnifiedItemCard<T>(
+              item: item,
+              showCompact: showCompact,
+              onTap: onToggle,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

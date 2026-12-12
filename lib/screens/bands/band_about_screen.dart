@@ -17,6 +17,7 @@ import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/role_picker_widget.dart';
 import '../../widgets/user_avatar.dart';
+import '../../widgets/confirmation_dialog.dart';
 
 class BandAboutScreen extends ConsumerStatefulWidget {
   const BandAboutScreen({required this.band, super.key});
@@ -630,22 +631,11 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
     );
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove member'),
-        content: Text('Remove $name from "${_band.name}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
-              'Remove',
-              style: TextStyle(color: MonoPulseColors.error),
-            ),
-          ),
-        ],
+      builder: (dialogContext) => ConfirmationDialog(
+        title: 'Remove member',
+        message: 'Remove $name from "${_band.name}"?',
+        confirmLabel: 'Remove',
+        icon: Icons.person_remove_outlined,
       ),
     );
     if (confirmed != true) return;

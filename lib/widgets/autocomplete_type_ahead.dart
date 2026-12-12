@@ -251,6 +251,7 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
       );
     } else if (_controller.text.isNotEmpty) {
       status = IconButton(
+        tooltip: 'Clear search',
         icon: const Icon(Icons.clear, size: 20),
         onPressed: () {
           _controller.clear();
