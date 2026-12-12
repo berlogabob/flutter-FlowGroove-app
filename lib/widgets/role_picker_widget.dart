@@ -112,6 +112,7 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _textController.text.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear search',
                         icon: const Icon(Icons.clear, size: 20),
                         onPressed: () {
                           _textController.clear();

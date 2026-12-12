@@ -7,6 +7,7 @@ import '../providers/data/data_providers.dart';
 import '../providers/permissions_provider.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/dashboard_grid.dart';
+import '../widgets/first_run_hint.dart';
 import '../widgets/live/live_now_card.dart';
 import '../widgets/practice_dashboard_card.dart';
 import '../widgets/practice_resume_card.dart';
@@ -214,7 +215,12 @@ class _HomeTopCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Column(
-      children: [LiveNowCard(), PracticeDashboardCard(), PracticeResumeCard()],
+      children: [
+        LiveNowCard(),
+        PracticeDashboardCard(),
+        PracticeResumeCard(),
+        FirstRunHint(tips: FirstRunTips.home),
+      ],
     );
   }
 }

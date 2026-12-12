@@ -86,6 +86,48 @@
       "pad": [
         0,
         16,
+        8,
+        16
+      ],
+      "c": [
+        {
+          "t": "card",
+          "dir": "h",
+          "pad": [
+            0,
+            0,
+            0,
+            16
+          ],
+          "gap": 12,
+          "cross": "center",
+          "name": "First-run hint",
+          "c": [
+            {
+              "t": "icon",
+              "v": "swipe_left_outlined",
+              "color": "accentOrange"
+            },
+            {
+              "t": "text",
+              "v": "Swipe a song left to delete it. In Manual order, hold a song and drag it to move it.",
+              "style": "bodySmall",
+              "color": "textSecondary",
+              "w": "fill"
+            },
+            {
+              "t": "iconbtn",
+              "v": "close"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "col",
+      "pad": [
+        0,
+        16,
         0,
         16
       ],

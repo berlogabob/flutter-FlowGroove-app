@@ -294,6 +294,7 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
               leading: const Icon(Icons.schedule),
               title: Text(formatSlotRange(slot)),
               trailing: IconButton(
+                tooltip: 'Remove time option',
                 icon: const Icon(Icons.close),
                 onPressed: () => setState(() => _slots.remove(slot)),
               ),

@@ -9,6 +9,7 @@ import '../providers/metronome_runtime_providers.dart';
 import '../providers/wakelock_provider.dart';
 import '../services/wakelock_controller.dart';
 import '../theme/mono_pulse_theme.dart';
+import '../widgets/metronome/metronome_keyboard_shortcuts.dart';
 import '../widgets/performance_sheet_view.dart';
 import '../widgets/pulse_dot.dart';
 import '../services/analytics_service.dart';
@@ -87,95 +88,97 @@ class _ConcertModeScreenState extends ConsumerState<ConcertModeScreen>
           ),
       child: Scaffold(
         backgroundColor: context.mp.black,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Positioned(
-                top: MonoPulseSpacing.sm,
-                right: MonoPulseSpacing.sm,
-                child: IconButton(
-                  icon: Icon(Icons.close, color: context.mp.textSecondary),
-                  iconSize: 28,
-                  tooltip: 'Exit Concert Mode',
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-              // Toggle the loaded song's inline lyrics+chords sheet.
-              if (song != null && song.hasSheetContent)
+        body: MetronomeKeyboardShortcuts(
+          child: SafeArea(
+            child: Stack(
+              children: [
                 Positioned(
                   top: MonoPulseSpacing.sm,
-                  left: MonoPulseSpacing.sm,
+                  right: MonoPulseSpacing.sm,
                   child: IconButton(
-                    icon: Icon(
-                      Icons.lyrics_outlined,
-                      color: showSheet
-                          ? MonoPulseColors.accentOrange
-                          : context.mp.textSecondary,
-                    ),
+                    icon: Icon(Icons.close, color: context.mp.textSecondary),
                     iconSize: 28,
-                    tooltip: showSheet ? 'Show BPM' : 'Lyrics & chords',
-                    onPressed: () => setState(() => _showSheet = !_showSheet),
+                    tooltip: 'Exit Concert Mode',
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
-                child: OrientationBuilder(
-                  builder: (context, orientation) {
-                    final readout = showSheet
-                        ? PerformanceSheetView(
-                            key: ValueKey(song.id),
-                            sections: song.sections,
-                            bpm: state.bpm,
-                          )
-                        : _Readout(
-                            bpm: state.bpm,
-                            pulse: _pulse,
-                            isPlaying: state.isPlaying,
-                            songTitle: song?.title,
-                          );
-                    final controls = _Controls(
-                      isPlaying: state.isPlaying,
-                      numerator: numerator,
-                      currentBeat: currentMainBeat,
-                      onToggle: () =>
-                          ref.read(metronomeProvider.notifier).toggle(),
-                      onAdjust: (d) => ref
-                          .read(metronomeProvider.notifier)
-                          .adjustTempoFine(d),
-                      onPrevious: state.canGoToPreviousSetlistSong
-                          ? () => ref
-                                .read(metronomeProvider.notifier)
-                                .previousSetlistSong()
-                          : null,
-                      onNext: state.canGoToNextSetlistSong
-                          ? () => ref
-                                .read(metronomeProvider.notifier)
-                                .nextSetlistSong()
-                          : null,
-                      hasSetlist: state.loadedSetlist != null,
-                    );
+                // Toggle the loaded song's inline lyrics+chords sheet.
+                if (song != null && song.hasSheetContent)
+                  Positioned(
+                    top: MonoPulseSpacing.sm,
+                    left: MonoPulseSpacing.sm,
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.lyrics_outlined,
+                        color: showSheet
+                            ? MonoPulseColors.accentOrange
+                            : context.mp.textSecondary,
+                      ),
+                      iconSize: 28,
+                      tooltip: showSheet ? 'Show BPM' : 'Lyrics & chords',
+                      onPressed: () => setState(() => _showSheet = !_showSheet),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
+                  child: OrientationBuilder(
+                    builder: (context, orientation) {
+                      final readout = showSheet
+                          ? PerformanceSheetView(
+                              key: ValueKey(song.id),
+                              sections: song.sections,
+                              bpm: state.bpm,
+                            )
+                          : _Readout(
+                              bpm: state.bpm,
+                              pulse: _pulse,
+                              isPlaying: state.isPlaying,
+                              songTitle: song?.title,
+                            );
+                      final controls = _Controls(
+                        isPlaying: state.isPlaying,
+                        numerator: numerator,
+                        currentBeat: currentMainBeat,
+                        onToggle: () =>
+                            ref.read(metronomeProvider.notifier).toggle(),
+                        onAdjust: (d) => ref
+                            .read(metronomeProvider.notifier)
+                            .adjustTempoFine(d),
+                        onPrevious: state.canGoToPreviousSetlistSong
+                            ? () => ref
+                                  .read(metronomeProvider.notifier)
+                                  .previousSetlistSong()
+                            : null,
+                        onNext: state.canGoToNextSetlistSong
+                            ? () => ref
+                                  .read(metronomeProvider.notifier)
+                                  .nextSetlistSong()
+                            : null,
+                        hasSetlist: state.loadedSetlist != null,
+                      );
 
-                    if (orientation == Orientation.landscape) {
-                      return Row(
+                      if (orientation == Orientation.landscape) {
+                        return Row(
+                          children: [
+                            Expanded(child: Center(child: readout)),
+                            Expanded(child: Center(child: controls)),
+                          ],
+                        );
+                      }
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          Expanded(child: Center(child: readout)),
-                          Expanded(child: Center(child: controls)),
+                          if (showSheet) Expanded(child: readout) else readout,
+                          if (showSheet)
+                            const SizedBox(height: MonoPulseSpacing.lg),
+                          controls,
                         ],
                       );
-                    }
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        if (showSheet) Expanded(child: readout) else readout,
-                        if (showSheet)
-                          const SizedBox(height: MonoPulseSpacing.lg),
-                        controls,
-                      ],
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -316,27 +319,30 @@ class _Controls extends StatelessWidget {
             ],
             Tooltip(
               message: isPlaying ? 'Pause' : 'Play',
-              child: GestureDetector(
-                onTap: onToggle,
-                child: Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: MonoPulseColors.accentOrange,
-                    boxShadow: [
-                      BoxShadow(
-                        color: MonoPulseColors.accentOrange.withValues(
-                          alpha: 0.55,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: onToggle,
+                  child: Container(
+                    width: 120,
+                    height: 120,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: MonoPulseColors.accentOrange,
+                      boxShadow: [
+                        BoxShadow(
+                          color: MonoPulseColors.accentOrange.withValues(
+                            alpha: 0.55,
+                          ),
+                          blurRadius: 60,
                         ),
-                        blurRadius: 60,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    isPlaying ? Icons.pause : Icons.play_arrow,
-                    color: context.mp.black,
-                    size: 56,
+                      ],
+                    ),
+                    child: Icon(
+                      isPlaying ? Icons.pause : Icons.play_arrow,
+                      color: context.mp.black,
+                      size: 56,
+                    ),
                   ),
                 ),
               ),
@@ -384,21 +390,26 @@ class _SkipButton extends StatelessWidget {
     final enabled = onTap != null;
     return Tooltip(
       message: tooltip,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 64,
-          height: 64,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: context.mp.surfaceRaised,
-            border: Border.all(color: context.mp.borderDefault),
-          ),
-          child: Icon(
-            icon,
-            color: enabled ? context.mp.textSecondary : context.mp.textTertiary,
-            size: 32,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.mp.surfaceRaised,
+              border: Border.all(color: context.mp.borderDefault),
+            ),
+            child: Icon(
+              icon,
+              color: enabled
+                  ? context.mp.textSecondary
+                  : context.mp.textTertiary,
+              size: 32,
+            ),
           ),
         ),
       ),
@@ -423,29 +434,32 @@ class _NudgeButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.sm),
       child: Tooltip(
         message: '${label.replaceAll('−', '-')} BPM',
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: accent
-                  ? MonoPulseColors.accentOrange15
-                  : context.mp.surfaceRaised,
-              border: Border.all(
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
                 color: accent
-                    ? MonoPulseColors.accentOrange30
-                    : context.mp.borderDefault,
+                    ? MonoPulseColors.accentOrange15
+                    : context.mp.surfaceRaised,
+                border: Border.all(
+                  color: accent
+                      ? MonoPulseColors.accentOrange30
+                      : context.mp.borderDefault,
+                ),
               ),
-            ),
-            child: Text(
-              label,
-              style: MonoPulseTypography.titleMedium.copyWith(
-                color: accent
-                    ? MonoPulseColors.accentOrangeLight
-                    : context.mp.textSecondary,
+              child: Text(
+                label,
+                style: MonoPulseTypography.titleMedium.copyWith(
+                  color: accent
+                      ? MonoPulseColors.accentOrangeLight
+                      : context.mp.textSecondary,
+                ),
               ),
             ),
           ),

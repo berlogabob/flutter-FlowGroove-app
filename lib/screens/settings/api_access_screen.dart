@@ -6,6 +6,7 @@ import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/confirmation_dialog.dart';
 
 /// Manages per-user API keys for the MCP endpoint: mint (shown once), list, revoke,
 /// plus a short "connect your AI" guide.
@@ -89,22 +90,11 @@ class _ApiAccessScreenState extends State<ApiAccessScreen> {
   Future<void> _revoke(ApiKeyInfo key) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Revoke key'),
-        content: Text('Revoke ${key.prefix}…? Any AI using it loses access.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Revoke',
-              style: TextStyle(color: MonoPulseColors.error),
-            ),
-          ),
-        ],
+      builder: (context) => ConfirmationDialog(
+        title: 'Revoke key',
+        message: 'Revoke ${key.prefix}…? Any AI using it loses access.',
+        confirmLabel: 'Revoke',
+        icon: Icons.delete_outline,
       ),
     );
     if (ok != true) return;

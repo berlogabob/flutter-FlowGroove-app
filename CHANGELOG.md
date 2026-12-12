@@ -4,6 +4,19 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
+## Unreleased
+
+UX audit design items: Save always in reach, per-gig key and BPM, rehearsal presets, batch song actions, first-run help, and accessibility polish.
+
+- Forms: **Save** sits in the bottom bar in portrait and in a top bar in landscape, so it is never hidden. Forms opened outside the main tabs keep their own Save bar.
+- Setlists: tap a song's key/BPM in a setlist to set a key and tempo for this gig only. A dot marks songs with a gig value; the song itself is unchanged. The metronome and Perform use the gig values.
+- Rehearsals: a new rehearsal offers **Same as last time** (times move to the next matching week) and invites every band member as Required.
+- Hints: the setlist editor explains hold-to-move and swipe-to-remove. Home and Songs show one short tip at a time on first run. **More ▸ Help for this screen** opens the help page on phones.
+- Songs: **⋮ ▸ Select songs** to add several songs to a band, tag them or delete them (with Undo).
+- Keyboard: Space plays and pauses the metronome and Concert Mode; Arrow Up/Down or +/- change the tempo (Shift: 5 BPM). Forgot password submits on Enter.
+- Screen readers: every icon-only button has a name.
+- Dialogs: yes/no questions share one look (icon, centred text, red confirm for destructive actions). Dialog titles are readable in the light theme.
+
 ## 0.40.0+2386 — 2026-12-12
 
 Jam mode, Live now for band members, shared setlists that keep everyone's edits, and crash reports.

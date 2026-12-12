@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../theme/mono_pulse_theme.dart';
 import 'tool_scaffold.dart';
 
@@ -77,6 +78,7 @@ class ToolTransportBar extends StatelessWidget {
           if (showNavigation)
             _TransportButton(
               icon: Icons.skip_previous,
+              label: 'Previous',
               onTap: onPrevious,
               size: touchSize,
             ),
@@ -92,6 +94,7 @@ class ToolTransportBar extends StatelessWidget {
           if (showNavigation)
             _TransportButton(
               icon: Icons.skip_next,
+              label: 'Next',
               onTap: onNext,
               size: touchSize,
             ),
@@ -100,6 +103,7 @@ class ToolTransportBar extends StatelessWidget {
           if (showSettings && onSettings != null)
             _TransportButton(
               icon: Icons.settings,
+              label: 'Settings',
               onTap: onSettings,
               size: touchSize,
             ),
@@ -125,31 +129,34 @@ class _PlayPauseButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: isPlaying ? 'Pause' : 'Play',
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.mediumImpact();
-          onTap();
-        },
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: MonoPulseColors.accentOrange,
-            // Orange glow — brighter while playing (Mono Pulse transport).
-            boxShadow: [
-              BoxShadow(
-                color: MonoPulseColors.accentOrange.withValues(
-                  alpha: isPlaying ? 0.55 : 0.35,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.mediumImpact();
+            onTap();
+          },
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: MonoPulseColors.accentOrange,
+              // Orange glow — brighter while playing (Mono Pulse transport).
+              boxShadow: [
+                BoxShadow(
+                  color: MonoPulseColors.accentOrange.withValues(
+                    alpha: isPlaying ? 0.55 : 0.35,
+                  ),
+                  blurRadius: isPlaying ? 30 : 18,
                 ),
-                blurRadius: isPlaying ? 30 : 18,
-              ),
-            ],
-          ),
-          child: Icon(
-            isPlaying ? Icons.pause : Icons.play_arrow,
-            color: context.mp.black,
-            size: size * 0.5,
+              ],
+            ),
+            child: Icon(
+              isPlaying ? Icons.pause : Icons.play_arrow,
+              color: context.mp.black,
+              size: size * 0.5,
+            ),
           ),
         ),
       ),
@@ -160,11 +167,13 @@ class _PlayPauseButton extends StatelessWidget {
 class _TransportButton extends StatelessWidget {
   const _TransportButton({
     required this.icon,
+    required this.label,
     required this.onTap,
     required this.size,
   });
 
   final IconData icon;
+  final String label;
   final VoidCallback? onTap;
   final double size;
 
@@ -174,24 +183,30 @@ class _TransportButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      child: GestureDetector(
-        onTap: () {
-          if (!enabled) return;
-          HapticFeedback.lightImpact();
-          onTap!();
-        },
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: context.mp.surfaceRaised,
-            border: Border.all(color: context.mp.borderSubtle),
-          ),
-          child: Icon(
-            icon,
-            color: enabled ? context.mp.textSecondary : context.mp.textDisabled,
-            size: size * 0.4,
+      label: label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () {
+            if (!enabled) return;
+            HapticFeedback.lightImpact();
+            onTap!();
+          },
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.mp.surfaceRaised,
+              border: Border.all(color: context.mp.borderSubtle),
+            ),
+            child: Icon(
+              icon,
+              color: enabled
+                  ? context.mp.textSecondary
+                  : context.mp.textDisabled,
+              size: size * 0.4,
+            ),
           ),
         ),
       ),

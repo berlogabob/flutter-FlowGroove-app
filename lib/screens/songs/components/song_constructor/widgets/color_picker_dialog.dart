@@ -92,6 +92,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
         ),
         const SizedBox(width: MonoPulseSpacing.sm),
         IconButton(
+          tooltip: 'Close',
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context),
         ),
