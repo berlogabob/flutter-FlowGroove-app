@@ -24,6 +24,7 @@ import 'package:flowgroove/services/audio/audio_file_cache.dart';
 import 'package:flowgroove/services/audio/audio_note_recorder.dart';
 import 'package:flowgroove/services/audio/backing_engine.dart';
 import 'package:flowgroove/services/audio/song_peaks.dart';
+import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -1062,7 +1063,7 @@ void main() {
     await settleAudio(tester);
     expect(find.text('Replace 2 regions?'), findsOneWidget);
     expect(repo.saved, isEmpty);
-    await tester.tap(find.widgetWithText(FilledButton, 'Replace'));
+    await tester.tap(find.widgetWithText(CustomButton, 'Replace'));
     await settleAudio(tester);
     final regions = repo.saved.single.regions;
     expect(
@@ -1107,7 +1108,7 @@ void main() {
       await settleAudio(tester);
       expect(repo.saved, isEmpty);
       await preview();
-      await tester.tap(find.widgetWithText(FilledButton, 'Replace'));
+      await tester.tap(find.widgetWithText(CustomButton, 'Replace'));
       await settleAudio(tester);
       final regions = repo.saved.single.regions;
       expect(regions, hasLength(10));

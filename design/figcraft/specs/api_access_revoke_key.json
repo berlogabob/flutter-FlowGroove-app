@@ -1,7 +1,7 @@
 {
   "name": "Api access: Revoke key",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/settings/api_access_screen.dart:89",
+  "source": "lib/screens/settings/api_access_screen.dart:90",
   "slot": 0,
   "modal": "dialog",
   "body": [
@@ -14,7 +14,8 @@
           "t": "text",
           "v": "Revoke sk_7f3a…? Any AI using it loses access.",
           "style": "bodyMedium",
-          "color": "textSecondary"
+          "color": "textSecondary",
+          "align": "center"
         }
       ],
       "actions": [

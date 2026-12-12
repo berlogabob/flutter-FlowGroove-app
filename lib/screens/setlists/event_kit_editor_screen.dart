@@ -24,6 +24,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/user_avatar.dart';
+import '../../widgets/confirmation_dialog.dart';
 
 /// Event Kit editor (#53): who stands where (3×3 stage zone grid), crew &
 /// guests, and the rider checklist. Every mutation autosaves the setlist.
@@ -354,6 +355,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                         onPressed: () => _share(p),
                       ),
                       IconButton(
+                        tooltip: 'Remove person',
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () => _mutate(
                           _kit.copyWith(people: [..._kit.people]..remove(p)),
@@ -402,6 +404,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                   secondary: !_canEdit(EventArea.rider)
                       ? null
                       : IconButton(
+                          tooltip: 'Remove rider item',
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => _mutate(
                             _kit.copyWith(rider: [..._kit.rider]..remove(r)),
@@ -884,6 +887,7 @@ class _AddPlacementSheetState extends State<_AddPlacementSheet> {
                     prefixIcon: const Icon(Icons.search, size: 20),
                     suffixIcon: _search.text.isNotEmpty
                         ? IconButton(
+                            tooltip: 'Clear search',
                             icon: const Icon(Icons.clear, size: 20),
                             onPressed: () {
                               _search.clear();
@@ -1360,19 +1364,10 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
     if (_revoking.contains(share.tokenId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Revoke share link?'),
-        content: Text('Revoke access for ${share.name}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Revoke'),
-          ),
-        ],
+      builder: (context) => ConfirmationDialog(
+        title: 'Revoke share link?',
+        message: 'Revoke access for ${share.name}?',
+        confirmLabel: 'Revoke',
       ),
     );
     if (confirmed != true || !mounted) return;

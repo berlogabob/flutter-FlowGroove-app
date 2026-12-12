@@ -97,6 +97,7 @@ class _TagInputDialogState extends State<TagInputDialog> {
             children: [
               Text(widget.title, style: MonoPulseTypography.titleMedium),
               IconButton(
+                tooltip: 'Close',
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -123,6 +124,7 @@ class _TagInputDialogState extends State<TagInputDialog> {
               ),
               const SizedBox(width: MonoPulseSpacing.sm),
               IconButton(
+                tooltip: 'Add tag',
                 icon: const Icon(Icons.add),
                 onPressed: () => _addTag(_controller.text),
               ),

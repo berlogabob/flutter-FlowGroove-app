@@ -486,8 +486,12 @@ class MonoPulseTheme {
       // Dialog
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
-        titleTextStyle: MonoPulseTypography.headlineLarge,
-        contentTextStyle: MonoPulseTypography.bodyMedium,
+        titleTextStyle: MonoPulseTypography.headlineLarge.copyWith(
+          color: p.textPrimary,
+        ),
+        contentTextStyle: MonoPulseTypography.bodyMedium.copyWith(
+          color: p.textSecondary,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MonoPulseRadius.xlarge),
         ),

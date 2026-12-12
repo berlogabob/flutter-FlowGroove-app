@@ -135,6 +135,7 @@ class MetronomePatternEditor extends StatelessWidget {
               context,
               key: decreaseButtonKey,
               icon: Icons.remove,
+              tooltip: 'Decrease $label',
               onPressed: value > min ? () => onChanged?.call(value - 1) : null,
             ),
             const SizedBox(width: MonoPulseSpacing.md),
@@ -162,6 +163,7 @@ class MetronomePatternEditor extends StatelessWidget {
               context,
               key: increaseButtonKey,
               icon: Icons.add,
+              tooltip: 'Increase $label',
               onPressed: value < max ? () => onChanged?.call(value + 1) : null,
             ),
           ],
@@ -175,6 +177,7 @@ class MetronomePatternEditor extends StatelessWidget {
     BuildContext context, {
     required Key key,
     required IconData icon,
+    required String tooltip,
     VoidCallback? onPressed,
   }) {
     return SizedBox(
@@ -186,6 +189,7 @@ class MetronomePatternEditor extends StatelessWidget {
             : MonoPulseColors.accentOrange,
         borderRadius: BorderRadius.circular(MonoPulseRadius.xlarge),
         child: IconButton(
+          tooltip: tooltip,
           key: key,
           onPressed: onPressed,
           icon: Icon(

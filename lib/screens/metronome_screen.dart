@@ -29,6 +29,7 @@ import '../services/wakelock_controller.dart';
 import '../utils/snackbar.dart' show showGlobalSnackBar;
 import '../widgets/custom_button.dart';
 import '../widgets/metronome/backing_sheet.dart';
+import '../widgets/metronome/metronome_keyboard_shortcuts.dart';
 import '../widgets/metronome/metronome_sheets.dart';
 import '../widgets/metronome/reliability_sheet.dart';
 import '../widgets/metronome/song_library_block.dart';
@@ -237,8 +238,10 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
             state,
             canEditSource: canEditSource,
           ),
-          mainWidget: _MetronomePerformanceSurface(
-            bottomInset: MediaQuery.paddingOf(context).bottom,
+          mainWidget: MetronomeKeyboardShortcuts(
+            child: _MetronomePerformanceSurface(
+              bottomInset: MediaQuery.paddingOf(context).bottom,
+            ),
           ),
         ),
       ),

@@ -47,6 +47,7 @@ class TunerSettingsSheet extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     icon: const Icon(Icons.close),
                     color: context.mp.textSecondary,
                     onPressed: () => Navigator.of(context).pop(),

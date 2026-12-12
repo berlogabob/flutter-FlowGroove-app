@@ -17,9 +17,12 @@ import '../../services/song_library_merge_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/key_utils.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/song_tags.dart';
 import '../../widgets/app_filter_chip.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/first_run_hint.dart';
+import '../../widgets/tag_input_dialog.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
@@ -33,6 +36,7 @@ import '../../widgets/unified_item/song_card_actions.dart';
 import '../../widgets/unified_item/unified_filter_sort_widget.dart';
 import '../../widgets/unified_item/unified_item_list.dart';
 import 'components/csv_import_export/csv_import_export.dart';
+import 'components/song_selection_bar.dart';
 
 /// Notifier for songs filter/sort state.
 class SongsFilterSortNotifier extends Notifier<SongsFilterSortState> {
@@ -777,6 +781,11 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
                     value: pasteSongList,
                     child: const Text('Paste a list'),
                   ),
+                  if (canEdit && songs.isNotEmpty)
+                    PopupMenuItem<VoidCallback>(
+                      value: () => setState(() => _selected = {}),
+                      child: const Text('Select songs'),
+                    ),
                   PopupMenuItem<VoidCallback>(
                     value: _handleImport,
                     child: const Text('Import from CSV'),
@@ -892,6 +901,25 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
           ),
         ),
 
+        if (_selected case final selected?)
+          SongSelectionBar(
+            count: selected.length,
+            onDone: () => setState(() => _selected = null),
+            onAddToBand: editableBands(bands).isEmpty
+                ? null
+                : () => _addSelectedToBand(filteredSongs, bands),
+            onTag: () => _tagSelected(filteredSongs),
+            onDelete: () => _deleteSelected(filteredSongs),
+          )
+        else if (filteredSongs.isNotEmpty)
+          const FirstRunHint(
+            tips: FirstRunTips.songs,
+            padding: EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.sm,
+            ),
+          ),
         Expanded(
           child: filteredSongs.isEmpty
               ? _buildEmptyState(songs.isEmpty)
@@ -968,6 +996,11 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
         bands: bands,
         onDelete: songAdapters[index].onDelete,
       ),
+      selectedIds: _selected,
+      onToggleSelected: (index) => setState(() {
+        final id = songAdapters[index].id;
+        if (!_selected!.remove(id)) _selected!.add(id);
+      }),
     );
   }
 
@@ -1095,6 +1128,96 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
       setState(() {
         _manualOrder = newOrder;
       });
+    }
+  }
+
+  // ── Multi-select (UX audit P3-11) ────────────────────────────────────────
+  // Kept at the end of the file: design specs anchor to line numbers above.
+
+  /// Ids picked in selection mode; null when not selecting.
+  Set<String>? _selected;
+
+  List<Song> _pickedFrom(List<Song> visible) => [
+    for (final song in visible)
+      if (_selected!.contains(song.id)) song,
+  ];
+
+  Future<void> _addSelectedToBand(List<Song> visible, List<Band> bands) async {
+    await pickBandAndAddAll(_pickedFrom(visible), bands);
+    if (mounted) setState(() => _selected = null);
+  }
+
+  Future<void> _tagSelected(List<Song> visible) async {
+    final picked = _pickedFrom(visible);
+    final user = ref.read(currentUserProvider).value;
+    if (picked.isEmpty || user == null) return;
+    final result = await TagInputDialog.show(
+      context,
+      title: 'Add tags to ${picked.length} songs',
+      hintText: 'Add a tag',
+    );
+    if (result == null || result.isEmpty) return;
+    final added = SongTags.normalizeAll(result);
+    final repo = ref.read(songRepositoryProvider);
+    try {
+      for (final song in picked) {
+        final tags = {...song.tags, ...added}.toList();
+        if (tags.length == song.tags.length) continue;
+        await repo.saveSong(song.copyWith(tags: tags), uid: user.uid);
+      }
+      if (!mounted) return;
+      setState(() => _selected = null);
+      showAppSnackBar(context, 'Tagged ${picked.length} songs');
+    } catch (e, stackTrace) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        ApiError.fromException(e, stackTrace: stackTrace).message,
+      );
+    }
+  }
+
+  Future<void> _deleteSelected(List<Song> visible) async {
+    final picked = _pickedFrom(visible);
+    final user = ref.read(currentUserProvider).value;
+    if (picked.isEmpty || user == null) return;
+    final confirmed = await ConfirmationDialog.showDeleteDialog(
+      context,
+      title: 'Delete ${picked.length} songs',
+      message: 'Delete ${picked.length} songs from your library?',
+    );
+    if (!confirmed) return;
+    final repo = ref.read(songRepositoryProvider);
+    try {
+      for (final song in picked) {
+        await repo.deleteSong(song.id, uid: user.uid);
+      }
+      if (!mounted) return;
+      setState(() => _selected = null);
+      showAppSnackBar(
+        context,
+        '${picked.length} songs deleted',
+        actionLabel: 'Undo',
+        analyticsAction: 'song_delete_batch',
+        // Same restore as a single delete: write each song back by id.
+        onAction: () => unawaited(
+          Future.wait([
+            for (final song in picked) repo.saveSong(song, uid: user.uid),
+          ]).then<void>(
+            (_) {},
+            onError: (Object e) => showGlobalSnackBar(
+              'Could not restore the songs: $e',
+              error: true,
+            ),
+          ),
+        ),
+      );
+    } catch (e, stackTrace) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        ApiError.fromException(e, stackTrace: stackTrace).message,
+      );
     }
   }
 }

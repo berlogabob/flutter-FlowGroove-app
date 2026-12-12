@@ -25,6 +25,7 @@ import '../../widgets/setlist_break_row.dart';
 import '../../widgets/setlist_song_row.dart';
 import '../songs/components/paste_list/paste_list_flow.dart';
 import 'performer_sheet.dart';
+import '../../widgets/confirmation_dialog.dart';
 
 enum SetlistStorageScope { personal, band }
 
@@ -566,21 +567,11 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   Future<bool> _showDiscardChangesDialog() async {
     return await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Discard Changes?'),
-            content: const Text(
-              'You have unsaved changes. Are you sure you want to discard them?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Discard'),
-              ),
-            ],
+          builder: (context) => ConfirmationDialog(
+            title: 'Discard Changes?',
+            message:
+                'You have unsaved changes. Are you sure you want to discard them?',
+            confirmLabel: 'Discard',
           ),
         ) ??
         false;
@@ -828,6 +819,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                         children: [
                           if (_eventDate != null)
                             IconButton(
+                              tooltip: 'Clear date',
                               icon: Icon(
                                 Icons.clear,
                                 color: context.mp.textSecondary,
