@@ -218,7 +218,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
                   color: MonoPulseColors.accentOrange,
                 ),
                 title: const Text('Share usage analytics'),
-                subtitle: const Text('Helps us see which features get used'),
+                subtitle: const Text('Feature use and crash reports'),
                 value: analyticsConsent,
                 onChanged: (_) =>
                     ref.read(analyticsConsentProvider.notifier).toggle(),

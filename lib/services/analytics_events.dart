@@ -80,6 +80,7 @@ class AnalyticsEvents {
   static const String rehearsalCreated = 'rehearsal_created';
   static const String setlistSaved = 'setlist_saved';
   static const String consentChanged = 'consent_changed';
+  static const String supportContacted = 'support_contacted';
   static const String bandContentViewed = 'band_content_viewed';
 
   // Perform (UX audit 2026-08-18, P2-2)

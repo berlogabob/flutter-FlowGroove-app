@@ -779,6 +779,10 @@ class AnalyticsService {
   static Future<void> logConsentChanged({required bool enabled}) =>
       _log(AnalyticsEvents.consentChanged, {'enabled': enabled});
 
+  /// H: someone opened a support channel from the app.
+  static Future<void> logSupportContacted({required String channel}) =>
+      _log(AnalyticsEvents.supportContacted, {'channel': channel});
+
   /// A: a band member opened band content (a band song).
   static Future<void> logBandContentViewed({
     required String bandId,

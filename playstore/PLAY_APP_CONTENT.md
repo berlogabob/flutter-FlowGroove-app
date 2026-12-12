@@ -22,7 +22,7 @@ Collected data types:
 | Practice history (metronome session logs: start time, duration, tempo, linked song) | Yes | No | App functionality (weekly minutes, streak, session logbook) | — |
 | User IDs (Firebase UID) | Yes | No | Account management | — |
 | App interactions (analytics) | Yes — **on by default**, with an in-app opt-out (Settings → Privacy → Share usage analytics). Switching it off disables Firebase Analytics collection entirely, including automatic session events. | No | Analytics | Optional |
-| Crash logs / diagnostics | **Not collected** (no Crashlytics in the app) | — | — | — |
+| Crash logs / diagnostics | Yes, via Firebase Crashlytics, **on by default**, same opt-out switch as analytics (Settings → Privacy → Share usage analytics) | No | App functionality, Analytics | Optional |
 | **Audio** | **NOT collected** — microphone audio is processed on-device for tuner pitch detection only; never recorded, stored, or uploaded | No | — | — |
 | Location, contacts, financial, health, browsing, files | Not collected | — | — | — |
 
