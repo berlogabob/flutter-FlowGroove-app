@@ -1025,7 +1025,8 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     try {
       await _channel.invokeMethod<void>(
         'update',
-        config.toPlatformMap(initialTick: -1),
+        // Without the flag the engine keeps the bar phase, as on a tempo change.
+        {...config.toPlatformMap(initialTick: -1), 'resetPhase': true},
       );
     } catch (error) {
       debugPrint('[MetronomePlayback] Native phase reset failed: $error');

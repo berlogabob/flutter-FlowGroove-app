@@ -49,7 +49,9 @@ internal data class NativeMetronomeConfig(
     val ticks: List<NativeMetronomeTick>,
     val bpm: Double = 120.0,
     val ticksPerBar: Int = 4,
-    val latencyOffsetFrames: Long = 0L
+    val latencyOffsetFrames: Long = 0L,
+    /** Dart's resetPhase: start a new bar instead of keeping the bar phase. */
+    val resetPhase: Boolean = false
 ) {
     companion object {
         fun from(args: Map<*, *>): NativeMetronomeConfig {
@@ -83,7 +85,8 @@ internal data class NativeMetronomeConfig(
                     .also { require(it.isFinite() && it > 0) { "Invalid bpm" } },
                 ticksPerBar = ((args["ticksPerBar"] as? Number)?.toInt() ?: ticks.size)
                     .also { require(it > 0) { "Invalid ticksPerBar" } },
-                latencyOffsetFrames = (args["latencyOffsetFrames"] as? Number)?.toLong() ?: 0L
+                latencyOffsetFrames = (args["latencyOffsetFrames"] as? Number)?.toLong() ?: 0L,
+                resetPhase = args["resetPhase"] as? Boolean ?: false
             )
         }
     }
@@ -94,7 +97,8 @@ internal data class NativeMetronomeConfig(
      * and shift the backing).
      */
     fun sameGrid(next: NativeMetronomeConfig): Boolean =
-        intervalMicros == next.intervalMicros &&
+        !next.resetPhase &&
+            intervalMicros == next.intervalMicros &&
             ticks == next.ticks &&
             ticksPerBar == next.ticksPerBar &&
             bpm == next.bpm &&
@@ -384,6 +388,11 @@ internal class AndroidMetronomeEngine(
         var nextBar = 0
         // First tick of the current grid; earlier ticks belong to a grid that was replaced.
         var gridStartTick = 0L
+        // The replaced grid, until the tails of its last ticks have rung out.
+        var tailConfig: NativeMetronomeConfig? = null
+        var tailEpochFrame = 0L
+        var tailStartTick = 0L
+        var tailEndTick = 0L
 
         try {
             // Default-priority threads get starved by aggressive vendor CPU
@@ -407,13 +416,17 @@ internal class AndroidMetronomeEngine(
                     // Haptics/volume/wave only: keep the grid and its accent phase.
                     active = pend.copy(initialTick = active.initialTick)
                 } else {
-                    active = pend
+                    val anchor = rebaseGrid(
+                        active, epochFrame, gridStartTick, pend, framesWritten, nextBar, sampleRate
+                    )
+                    tailConfig = active
+                    tailEpochFrame = epochFrame
+                    tailStartTick = gridStartTick
+                    tailEndTick = anchor.oldGridEndTick
+                    active = anchor.config
                     intervalFrames = active.intervalMicros * sampleRate / 1_000_000.0
-                    // Restart the grid gaplessly: a new bar starts here and keeps the running
-                    // bar number, because Dart schedules launches by that number.
-                    gridStartTick = nextBar.toLong() * active.ticksPerBar
-                    epochFrame = framesWritten - active.latencyOffsetFrames -
-                        absoluteTickFrame(gridStartTick, active.intervalMicros.toDouble(), sampleRate, 0L)
+                    gridStartTick = anchor.gridStartTick
+                    epochFrame = anchor.epochFrame
                 }
             }
 
@@ -423,34 +436,25 @@ internal class AndroidMetronomeEngine(
             val chunkStart = framesWritten
             val chunkEnd = framesWritten + chunkFrames
 
-            if (active.ticks.isNotEmpty() && intervalFrames > 0) {
-                val size = active.ticks.size
-                val firstJ = floor(
-                    (chunkStart - epochFrame - renderer.voiceLen) / intervalFrames
-                ).toLong().coerceAtLeast(gridStartTick)
-                val lastJ = floor((chunkEnd - epochFrame) / intervalFrames).toLong()
-                var j = firstJ
-                while (j <= lastJ) {
-                    val tickFrame = absoluteTickFrame(j, active.intervalMicros.toDouble(), sampleRate, epochFrame)
-                    if (tickFrame + renderer.voiceLen > chunkStart && tickFrame < chunkEnd) {
-                        val listIndex = ((active.initialTick + 1 + j).mod(size.toLong())).toInt()
-                        val tick = active.ticks[listIndex]
-                        if (tick.shouldPlay) {
-                            renderer.mixVoice(
-                                scratch,
-                                (tickFrame - chunkStart).toInt(),
-                                tick.frequency,
-                                (active.volume.toDouble() * tick.gain).coerceIn(0.0, 1.0),
-                                active.waveType
-                            )
-                            // Enqueue UI/haptic dispatch only for the onset chunk.
-                            if (tickFrame >= chunkStart) {
-                                uiQueue.addLast(Triple(tickFrame, tick.index, active.hapticsEnabled))
-                            }
-                        }
-                    }
-                    j++
+            tailConfig?.let { tail ->
+                val tailEnd = absoluteTickFrame(
+                    tailEndTick - 1, tail.intervalMicros.toDouble(), sampleRate, tailEpochFrame
+                ) + renderer.voiceLen
+                if (tailEnd <= chunkStart) {
+                    tailConfig = null
+                } else {
+                    mixTicks(
+                        scratch, tail, tailEpochFrame, tailStartTick, tailEndTick - 1,
+                        chunkStart, chunkEnd, null
+                    )
                 }
+            }
+            if (active.ticks.isNotEmpty() && intervalFrames > 0) {
+                mixTicks(
+                    scratch, active, epochFrame, gridStartTick,
+                    floor((chunkEnd - epochFrame) / intervalFrames).toLong(),
+                    chunkStart, chunkEnd, uiQueue
+                )
             }
 
             synchronized(backing) {
@@ -588,6 +592,49 @@ internal class AndroidMetronomeEngine(
                 }
             }
             releaseTrack(track)
+        }
+    }
+
+    /**
+     * Mixes the ticks [fromTick]..[toTick] of one grid that sound in this chunk,
+     * tails of earlier onsets included. Onsets are queued for the UI when [uiQueue] is set.
+     */
+    private fun mixTicks(
+        out: DoubleArray,
+        config: NativeMetronomeConfig,
+        epochFrame: Long,
+        fromTick: Long,
+        toTick: Long,
+        chunkStart: Long,
+        chunkEnd: Long,
+        uiQueue: ArrayDeque<Triple<Long, Int, Boolean>>?
+    ) {
+        if (config.ticks.isEmpty()) return
+        val interval = config.intervalMicros.toDouble()
+        val intervalFrames = interval * sampleRate / 1_000_000.0
+        val size = config.ticks.size
+        var j = floor((chunkStart - epochFrame - renderer.voiceLen) / intervalFrames)
+            .toLong().coerceAtLeast(fromTick)
+        while (j <= toTick) {
+            val tickFrame = absoluteTickFrame(j, interval, sampleRate, epochFrame)
+            if (tickFrame + renderer.voiceLen > chunkStart && tickFrame < chunkEnd) {
+                val listIndex = ((config.initialTick + 1 + j).mod(size.toLong())).toInt()
+                val tick = config.ticks[listIndex]
+                if (tick.shouldPlay) {
+                    renderer.mixVoice(
+                        out,
+                        (tickFrame - chunkStart).toInt(),
+                        tick.frequency,
+                        (config.volume.toDouble() * tick.gain).coerceIn(0.0, 1.0),
+                        config.waveType
+                    )
+                    // Enqueue UI/haptic dispatch only for the onset chunk.
+                    if (uiQueue != null && tickFrame >= chunkStart) {
+                        uiQueue.addLast(Triple(tickFrame, tick.index, config.hapticsEnabled))
+                    }
+                }
+            }
+            j++
         }
     }
 
