@@ -62,9 +62,14 @@ def inventory(root: Path) -> list[dict]:
         return found[0] if found else None
 
     def modal_spec(source, line, widget):
+        # A spec anchored at this call wins over a spec named after the
+        # widget: a shared ConfirmationDialog keeps each call's own spec.
         for spec_source, spec_path, data in specs:
             anchor = re.fullmatch(r'(.+):(\d+)', spec_source)
-            if (anchor and anchor.group(1) == source and abs(int(anchor.group(2)) - line) <= 3) or (widget and squash(data.get('name', '')) == squash(widget)):
+            if anchor and anchor.group(1) == source and abs(int(anchor.group(2)) - line) <= 3:
+                return spec_path
+        for spec_source, spec_path, data in specs:
+            if widget and squash(data.get('name', '')) == squash(widget):
                 return spec_path
         return None
 

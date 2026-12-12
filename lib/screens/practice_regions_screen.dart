@@ -1028,18 +1028,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       if (_entry.regions.isNotEmpty) {
         final replace = await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text('Replace ${_entry.regions.length} regions?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Replace'),
-              ),
-            ],
+          builder: (context) => ConfirmationDialog(
+            title: 'Replace ${_entry.regions.length} regions?',
+            message: 'Your current regions will be replaced.',
+            confirmLabel: 'Replace',
           ),
         );
         if (replace != true || !mounted || !_canEdit) return;
@@ -2250,21 +2242,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       if (_entry.regions.isNotEmpty) {
         final replace = await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text('Replace ${_entry.regions.length} sections?'),
-            content: const Text(
-              'Your current sections will be replaced when you finish setup.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Replace'),
-              ),
-            ],
+          builder: (context) => ConfirmationDialog(
+            title: 'Replace ${_entry.regions.length} sections?',
+            message:
+                'Your current sections will be replaced when you finish setup.',
+            confirmLabel: 'Replace',
           ),
         );
         if (replace != true || !mounted || !_canEdit) return;

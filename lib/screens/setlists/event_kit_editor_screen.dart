@@ -24,6 +24,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/user_avatar.dart';
+import '../../widgets/confirmation_dialog.dart';
 
 /// Event Kit editor (#53): who stands where (3×3 stage zone grid), crew &
 /// guests, and the rider checklist. Every mutation autosaves the setlist.
@@ -1363,19 +1364,10 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
     if (_revoking.contains(share.tokenId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Revoke share link?'),
-        content: Text('Revoke access for ${share.name}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Revoke'),
-          ),
-        ],
+      builder: (context) => ConfirmationDialog(
+        title: 'Revoke share link?',
+        message: 'Revoke access for ${share.name}?',
+        confirmLabel: 'Revoke',
       ),
     );
     if (confirmed != true || !mounted) return;

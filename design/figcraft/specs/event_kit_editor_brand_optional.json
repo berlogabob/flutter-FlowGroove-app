@@ -1,7 +1,7 @@
 {
   "name": "Event kit editor: Brand (optional)",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/setlists/event_kit_editor_screen.dart:716",
+  "source": "lib/screens/setlists/event_kit_editor_screen.dart:717",
   "slot": 2,
   "modal": "dialog",
   "body": [

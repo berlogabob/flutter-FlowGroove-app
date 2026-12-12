@@ -25,6 +25,7 @@ import '../widgets/role_picker_widget.dart';
 import '../widgets/standard_screen_scaffold.dart';
 import '../utils/snackbar.dart';
 import '../widgets/custom_button.dart';
+import '../widgets/confirmation_dialog.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -638,19 +639,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onPressed: () async {
                 final confirm = await showDialog<bool>(
                   context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Sign Out'),
-                    content: const Text('Are you sure you want to sign out?'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('Cancel'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('Sign Out'),
-                      ),
-                    ],
+                  builder: (context) => ConfirmationDialog(
+                    title: 'Sign Out',
+                    message: 'Are you sure you want to sign out?',
+                    confirmLabel: 'Sign Out',
+                    isDestructive: false,
                   ),
                 );
 

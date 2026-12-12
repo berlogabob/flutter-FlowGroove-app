@@ -1,19 +1,21 @@
 {
   "name": "Event kit editor: Revoke share link?",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/setlists/event_kit_editor_screen.dart:1364",
+  "source": "lib/screens/setlists/event_kit_editor_screen.dart:1365",
   "slot": 0,
   "modal": "dialog",
   "body": [
     {
       "t": "dialog",
+      "icon": "warning_amber",
       "title": "Revoke share link?",
       "c": [
         {
           "t": "text",
           "v": "Revoke access for Dave the Sound Engineer?",
           "style": "bodyMedium",
-          "color": "textSecondary"
+          "color": "textSecondary",
+          "align": "center"
         }
       ],
       "actions": [
