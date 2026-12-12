@@ -67,6 +67,7 @@ class LiveHostController extends Notifier<String?> {
         song: song,
         transport: initial,
         setlist: setlist,
+        hostName: ref.read(appUserProvider).value?.displayName ?? '',
       );
       // Personal setlists don't store ownerUid: the host owns them.
       final link = event == null
@@ -219,6 +220,18 @@ class LiveHostController extends Notifier<String?> {
     });
   }
 
+  /// The host's part in a jam, shown first on everyone's roster.
+  Future<void> setRole(String role) async {
+    final id = state;
+    if (id == null || _ending) return;
+    final repository = ref.read(liveSessionRepositoryProvider);
+    _updates = _updates.then((_) => repository.setHostRole(id, role));
+    _updates = _updates.catchError((Object error) {
+      debugPrint('Unable to publish host role: $error');
+    });
+    await _updates;
+  }
+
   Future<void> end() async {
     final id = state;
     if (id == null || _ending) return;
@@ -285,3 +298,10 @@ final myLiveSessionsProvider =
         return const [];
       }
     });
+
+/// Followers who picked a part in a jam, as stored; see [sortedRoster] and
+/// [LivePlayer.gone] for what the roster shows.
+final livePlayersProvider = StreamProvider.autoDispose
+    .family<List<LivePlayer>, String>(
+      (ref, id) => ref.watch(liveSessionRepositoryProvider).watchPlayers(id),
+    );

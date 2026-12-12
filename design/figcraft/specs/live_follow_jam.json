@@ -1,0 +1,274 @@
+{
+ "name": "Live follow · Jam",
+ "page": "Song Map",
+ "mode": "dark",
+ "source": "lib/screens/live/live_follow_screen.dart",
+ "slot": 24,
+ "state": "the host went live with no song loaded: a jam. Tempo and beat as in rehearsal, each follower picks a part, everyone sees who plays what",
+ "top": [
+  {
+   "t": "appbar",
+   "v": "Jam session",
+   "sub": "Jam · following host",
+   "actions": [
+    {
+     "t": "badge",
+     "v": "LIVE",
+     "bg": "accentOrange",
+     "color": "charcoal"
+    }
+   ]
+  }
+ ],
+ "body": [
+  {
+   "t": "col",
+   "pad": 16,
+   "gap": 24,
+   "h": "fill",
+   "c": [
+    {
+     "t": "row",
+     "gap": 16,
+     "cross": "center",
+     "name": "Beat row",
+     "c": [
+      {
+       "t": "row",
+       "w": 36,
+       "h": 36,
+       "main": "center",
+       "cross": "center",
+       "c": [
+        {
+         "t": "box",
+         "w": 22,
+         "h": 22,
+         "circle": true,
+         "bg": "accentOrange",
+         "name": "Downbeat pulse"
+        }
+       ]
+      },
+      {
+       "t": "row",
+       "gap": 8,
+       "c": [
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange",
+         "border": "borderDefault"
+        },
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange",
+         "border": "borderDefault"
+        },
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange",
+         "border": "borderDefault"
+        },
+        {
+         "t": "box",
+         "w": 12,
+         "h": 12,
+         "circle": true,
+         "bg": "accentOrange15",
+         "border": "borderDefault"
+        }
+       ]
+      },
+      {
+       "t": "spacer"
+      },
+      {
+       "t": "text",
+       "v": "17 : 3",
+       "style": "headlineLarge",
+       "w": "hug"
+      },
+      {
+       "t": "badge",
+       "v": "96 BPM"
+      }
+     ]
+    },
+    {
+     "t": "col",
+     "gap": 0,
+     "name": "LiveRoster",
+     "w": "fill",
+     "c": [
+      {
+       "t": "section",
+       "v": "Your part",
+       "kind": "label"
+      },
+      {
+       "t": "row",
+       "gap": 8,
+       "wrap": true,
+       "name": "Part chips",
+       "c": [
+        {
+         "t": "chip",
+         "v": "Vocals"
+        },
+        {
+         "t": "chip",
+         "v": "Guitar"
+        },
+        {
+         "t": "chip",
+         "v": "Bass"
+        },
+        {
+         "t": "chip",
+         "v": "Keys"
+        },
+        {
+         "t": "chip",
+         "v": "Drums",
+         "sel": true
+        },
+        {
+         "t": "chip",
+         "v": "Other"
+        }
+       ]
+      },
+      {
+       "t": "spacer",
+       "size": 16
+      },
+      {
+       "t": "section",
+       "v": "Who plays what",
+       "kind": "label"
+      },
+      {
+       "t": "row",
+       "pad": [
+        4,
+        0,
+        4,
+        0
+       ],
+       "cross": "center",
+       "c": [
+        {
+         "t": "text",
+         "v": "Vocals",
+         "style": "bodyLarge",
+         "color": "textPrimary",
+         "w": 120
+        },
+        {
+         "t": "text",
+         "v": "Newcomer",
+         "style": "bodyMedium",
+         "color": "textSecondary",
+         "w": "fill",
+         "maxLines": 1
+        }
+       ]
+      },
+      {
+       "t": "row",
+       "pad": [
+        4,
+        0,
+        4,
+        0
+       ],
+       "cross": "center",
+       "c": [
+        {
+         "t": "text",
+         "v": "Keys",
+         "style": "bodyLarge",
+         "color": "textPrimary",
+         "w": 120
+        },
+        {
+         "t": "text",
+         "v": "Organizer · host",
+         "style": "bodyMedium",
+         "color": "textSecondary",
+         "w": "fill",
+         "maxLines": 1
+        }
+       ]
+      },
+      {
+       "t": "row",
+       "pad": [
+        4,
+        0,
+        4,
+        0
+       ],
+       "cross": "center",
+       "c": [
+        {
+         "t": "text",
+         "v": "Drums",
+         "style": "bodyLarge",
+         "color": "textPrimary",
+         "w": 120
+        },
+        {
+         "t": "text",
+         "v": "Drummer · you",
+         "style": "bodyMedium",
+         "color": "textSecondary",
+         "w": "fill",
+         "maxLines": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bottom": [
+  {
+   "t": "row",
+   "pad": [
+    8,
+    16,
+    16,
+    16
+   ],
+   "gap": 12,
+   "cross": "center",
+   "c": [
+    {
+     "t": "chip",
+     "v": "Click",
+     "icon": "volume_up_outlined"
+    },
+    {
+     "t": "spacer"
+    },
+    {
+     "t": "button",
+     "v": "Leave",
+     "kind": "secondary",
+     "icon": "logout"
+    }
+   ]
+  }
+ ]
+}

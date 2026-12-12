@@ -1,14 +1,18 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../providers/data/data_providers.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/event_share_url.dart';
 import '../../utils/snackbar.dart';
 import '../custom_button.dart';
 import '../share_sheet.dart';
+import 'live_roster.dart';
 
 /// "Go live" sheet: QR + link so anyone signed in can follow the host's song.
+/// A jam (no song) adds the host's part and who plays what.
 Future<void> showLiveShareSheet(
   BuildContext context, {
   required String sessionId,
@@ -31,18 +35,31 @@ Future<void> showLiveShareSheet(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Go live',
-                style: text.headlineMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: MonoPulseSpacing.lg),
-              Text(
-                'Anyone signed in with this link follows your song: sections, chords and beat.',
-                style: text.bodyMedium?.copyWith(
-                  color: sheetContext.mp.textSecondary,
-                ),
-                textAlign: TextAlign.center,
+              Consumer(
+                builder: (context, ref, _) {
+                  final jam =
+                      ref.watch(liveSessionProvider(sessionId)).value?.isJam ??
+                      false;
+                  return Column(
+                    children: [
+                      Text(
+                        jam ? 'Jam session' : 'Go live',
+                        style: text.headlineMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: MonoPulseSpacing.lg),
+                      Text(
+                        jam
+                            ? 'Anyone signed in with this link joins the jam: tempo, beat and who plays what.'
+                            : 'Anyone signed in with this link follows your song: sections, chords and beat.',
+                        style: text.bodyMedium?.copyWith(
+                          color: sheetContext.mp.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: MonoPulseSpacing.lg),
               Container(
@@ -82,12 +99,24 @@ Future<void> showLiveShareSheet(
                       fullWidth: true,
                       onPressed: () => showShareSheet(
                         sheetContext,
-                        'Follow my song live on FlowGroove: $link',
+                        'Join me live on FlowGroove: $link',
                         subject: 'FlowGroove live session',
                       ),
                     ),
                   ),
                 ],
+              ),
+              Consumer(
+                builder: (context, ref, _) {
+                  final jam =
+                      ref.watch(liveSessionProvider(sessionId)).value?.isJam ??
+                      false;
+                  if (!jam) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: MonoPulseSpacing.xxl),
+                    child: LiveRoster(sessionId: sessionId, host: true),
+                  );
+                },
               ),
               const SizedBox(height: MonoPulseSpacing.sm),
               CustomButton(
