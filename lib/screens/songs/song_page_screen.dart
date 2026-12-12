@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,7 @@ import 'add_song_screen.dart';
 import 'components/import_lyrics_dialog.dart';
 import 'song_editor_screen.dart';
 import 'song_lab_screen.dart';
+import '../../services/analytics_service.dart';
 
 /// Song Page tab order — enum declaration order drives both the segment row
 /// and the IndexedStack, so they can't drift apart.
@@ -80,6 +83,20 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
   @override
   String? get songActionsBandId => widget.bandId;
 
+  @override
+  void initState() {
+    super.initState();
+    final bandId = widget.bandId;
+    if (bandId != null) {
+      unawaited(
+        AnalyticsService.logBandContentViewed(bandId: bandId, type: 'song'),
+      );
+    }
+    if (_tab == _SongTab.sheet) {
+      unawaited(AnalyticsService.logPerformanceSheetOpened());
+    }
+  }
+
   Song? _liveSong() {
     final async = widget.bandId == null
         ? ref.watch(songsProvider)
@@ -94,6 +111,9 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
   }
 
   void _selectTab(_SongTab t) {
+    if (t == _SongTab.sheet && _tab != t) {
+      unawaited(AnalyticsService.logPerformanceSheetOpened());
+    }
     setState(() {
       _tab = t;
       _visited.add(t);
@@ -101,6 +121,7 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
   }
 
   void _openStage(Song song) {
+    unawaited(AnalyticsService.logStageModeEntered());
     // rootNavigator: full-screen over the shell so its bottom bar doesn't
     // stack under the stage view's own bar (the double-bar bug).
     Navigator.of(context, rootNavigator: true).push(

@@ -498,8 +498,9 @@ exports.setEventLive = functions.https.onCall(async (request) => {
 });
 
 /**
- * The band events the caller can join live right now: every band they are in
- * whose setlist has a linked session that is still live. Feeds the app's
+ * The band sessions the caller can join live right now: every band they are in
+ * whose setlist has a linked session that is still live, plus sessions a band
+ * member started on one of the band's songs. Feeds the app's
  * "Live now" card, so a band member finds the session without the link.
  * Ordered newest first; empty when nothing is live.
  */
@@ -537,6 +538,34 @@ exports.getMyLiveSessions = functions.https.onCall(async (request) => {
       isHost: session.data().hostUid === uid,
       updatedAt: link.updatedAt || "",
     });
+  }
+  // Sessions started on one band song, with no event behind them: the host
+  // app writes the song's bandId on the session. That field is the host's own
+  // word, so it counts only when the host is in that band.
+  const listed = new Set(sessions.map((s) => s.sessionId));
+  for (let i = 0; i < ids.length; i += 30) {
+    const snap = await db.collection("liveSessions").where("bandId", "in", ids.slice(i, i + 30)).get();
+    for (const doc of snap.docs) {
+      const data = doc.data();
+      if (listed.has(doc.id) || !isSessionLive(data)) continue;
+      const band = bandById.get(data.bandId) || {};
+      if (!(band.memberUids || []).includes(data.hostUid)) continue;
+      const host = (band.members || []).find((m) => m && m.uid === data.hostUid);
+      const created = data.createdAt && typeof data.createdAt.toDate === "function" ?
+        data.createdAt.toDate().toISOString() : "";
+      listed.add(doc.id);
+      sessions.push({
+        sessionId: doc.id,
+        bandId: data.bandId,
+        bandName: band.name || "",
+        setlistId: "",
+        setlistName: (data.song && data.song.title) || "",
+        hostUid: data.hostUid,
+        hostName: (host && host.displayName) || data.hostName || "",
+        isHost: data.hostUid === uid,
+        updatedAt: created,
+      });
+    }
   }
   sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return { sessions };

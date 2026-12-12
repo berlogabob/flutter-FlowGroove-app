@@ -14,6 +14,7 @@ class LiveSessionRepository {
     required LiveTransport transport,
     LiveSetlist? setlist,
     String hostName = '',
+    String? bandId,
   }) async {
     final doc = _db.collection('liveSessions').doc();
     final now = DateTime.now();
@@ -24,6 +25,8 @@ class LiveSessionRepository {
       'transport': transport.toJson(),
       if (setlist != null) 'setlist': setlist.toJson(),
       if (hostName.isNotEmpty) 'hostName': hostName,
+      // Lets the host's band mates find a one-song session in "Live now".
+      if (bandId != null && bandId.isNotEmpty) 'bandId': bandId,
       'createdAt': FieldValue.serverTimestamp(),
       'heartbeatAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 24))),

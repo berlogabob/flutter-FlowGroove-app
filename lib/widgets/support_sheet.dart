@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/analytics_service.dart';
 import '../services/telegram_service.dart';
 
 /// Support contact menu. One-way links only — no backend, no cost.
@@ -22,6 +23,7 @@ void showSupportSheet(BuildContext context, {String? appVersion}) {
             subtitle: const Text('Chat with our support bot'),
             onTap: () {
               Navigator.pop(sheetContext);
+              AnalyticsService.logSupportContacted(channel: 'telegram');
               launchUrl(
                 Uri.parse(TelegramService.botLink()),
                 mode: LaunchMode.externalApplication,
@@ -34,6 +36,7 @@ void showSupportSheet(BuildContext context, {String? appVersion}) {
             subtitle: const Text('Message us on WhatsApp'),
             onTap: () {
               Navigator.pop(sheetContext);
+              AnalyticsService.logSupportContacted(channel: 'whatsapp');
               launchUrl(
                 Uri.parse(
                   'https://wa.me/351913436987?text=${Uri.encodeComponent(greeting)}',

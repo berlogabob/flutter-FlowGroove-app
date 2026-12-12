@@ -32,6 +32,7 @@ import 'providers/theme_mode_provider.dart';
 import 'repositories/metronome_session_repository.dart';
 import 'router/app_router.dart';
 import 'services/analytics_service.dart';
+import 'services/crash_reporting.dart';
 import 'services/metronome_preferences.dart';
 import 'theme/mono_pulse_theme.dart';
 import 'utils/adaptive_text_scale.dart';
@@ -175,6 +176,10 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
     runApp(const FirebaseErrorApp());
     return;
   }
+
+  // Crashlytics on Android/iOS; collection follows the analytics consent
+  // switch (applied by analyticsConsentProvider) and is off in debug builds.
+  CrashReporting.install();
 
   // Firebase Analytics (all platforms — web included; the plugin reports to
   // the measurementId in firebase_options.dart). Grab the singleton now (cheap)

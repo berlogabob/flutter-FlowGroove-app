@@ -254,49 +254,49 @@
   {
     "key": "/main/practice",
     "kind": "route",
-    "source": "lib/router/app_router.dart:675",
+    "source": "lib/router/app_router.dart:672",
     "widget": "PracticeScreen",
     "spec": "design/figcraft/specs/practice.json"
   },
   {
     "key": "/main/recorder",
     "kind": "route",
-    "source": "lib/router/app_router.dart:684",
+    "source": "lib/router/app_router.dart:678",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/audio-note/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:697",
+    "source": "lib/router/app_router.dart:690",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/practice-regions/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:715",
+    "source": "lib/router/app_router.dart:708",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/tuner",
     "kind": "route",
-    "source": "lib/router/app_router.dart:733",
+    "source": "lib/router/app_router.dart:726",
     "widget": "TunerScreen",
     "spec": "design/figcraft/specs/tuner.json"
   },
   {
     "key": "/main/settings",
     "kind": "route",
-    "source": "lib/router/app_router.dart:746",
+    "source": "lib/router/app_router.dart:738",
     "widget": "AppSettingsScreen",
     "spec": "design/figcraft/specs/app_settings.json"
   },
   {
     "key": "/main/join-band",
     "kind": "route",
-    "source": "lib/router/app_router.dart:752",
+    "source": "lib/router/app_router.dart:744",
     "widget": "JoinBandScreen",
     "spec": "design/figcraft/specs/join_band.json"
   },
@@ -331,7 +331,7 @@
   {
     "key": "rehearsal_detail_screen._suggestTime",
     "kind": "dialog",
-    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:134",
+    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:135",
     "widget": "_suggestTime",
     "spec": "design/figcraft/specs/rehearsal_detail_suggest_a_different_time.json"
   },
@@ -424,7 +424,7 @@
   {
     "key": "metronome_screen.BackingSheet",
     "kind": "sheet",
-    "source": "lib/screens/metronome_screen.dart:646",
+    "source": "lib/screens/metronome_screen.dart:649",
     "widget": "BackingSheet",
     "spec": "design/figcraft/specs/backing_sheet.json"
   },
@@ -734,17 +734,17 @@
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
-    "key": "recorder_screen._linkToSong",
-    "kind": "sheet",
-    "source": "lib/screens/recorder_screen.dart:187",
-    "widget": "_linkToSong",
-    "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
-  },
-  {
     "key": "recorder_link_recording_to_song",
     "kind": "state",
     "source": "lib/screens/recorder_screen.dart:187",
     "widget": "Recorder: Link recording to song",
+    "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
+  },
+  {
+    "key": "recorder_screen._linkToSong",
+    "kind": "sheet",
+    "source": "lib/screens/recorder_screen.dart:189",
+    "widget": "_linkToSong",
     "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
   },
   {
@@ -1041,14 +1041,14 @@
   {
     "key": "tuner_screen.InstrumentPicker",
     "kind": "sheet",
-    "source": "lib/screens/tuner_screen.dart:163",
+    "source": "lib/screens/tuner_screen.dart:164",
     "widget": "InstrumentPicker",
     "spec": "design/figcraft/specs/instrument_picker.json"
   },
   {
     "key": "tuner_screen.CustomTuningEditor",
     "kind": "sheet",
-    "source": "lib/screens/tuner_screen.dart:173",
+    "source": "lib/screens/tuner_screen.dart:174",
     "widget": "CustomTuningEditor",
     "spec": "design/figcraft/specs/custom_tuning_editor.json"
   },
@@ -1062,7 +1062,7 @@
   {
     "key": "tuner_screen.TunerSettingsSheet",
     "kind": "sheet",
-    "source": "lib/screens/tuner_screen.dart:185",
+    "source": "lib/screens/tuner_screen.dart:186",
     "widget": "TunerSettingsSheet",
     "spec": "design/figcraft/specs/tuner_settings_sheet.json"
   },
@@ -1231,7 +1231,7 @@
   {
     "key": "support_sheet.ModalBottomSheet",
     "kind": "sheet",
-    "source": "lib/widgets/support_sheet.dart:13",
+    "source": "lib/widgets/support_sheet.dart:14",
     "widget": "ModalBottomSheet",
     "spec": "design/figcraft/specs/support_sheet_telegram.json"
   },

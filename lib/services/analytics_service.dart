@@ -113,13 +113,10 @@ class AnalyticsService {
   /// Log successful demo login.
   static Future<void> logDemoLogin() async {
     try {
+      // One event per login: the method says it was the demo account.
       await _analytics.logLogin(loginMethod: 'demo');
-      await _analytics.logEvent(
-        name: 'login_demo',
-        parameters: {'method': 'demo'},
-      );
       if (_debugMode) {
-        debugPrint('📊 Event: login_demo (method: demo)');
+        debugPrint('📊 Event: login (method: demo)');
       }
     } catch (e) {
       _logError('logDemoLogin', e);
@@ -771,15 +768,64 @@ class AnalyticsService {
   static Future<void> logRehearsalCreated({required String bandId}) =>
       _log(AnalyticsEvents.rehearsalCreated, {AnalyticsParams.bandId: bandId});
 
-  /// R: a setlist save completed. Ponytail version of the audit's "second
-  /// member" attribution — that needs member context this call site doesn't
-  /// cheaply have, so [isBand] (shared band setlist vs. personal) stands in
-  /// for it; see the report. Reuses the `setlist_edited` event name already
-  /// reserved by the legacy (currently uncalled) `logSetlistEdited` above —
-  /// the two are never invoked from the same call site so there's no real
-  /// collision, just a shared GA4 event name with a different param shape.
+  /// R: a setlist save completed. [isBand]: shared band setlist vs. personal.
+  /// Its own event name: it used to share `setlist_edited` with a different
+  /// parameter shape.
   static Future<void> logSetlistSaved({required bool isBand}) =>
-      _log(AnalyticsEvents.setlistEdited, {'is_band': isBand});
+      _log(AnalyticsEvents.setlistSaved, {'is_band': isBand});
+
+  /// H: the analytics switch in Settings changed. Logged while collection is
+  /// still on: before turning it off, after turning it on.
+  static Future<void> logConsentChanged({required bool enabled}) =>
+      _log(AnalyticsEvents.consentChanged, {'enabled': enabled});
+
+  /// H: someone opened a support channel from the app.
+  static Future<void> logSupportContacted({required String channel}) =>
+      _log(AnalyticsEvents.supportContacted, {'channel': channel});
+
+  /// A: a band member opened band content (a band song).
+  static Future<void> logBandContentViewed({
+    required String bandId,
+    required String type,
+  }) => _log(AnalyticsEvents.bandContentViewed, {
+    AnalyticsParams.bandId: bandId,
+    'type': type,
+  });
+
+  /// E: a song's Sheet tab was shown.
+  static Future<void> logPerformanceSheetOpened() =>
+      _log(AnalyticsEvents.performanceSheetOpened);
+
+  /// E: full-screen stage mode opened for a song.
+  static Future<void> logStageModeEntered() =>
+      _log(AnalyticsEvents.stageModeEntered);
+
+  /// E: concert mode opened.
+  static Future<void> logConcertModeStarted({required bool hasSetlist}) =>
+      _log(AnalyticsEvents.concertModeStarted, {'has_setlist': hasSetlist});
+
+  /// E: a setlist was loaded to perform (Perform button or Menu).
+  static Future<void> logSetlistPerformed({
+    required bool isBand,
+    required int songCount,
+  }) => _log(AnalyticsEvents.setlistPerformed, {
+    'is_band': isBand,
+    AnalyticsParams.songCount: songCount,
+  });
+
+  /// R: a member answered a rehearsal time slot.
+  static Future<void> logAvailabilityVoted({required String answer}) =>
+      _log(AnalyticsEvents.availabilityVoted, {'answer': answer});
+
+  /// R: a rehearsal time was confirmed.
+  static Future<void> logRehearsalConfirmed({required String bandId}) => _log(
+    AnalyticsEvents.rehearsalConfirmed,
+    {AnalyticsParams.bandId: bandId},
+  );
+
+  /// R: a confirmed rehearsal was exported to a calendar file.
+  static Future<void> logRehearsalCalendarExport() =>
+      _log(AnalyticsEvents.rehearsalCalendarExport);
 
   // ============================================================
   // UTILITY METHODS

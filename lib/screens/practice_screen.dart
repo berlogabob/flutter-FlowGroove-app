@@ -7,6 +7,7 @@ import '../models/song.dart';
 import '../providers/data/data_providers.dart';
 import '../providers/homework_provider.dart';
 import '../providers/practice_stats_provider.dart';
+import '../services/analytics_service.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/practice_dashboard_card.dart';
 import '../widgets/practice_resume_card.dart';
@@ -41,6 +42,7 @@ class PracticeScreen extends ConsumerWidget {
       mainWidget: ListView(
         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
         children: [
+          const _LogOnce(_logPracticeOpened),
           const PracticeResumeCard(replaceRoute: true),
           FilledButton.icon(
             onPressed: () => context.pushNamed('metronome'),
@@ -391,4 +393,28 @@ class _TimePerSong extends StatelessWidget {
       ],
     );
   }
+}
+
+void _logPracticeOpened() => AnalyticsService.logToolOpened(tool: 'practice');
+
+/// Logs once when first built and takes no space. Build methods here run on
+/// every rebuild, so logging in them counted one visit many times.
+class _LogOnce extends StatefulWidget {
+  const _LogOnce(this.log);
+
+  final void Function() log;
+
+  @override
+  State<_LogOnce> createState() => _LogOnceState();
+}
+
+class _LogOnceState extends State<_LogOnce> {
+  @override
+  void initState() {
+    super.initState();
+    widget.log();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

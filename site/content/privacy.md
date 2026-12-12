@@ -43,6 +43,10 @@ This privacy policy explains how we collect, use, store, and protect your person
   This is **on by default** and you can switch it off at any time in the app under
   **Settings ▸ Privacy ▸ Share usage analytics**. Turning it off stops analytics
   collection entirely, including automatic session events.
+- **Crash reports (Android and iOS apps):** When the app crashes, Firebase
+  Crashlytics records the error, the app version and the device model and OS.
+  It follows the same **Share usage analytics** switch: turn it off and no crash
+  reports are sent.
 - **Device data:** Device type, browser type, operating system
 - **Log data:** IP address, access times, pages viewed
 
@@ -90,6 +94,7 @@ We **don't sell** your personal data. We only share with:
 ### Service Providers
 - **Google Firebase:** Cloud storage and real-time sync (encrypted)
 - **Google Analytics 4:** Anonymous usage analytics
+- **Firebase Crashlytics:** Crash reports from the mobile apps
 - **Microsoft Clarity:** User behavior heatmaps (anonymized)
 
 ### Legal Requirements

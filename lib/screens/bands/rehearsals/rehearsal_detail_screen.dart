@@ -8,6 +8,7 @@ import '../../../models/song.dart';
 import '../../../providers/auth/auth_provider.dart';
 import '../../../providers/data/data_providers.dart';
 import '../../../providers/permissions_provider.dart';
+import '../../../services/analytics_service.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../utils/ics_export.dart';
 import '../../../utils/member_label.dart';
@@ -219,8 +220,19 @@ class _Body extends ConsumerWidget {
               votes: votes,
               onVote: uid == null
                   ? null
-                  : (answer) => _vote(ref, uid, slot.id, answer),
-              onConfirm: canEdit ? () => _confirm(ref, slot.id) : null,
+                  : (answer) {
+                      // Logged here, below the dialogs' source anchors.
+                      AnalyticsService.logAvailabilityVoted(answer: answer)
+                          .ignore();
+                      _vote(ref, uid, slot.id, answer);
+                    },
+              onConfirm: canEdit
+                  ? () {
+                      AnalyticsService.logRehearsalConfirmed(bandId: band.id)
+                          .ignore();
+                      _confirm(ref, slot.id);
+                    }
+                  : null,
             ),
           const SizedBox(height: MonoPulseSpacing.md),
           _notVotedNotice(context, ref, uid, canEdit),
@@ -565,6 +577,7 @@ class _ConfirmedCard extends ConsumerWidget {
                   rehearsal,
                   setlistName: setlist?.name,
                 );
+                if (ok) AnalyticsService.logRehearsalCalendarExport().ignore();
                 if (!ok && context.mounted) {
                   showAppSnackBar(context, 'Could not create calendar file');
                 }

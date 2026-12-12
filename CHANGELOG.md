@@ -4,6 +4,28 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
+## 0.40.0+2386 — 2026-12-12
+
+Jam mode, Live now for band members, shared setlists that keep everyone's edits, and crash reports.
+
+- Jam mode: **Go live** with no song loaded starts a jam with the shared tempo and beat. Everyone picks their part (vocals, guitar, bass, keys, drums) and sees who plays what.
+- Live now: band members see a **Live now** card on Home, on the band setlist and on a rehearsal when someone in the band is live, and join with one tap. This also covers a session on one band song without a setlist. Linked Telegram users get a message with the link.
+- Live session: signing up from a live link, a band invite or an event link now opens what the link pointed to, instead of Home. A host whose app dies shows as offline after 3 minutes.
+- Shared setlists: when two bandmates edit the running order at the same time, both changes are kept instead of one overwriting the other.
+- Audio notes: linking a Recorder take to a song keeps its named parts, trims and tempo grid. A take can be linked to a band song, and bandmates can then edit it.
+- Song Map: stereo playback, 3 dB more headroom with a soft limiter, and the click follows songs with a fractional tempo exactly.
+- Metronome (Android): changing the tempo mid-bar keeps the bar. Before, the click jumped to a downbeat. Stopping from the notification, a media button or a call now also stops the app's play button.
+- Event links (flowgroove.app/event) open the app on Android.
+- Data safety: imported Cyrillic titles no longer merge into one song. Band About saves for every member. Swipe-deleting a setlist asks first, and Undo brings back its event kit. Song merge keeps breaks and repeats. Metronome and setlist saves no longer write back a stale copy. Deleting a band or setlist also removes its links, invites and files.
+- Editors: the rehearsal editor asks before discarding changes. A later message waits behind an Undo. Song delete has Undo. A deleted band, setlist or song shows a message instead of a spinner.
+- Setlist page: a **Perform** button. Song Sheet tab: **Export PDF** next to Stage mode. Tapping a tab opens it at its start.
+- Song form: Key & BPM, Links, Structure, Notes and Tags open the way you last left them.
+- Tuner: the Listen button icon is dark on orange, easier to read.
+- Screen readers: the Menu button says it opens a menu, and that the screen has actions when it has.
+- Crash reports (Android and iOS): crashes are sent to Firebase Crashlytics. **Settings ▸ Privacy ▸ Share usage analytics** switches this off together with analytics.
+- Analytics: tool and invite opens are counted once per visit. New events for performing, rehearsal votes and calendar export, support contacts and the analytics switch.
+- Security: mobile builds no longer contain service secrets; profile reads, Telegram link fields and profile photo uploads are locked down.
+
 ## 0.39.0+2385 — 2026-12-08
 
 Live session for jams: the host plays through a setlist and the band follows. Song Map's Click & drums works.

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,15 +9,15 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../models/api_error.dart';
 import '../providers/auth/auth_provider.dart';
 import '../providers/auth/error_provider.dart';
-import '../services/event_share_service.dart';
+import '../providers/data/data_providers.dart';
 import '../theme/mono_pulse_theme.dart';
-import '../utils/snackbar.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/google_sign_in_button_stub.dart'
     if (dart.library.js_interop) '../widgets/google_sign_in_button_web.dart';
 import 'auth/forgot_password_screen.dart';
+import 'auth/pending_event_claim.dart';
 import 'songs/models/inputs/email_input.dart';
 import 'songs/models/inputs/password_input.dart';
 
@@ -121,7 +120,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         .getAndClearPendingEventToken();
     if (!mounted) return;
     if (pendingEventToken != null) {
-      await _claimPendingEvent(pendingEventToken);
+      await claimPendingEvent(
+        context,
+        pendingEventToken,
+        ref.read(eventShareServiceProvider),
+      );
       return;
     }
 
@@ -147,50 +150,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         queryParameters: {'code': pendingJoinCode},
       );
     } else {
-      context.go('/main/home');
-    }
-  }
-
-  /// Bind a share link to the account that just signed in, then open the event.
-  ///
-  /// Every refusal the server can give is surfaced as itself: a link already
-  /// claimed by someone else, a revoked one, and the read-only demo account are
-  /// three different problems and one generic "failed" would hide which.
-  Future<void> _claimPendingEvent(String token) async {
-    try {
-      final result = await EventShareService().claimShare(token);
-      if (!mounted) return;
-      final bandId = result['bandId'] as String? ?? '';
-      final ownerUid = result['ownerUid'] as String?;
-      final setlistId = result['setlistId'] as String? ?? '';
-      if ((bandId.isEmpty && ownerUid == null) || setlistId.isEmpty) {
-        context.go('/main/home');
-        return;
-      }
-      context.go('/main/home');
-      if (bandId.isEmpty) {
-        await context.pushNamed(
-          'event-share',
-          queryParameters: {'ownerUid': ownerUid, 'setlistId': setlistId},
-        );
-        return;
-      }
-      await context.pushNamed(
-        'band-setlist-view',
-        pathParameters: {'id': bandId, 'setlistId': setlistId},
-      );
-    } on FirebaseFunctionsException catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(context, switch (e.code) {
-        'permission-denied' =>
-          'That link has already been used, or is no longer valid.',
-        'failed-precondition' => 'The demo account cannot join an event. Sign in with your own account.',
-        _ => 'Could not open that event: ${e.message ?? e.code}',
-      });
-      context.go('/main/home');
-    } catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(context, 'Could not open that event: $e');
       context.go('/main/home');
     }
   }

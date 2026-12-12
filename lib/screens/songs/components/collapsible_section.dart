@@ -22,6 +22,7 @@ class CollapsibleSection extends StatefulWidget {
     this.preview,
     this.inlinePreview = true,
     this.onExpandedChanged,
+    this.memoryKey,
   });
 
   /// Section title.
@@ -52,6 +53,15 @@ class CollapsibleSection extends StatefulWidget {
   /// Callback when expansion state changes.
   final void Function(bool expanded)? onExpandedChanged;
 
+  /// When set, the section opens the way the user last left it under this
+  /// key, for the rest of the app session (UX audit P1-9: a section someone
+  /// opens on every edit stays open). Synchronous, so nothing jumps on open.
+  final String? memoryKey;
+
+  /// Expanded state by [memoryKey], kept for the app session.
+  @visibleForTesting
+  static final Map<String, bool> remembered = {};
+
   @override
   State<CollapsibleSection> createState() => _CollapsibleSectionState();
 }
@@ -62,7 +72,9 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
   @override
   void initState() {
     super.initState();
-    _isExpanded = widget.initiallyExpanded;
+    _isExpanded =
+        CollapsibleSection.remembered[widget.memoryKey] ??
+        widget.initiallyExpanded;
   }
 
   @override
@@ -180,6 +192,8 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
     setState(() {
       _isExpanded = !_isExpanded;
     });
+    final key = widget.memoryKey;
+    if (key != null) CollapsibleSection.remembered[key] = _isExpanded;
     widget.onExpandedChanged?.call(_isExpanded);
   }
 }

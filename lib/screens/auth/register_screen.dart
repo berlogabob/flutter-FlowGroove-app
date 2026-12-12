@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/auth/auth_provider.dart';
+import '../../providers/data/data_providers.dart';
 import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import 'pending_event_claim.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -33,10 +35,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  /// A newcomer who opened a live link or a band invite was sent to login
-  /// first and came here through "Sign Up": take them where the link pointed,
-  /// as login does, instead of dropping it on the home screen.
+  /// A newcomer who opened an event link, a live link or a band invite was
+  /// sent to login first and came here through "Sign Up": take them where the
+  /// link pointed, in login's order, instead of dropping it on the home screen.
   Future<void> _goToPendingTarget() async {
+    final eventToken = await ref
+        .read(pendingEventTokenStoreProvider)
+        .getAndClearPendingEventToken();
+    if (!mounted) return;
+    if (eventToken != null) {
+      await claimPendingEvent(
+        context,
+        eventToken,
+        ref.read(eventShareServiceProvider),
+      );
+      return;
+    }
     final liveSession = await ref
         .read(pendingLiveSessionStoreProvider)
         .getAndClearPendingLiveSession();

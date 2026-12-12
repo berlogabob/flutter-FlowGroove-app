@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
+import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/screens/auth/register_screen.dart';
 import 'package:flowgroove/screens/login_screen.dart';
+import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,20 +20,36 @@ void main() {
     late MockFirebaseAuth mockAuth;
     late FakePendingLiveSessionStore pendingLiveSession;
     late FakePendingJoinCodeStore pendingJoinCode;
+    late FakePendingEventTokenStore pendingEventToken;
+    late List<(String, Map<String, dynamic>)> calls;
 
     List<dynamic> overrides() => [
       firebaseAuthProvider.overrideWithValue(mockAuth),
       pendingLiveSessionStoreProvider.overrideWithValue(pendingLiveSession),
       pendingJoinCodeStoreProvider.overrideWithValue(pendingJoinCode),
+      pendingEventTokenStoreProvider.overrideWithValue(pendingEventToken),
+      eventShareServiceProvider.overrideWithValue(
+        EventShareService(
+          invoker: (name, args) async {
+            calls.add((name, args));
+            return {'bandId': 'band-1', 'setlistId': 'gig-1'};
+          },
+        ),
+      ),
     ];
 
     setUp(() {
       mockAuth = MockFirebaseAuth();
       pendingLiveSession = FakePendingLiveSessionStore();
       pendingJoinCode = FakePendingJoinCodeStore();
+      pendingEventToken = FakePendingEventTokenStore();
+      calls = [];
     });
 
-    Future<GoRouter> registerNewcomer(WidgetTester tester) async {
+    Future<GoRouter> registerNewcomer(
+      WidgetTester tester, {
+      List<RouteBase>? routes,
+    }) async {
       when(
         mockAuth.createUserWithEmailAndPassword(
           email: 'test@example.com',
@@ -41,6 +60,7 @@ void main() {
         tester,
         initialLocation: '/register',
         overrides: overrides(),
+        routes: routes,
       );
       final textFields = find.byType(TextFormField);
       await tester.enterText(textFields.at(0), 'test@example.com');
@@ -63,6 +83,42 @@ void main() {
       expect(currentRouterUri(router).queryParameters['s'], 'session-1');
       expect(pendingLiveSession.pendingId, isNull);
       expect(pendingJoinCode.readCount, 0);
+    });
+
+    // An event share link that grants editing sends a newcomer to login;
+    // signing up instead must still claim the link and open the event.
+    testWidgets('registration claims a pending event share link', (
+      tester,
+    ) async {
+      pendingEventToken.pendingToken = 'share-token';
+      pendingLiveSession.pendingId = 'session-1';
+
+      final router = await registerNewcomer(
+        tester,
+        routes: [
+          GoRoute(
+            path: '/register',
+            builder: (context, state) => const RegisterScreen(),
+          ),
+          GoRoute(
+            path: '/main/bands/:id/setlists/:setlistId',
+            name: 'band-setlist-view',
+            builder: (context, state) =>
+                const TestRouteMarker('band-setlist-view'),
+          ),
+        ],
+      );
+
+      expect(calls, hasLength(1));
+      expect(calls.single.$1, 'claimEventShare');
+      expect(calls.single.$2, {'token': 'share-token'});
+      expect(pendingEventToken.pendingToken, isNull);
+      expect(
+        currentRouterUri(router).path,
+        '/main/bands/band-1/setlists/gig-1',
+      );
+      // The event is the more specific intent; the live link waits.
+      expect(pendingLiveSession.pendingId, 'session-1');
     });
 
     testWidgets('registration resumes a pending band invite', (tester) async {

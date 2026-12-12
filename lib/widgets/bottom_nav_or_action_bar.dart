@@ -102,6 +102,7 @@ class AppBottomBar extends StatelessWidget {
             ),
             selected: menuSelected,
             showBadge: menuHasBadge,
+            opensMenu: true,
             onTap: onMenuTap ?? () {},
           ),
         ),
@@ -172,6 +173,7 @@ class AppBottomBar extends StatelessWidget {
                   ),
                   selected: false,
                   emphasize: true,
+                  opensMenu: true,
                   onTap: onMenu!,
                 ),
         ),
@@ -191,6 +193,7 @@ class NavTab extends StatelessWidget {
     required this.onTap,
     this.showBadge = false,
     this.emphasize = false,
+    this.opensMenu = false,
     super.key,
   });
 
@@ -206,6 +209,10 @@ class NavTab extends StatelessWidget {
   /// Small dot shown near the icon (Menu slot: current screen published
   /// contextual actions).
   final bool showBadge;
+
+  /// Opens the menu sheet: screen readers hear that, and the badge as "this
+  /// screen has actions" (UX audit P3-4: the dot was invisible to them).
+  final bool opensMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -227,6 +234,8 @@ class NavTab extends StatelessWidget {
       button: true,
       selected: selected,
       label: item.label,
+      value: showBadge ? 'This screen has actions' : null,
+      hint: opensMenu ? 'Opens menu' : null,
       // The child Icon + Text(item.label) each emit their own semantics; without
       // excluding them the label announces twice ("Home\nHome"). See UX audit F-002.
       excludeSemantics: true,
