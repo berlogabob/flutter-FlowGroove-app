@@ -33,8 +33,8 @@ Signed in, admin of the band, wants to start a jam and bring the others in.
    (spec `band_setlist_view`). Or open the song "Jam In C" from Songs.
 2. "Open in Metronome" (setlist menu) or "Metronome" (song page). The
    metronome screen loads the song (spec `metronome`).
-3. Tap "Go live" in the bar above the song controls. It is disabled until a
-   song is loaded. The share sheet opens (spec `live_share_sheet`) with a
+3. Tap "Go live" in the bar above the song controls. With no song loaded it
+   starts a jam instead (see "Jam mode"). The share sheet opens (spec `live_share_sheet`) with a
    QR code, the link, "Copy link" and "Share".
 4. Share the link with the drummer and the newcomer (messenger, or show the QR).
 5. Start the click. With a setlist, step songs with next / previous.
@@ -65,8 +65,9 @@ Without the link: when the organizer went live from the band setlist, the
 drummer sees "Live now · Jam night" at the top of Home, of the band setlist
 page and of the confirmed rehearsal that uses it, and gets a Telegram message
 with the link if they linked Telegram. One tap on Join opens the follow
-screen. A session started from a single song (no setlist) still needs the
-link.
+screen. Since 0.40.0 a session the organizer started on a single band song
+(no setlist) also shows on Home as "Live now · <song title>", as long as the
+host is in that band. A jam (no song) is joined only by link.
 
 ## Role 3: Newcomer (never used the app)
 
@@ -77,7 +78,7 @@ Gets the link from the organizer in a chat, has no account and maybe no app.
 2. Not signed in: the app sends them to Login (spec `login`) and remembers the
    session.
 3. Taps "Sign Up" → Register (spec `register`): email, password, confirm.
-   Google sign-in on the login screen is the other way in.
+   "Continue with Google" on the login screen is the other way in.
 4. After "Create Account" the app opens the live session they came for, not
    Home. (Fixed with these roles: sign-up used to drop the link.)
 5. Same follow screen as the drummer. They are not in the band, and do not
@@ -99,10 +100,13 @@ sections. Everyone gets the tempo and the beat like in rehearsal, picks the
 part they play, and sees who plays what (specs `live_follow_jam`,
 `live_share_sheet_jam`).
 
+A jam never shows in Live now: followers join it only by the link or QR.
+
 1. Organizer: Metronome with no song loaded → "Go live". The sheet says
    "Jam session"; under the link, "Your part" (Keys) and "Who plays what".
    The part stays on the session doc (`hostRole`).
-2. Drummer and newcomer: open the link as above. The follow screen says
+2. Drummer and newcomer: open the link or scan the QR (there is no Live now
+   card for a jam). The follow screen says
    "Jam session · Jam · waiting for the host to start", the beat row with the
    tempo, and the same chips; each taps their part (Drums, Vocals). Their
    part lives in `liveSessions/<id>/players/<uid>` and is refreshed every
@@ -166,8 +170,8 @@ per role.
    invite code) and landed on Home.
 2. Fixed by A and B below: band members had no in-app entry to a running
    session; only the link or QR worked.
-3. Open: a newcomer who signs up from an event share link that grants editing
-   still loses that link (only login claims it).
+3. Fixed in 0.40.0: a newcomer who signs up from an event share link that
+   grants editing keeps that link (register claims it like login does).
 
 ## Proposed: how a band member finds a running session
 
@@ -199,6 +203,6 @@ Complements A; it does not replace it, because not every band uses Telegram.
 **C. Band tab badge only.** A LIVE dot on the band in My bands, the session
 behind one more tap. Cheapest, but the drummer has to know to look there.
 
-Gaps for every option: a session started from a single song (no setlist)
-links to no event, so only the link finds it; and a plain member who hosts
-cannot link the event (`setEventLive` needs an admin or editor).
+Gaps for every option: a plain member who hosts cannot link the event
+(`setEventLive` needs an admin or editor). A session started from a single
+band song now shows on Home (0.40.0); a jam is still link-only by design.
