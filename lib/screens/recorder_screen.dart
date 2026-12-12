@@ -7,6 +7,7 @@ import '../models/song.dart';
 import '../models/song_lab.dart';
 import '../providers/auth/auth_provider.dart';
 import '../providers/data/data_providers.dart';
+import '../providers/permissions_provider.dart';
 import '../router/app_router.dart';
 import '../services/audio/audio_note_edit.dart' show entryNotes;
 import '../services/idea_recorder.dart';
@@ -62,7 +63,7 @@ class _RecorderScreenState extends ConsumerState<RecorderScreen> {
     final recordings =
         ref.watch(labEntriesProvider((ideaInboxSongId, null))).asData?.value ??
         const <SongLabEntry>[];
-    final songs = ref.watch(songsProvider).asData?.value ?? const <Song>[];
+    final songs = _linkTargets(ref);
 
     return ToolScreenScaffold(
       title: 'Recorder',
@@ -133,7 +134,7 @@ class _RecordingCard extends ConsumerWidget {
         title: Text(
           recording.title ?? 'Take · ${d.day}/${d.month}',
           style: MonoPulseTypography.titleMedium.copyWith(
-              fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w700,
           ),
         ),
         subtitle: Column(
@@ -183,7 +184,7 @@ class _RecordingCard extends ConsumerWidget {
   Future<void> _linkToSong(BuildContext context, WidgetRef ref) async {
     final uid = _editableUid(ref);
     if (uid == null) return;
-    final songId = await showModalBottomSheet<String>(
+    final target = await showModalBottomSheet<Song>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: ListView(
@@ -195,17 +196,31 @@ class _RecordingCard extends ConsumerWidget {
                 dense: true,
                 leading: const Icon(Icons.music_note),
                 title: Text(song.title),
-                subtitle: Text(song.artist),
-                onTap: () => Navigator.pop(sheetContext, song.id),
+                subtitle: Text(_linkSubtitle(ref, song)),
+                onTap: () => Navigator.pop(sheetContext, song),
               ),
           ],
         ),
       ),
     );
-    if (songId == null || !context.mounted || _editableUid(ref) != uid) return;
-    await linkIdeaToSong(ref, recording, songId: songId);
+    if (target == null || !context.mounted || _editableUid(ref) != uid) return;
+    final band = target.bandId;
+    try {
+      await linkIdeaToSong(ref, recording, songId: target.id, bandId: band);
+    } catch (_) {
+      if (context.mounted) {
+        showAppSnackBar(context, "Couldn't link the recording. Try again.");
+      }
+      return;
+    }
     if (context.mounted) {
-      showAppSnackBar(context, "Linked — see the song's Lab timeline");
+      showAppSnackBar(
+        context,
+        band == null
+            ? "Linked — see the song's Lab timeline"
+            : "Shared with ${_bandName(ref, band)} — see the song's Lab "
+                  'timeline',
+      );
     }
   }
 
@@ -285,4 +300,41 @@ class _RecordingCard extends ConsumerWidget {
       );
     }
   }
+}
+
+/// Songs a recording can be linked to: the user's own, then the songs of
+/// every band they can edit (each carrying its band's id, which legacy band
+/// song documents don't store). Linking to a band song shares the take with
+/// the band.
+List<Song> _linkTargets(WidgetRef ref) {
+  final own = ref.watch(songsProvider).asData?.value ?? const <Song>[];
+  final bands = ref.watch(bandsProvider).asData?.value ?? const [];
+  final ownIds = {for (final song in own) song.id};
+  return [
+    // A personal song links personally, whatever bandId it was copied with.
+    for (final song in own) song.copyWith(bandId: null),
+    for (final band in bands)
+      if (ref.watch(canEditBandProvider(band.id)))
+        for (final song
+            in ref.watch(bandSongsProvider(band.id)).asData?.value ??
+                const <Song>[])
+          if (!ownIds.contains(song.id)) song.copyWith(bandId: band.id),
+  ];
+}
+
+String _bandName(WidgetRef ref, String bandId) =>
+    ref
+        .read(bandsProvider)
+        .asData
+        ?.value
+        .where((b) => b.id == bandId)
+        .firstOrNull
+        ?.name ??
+    'the band';
+
+/// The artist, plus the band for a band song.
+String _linkSubtitle(WidgetRef ref, Song song) {
+  final band = song.bandId;
+  if (band == null || band.isEmpty) return song.artist;
+  return '${song.artist} · ${_bandName(ref, band)}';
 }
