@@ -195,6 +195,39 @@ void main() {
     });
 
     testWidgets(
+      'signs in with a password that fails the sign-up strength rule',
+      (tester) async {
+        when(
+          mockAuth.signInWithEmailAndPassword(
+            email: 'test@example.com',
+            password: 'jam-test-1234',
+          ),
+        ).thenAnswer((_) async => createMockUserCredential());
+
+        final router = await pumpRoutedTestApp(
+          tester,
+          initialLocation: '/login',
+          overrides: overrides(),
+        );
+
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'test@example.com',
+        );
+        await tester.enterText(
+          find.byType(TextFormField).at(1),
+          'jam-test-1234',
+        );
+        await tester.pump();
+        expect(find.textContaining('must contain'), findsNothing);
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+        await tester.pumpAndSettle();
+
+        expect(currentRouterUri(router).path, '/main/home');
+      },
+    );
+
+    testWidgets(
       'successful login with pending join code navigates to join band',
       (tester) async {
         pendingJoinCodeStore.pendingCode = 'ABC123';

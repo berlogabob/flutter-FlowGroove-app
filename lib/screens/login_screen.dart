@@ -199,7 +199,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     // Validate using Formz
-    if (!_email.isValid || !_password.isValid) return;
+    // Sign-in checks only presence: strength rules belong to sign-up, and
+    // accounts made with a 6-character password must still get in.
+    if (!_email.isValid || _password.value.isEmpty) return;
 
     setState(() {
       _isLoading = true;
@@ -342,7 +344,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onChanged: _onPasswordChanged,
                 onSubmitted: (_) => _login(),
                 prefixIcon: Icons.lock_outlined,
-                errorText: !_password.isPure ? _password.errorMessage : null,
+                errorText: !_password.isPure && _password.value.isEmpty
+                    ? _password.errorMessage
+                    : null,
               ),
               Align(
                 alignment: Alignment.centerRight,
@@ -387,7 +391,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   label: const Text('Continue with Google'),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.mdPlus),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: MonoPulseSpacing.mdPlus,
+                    ),
                   ),
                 ),
               const SizedBox(height: MonoPulseSpacing.lg),
@@ -416,7 +422,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 icon: const Icon(Icons.visibility_outlined),
                 label: const Text('Try Demo Account'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.mdPlus),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: MonoPulseSpacing.mdPlus,
+                  ),
                   foregroundColor: MonoPulseColors.accentOrange,
                   side: const BorderSide(color: MonoPulseColors.accentOrange),
                 ),
