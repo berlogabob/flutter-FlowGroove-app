@@ -382,14 +382,14 @@
   {
     "key": "home_screen._openRehearsals",
     "kind": "sheet",
-    "source": "lib/screens/home_screen.dart:115",
+    "source": "lib/screens/home_screen.dart:116",
     "widget": "_openRehearsals",
     "spec": "design/figcraft/specs/home_sheet_l112.json"
   },
   {
     "key": "home_screen.RehearsalsEmptyState",
     "kind": "sheet",
-    "source": "lib/screens/home_screen.dart:165",
+    "source": "lib/screens/home_screen.dart:166",
     "widget": "RehearsalsEmptyState",
     "spec": "design/figcraft/specs/home_rehearsals.json"
   },
@@ -999,21 +999,21 @@
   {
     "key": "songs_list_screen.SongImportDialog",
     "kind": "dialog",
-    "source": "lib/screens/songs/songs_list_screen.dart:152",
+    "source": "lib/screens/songs/songs_list_screen.dart:153",
     "widget": "SongImportDialog",
     "spec": "design/figcraft/specs/song_import_dialog.json"
   },
   {
     "key": "songs_list_screen._handleImport",
     "kind": "dialog",
-    "source": "lib/screens/songs/songs_list_screen.dart:165",
+    "source": "lib/screens/songs/songs_list_screen.dart:166",
     "widget": "_handleImport",
     "spec": "design/figcraft/specs/songs_list_importing_songs.json"
   },
   {
     "key": "songs_list_screen.AppFilterChip",
     "kind": "sheet",
-    "source": "lib/screens/songs/songs_list_screen.dart:448",
+    "source": "lib/screens/songs/songs_list_screen.dart:449",
     "widget": "AppFilterChip",
     "spec": "design/figcraft/specs/songs_list_filter_options.json"
   },
@@ -1094,7 +1094,7 @@
   {
     "key": "app_menu_sheet.ModalBottomSheet",
     "kind": "sheet",
-    "source": "lib/widgets/app_menu_sheet.dart:53",
+    "source": "lib/widgets/app_menu_sheet.dart:54",
     "widget": "ModalBottomSheet",
     "spec": "design/figcraft/specs/app_menu_sheet_sheet_l53.json"
   },
@@ -1108,6 +1108,13 @@
       "lib/widgets/confirmation_dialog.dart:84",
       "lib/widgets/confirmation_dialog.dart:102"
     ]
+  },
+  {
+    "key": "help_sheet.WikiPanel",
+    "kind": "sheet",
+    "source": "lib/widgets/help_sheet.dart:24",
+    "widget": "WikiPanel",
+    "spec": "design/figcraft/specs/help_sheet.json"
   },
   {
     "key": "live_share_sheet.CustomButton",

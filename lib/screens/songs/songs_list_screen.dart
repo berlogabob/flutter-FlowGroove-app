@@ -20,6 +20,7 @@ import '../../utils/snackbar.dart';
 import '../../widgets/app_filter_chip.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/first_run_hint.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
@@ -892,6 +893,15 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
           ),
         ),
 
+        if (filteredSongs.isNotEmpty)
+          const FirstRunHint(
+            tips: FirstRunTips.songs,
+            padding: EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.sm,
+            ),
+          ),
         Expanded(
           child: filteredSongs.isEmpty
               ? _buildEmptyState(songs.isEmpty)

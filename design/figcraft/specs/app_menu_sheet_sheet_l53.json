@@ -1,7 +1,7 @@
 {
   "name": "App menu sheet sheet L53",
   "page": "Sheets & Dialogs",
-  "source": "lib/widgets/app_menu_sheet.dart:53",
+  "source": "lib/widgets/app_menu_sheet.dart:54",
   "slot": 0,
   "modal": "sheet",
   "body": [
@@ -14,6 +14,7 @@
       {"t": "divider"},
       {"t": "tile", "lead": {"t": "avatar", "v": "AR", "size": 28}, "title": "Alex Rivera", "trail": "arrow_forward", "name": "Profile"},
       {"t": "tile", "lead": "settings_outlined", "title": "Settings", "trail": "arrow_forward", "name": "Settings"},
+      {"t": "tile", "lead": "menu_book_outlined", "title": "Help for this screen", "trail": "arrow_forward", "name": "Help"},
       {"t": "tile", "lead": "help_outline", "title": "Support", "trail": "arrow_forward", "name": "Support"}
     ]}
   ]

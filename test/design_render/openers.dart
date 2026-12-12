@@ -68,6 +68,7 @@ import 'package:flowgroove/widgets/role_picker_widget.dart';
 import 'package:flowgroove/widgets/share_sheet.dart';
 import 'package:flowgroove/widgets/standard_screen_scaffold.dart';
 import 'package:flowgroove/widgets/suggestion_selection_dialog.dart';
+import 'package:flowgroove/widgets/help_sheet.dart';
 import 'package:flowgroove/widgets/support_sheet.dart';
 import 'package:flowgroove/widgets/tag_input_dialog.dart';
 import 'package:flowgroove/widgets/tool_button.dart';
@@ -1942,6 +1943,10 @@ final kOpeners = <String, Opener>{
   ),
   'support_sheet_telegram': Opener(
     (context, _, _) => showSupportSheet(context),
+  ),
+  'help_sheet': Opener(
+    (context, _, _) => showHelpSheet(context),
+    route: '/main/songs',
   ),
 };
 
