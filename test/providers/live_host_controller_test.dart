@@ -24,6 +24,12 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   final ended = <String>[];
   final heartbeats = <String>[];
   final songs = <({LiveSong song, int? index, LiveTransport transport})>[];
+  final hostRoles = <String>[];
+
+  @override
+  Future<void> setHostRole(String id, String role) async {
+    hostRoles.add(role);
+  }
 
   @override
   Future<String> create({
@@ -31,6 +37,7 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
     required LiveSong song,
     required LiveTransport transport,
     LiveSetlist? setlist,
+    String hostName = '',
   }) async => 'session';
 
   @override
@@ -477,5 +484,36 @@ void main() {
     expect(repository.ended, ['session']);
     await tester.pump(LiveSession.heartbeatInterval * 3);
     expect(repository.heartbeats, hasLength(2));
+  });
+
+  test('a jam starts without a song and keeps the host part', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(FakeMetronome.new),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 0, now: () => 0),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final metronome = container.read(metronomeProvider);
+    final song = liveJamSong(metronome);
+    expect(song.title, isEmpty);
+    expect(song.bpm, metronome.bpm.toDouble());
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(song);
+    await controller.setRole('Keys');
+    expect(repository.hostRoles, ['Keys']);
+    await controller.end();
+    expect(repository.ended, ['session']);
   });
 }

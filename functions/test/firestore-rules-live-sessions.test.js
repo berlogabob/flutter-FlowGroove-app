@@ -69,4 +69,32 @@ describe("Live session Firestore rules", function () {
         .set({ hostUid: "demo", status: "active" }),
     );
   });
+
+  const playerRef = (db, uid) => sessionRef(db).collection("players").doc(uid);
+
+  it("lets a follower set and remove their own jam part", async () => {
+    const ref = playerRef(as("stranger"), "stranger");
+    await assertSucceeds(ref.set({ name: "S", role: "Drums" }));
+    await assertSucceeds(ref.set({ name: "S", role: "Bass" }));
+    await assertSucceeds(ref.delete());
+  });
+
+  it("lets a signed-in user read the jam roster", async () => {
+    await assertSucceeds(sessionRef(as("host")).collection("players").get());
+    await assertFails(
+      sessionRef(testEnv.unauthenticatedContext().firestore()).collection("players").get(),
+    );
+  });
+
+  it("denies writing someone else's jam part or extra fields", async () => {
+    await assertFails(playerRef(as("stranger"), "host").set({ name: "H", role: "Keys" }));
+    await assertFails(playerRef(as("host"), "stranger").delete());
+    await assertFails(
+      playerRef(as("stranger"), "stranger").set({ name: "S", role: "Keys", admin: true }),
+    );
+  });
+
+  it("lets the host set their jam part on the session", async () => {
+    await assertSucceeds(sessionRef(as("host")).update({ hostRole: "Keys" }));
+  });
 });

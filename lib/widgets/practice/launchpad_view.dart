@@ -570,6 +570,7 @@ final _launchpadMetro = Provider(
 );
 
 /// Host's live-session bar above the pads: Go live, or LIVE + QR + End.
+/// Going live with no song loaded starts a jam: tempo, beat and roster.
 class LiveHostBar extends ConsumerWidget {
   const LiveHostBar({super.key, this.hasBacking = true});
 
@@ -578,16 +579,17 @@ class LiveHostBar extends ConsumerWidget {
   Future<void> _goLive(BuildContext context, WidgetRef ref) async {
     final metronome = ref.read(metronomeProvider);
     final song = metronome.activeSong;
-    if (song == null) return;
     final loadedSetlist = metronome.loadedSetlist;
     final notifier = ref.read(liveHostControllerProvider.notifier);
     try {
       final id = await notifier.start(
-        liveSongFrom(
-          song,
-          metronome,
-          hasBacking ? ref.read(backingTransportProvider).spans : [],
-        ),
+        song == null
+            ? liveJamSong(metronome)
+            : liveSongFrom(
+                song,
+                metronome,
+                hasBacking ? ref.read(backingTransportProvider).spans : [],
+              ),
         setlist: loadedSetlist == null
             ? null
             : LiveSetlist(
@@ -623,7 +625,6 @@ class LiveHostBar extends ConsumerWidget {
     final metronome = ref.watch(
       metronomeProvider.select(
         (s) => (
-          hasSong: s.activeSong != null,
           hasSetlist: s.loadedSetlist != null,
           previous: s.canGoToPreviousSetlistSong,
           next: s.canGoToNextSetlistSong,
@@ -674,7 +675,7 @@ class LiveHostBar extends ConsumerWidget {
             icon: id == null ? Icons.podcasts : null,
             variant: ButtonVariant.text,
             onPressed: id == null
-                ? (metronome.hasSong ? () => _goLive(context, ref) : null)
+                ? () => _goLive(context, ref)
                 : ref.read(liveHostControllerProvider.notifier).end,
           ),
         ],

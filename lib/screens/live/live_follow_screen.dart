@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/live_session.dart';
+import '../../models/live_transport.dart';
 import '../../models/section.dart';
 import '../../models/time_signature.dart';
 import '../../providers/data/data_providers.dart';
@@ -20,6 +21,7 @@ import '../../widgets/chord_chart_view.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart';
+import '../../widgets/live/live_roster.dart';
 import '../../widgets/live/live_section_strip.dart';
 import '../../widgets/loading_indicator.dart';
 import '../../widgets/pulse_dot.dart';
@@ -215,23 +217,27 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     final remaining = nextBar == null
         ? null
         : (nextBar - position.bar).clamp(0, nextBar);
-    final numberStyle = MonoPulseTypography.headlineLarge.copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-
     final setlist = session.setlist;
     final ended = session.status == 'ended' || gone;
+    final jam = session.isJam;
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(session.song.title, style: MonoPulseTypography.headlineLarge),
+            Text(
+              jam ? 'Jam session' : session.song.title,
+              style: MonoPulseTypography.headlineLarge,
+            ),
             Text(
               gone
                   ? 'Host is offline'
                   : ended
                   ? 'Host has ended'
+                  : jam
+                  ? (playing
+                        ? 'Jam · following host'
+                        : 'Jam · waiting for the host to start')
                   : setlist == null
                   ? 'Live · following host'
                   : 'Song ${setlist.index + 1} of ${setlist.items.length} · following host',
@@ -251,165 +257,141 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
       ),
       body: Padding(
         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
-        child: Column(
-          children: [
-            LiveSectionStrip(
-              spans: spans,
-              sections: session.song.sections,
-              currentSectionId: currentId,
-            ),
-            const SizedBox(height: MonoPulseSpacing.lg),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
+        child: jam && !ended
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Visibility(
-                    visible: playing && !_showSong,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    maintainSize: true,
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            PulseDot(
-                              pulse: AlwaysStoppedAnimation(position.phase),
-                              isPlaying: playing,
-                            ),
-                            const SizedBox(width: MonoPulseSpacing.lg),
-                            for (
-                              var beat = 0;
-                              beat < transport.beatsPerBar;
-                              beat++
-                            ) ...[
-                              Container(
-                                width: MonoPulseSpacing.md,
-                                height: MonoPulseSpacing.md,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: beat <= position.beat
-                                      ? MonoPulseColors.accentOrange
-                                      : MonoPulseColors.accentOrange15,
-                                  border: Border.all(
-                                    color: context.mp.borderDefault,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: MonoPulseSpacing.sm),
-                            ],
-                            const Spacer(),
-                            StableSlotText(
-                              '${position.bar + 1} : ${position.beat + 1}',
-                              sample: '8888 : 88',
-                              style: numberStyle,
-                            ),
-                            const SizedBox(width: MonoPulseSpacing.sm),
-                            SizedBox(
-                              width: MonoPulseSpacing.fabClearance,
-                              child: AppBadge(
-                                label:
-                                    '${transport.bpm.toStringAsFixed(0)} BPM',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: MonoPulseSpacing.lg),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final currentCard = _sectionCard(
-                                context,
-                                current,
-                                current?.name ?? 'Current section',
-                                false,
-                              );
-                              final nextLabel = next == null
-                                  ? 'Next section'
-                                  : 'Next: ${next.name}${remaining == null ? '' : ' · in $remaining bars'}';
-                              final nextCard = _sectionCard(
-                                context,
-                                next,
-                                nextLabel,
-                                true,
-                              );
-                              if (constraints.maxWidth >= 600) {
-                                return Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(flex: 3, child: currentCard),
-                                    const SizedBox(width: MonoPulseSpacing.lg),
-                                    Expanded(flex: 2, child: nextCard),
-                                  ],
-                                );
-                              }
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(flex: 3, child: currentCard),
-                                  const SizedBox(height: MonoPulseSpacing.lg),
-                                  Expanded(flex: 2, child: nextCard),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        if (setlist != null) ...[
-                          const SizedBox(height: MonoPulseSpacing.lg),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.queue_music,
-                                size: 18,
-                                color: context.mp.textSecondary,
-                              ),
-                              const SizedBox(width: MonoPulseSpacing.sm),
-                              Expanded(
-                                child: Text(
-                                  setlist.index + 1 < setlist.items.length
-                                      ? 'Next song: ${setlist.items[setlist.index + 1].title}'
-                                      : 'Last song',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: MonoPulseTypography.labelMedium
-                                      .copyWith(
-                                        color: context.mp.textSecondary,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
+                  _beatRow(context, transport, position, playing),
+                  const SizedBox(height: MonoPulseSpacing.xxl),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: LiveRoster(sessionId: widget.sessionId),
                     ),
                   ),
-                  Visibility(
-                    visible: !playing || _showSong,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    maintainSize: true,
-                    child: EmptyState(
-                      icon: live
-                          ? Icons.hourglass_empty
-                          : Icons.stop_circle_outlined,
-                      iconSize: MonoPulseSpacing.massive,
-                      iconColor: context.mp.textSecondary,
-                      message: _showSong
-                          ? session.song.title
-                          : gone
-                          ? 'Host is offline'
-                          : live
-                          ? 'Waiting for the host to start'
-                          : 'Session ended',
-                      hint:
-                          '${session.song.title} · ${session.song.bpm.toStringAsFixed(0)} BPM · ${session.song.beatsPerBar}/4',
+                ],
+              )
+            : Column(
+                children: [
+                  LiveSectionStrip(
+                    spans: spans,
+                    sections: session.song.sections,
+                    currentSectionId: currentId,
+                  ),
+                  const SizedBox(height: MonoPulseSpacing.lg),
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Visibility(
+                          visible: playing && !_showSong,
+                          maintainState: true,
+                          maintainAnimation: true,
+                          maintainSize: true,
+                          child: Column(
+                            children: [
+                              _beatRow(context, transport, position, playing),
+                              const SizedBox(height: MonoPulseSpacing.lg),
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final currentCard = _sectionCard(
+                                      context,
+                                      current,
+                                      current?.name ?? 'Current section',
+                                      false,
+                                    );
+                                    final nextLabel = next == null
+                                        ? 'Next section'
+                                        : 'Next: ${next.name}${remaining == null ? '' : ' · in $remaining bars'}';
+                                    final nextCard = _sectionCard(
+                                      context,
+                                      next,
+                                      nextLabel,
+                                      true,
+                                    );
+                                    if (constraints.maxWidth >= 600) {
+                                      return Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Expanded(flex: 3, child: currentCard),
+                                          const SizedBox(
+                                            width: MonoPulseSpacing.lg,
+                                          ),
+                                          Expanded(flex: 2, child: nextCard),
+                                        ],
+                                      );
+                                    }
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(flex: 3, child: currentCard),
+                                        const SizedBox(
+                                          height: MonoPulseSpacing.lg,
+                                        ),
+                                        Expanded(flex: 2, child: nextCard),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                              if (setlist != null) ...[
+                                const SizedBox(height: MonoPulseSpacing.lg),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.queue_music,
+                                      size: 18,
+                                      color: context.mp.textSecondary,
+                                    ),
+                                    const SizedBox(width: MonoPulseSpacing.sm),
+                                    Expanded(
+                                      child: Text(
+                                        setlist.index + 1 < setlist.items.length
+                                            ? 'Next song: ${setlist.items[setlist.index + 1].title}'
+                                            : 'Last song',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: MonoPulseTypography.labelMedium
+                                            .copyWith(
+                                              color: context.mp.textSecondary,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Visibility(
+                          visible: !playing || _showSong,
+                          maintainState: true,
+                          maintainAnimation: true,
+                          maintainSize: true,
+                          child: EmptyState(
+                            icon: live
+                                ? Icons.hourglass_empty
+                                : Icons.stop_circle_outlined,
+                            iconSize: MonoPulseSpacing.massive,
+                            iconColor: context.mp.textSecondary,
+                            message: _showSong
+                                ? session.song.title
+                                : gone
+                                ? 'Host is offline'
+                                : live
+                                ? 'Waiting for the host to start'
+                                : 'Session ended',
+                            hint:
+                                '${session.song.title} · ${session.song.bpm.toStringAsFixed(0)} BPM · ${session.song.beatsPerBar}/4',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -440,6 +422,51 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _beatRow(
+    BuildContext context,
+    LiveTransport transport,
+    ({int bar, int beat, double phase}) position,
+    bool playing,
+  ) {
+    final numberStyle = MonoPulseTypography.headlineLarge.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Row(
+      children: [
+        PulseDot(
+          pulse: AlwaysStoppedAnimation(position.phase),
+          isPlaying: playing,
+        ),
+        const SizedBox(width: MonoPulseSpacing.lg),
+        for (var beat = 0; beat < transport.beatsPerBar; beat++) ...[
+          Container(
+            width: MonoPulseSpacing.md,
+            height: MonoPulseSpacing.md,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: beat <= position.beat
+                  ? MonoPulseColors.accentOrange
+                  : MonoPulseColors.accentOrange15,
+              border: Border.all(color: context.mp.borderDefault),
+            ),
+          ),
+          const SizedBox(width: MonoPulseSpacing.sm),
+        ],
+        const Spacer(),
+        StableSlotText(
+          '${position.bar + 1} : ${position.beat + 1}',
+          sample: '8888 : 88',
+          style: numberStyle,
+        ),
+        const SizedBox(width: MonoPulseSpacing.sm),
+        SizedBox(
+          width: MonoPulseSpacing.fabClearance,
+          child: AppBadge(label: '${transport.bpm.toStringAsFixed(0)} BPM'),
+        ),
+      ],
     );
   }
 

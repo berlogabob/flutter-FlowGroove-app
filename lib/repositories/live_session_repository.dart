@@ -13,6 +13,7 @@ class LiveSessionRepository {
     required LiveSong song,
     required LiveTransport transport,
     LiveSetlist? setlist,
+    String hostName = '',
   }) async {
     final doc = _db.collection('liveSessions').doc();
     final now = DateTime.now();
@@ -22,6 +23,7 @@ class LiveSessionRepository {
       'song': song.toJson(),
       'transport': transport.toJson(),
       if (setlist != null) 'setlist': setlist.toJson(),
+      if (hostName.isNotEmpty) 'hostName': hostName,
       'createdAt': FieldValue.serverTimestamp(),
       'heartbeatAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 24))),
@@ -60,5 +62,36 @@ class LiveSessionRepository {
         (snapshot) => snapshot.exists
             ? LiveSession.fromJson(snapshot.id, snapshot.data()!)
             : null,
+      );
+
+  /// The host's own part in a jam, kept on the session doc it already owns.
+  Future<void> setHostRole(String id, String role) =>
+      _db.collection('liveSessions').doc(id).update({'hostRole': role});
+
+  CollectionReference<Map<String, dynamic>> _players(String id) =>
+      _db.collection('liveSessions').doc(id).collection('players');
+
+  /// Adds or refreshes a follower on the jam roster.
+  Future<void> setPlayer(
+    String id, {
+    required String uid,
+    required String name,
+    required String role,
+  }) => _players(id).doc(uid).set({
+    'name': name,
+    'role': role,
+    'updatedAt': FieldValue.serverTimestamp(),
+  });
+
+  Future<void> removePlayer(String id, String uid) =>
+      _players(id).doc(uid).delete();
+
+  Stream<List<LivePlayer>> watchPlayers(String id) => _players(id)
+      .snapshots()
+      .map(
+        (snapshot) => [
+          for (final doc in snapshot.docs)
+            LivePlayer.fromJson(doc.id, doc.data()),
+        ],
       );
 }

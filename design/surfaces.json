@@ -394,6 +394,20 @@
     "spec": "design/figcraft/specs/home_rehearsals.json"
   },
   {
+    "key": "live_follow_jam",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Jam",
+    "spec": "design/figcraft/specs/live_follow_jam.json"
+  },
+  {
+    "key": "live_follow_jam_light",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Jam Light",
+    "spec": "design/figcraft/specs/live_follow_jam_light.json"
+  },
+  {
     "key": "metronome",
     "kind": "state",
     "source": "lib/screens/metronome_screen.dart:1",
@@ -1091,9 +1105,23 @@
   {
     "key": "live_share_sheet.CustomButton",
     "kind": "sheet",
-    "source": "lib/widgets/live/live_share_sheet.dart:18",
+    "source": "lib/widgets/live/live_share_sheet.dart:22",
     "widget": "CustomButton",
     "spec": "design/figcraft/specs/live_share_sheet.json"
+  },
+  {
+    "key": "live_share_sheet_jam",
+    "kind": "state",
+    "source": "lib/widgets/live/live_share_sheet.dart:22",
+    "widget": "Live share sheet \u00b7 Jam",
+    "spec": "design/figcraft/specs/live_share_sheet_jam.json"
+  },
+  {
+    "key": "live_share_sheet_jam_light",
+    "kind": "state",
+    "source": "lib/widgets/live/live_share_sheet.dart:22",
+    "widget": "Live share sheet \u00b7 Jam Light",
+    "spec": "design/figcraft/specs/live_share_sheet_jam_light.json"
   },
   {
     "key": "backing_sheet.open",

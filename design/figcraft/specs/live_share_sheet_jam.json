@@ -1,0 +1,223 @@
+{
+ "name": "Live share sheet · Jam",
+ "page": "Song Map",
+ "mode": "dark",
+ "source": "lib/widgets/live/live_share_sheet.dart:22",
+ "slot": 26,
+ "state": "a jam (no song): the host picks their part and sees who joined",
+ "body": [
+  {
+   "t": "sheet",
+   "c": [
+    {
+     "t": "col",
+     "pad": [
+      8,
+      24,
+      24,
+      24
+     ],
+     "gap": 16,
+     "cross": "center",
+     "c": [
+      {
+       "t": "text",
+       "v": "Jam session",
+       "style": "headlineMedium",
+       "align": "center"
+      },
+      {
+       "t": "text",
+       "v": "Anyone signed in with this link joins the jam: tempo, beat and who plays what.",
+       "style": "bodyMedium",
+       "color": "textSecondary",
+       "align": "center"
+      },
+      {
+       "t": "box",
+       "w": 176,
+       "h": 176,
+       "bg": "white",
+       "radius": 8,
+       "name": "QR code"
+      },
+      {
+       "t": "text",
+       "v": "app.flowgroove.app/#/live?s=Xk29fQ",
+       "style": "mono",
+       "align": "center"
+      },
+      {
+       "t": "row",
+       "gap": 12,
+       "c": [
+        {
+         "t": "button",
+         "v": "Copy link",
+         "kind": "tonal",
+         "icon": "copy",
+         "w": "fill"
+        },
+        {
+         "t": "button",
+         "v": "Share",
+         "kind": "primary",
+         "icon": "share",
+         "w": "fill"
+        }
+       ]
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "name": "LiveRoster",
+       "w": "fill",
+       "c": [
+        {
+         "t": "section",
+         "v": "Your part",
+         "kind": "label"
+        },
+        {
+         "t": "row",
+         "gap": 8,
+         "wrap": true,
+         "name": "Part chips",
+         "c": [
+          {
+           "t": "chip",
+           "v": "Vocals"
+          },
+          {
+           "t": "chip",
+           "v": "Guitar"
+          },
+          {
+           "t": "chip",
+           "v": "Bass"
+          },
+          {
+           "t": "chip",
+           "v": "Keys",
+           "sel": true
+          },
+          {
+           "t": "chip",
+           "v": "Drums"
+          },
+          {
+           "t": "chip",
+           "v": "Other"
+          }
+         ]
+        },
+        {
+         "t": "spacer",
+         "size": 16
+        },
+        {
+         "t": "section",
+         "v": "Who plays what",
+         "kind": "label"
+        },
+        {
+         "t": "row",
+         "pad": [
+          4,
+          0,
+          4,
+          0
+         ],
+         "cross": "center",
+         "c": [
+          {
+           "t": "text",
+           "v": "Vocals",
+           "style": "bodyLarge",
+           "color": "textPrimary",
+           "w": 120
+          },
+          {
+           "t": "text",
+           "v": "Newcomer",
+           "style": "bodyMedium",
+           "color": "textSecondary",
+           "w": "fill",
+           "maxLines": 1
+          }
+         ]
+        },
+        {
+         "t": "row",
+         "pad": [
+          4,
+          0,
+          4,
+          0
+         ],
+         "cross": "center",
+         "c": [
+          {
+           "t": "text",
+           "v": "Keys",
+           "style": "bodyLarge",
+           "color": "textPrimary",
+           "w": 120
+          },
+          {
+           "t": "text",
+           "v": "Organizer · host, you",
+           "style": "bodyMedium",
+           "color": "textSecondary",
+           "w": "fill",
+           "maxLines": 1
+          }
+         ]
+        },
+        {
+         "t": "row",
+         "pad": [
+          4,
+          0,
+          4,
+          0
+         ],
+         "cross": "center",
+         "c": [
+          {
+           "t": "text",
+           "v": "Drums",
+           "style": "bodyLarge",
+           "color": "textPrimary",
+           "w": 120
+          },
+          {
+           "t": "text",
+           "v": "Drummer",
+           "style": "bodyMedium",
+           "color": "textSecondary",
+           "w": "fill",
+           "maxLines": 1
+          }
+         ]
+        }
+       ],
+       "pad": [
+        8,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": "button",
+       "v": "Stop session",
+       "kind": "text"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "modal": "sheet"
+}

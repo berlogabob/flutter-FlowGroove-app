@@ -1,6 +1,7 @@
 // The three live jam test roles (docs/testing/live-jam-test-roles.md) walked
 // through the liveSessions rules: the organizer hosts, the drummer and a
 // brand-new user follow by link, and only the organizer can steer or end.
+const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 const {
@@ -100,5 +101,27 @@ describe("Live jam test roles", function () {
       await assertFails(as(uid).collection("liveSessions").doc(`fake-${uid}`)
         .set({ hostUid: ORGANIZER, status: "live" }));
     }
+  });
+
+  it("jam: each role picks a part and everyone sees who plays what", async () => {
+    const id = await organizerGoesLive();
+    await assertSucceeds(session(ORGANIZER, id).update({ hostRole: "Keys" }));
+    const parts = { [DRUMMER]: "Drums", [NEWCOMER]: "Vocals", [OUTSIDER]: "Guitar" };
+    for (const [uid, role] of Object.entries(parts)) {
+      await assertSucceeds(
+        session(uid, id).collection("players").doc(uid).set({ name: uid, role }),
+      );
+    }
+    for (const uid of [ORGANIZER, DRUMMER, NEWCOMER, OUTSIDER]) {
+      const roster = await assertSucceeds(session(uid, id).collection("players").get());
+      assert.strictEqual(roster.size, 3);
+    }
+    // Nobody can change another player's part or the host's.
+    await assertFails(
+      session(DRUMMER, id).collection("players").doc(OUTSIDER).set({ name: "x", role: "Bass" }),
+    );
+    await assertFails(session(DRUMMER, id).update({ hostRole: "Drums" }));
+    // Leaving takes the drummer off the roster.
+    await assertSucceeds(session(DRUMMER, id).collection("players").doc(DRUMMER).delete());
   });
 });

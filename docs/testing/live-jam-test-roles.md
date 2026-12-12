@@ -92,10 +92,37 @@ a signed-in user).
 Same as the drummer, but they never see the band's setlists or songs. Checks
 that following needs only the link and leaks nothing else.
 
+## Jam mode (no song)
+
+A jam is a live session started with no song loaded: no setlist, no
+sections. Everyone gets the tempo and the beat like in rehearsal, picks the
+part they play, and sees who plays what (specs `live_follow_jam`,
+`live_share_sheet_jam`).
+
+1. Organizer: Metronome with no song loaded → "Go live". The sheet says
+   "Jam session"; under the link, "Your part" (Keys) and "Who plays what".
+   The part stays on the session doc (`hostRole`).
+2. Drummer and newcomer: open the link as above. The follow screen says
+   "Jam session · Jam · waiting for the host to start", the beat row with the
+   tempo, and the same chips; each taps their part (Drums, Vocals). Their
+   part lives in `liveSessions/<id>/players/<uid>` and is refreshed every
+   minute while the screen is open.
+3. Organizer starts the click: followers see "Jam · following host", the
+   beat moves, "Click" plays it on their phone.
+4. Everyone sees the same roster, sorted by part: Vocals, Guitar, Bass, Keys,
+   Drums, Other. The host is tagged "host", your own row "you".
+5. "Leave" takes a follower off the roster; a follower whose app died drops
+   off after 3 minutes. The last part picked is remembered for the next jam.
+6. Loading a song during a jam turns it into a normal song session for
+   everyone.
+
+Expect: one tap to be on the roster; every phone shows the same roster
+within a second or two.
+
 ## Mistakes to try (for the clumsy-user bot)
 
-- Organizer taps "Go live" before loading a song (button is disabled: is it
-  clear why?).
+- Organizer taps "Go live" before loading a song: it starts a jam. Is it
+  clear that loading a song turns it into a song session?
 - Organizer closes the share sheet and cannot find the link again (the LIVE
   badge's QR button reopens it).
 - Newcomer taps "Sign In" with no account, gets an error, then finds "Sign Up".
@@ -110,6 +137,10 @@ that following needs only the link and leaks nothing else.
 
 - `functions/test/firestore-rules-live-jam-roles.test.js`: who can read, steer
   and end a session, per role.
+- `functions/test/firestore-rules-live-jam-roles.test.js` also walks the jam
+  roster: each role writes only its own part, everyone reads the roster.
+- `test/widgets/live_roster_test.dart`: drummer picks a part, sees the
+  roster, leaves; a remembered part is picked again.
 - `functions/test/callable-live-jam-roles.test.js`: the event's Join live link
   per role.
 - `test/screens/register_screen_test.dart`: sign-up resumes a pending live

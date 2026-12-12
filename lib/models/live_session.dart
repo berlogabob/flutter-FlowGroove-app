@@ -56,6 +56,16 @@ class LiveSong extends Equatable {
   List<Object?> get props => [title, artist, bpm, beatsPerBar, sections, spans];
 }
 
+/// A jam has no song: followers get the tempo, the beat and who plays what.
+LiveSong liveJamSong(MetronomeState m) => LiveSong(
+  title: '',
+  artist: '',
+  bpm: m.bpm.toDouble(),
+  beatsPerBar: m.beatsPerMeasure,
+  sections: const [],
+  spans: const [],
+);
+
 LiveSong liveSongFrom(Song song, MetronomeState m, List<SectionSpan> spans) =>
     LiveSong(
       title: song.title,
@@ -132,6 +142,8 @@ class LiveSession extends Equatable {
     required this.transport,
     this.setlist,
     this.heartbeatMs,
+    this.hostName = '',
+    this.hostRole = '',
   });
 
   /// Create from a Firestore document.
@@ -153,6 +165,8 @@ class LiveSession extends Equatable {
               const <String, dynamic>{},
         ),
         heartbeatMs: _millis(json['heartbeatAt']),
+        hostName: json['hostName'] as String? ?? '',
+        hostRole: json['hostRole'] as String? ?? '',
       );
 
   // A Firestore Timestamp (or a pending server timestamp, read as null),
@@ -186,8 +200,18 @@ class LiveSession extends Equatable {
   /// version without heartbeats, or a write still waiting for its timestamp.
   final int? heartbeatMs;
 
+  /// Shown in the jam roster; empty from app versions before jams.
+  final String hostName;
+
+  /// The part the host plays in a jam (see [jamRoles]); empty until picked.
+  final String hostRole;
+
   /// Whether this session is currently live.
   bool get isLive => status == 'live';
+
+  /// Started without a song: a jam. Loading a song later makes it a song
+  /// session for everyone.
+  bool get isJam => song.title.isEmpty && song.sections.isEmpty;
 
   /// Live by status, but the host has not been heard from for [staleAfter]:
   /// its app crashed, was killed or lost its network without ending.
@@ -204,6 +228,8 @@ class LiveSession extends Equatable {
     'song': song.toJson(),
     'transport': transport.toJson(),
     if (setlist != null) 'setlist': setlist!.toJson(),
+    if (hostName.isNotEmpty) 'hostName': hostName,
+    if (hostRole.isNotEmpty) 'hostRole': hostRole,
   };
 
   @override
@@ -215,7 +241,62 @@ class LiveSession extends Equatable {
     transport,
     setlist,
     heartbeatMs,
+    hostName,
+    hostRole,
   ];
+}
+
+/// The parts a jam player can pick, in roster order.
+const jamRoles = ['Vocals', 'Guitar', 'Bass', 'Keys', 'Drums', 'Other'];
+
+/// A follower who picked a part in a jam: `liveSessions/{id}/players/{uid}`.
+class LivePlayer extends Equatable {
+  const LivePlayer({
+    required this.uid,
+    required this.name,
+    required this.role,
+    this.updatedMs,
+  });
+
+  factory LivePlayer.fromJson(String uid, Map<String, dynamic> json) =>
+      LivePlayer(
+        uid: uid,
+        name: json['name'] as String? ?? '',
+        role: json['role'] as String? ?? '',
+        updatedMs: LiveSession._millis(json['updatedAt']),
+      );
+
+  final String uid;
+  final String name;
+  final String role;
+
+  /// Server time of the player's last refresh; a player whose app died
+  /// drops off the roster after [LiveSession.staleAfter].
+  final int? updatedMs;
+
+  bool gone(int serverNowMs) {
+    final at = updatedMs;
+    return at != null &&
+        serverNowMs - at > LiveSession.staleAfter.inMilliseconds;
+  }
+
+  @override
+  List<Object?> get props => [uid, name, role, updatedMs];
+}
+
+/// Roster order: by part as listed in [jamRoles], then by name.
+List<LivePlayer> sortedRoster(Iterable<LivePlayer> players) {
+  int rank(String role) {
+    final i = jamRoles.indexOf(role);
+    return i < 0 ? jamRoles.length : i;
+  }
+
+  return players.toList()..sort((a, b) {
+    final byRole = rank(a.role).compareTo(rank(b.role));
+    return byRole != 0
+        ? byRole
+        : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
 }
 
 /// A live session linked to an event of one of the user's bands, as
