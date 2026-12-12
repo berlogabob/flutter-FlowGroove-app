@@ -537,8 +537,8 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         ack == WriteAck.queued
             ? 'No connection — "${setlist.name}" is queued and will sync '
                   "when you're back online"
-            : '${_isBandScope ? 'Band setlist' : 'Setlist'} '
-                  '"${setlist.name}" ${_isEditing ? 'updated' : 'created'}',
+            : '${_isBandScope ? 'Band setlist' : 'Setlist'} "${setlist.name}" '
+                  '${_isEditing ? 'updated' : 'created'}$_mergeNote',
       );
 
       // Clear unsaved changes flag after successful save
@@ -614,6 +614,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     final setlist = original != null && latest != null
         ? edited.rebasedOn(latest, original: original)
         : edited;
+    _mergeNote = _noteFor(original, latest, bandId);
     final body = bandId != null
         ? service.saveBandSetlist(setlist, bandId)
         : service.saveSetlist(setlist, uid: uid);
@@ -627,6 +628,48 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       uid: uid,
     );
     return Future.wait([body, people]);
+  }
+
+  /// Appended to the "updated" message when this save had to be combined
+  /// with someone else's: empty when nobody else touched the setlist.
+  String _mergeNote = '';
+
+  String _noteFor(Setlist? original, Setlist? latest, String? bandId) {
+    if (original == null) return '';
+    if (_deletedMeanwhile(bandId)) {
+      return ' — it had been deleted meanwhile, so saving restored it';
+    }
+    if (latest == null || latest.updatedAt == original.updatedAt) return '';
+    return _isBandScope
+        ? " — a bandmate's changes made meanwhile were kept"
+        : ' — changes from your other device were kept';
+  }
+
+  /// True when the live list has loaded and no longer holds the setlist
+  /// being edited: a bandmate deleted it while this form was open.
+  bool _deletedMeanwhile(String? bandId) {
+    final saved = bandId != null
+        ? ref.read(bandSetlistsProvider(bandId)).value
+        : ref.read(setlistsProvider).value;
+    return _isEditing &&
+        saved != null &&
+        (bandId != null || saved.isNotEmpty) &&
+        saved.every((s) => s.id != _setlistId);
+  }
+
+  /// Keeps the live list this form rebases on subscribed while it is open.
+  ///
+  /// [bandSetlistsProvider] is autoDispose: opened from a screen that does not
+  /// watch it, a save-time read found it cold (`loading`), fell back to the
+  /// copy this form opened with, and the save overwrote a bandmate's changes.
+  void _keepLatestStoredFresh() {
+    if (!_isEditing) return;
+    final bandId = _effectiveBandId;
+    if (bandId != null) {
+      ref.listen(bandSetlistsProvider(bandId), (_, _) {});
+    } else {
+      ref.listen(setlistsProvider, (_, _) {});
+    }
   }
 
   /// The roster to write when the performer sheet added or changed people,
@@ -661,6 +704,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   @override
   Widget build(BuildContext context) {
     final availableSongsAsync = _watchAvailableSongs();
+    _keepLatestStoredFresh();
 
     return PopScope(
       canPop: !_hasUnsavedChanges,
