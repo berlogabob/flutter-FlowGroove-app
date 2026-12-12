@@ -30,7 +30,6 @@ class BandInviteScreen extends StatelessWidget {
   }
 
   Future<void> _share() async {
-    AnalyticsService.logInviteGenerated(bandId: band.id);
     await SharePlus.instance.share(
       ShareParams(
         text: _shareText,
@@ -42,12 +41,6 @@ class BandInviteScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasCode = _inviteCode.isNotEmpty;
-    if (hasCode) {
-      // "On open": fires once per build of this pushed screen. A
-      // StatelessWidget has no initState to guard a true one-shot without
-      // extra state plumbing — acceptable for a lightweight count event.
-      AnalyticsService.logInviteGenerated(bandId: band.id);
-    }
     // Pushed branch child: title is published for the shell's bottom bar
     // ([← Back] [title] [⋮ Menu]); there is no top app bar.
     return MenuScopePublisher(
@@ -60,6 +53,12 @@ class BandInviteScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(MonoPulseSpacing.xl),
                   child: Column(
                     children: [
+                      // Once per visit: code, QR and link are all on screen.
+                      _LogOnce(
+                        () => AnalyticsService.logInviteGenerated(
+                          bandId: band.id,
+                        ),
+                      ),
                       Container(
                         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
                         decoration: BoxDecoration(
@@ -122,4 +121,26 @@ class BandInviteScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Logs once when first built and takes no space. Build methods here run on
+/// every rebuild, so logging in them counted one visit many times.
+class _LogOnce extends StatefulWidget {
+  const _LogOnce(this.log);
+
+  final void Function() log;
+
+  @override
+  State<_LogOnce> createState() => _LogOnceState();
+}
+
+class _LogOnceState extends State<_LogOnce> {
+  @override
+  void initState() {
+    super.initState();
+    widget.log();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

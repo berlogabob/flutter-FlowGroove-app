@@ -23,6 +23,7 @@ import '../providers/data/midi_hidden_provider.dart';
 import '../providers/metronome_runtime_providers.dart';
 import '../providers/wakelock_provider.dart';
 import '../repositories/repositories.dart' show SongRepository;
+import '../services/analytics_service.dart';
 import '../services/power_reliability.dart';
 import '../services/wakelock_controller.dart';
 import '../utils/snackbar.dart' show showGlobalSnackBar;
@@ -69,6 +70,8 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
   @override
   void initState() {
     super.initState();
+    // Once per visit; the route builder re-ran on every router rebuild.
+    AnalyticsService.logToolOpened(tool: 'metronome');
     _metronome = ref.read(metronomeProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {

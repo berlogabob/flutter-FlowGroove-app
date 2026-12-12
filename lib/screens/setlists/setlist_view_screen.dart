@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +28,7 @@ import '../../widgets/setlist_song_row.dart';
 import '../concert_mode_screen.dart';
 import 'create_setlist_screen.dart' show SetlistStorageScope;
 import 'event_kit_editor_screen.dart';
+import '../../services/analytics_service.dart';
 
 /// Read-only detail view for a setlist (P1-7 fix).
 ///
@@ -466,6 +469,12 @@ class SetlistViewScreen extends ConsumerWidget {
       );
       return;
     }
+    unawaited(
+      AnalyticsService.logSetlistPerformed(
+        isBand: bandId != null,
+        songCount: songs.length,
+      ),
+    );
     await context.pushNamed('metronome');
   }
 

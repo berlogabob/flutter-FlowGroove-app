@@ -667,26 +667,19 @@ List<RouteBase> _buildAppRoutes() {
       path: '/main/metronome',
       name: 'metronome',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) {
-        AnalyticsService.logToolOpened(tool: 'metronome');
-        return const MetronomeScreen();
-      },
+      builder: (context, state) => const MetronomeScreen(),
     ),
     GoRoute(
       path: '/main/practice',
       name: 'practice',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) {
-        AnalyticsService.logToolOpened(tool: 'practice');
-        return const PracticeScreen();
-      },
+      builder: (context, state) => const PracticeScreen(),
     ),
     GoRoute(
       path: '/main/recorder',
       name: 'recorder',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) {
-        AnalyticsService.logToolOpened(tool: 'recorder');
         return RecorderScreen(
           autoStart: state.uri.queryParameters['autostart'] == '1',
         );
@@ -735,7 +728,6 @@ List<RouteBase> _buildAppRoutes() {
       name: 'tuner',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) {
-        AnalyticsService.logToolOpened(tool: 'tuner');
         return TunerScreen(
           launchContext: state.extra is TunerLaunchContext
               ? state.extra! as TunerLaunchContext

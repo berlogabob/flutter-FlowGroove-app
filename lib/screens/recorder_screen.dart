@@ -9,6 +9,7 @@ import '../providers/auth/auth_provider.dart';
 import '../providers/data/data_providers.dart';
 import '../providers/permissions_provider.dart';
 import '../router/app_router.dart';
+import '../services/analytics_service.dart';
 import '../services/audio/audio_note_edit.dart' show entryNotes;
 import '../services/idea_recorder.dart';
 import '../services/pending_storage_deletes.dart';
@@ -46,6 +47,7 @@ class _RecorderScreenState extends ConsumerState<RecorderScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logToolOpened(tool: 'recorder');
     if (widget.autoStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _editableUid(ref) != null) {

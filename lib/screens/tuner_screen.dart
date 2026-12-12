@@ -70,6 +70,7 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
     _notifier = ref.read(tunerProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     AnalyticsService.logTunerEvent('tuner_opened');
+    AnalyticsService.logToolOpened(tool: 'tuner');
     final presetId = widget.launchContext?.initialPresetId;
     final launchContext = widget.launchContext;
     if (launchContext != null) {

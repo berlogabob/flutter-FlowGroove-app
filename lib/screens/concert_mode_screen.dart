@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import '../services/wakelock_controller.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/performance_sheet_view.dart';
 import '../widgets/pulse_dot.dart';
+import '../services/analytics_service.dart';
 
 /// Full-screen "stage" view of the metronome (Mono Pulse Concert Mode).
 ///
@@ -39,6 +42,11 @@ class _ConcertModeScreenState extends ConsumerState<ConcertModeScreen>
       duration: MonoPulseAnimation.durationMedium,
     );
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    unawaited(
+      AnalyticsService.logConcertModeStarted(
+        hasSetlist: ref.read(metronomeProvider).loadedSetlist != null,
+      ),
+    );
   }
 
   @override

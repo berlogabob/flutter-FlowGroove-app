@@ -19,11 +19,7 @@ class AnalyticsEvents {
   // Band Management
   static const String bandCreated = 'band_created';
   static const String bandJoined = 'band_joined';
-  static const String bandLeft = 'band_left';
   static const String bandDeleted = 'band_deleted';
-  static const String bandUpdated = 'band_updated';
-  static const String memberInvited = 'member_invited';
-  static const String memberJoined = 'member_joined';
   static const String memberRemoved = 'member_removed';
 
   // Song Management
@@ -31,18 +27,15 @@ class AnalyticsEvents {
   static const String songEdited = 'song_edited';
   static const String songDeleted = 'song_deleted';
   static const String songShared = 'song_shared';
-  static const String songMatched = 'song_matched';
 
   // Setlist Management
   static const String setlistCreated = 'setlist_created';
   static const String setlistEdited = 'setlist_edited';
   static const String setlistDeleted = 'setlist_deleted';
   static const String setlistExported = 'setlist_exported';
-  static const String setlistShared = 'setlist_shared';
 
   // Tools Usage
   static const String metronomeStarted = 'metronome_started';
-  static const String metronomeStopped = 'metronome_stopped';
   static const String tunerUsed = 'tuner_used';
   static const String tunerOpened = 'tuner_opened';
   static const String tunerPermissionPrompted = 'tuner_permission_prompted';
@@ -64,13 +57,10 @@ class AnalyticsEvents {
   static const String drumSyncToggled = 'drum_sync_toggled';
 
   // Navigation
-  static const String screenView = 'screen_view';
-  static const String appOpen = 'app_open';
 
   // Features
   static const String pdfExported = 'pdf_exported';
   static const String csvExported = 'csv_exported';
-  static const String spotifyLinked = 'spotify_linked';
 
   // Song Lab (#67)
   static const String labEntryAdded = 'lab_entry_added';
@@ -88,6 +78,20 @@ class AnalyticsEvents {
   static const String toolOpened = 'tool_opened';
   static const String practiceSession = 'practice_session';
   static const String rehearsalCreated = 'rehearsal_created';
+  static const String setlistSaved = 'setlist_saved';
+  static const String consentChanged = 'consent_changed';
+  static const String bandContentViewed = 'band_content_viewed';
+
+  // Perform (UX audit 2026-08-18, P2-2)
+  static const String performanceSheetOpened = 'performance_sheet_opened';
+  static const String stageModeEntered = 'stage_mode_entered';
+  static const String concertModeStarted = 'concert_mode_started';
+  static const String setlistPerformed = 'setlist_performed';
+
+  // Rehearsal funnel (P2-3)
+  static const String availabilityVoted = 'availability_voted';
+  static const String rehearsalConfirmed = 'rehearsal_confirmed';
+  static const String rehearsalCalendarExport = 'rehearsal_calendar_export';
 
   // Event Sharing
   static const String eventShareCreated = 'event_share_created';
@@ -102,17 +106,13 @@ class AnalyticsUserProperties {
   static const String songCount = 'song_count';
   static const String setlistCount = 'setlist_count';
   static const String accountAge = 'account_age_days';
-  static const String hasSpotify = 'has_spotify_linked';
   static const String hasBands = 'has_bands';
-  static const String hasSetlists = 'has_setlists';
 }
 
 /// Event parameter keys for consistency
 class AnalyticsParams {
   // Common
-  static const String timestamp = 'timestamp';
   static const String platform = 'platform';
-  static const String appVersion = 'app_version';
 
   // Band
   static const String bandId = 'band_id';
@@ -140,7 +140,6 @@ class AnalyticsParams {
   static const String exportFormat = 'export_format';
   static const String hasEventDate = 'has_event_date';
   static const String hasLocation = 'has_location';
-  static const String participantCount = 'participant_count';
 
   // Metronome
   static const String subdivision = 'subdivision';
@@ -149,8 +148,6 @@ class AnalyticsParams {
 
   // Tuner
   static const String mode = 'mode';
-  static const String targetNote = 'target_note';
-  static const String detectedNote = 'detected_note';
   static const String cents = 'cents';
 
   // Drum
@@ -158,8 +155,6 @@ class AnalyticsParams {
   static const String hitCount = 'hit_count';
 
   // Screen
-  static const String screenName = 'screen_name';
-  static const String screenClass = 'screen_class';
 
   // Export
   static const String format = 'format';
@@ -181,22 +176,6 @@ abstract class AnalyticsEventData {
 }
 
 // Authentication Events
-class LoginEventData extends AnalyticsEventData {
-  LoginEventData({required String loginMethod})
-    : super(
-        eventName: AnalyticsEvents.login,
-        parameters: {'method': loginMethod},
-      );
-}
-
-class LoginSuccessEventData extends AnalyticsEventData {
-  LoginSuccessEventData({required String loginMethod})
-    : super(
-        eventName: AnalyticsEvents.loginSuccess,
-        parameters: {'method': loginMethod},
-      );
-}
-
 // Band Events
 class BandCreatedEventData extends AnalyticsEventData {
   BandCreatedEventData({
@@ -219,43 +198,6 @@ class BandCreatedEventData extends AnalyticsEventData {
       memberCount: band.members.length,
     );
   }
-}
-
-class BandJoinedEventData extends AnalyticsEventData {
-  BandJoinedEventData({
-    required String bandId,
-    required String bandName,
-    required String inviteCode,
-  }) : super(
-         eventName: AnalyticsEvents.bandJoined,
-         parameters: {
-           AnalyticsParams.bandId: bandId,
-           AnalyticsParams.bandName: bandName,
-           AnalyticsParams.inviteCode: inviteCode,
-         },
-       );
-}
-
-class BandDeletedEventData extends AnalyticsEventData {
-  BandDeletedEventData({required String bandId, required String bandName})
-    : super(
-        eventName: AnalyticsEvents.bandDeleted,
-        parameters: {
-          AnalyticsParams.bandId: bandId,
-          AnalyticsParams.bandName: bandName,
-        },
-      );
-}
-
-class MemberInvitedEventData extends AnalyticsEventData {
-  MemberInvitedEventData({required String bandId, required String memberRole})
-    : super(
-        eventName: AnalyticsEvents.memberInvited,
-        parameters: {
-          AnalyticsParams.bandId: bandId,
-          AnalyticsParams.memberRole: memberRole,
-        },
-      );
 }
 
 // Song Events
@@ -297,30 +239,6 @@ class SongAddedEventData extends AnalyticsEventData {
   }
 }
 
-class SongEditedEventData extends AnalyticsEventData {
-  SongEditedEventData({
-    required String songId,
-    required List<String> fieldsChanged,
-  }) : super(
-         eventName: AnalyticsEvents.songEdited,
-         parameters: {
-           AnalyticsParams.songId: songId,
-           AnalyticsParams.fieldsChanged: fieldsChanged.join(','),
-         },
-       );
-}
-
-class SongDeletedEventData extends AnalyticsEventData {
-  SongDeletedEventData({required String songId, required String songTitle})
-    : super(
-        eventName: AnalyticsEvents.songDeleted,
-        parameters: {
-          AnalyticsParams.songId: songId,
-          AnalyticsParams.songTitle: songTitle,
-        },
-      );
-}
-
 // Setlist Events
 class SetlistCreatedEventData extends AnalyticsEventData {
   SetlistCreatedEventData({
@@ -354,39 +272,7 @@ class SetlistCreatedEventData extends AnalyticsEventData {
   }
 }
 
-class SetlistExportedEventData extends AnalyticsEventData {
-  SetlistExportedEventData({
-    required String setlistId,
-    required String format,
-    required int songCount,
-  }) : super(
-         eventName: AnalyticsEvents.setlistExported,
-         parameters: {
-           AnalyticsParams.setlistId: setlistId,
-           AnalyticsParams.exportFormat: format,
-           AnalyticsParams.songCount: songCount,
-         },
-       );
-}
-
 // Metronome Events
-class MetronomeStartedEventData extends AnalyticsEventData {
-  MetronomeStartedEventData({
-    required int bpm,
-    required String timeSignature,
-    int subdivision = 1,
-    String soundType = 'digital',
-  }) : super(
-         eventName: AnalyticsEvents.metronomeStarted,
-         parameters: {
-           AnalyticsParams.bpm: bpm,
-           AnalyticsParams.timeSignature: timeSignature,
-           AnalyticsParams.subdivision: subdivision,
-           AnalyticsParams.soundType: soundType,
-         },
-       );
-}
-
 // Drum Events
 class DrumPatternImportedEventData extends AnalyticsEventData {
   DrumPatternImportedEventData({required String filePath})
@@ -427,31 +313,4 @@ class DrumSyncToggledEventData extends AnalyticsEventData {
 }
 
 // Tuner Events
-class TunerUsedEventData extends AnalyticsEventData {
-  TunerUsedEventData({
-    required String mode,
-    String? targetNote,
-    String? detectedNote,
-    int? cents,
-  }) : super(
-         eventName: AnalyticsEvents.tunerUsed,
-         parameters: {
-           AnalyticsParams.mode: mode,
-           AnalyticsParams.targetNote: ?targetNote,
-           AnalyticsParams.detectedNote: ?detectedNote,
-           AnalyticsParams.cents: ?cents,
-         },
-       );
-}
-
 // Screen View Events
-class ScreenViewEventData extends AnalyticsEventData {
-  ScreenViewEventData({required String screenName, String? screenClass})
-    : super(
-        eventName: AnalyticsEvents.screenView,
-        parameters: {
-          AnalyticsParams.screenName: screenName,
-          AnalyticsParams.screenClass: screenClass ?? screenName,
-        },
-      );
-}
