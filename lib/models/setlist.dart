@@ -278,11 +278,101 @@ class Setlist {
   /// from [latest], so saving the result does not undo a bandmate's change.
   Setlist rebasedOn(Setlist latest, {required Setlist original}) {
     if (identical(latest, original)) return this;
-    return Setlist.fromJson({
+    final rebased = Setlist.fromJson({
       ...latest.toJson(),
       ...changedFieldsSince(original),
     });
+    final base = original.effectiveItems;
+    final theirs = latest.effectiveItems;
+    final ours = effectiveItems;
+    // Both sides changed the running order: merge it item by item instead of
+    // letting this edit replace the bandmate's whole list.
+    if (_itemsEqual(ours, base) || _itemsEqual(theirs, base)) return rebased;
+    final merged = mergeItems(base: base, ours: ours, theirs: theirs);
+    return rebased.copyWith(
+      items: merged,
+      songIds: [
+        for (final i in merged)
+          if (!i.isBreak && i.songId.isNotEmpty) i.songId,
+      ],
+    );
   }
+
+  /// Three-way merge of a running order: [base] is the list both editors
+  /// started from, [ours] this edit, [theirs] the newest stored copy.
+  ///
+  /// - An item either side removed stays removed.
+  /// - An item either side added is kept, next to the item it followed there.
+  ///   A song both sides added is kept once.
+  /// - An item both sides kept takes this edit's version if this edit changed
+  ///   it (performers, label), else theirs.
+  /// - The order is this edit's if it reordered the shared items, else theirs.
+  static List<SetlistItem> mergeItems({
+    required List<SetlistItem> base,
+    required List<SetlistItem> ours,
+    required List<SetlistItem> theirs,
+  }) {
+    final baseById = {for (final i in base) i.id: i};
+    final oursById = {for (final i in ours) i.id: i};
+    final theirsById = {for (final i in theirs) i.id: i};
+
+    bool removed(String id) =>
+        baseById.containsKey(id) &&
+        (!oursById.containsKey(id) || !theirsById.containsKey(id));
+
+    SetlistItem pick(String id) {
+      final mine = oursById[id];
+      final other = theirsById[id];
+      final was = baseById[id];
+      if (mine == null) return other!;
+      if (other == null) return mine;
+      if (was != null && _itemEquals(mine, was)) return other;
+      return mine;
+    }
+
+    List<String> sharedOrder(List<SetlistItem> list) => [
+      for (final i in list)
+        if (baseById.containsKey(i.id) && !removed(i.id)) i.id,
+    ];
+    final weReordered = !listEquals(sharedOrder(ours), sharedOrder(base));
+    final primary = weReordered ? ours : theirs;
+    final secondary = weReordered ? theirs : ours;
+
+    final result = <String>[
+      for (final i in primary)
+        if (!removed(i.id)) i.id,
+    ];
+    final addedSongs = {
+      for (final i in primary)
+        if (!baseById.containsKey(i.id) && !i.isBreak && i.songId.isNotEmpty)
+          i.songId,
+    };
+    String? anchor;
+    for (final item in secondary) {
+      final isNew = !baseById.containsKey(item.id);
+      if (isNew && !result.contains(item.id)) {
+        final duplicateSong =
+            !item.isBreak &&
+            item.songId.isNotEmpty &&
+            addedSongs.contains(item.songId);
+        if (!duplicateSong) {
+          final at = anchor == null ? 0 : result.indexOf(anchor) + 1;
+          result.insert(at, item.id);
+          anchor = item.id;
+        }
+        continue;
+      }
+      if (result.contains(item.id)) anchor = item.id;
+    }
+    return [for (final id in result) pick(id)];
+  }
+
+  static bool _itemEquals(SetlistItem a, SetlistItem b) =>
+      _jsonEquals(a.toJson(), b.toJson());
+
+  static bool _itemsEqual(List<SetlistItem> a, List<SetlistItem> b) =>
+      a.length == b.length &&
+      Iterable<int>.generate(a.length).every((i) => _itemEquals(a[i], b[i]));
 
   List<SetlistItem> get effectiveItems {
     if (items.isNotEmpty) return items;

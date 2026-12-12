@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
@@ -296,5 +298,111 @@ void main() {
         expect(savedSetlist.songIds, ['song-1', 'orphan-song']);
       },
     );
+
+    group('a bandmate saves while this form is open', () {
+      final opened = Setlist(
+        id: 'setlist-1',
+        bandId: 'band-123',
+        name: 'Gig Night',
+        items: const [SetlistItem(id: 'item-1', songId: 'song-1')],
+        songIds: const ['song-1'],
+        createdAt: DateTime(2024),
+        updatedAt: DateTime(2024),
+      );
+
+      Future<MockFirestoreService> openForm(
+        WidgetTester tester,
+        StreamController<List<Setlist>> live,
+      ) async {
+        final firebaseUser = MockUser();
+        when(firebaseUser.uid).thenReturn('test-user-id');
+        final firestore = MockFirestoreService();
+        when(firestore.saveBandSetlist(any, any)).thenAnswer((_) async {});
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              currentUserProvider.overrideWithValue(
+                AsyncValue<User?>.data(firebaseUser),
+              ),
+              firestoreProvider.overrideWithValue(firestore),
+              bandSongsProvider.overrideWith(
+                (ref, bandId) => Stream<List<Song>>.value([
+                  Song(
+                    id: 'song-1',
+                    title: 'Known Song',
+                    artist: 'Known Artist',
+                    createdAt: DateTime(2024),
+                    updatedAt: DateTime(2024),
+                  ),
+                ]),
+              ),
+              bandSetlistsProvider.overrideWith((ref, bandId) => live.stream),
+            ],
+            child: MaterialApp(home: CreateSetlistScreen(setlist: opened)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return firestore;
+      }
+
+      Future<Setlist> save(
+        WidgetTester tester,
+        MockFirestoreService firestore,
+      ) async {
+        await tester.enterText(find.byType(TextFormField).first, 'Gig Night!');
+        await tester.tap(find.widgetWithText(PrimaryActionBar, 'Save Changes'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        return verify(firestore.saveBandSetlist(captureAny, 'band-123'))
+                .captured
+                .single
+            as Setlist;
+      }
+
+      testWidgets('their added song survives this save, and the user is told', (
+        tester,
+      ) async {
+        // Nothing else watches the band list here: the form must keep it
+        // subscribed itself, or the save rebases on nothing.
+        final live = StreamController<List<Setlist>>.broadcast();
+        addTearDown(live.close);
+        final firestore = await openForm(tester, live);
+
+        live.add([
+          opened.copyWith(
+            items: const [
+              SetlistItem(id: 'item-1', songId: 'song-1'),
+              SetlistItem(id: 'item-2', songId: 'song-2'),
+            ],
+            eventLocation: 'New venue',
+            updatedAt: DateTime(2025),
+          ),
+        ]);
+        await tester.pump();
+
+        final saved = await save(tester, firestore);
+        expect(saved.name, 'Gig Night!');
+        expect(saved.songIds, ['song-1', 'song-2']);
+        expect(saved.eventLocation, 'New venue');
+        expect(find.textContaining('changes made meanwhile'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+      });
+
+      testWidgets('a setlist deleted meanwhile is restored, and said so', (
+        tester,
+      ) async {
+        final live = StreamController<List<Setlist>>.broadcast();
+        addTearDown(live.close);
+        final firestore = await openForm(tester, live);
+
+        live.add(const []);
+        await tester.pump();
+
+        final saved = await save(tester, firestore);
+        expect(saved.songIds, ['song-1']);
+        expect(find.textContaining('deleted meanwhile'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+      });
+    });
   });
 }
