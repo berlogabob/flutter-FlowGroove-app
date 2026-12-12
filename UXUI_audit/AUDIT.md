@@ -1,5 +1,7 @@
 # FlowGroove beta UX/UI audit
 
+> The screenshot images were moved off the main branches to keep the repo small. They live on the `archive/uxui-audit-screenshots` branch, same paths.
+
 **Date:** 2026-07-14 · **Build:** 0.15.3+335 · **Source:** 105 screenshots in `screenshots/` (see `screenshots/INDEX.md`), captured on a real Android device (1260×2800, dark theme).
 **Priority lens:** what would confuse or lose a new beta user first.
 **Method:** Nielsen 10-heuristics evaluation (0–4 severity), Google HEART analysis (goals → signals → metrics to instrument), Fitts's Law target-geometry pass, plus a beta-launch prioritization (P0/P1/P2).
