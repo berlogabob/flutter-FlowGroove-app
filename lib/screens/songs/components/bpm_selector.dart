@@ -109,6 +109,44 @@ class KeyBpmGrid extends StatelessWidget {
     TextEditingController bpm,
     void Function(String, String) onKey,
   ) {
+    return KeyBpmRow(
+      label: label,
+      base: base,
+      modifier: modifier,
+      bpmController: bpm,
+      onKeyChanged: onKey,
+      keyBases: keyBases,
+      keyModifiers: keyModifiers,
+    );
+  }
+}
+
+/// One labelled row of the key grid: root · accidental/quality · BPM. Used
+/// twice by [KeyBpmGrid] and alone by the per-gig override sheet (P1-4).
+class KeyBpmRow extends StatelessWidget {
+  const KeyBpmRow({
+    required this.label,
+    required this.base,
+    required this.modifier,
+    required this.bpmController,
+    required this.onKeyChanged,
+    super.key,
+    this.keyBases = const ['', 'C', 'D', 'E', 'F', 'G', 'A', 'B'],
+    this.keyModifiers = const ['', '#', 'b', 'm', '#m', 'bm'],
+  });
+
+  final String label;
+  final String base;
+  final String modifier;
+  final TextEditingController bpmController;
+  final void Function(String base, String modifier) onKeyChanged;
+  final List<String> keyBases;
+  final List<String> keyModifiers;
+
+  @override
+  Widget build(BuildContext context) {
+    final bpm = bpmController;
+    final onKey = onKeyChanged;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

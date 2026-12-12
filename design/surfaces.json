@@ -193,7 +193,7 @@
     "kind": "route",
     "source": "lib/router/app_router.dart:531",
     "widget": "BandRouteResolver",
-    "spec": "design/figcraft/specs/rehearsal_edit.json"
+    "spec": "design/figcraft/specs/rehearsal_new.json"
   },
   {
     "key": "/main/bands/:id/rehearsals/:rid/edit",
@@ -338,24 +338,24 @@
   {
     "key": "rehearsal_edit_screen._pickDeadline",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:126",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
     "widget": "_pickDeadline",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:126",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:133"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:142"
     ]
   },
   {
     "key": "rehearsal_edit_screen._addSlot",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:85",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:94",
     "widget": "_addSlot",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:85",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:92",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:98"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:94",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:101",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:107"
     ]
   },
   {
@@ -424,7 +424,7 @@
   {
     "key": "metronome_screen.BackingSheet",
     "kind": "sheet",
-    "source": "lib/screens/metronome_screen.dart:649",
+    "source": "lib/screens/metronome_screen.dart:658",
     "widget": "BackingSheet",
     "spec": "design/figcraft/specs/backing_sheet.json"
   },
@@ -827,6 +827,13 @@
     "source": "lib/screens/setlists/event_share_screen.dart:107",
     "widget": "_suggest",
     "spec": "design/figcraft/specs/event_share_sheet_l106.json"
+  },
+  {
+    "key": "gig_override_sheet.GigOverrideSheet",
+    "kind": "sheet",
+    "source": "lib/screens/setlists/gig_override_sheet.dart:24",
+    "widget": "GigOverrideSheet",
+    "spec": "design/figcraft/specs/gig_override_sheet.json"
   },
   {
     "key": "performer_sheet._linkToMember",

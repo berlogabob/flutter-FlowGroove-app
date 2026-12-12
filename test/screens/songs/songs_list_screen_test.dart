@@ -454,6 +454,41 @@ void main() {
       expect(find.text('1 member'), findsOneWidget);
     });
 
+    testWidgets('"Add to band…" tells a viewer why it cannot add', (
+      tester,
+    ) async {
+      // UX audit P1-11: the entry stays, and tapping it gives the reason.
+      final bands = [
+        Band(
+          id: 'band-1',
+          name: 'First Band',
+          createdBy: 'someone-else',
+          createdAt: DateTime(2024),
+          members: [BandMember(uid: mockUser.uid, role: BandMember.roleViewer)],
+        ),
+      ];
+
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: overridesFor(
+          songs: Stream<List<Song>>.value([createTestSong()]),
+          bands: Stream<List<Band>>.value(bands),
+        ),
+      );
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to band…'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('First Band'), findsNothing);
+      expect(
+        find.textContaining('Only band editors can add songs'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('filters songs by title', (tester) async {
       final songs = [
         createTestSong(id: '1', title: 'Ballad', artist: 'A'),

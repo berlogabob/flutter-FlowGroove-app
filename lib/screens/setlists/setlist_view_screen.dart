@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/event_access.dart';
+import '../../models/gig_override.dart';
 import '../../models/lineup.dart';
 import '../../models/setlist.dart';
 import '../../models/song.dart';
@@ -28,6 +29,7 @@ import '../../widgets/setlist_song_row.dart';
 import '../concert_mode_screen.dart';
 import 'create_setlist_screen.dart' show SetlistStorageScope;
 import 'event_kit_editor_screen.dart';
+import 'gig_override_sheet.dart';
 import '../../services/analytics_service.dart';
 
 /// Read-only detail view for a setlist (P1-7 fix).
@@ -359,7 +361,9 @@ class SetlistViewScreen extends ConsumerWidget {
             label: item.breakLabel,
           );
         }
-        final song = songsById[item.songId];
+        final stored = songsById[item.songId];
+        // As this gig plays it: the entry's own key/BPM over the song's.
+        final song = stored == null ? null : item.applyGigOverride(stored);
         return SetlistSongRow(
           index: numbers[itemIndex],
           song: song,
@@ -367,7 +371,17 @@ class SetlistViewScreen extends ConsumerWidget {
           savedArtist: item.songArtist,
           loadFailed: loadFailed,
           performers: performerLabel(item.performerIds, lineup),
-          trailing: song == null ? null : _badgesFor(context, ref, song),
+          trailing: song == null
+              ? null
+              : _badgesFor(
+                  context,
+                  ref,
+                  song,
+                  overridden: item.hasGigOverride,
+                  onEditGig: canEdit && !loadFailed
+                      ? () => _editGigOverride(context, ref, setlist, item)
+                      : null,
+                ),
           isCurrent: song?.id == activeSongId,
           onTap: song == null ? null : () => _openSong(context, song),
         );
@@ -377,7 +391,13 @@ class SetlistViewScreen extends ConsumerWidget {
 
   /// Key/BPM badges shown when the row's song resolves. Mirrors the
   /// editable rows in `CreateSetlistScreen`.
-  Widget _badgesFor(BuildContext context, WidgetRef ref, Song song) {
+  Widget _badgesFor(
+    BuildContext context,
+    WidgetRef ref,
+    Song song, {
+    required bool overridden,
+    VoidCallback? onEditGig,
+  }) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -402,16 +422,70 @@ class SetlistViewScreen extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(width: MonoPulseSpacing.md),
-        SetlistKeySlot(
-          song.ourKey,
-          color: MonoPulseColors.selectionInk,
-          background: MonoPulseColors.selection,
-        ),
         const SizedBox(width: MonoPulseSpacing.sm),
-        SetlistBpmSlot(song.ourBPM, color: context.mp.textPrimary),
+        SetlistKeyBpmSlots(
+          songKey: song.ourKey,
+          bpm: song.ourBPM,
+          overridden: overridden,
+          onTap: onEditGig,
+        ),
       ],
     );
+  }
+
+  /// Per-gig key/BPM for one entry (UX audit P1-4): the sheet starts from the
+  /// stored song, and the result is written onto the setlist entry only.
+  Future<void> _editGigOverride(
+    BuildContext context,
+    WidgetRef ref,
+    Setlist setlist,
+    SetlistItem item,
+  ) async {
+    final songs = await _resolveSongs(ref, setlist);
+    final song = songs.where((s) => s.id == item.songId).firstOrNull;
+    if (song == null || !context.mounted) return;
+    final result = await showGigOverrideSheet(
+      context: context,
+      song: song,
+      keyOverride: item.keyOverride,
+      bpmOverride: item.bpmOverride,
+    );
+    if (result == null) return;
+    if (result.key == item.keyOverride && result.bpm == item.bpmOverride) {
+      return;
+    }
+    final updated = setlist.withItemGigOverride(
+      item.id,
+      key: result.key,
+      bpm: result.bpm,
+    );
+    try {
+      final service = ref.read(firestoreProvider);
+      if (bandId != null) {
+        await service.saveBandSetlist(updated, bandId!);
+      } else {
+        await service.saveSetlist(
+          updated,
+          uid: ref.read(currentUserProvider).value?.uid,
+        );
+      }
+      unawaited(
+        AnalyticsService.logGigOverrideSet(
+          isBand: bandId != null,
+          hasKey: result.key != null,
+          hasBpm: result.bpm != null,
+        ),
+      );
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        result.key == null && result.bpm == null
+            ? "${song.title}: back to the song's key and BPM"
+            : '${song.title}: key and BPM set for this gig',
+      );
+    } catch (e) {
+      if (context.mounted) showAppSnackBar(context, 'Could not save: $e');
+    }
   }
 
   /// Opens the tapped song's Song Page on the Sheet tab (explicit — the

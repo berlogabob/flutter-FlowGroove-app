@@ -61,6 +61,16 @@
           "size": 8
         },
         {
+          "t": "text",
+          "v": "Hold a song to move it. Swipe left to remove it.",
+          "style": "bodySmall",
+          "color": "textSecondary"
+        },
+        {
+          "t": "spacer",
+          "size": 8
+        },
+        {
           "t": "row",
           "h": 72,
           "pad": [

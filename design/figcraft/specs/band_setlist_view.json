@@ -94,7 +94,18 @@
                 },
                 {
                   "t": "spacer",
-                  "size": 12
+                  "size": 8
+                },
+                {
+                  "t": "box",
+                  "w": 8,
+                  "h": 8,
+                  "circle": true,
+                  "name": "Gig override"
+                },
+                {
+                  "t": "spacer",
+                  "size": 4
                 },
                 {
                   "t": "row",
@@ -206,7 +217,18 @@
                 },
                 {
                   "t": "spacer",
-                  "size": 12
+                  "size": 8
+                },
+                {
+                  "t": "box",
+                  "w": 8,
+                  "h": 8,
+                  "circle": true,
+                  "name": "Gig override"
+                },
+                {
+                  "t": "spacer",
+                  "size": 4
                 },
                 {
                   "t": "row",
@@ -318,7 +340,18 @@
                 },
                 {
                   "t": "spacer",
-                  "size": 12
+                  "size": 8
+                },
+                {
+                  "t": "box",
+                  "w": 8,
+                  "h": 8,
+                  "circle": true,
+                  "name": "Gig override"
+                },
+                {
+                  "t": "spacer",
+                  "size": 4
                 },
                 {
                   "t": "row",

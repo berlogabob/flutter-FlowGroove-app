@@ -180,11 +180,11 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               () => openSpotify(song),
             ),
           ('Open in Tuner', Icons.tune, () => openInTuner(song)),
-          if (targetBands.isNotEmpty)
+          if (bands.isNotEmpty)
             (
               'Add to band…',
               Icons.add_to_queue,
-              () => unawaited(pickBandAndAdd(song, targetBands)),
+              () => unawaited(pickBandAndAdd(song, bands)),
             ),
           if (onDelete != null) ('Delete', Icons.delete_outline, onDelete),
           (
@@ -206,7 +206,7 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Only bands the user can actually write to are offered.
   Future<void> pickBandAndAdd(Song song, List<Band> bands) async {
     final targetBands = editableBands(bands);
-    if (targetBands.isEmpty) return;
+    if (targetBands.isEmpty) return _explainNoEditableBand(bands);
     final uid = ref.read(appUserProvider).value?.uid;
     final currentBandId = songActionsBandId;
     final bandId = await showModalBottomSheet<String>(
@@ -406,5 +406,16 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     );
     if (added == null || !mounted) return;
     showAppSnackBar(context, songsAddedMessage(added.length));
+  }
+
+  /// A viewer in every band (UX audit P1-11): "Add to band…" stays in the
+  /// menu and says why it can't add, instead of doing nothing.
+  void _explainNoEditableBand(List<Band> bands) {
+    if (bands.isEmpty) return;
+    showAppSnackBar(
+      context,
+      'Only band editors can add songs. Ask a band admin to make you an '
+      'editor.',
+    );
   }
 }

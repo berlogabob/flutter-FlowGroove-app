@@ -33,6 +33,8 @@ class SetlistItem {
     this.breakType,
     this.breakLabel,
     this.performerIds = const [],
+    this.keyOverride,
+    this.bpmOverride,
   });
 
   /// A break/divider entry. [breakType] is a SetlistBreakType id; [label] is
@@ -61,6 +63,8 @@ class SetlistItem {
     performerIds:
         (json['performerIds'] as List?)?.whereType<String>().toList() ??
         const [],
+    keyOverride: json['keyOverride'] as String?,
+    bpmOverride: (json['bpmOverride'] as num?)?.toInt(),
   );
 
   static const String itemTypeSong = 'song';
@@ -85,7 +89,18 @@ class SetlistItem {
   /// roster. Empty means "everyone / not specified".
   final List<String> performerIds;
 
+  /// This gig's key for the song (UX audit P1-4), in place of the song's own
+  /// `ourKey`. Null: play it in the song's key. The song is not changed.
+  final String? keyOverride;
+
+  /// This gig's tempo for the song, in place of the song's `ourBPM`. Null: the
+  /// song's tempo.
+  final int? bpmOverride;
+
   bool get isBreak => type == itemTypeBreak;
+
+  /// Whether this gig plays the song in another key or tempo.
+  bool get hasGigOverride => keyOverride != null || bpmOverride != null;
 
   SetlistItem copyWith({
     String? id,
@@ -97,8 +112,12 @@ class SetlistItem {
     String? breakType,
     String? breakLabel,
     List<String>? performerIds,
+    String? keyOverride,
+    int? bpmOverride,
     bool clearTuningPreset = false,
     bool clearBreakLabel = false,
+    bool clearKeyOverride = false,
+    bool clearBpmOverride = false,
   }) {
     return SetlistItem(
       id: id ?? this.id,
@@ -114,6 +133,8 @@ class SetlistItem {
       // restore the old one — a null here can't be told from "unchanged".
       breakLabel: clearBreakLabel ? null : (breakLabel ?? this.breakLabel),
       performerIds: performerIds ?? this.performerIds,
+      keyOverride: clearKeyOverride ? null : (keyOverride ?? this.keyOverride),
+      bpmOverride: clearBpmOverride ? null : (bpmOverride ?? this.bpmOverride),
     );
   }
 
@@ -127,6 +148,8 @@ class SetlistItem {
     if (breakType != null) 'breakType': breakType,
     if (breakLabel != null) 'breakLabel': breakLabel,
     if (performerIds.isNotEmpty) 'performerIds': performerIds,
+    if (keyOverride != null) 'keyOverride': keyOverride,
+    if (bpmOverride != null) 'bpmOverride': bpmOverride,
   };
 }
 
@@ -401,6 +424,24 @@ class Setlist {
               ? item.copyWith(
                   tuningPresetId: presetId,
                   clearTuningPreset: presetId == null,
+                )
+              : item,
+        )
+        .toList();
+    return copyWith(items: updatedItems, updatedAt: DateTime.now());
+  }
+
+  /// This setlist with the gig key/BPM of item [itemId] set (UX audit P1-4).
+  /// A null [key] or [bpm] goes back to the song's own value.
+  Setlist withItemGigOverride(String itemId, {String? key, int? bpm}) {
+    final updatedItems = effectiveItems
+        .map(
+          (item) => item.id == itemId
+              ? item.copyWith(
+                  keyOverride: key,
+                  bpmOverride: bpm,
+                  clearKeyOverride: key == null,
+                  clearBpmOverride: bpm == null,
                 )
               : item,
         )

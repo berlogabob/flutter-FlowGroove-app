@@ -137,3 +137,5 @@ create_setlist_discard_changes
 api_access_token_dialog
 home_live_now
 band_setlist_view_live
+gig_override_sheet
+rehearsal_new

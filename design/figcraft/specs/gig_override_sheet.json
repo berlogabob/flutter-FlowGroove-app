@@ -1,0 +1,40 @@
+{
+  "name": "Gig Override Sheet",
+  "page": "Sheets & Dialogs",
+  "source": "lib/screens/setlists/gig_override_sheet.dart:24",
+  "slot": 43,
+  "modal": "sheet",
+  "body": [
+    {"t": "sheet", "gap": 16, "c": [
+      {"t": "col", "gap": 4, "c": [
+        {"t": "text", "v": "Key & BPM for this gig", "style": "titleLarge"},
+        {"t": "text", "v": "Wonderwall: the song stays F#m · 87 BPM.", "style": "bodySmall", "color": "textSecondary"}
+      ]},
+      {"t": "col", "gap": 4, "c": [
+        {"t": "text", "v": "This gig", "style": "labelMedium"},
+        {"t": "row", "gap": 4, "cross": "max", "c": [
+          {"t": "col", "w": "fill", "gap": 4, "c": [
+            {"t": "text", "v": "Root", "style": "labelMedium"},
+            {"t": "row", "h": 48, "pad": [0, 8, 0, 8], "cross": "center", "bg": "surfaceRaised", "border": "borderDefault", "radius": 8, "c": [
+              {"t": "text", "v": "E", "style": "bodySmall", "w": "fill"},
+              {"t": "icon", "v": "arrow_drop_down", "color": "textSecondary"}
+            ]}
+          ]},
+          {"t": "col", "w": "fill", "gap": 4, "c": [
+            {"t": "text", "v": "Accidental / quality", "style": "labelMedium"},
+            {"t": "row", "h": 48, "pad": [0, 8, 0, 8], "cross": "center", "bg": "surfaceRaised", "border": "borderDefault", "radius": 8, "c": [
+              {"t": "text", "v": "m", "style": "bodySmall", "w": "fill"},
+              {"t": "icon", "v": "arrow_drop_down", "color": "textSecondary"}
+            ]}
+          ]},
+          {"t": "input", "label": "BPM", "v": "92", "w": "fill"}
+        ]}
+      ]},
+      {"t": "row", "cross": "center", "c": [
+        {"t": "button", "kind": "text", "v": "Use song values"},
+        {"t": "spacer"},
+        {"t": "button", "kind": "primary", "v": "Save"}
+      ]}
+    ]}
+  ]
+}

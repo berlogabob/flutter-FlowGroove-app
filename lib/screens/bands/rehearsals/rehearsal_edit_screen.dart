@@ -12,12 +12,15 @@ import '../../../services/analytics_service.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../utils/member_label.dart';
 import '../../../utils/snackbar.dart';
+import '../../../widgets/app_card.dart';
 import '../../../widgets/confirmation_dialog.dart';
+import '../../../widgets/custom_button.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_action_bar.dart';
 import '../../../widgets/section_header.dart';
 import '../../../widgets/standard_screen_scaffold.dart';
 import 'rehearsal_format.dart';
+import 'rehearsal_presets.dart';
 
 /// Create or edit a rehearsal proposal (candidate slots + members + setlist).
 class RehearsalEditScreen extends ConsumerStatefulWidget {
@@ -68,6 +71,12 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
         _roles[uid] = 'optional';
       }
       _setlistId = r.setlistId;
+    } else {
+      // Smart default (P1-7): a new rehearsal invites the whole band; tap a
+      // member to make them optional or leave them out.
+      for (final m in widget.band.members) {
+        _roles[m.uid] = 'required';
+      }
     }
     _initialSnapshot = _snapshot();
   }
@@ -146,6 +155,30 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
         time.hour,
         time.minute,
       );
+    });
+  }
+
+  /// "Same as last time" (P1-7): members, setlist, venue, notes and title of
+  /// the band's last rehearsal, with its times moved to the coming week(s).
+  void _applyLast(Rehearsal last) {
+    final memberUids = {for (final m in widget.band.members) m.uid};
+    setState(() {
+      _title.text = last.title == 'Rehearsal' ? '' : last.title;
+      _slots
+        ..clear()
+        ..addAll(repeatSlots(last, DateTime.now(), _uuid.v4));
+      _roles.clear();
+      for (final uid in last.requiredMemberUids) {
+        if (memberUids.contains(uid)) _roles[uid] = 'required';
+      }
+      for (final uid in last.optionalMemberUids) {
+        if (memberUids.contains(uid)) _roles[uid] = 'optional';
+      }
+      _setlistId = last.setlistId;
+      _venueType = last.effectiveVenueType;
+      _location.text = last.location ?? '';
+      _notes.text = last.notes ?? '';
+      _responseDeadline = null;
     });
   }
 
@@ -243,6 +276,10 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
       body: ListView(
         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
         children: [
+          if (widget.rehearsal == null) ...[
+            _sameAsLast(),
+            const SizedBox(height: MonoPulseSpacing.md),
+          ],
           CustomTextField(
             label: 'Title (optional)',
             controller: _title,
@@ -373,6 +410,57 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
         label: 'Save',
         onPressed: _saving ? null : _save,
         isLoading: _saving,
+      ),
+    );
+  }
+
+  /// One tap to repeat the last rehearsal. Always laid out for a new
+  /// rehearsal (S4): disabled, with a reason, while the band has none.
+  Widget _sameAsLast() {
+    final last = lastRehearsal(
+      ref.watch(bandRehearsalsProvider(widget.band.id)).value ?? const [],
+    );
+    final slot = last?.confirmedSlot ?? last?.candidateSlots.firstOrNull;
+    final summary = last == null
+        ? 'No earlier rehearsal yet'
+        : [
+            if (slot != null) formatSlotRange(slot),
+            '${last.requiredMemberUids.length + last.optionalMemberUids.length}'
+                ' members',
+          ].join(' · ');
+    return AppCard(
+      padding: const EdgeInsets.all(MonoPulseSpacing.md),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Same as last time',
+                  style: MonoPulseTypography.labelLarge,
+                ),
+                const SizedBox(height: MonoPulseSpacing.xxs),
+                Text(
+                  summary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MonoPulseTypography.bodySmall.copyWith(
+                    color: context.mp.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: MonoPulseSpacing.sm),
+          CustomButton(
+            label: 'Use',
+            icon: Icons.history,
+            variant: ButtonVariant.tonal,
+            size: ButtonSize.small,
+            onPressed: last == null ? null : () => _applyLast(last),
+          ),
+        ],
       ),
     );
   }
