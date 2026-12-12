@@ -193,7 +193,7 @@
     "kind": "route",
     "source": "lib/router/app_router.dart:531",
     "widget": "BandRouteResolver",
-    "spec": "design/figcraft/specs/rehearsal_edit.json"
+    "spec": "design/figcraft/specs/rehearsal_new.json"
   },
   {
     "key": "/main/bands/:id/rehearsals/:rid/edit",
@@ -338,24 +338,24 @@
   {
     "key": "rehearsal_edit_screen._pickDeadline",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:126",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
     "widget": "_pickDeadline",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:126",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:133"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:142"
     ]
   },
   {
     "key": "rehearsal_edit_screen._addSlot",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:85",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:94",
     "widget": "_addSlot",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:85",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:92",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:98"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:94",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:101",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:107"
     ]
   },
   {

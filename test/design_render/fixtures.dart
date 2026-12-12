@@ -318,6 +318,31 @@ List<Object> _rehearsalOverrides(
   ];
 }
 
+final _thursdayRehearsal = Rehearsal(
+  id: 'reh1',
+  bandId: 'band1',
+  createdBy: 'test-user-id',
+  title: 'Thursday rehearsal',
+  notes: 'Work on transitions between songs.',
+  requiredMemberUids: const ['alex'],
+  optionalMemberUids: const ['sam'],
+  setlistId: 'autumn',
+  candidateSlots: [
+    CandidateSlot(
+      id: 's1',
+      startTime: DateTime(2026, 11, 19, 19),
+      endTime: DateTime(2026, 11, 19, 21),
+    ),
+    CandidateSlot(
+      id: 's2',
+      startTime: DateTime(2026, 11, 21, 14),
+      endTime: DateTime(2026, 11, 21, 16),
+    ),
+  ],
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+);
+
 final _rehearsalMembers = [
   BandMember(
     uid: 'test-user-id',
@@ -589,31 +614,16 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
       ),
     },
   ),
+  // A new rehearsal: the edit frame's band and its last rehearsal, which
+  // "Same as last time" offers to repeat (UX audit P1-7).
+  'rehearsal_new': () => [
+    ...kKeyOverrides['rehearsal_edit']!(),
+    bandRehearsalsProvider(
+      'band1',
+    ).overrideWith((ref) => Stream.value([_thursdayRehearsal])),
+  ],
   'rehearsal_edit': () => _rehearsalOverrides(
-    Rehearsal(
-      id: 'reh1',
-      bandId: 'band1',
-      createdBy: 'test-user-id',
-      title: 'Thursday rehearsal',
-      notes: 'Work on transitions between songs.',
-      requiredMemberUids: const ['alex'],
-      optionalMemberUids: const ['sam'],
-      setlistId: 'autumn',
-      candidateSlots: [
-        CandidateSlot(
-          id: 's1',
-          startTime: DateTime(2026, 11, 19, 19),
-          endTime: DateTime(2026, 11, 19, 21),
-        ),
-        CandidateSlot(
-          id: 's2',
-          startTime: DateTime(2026, 11, 21, 14),
-          endTime: DateTime(2026, 11, 21, 16),
-        ),
-      ],
-      createdAt: DateTime(2026),
-      updatedAt: DateTime(2026),
-    ),
+    _thursdayRehearsal,
     [
       ..._rehearsalMembers.take(1),
       BandMember(uid: 'alex', role: BandMember.roleEditor, displayName: 'Alex'),

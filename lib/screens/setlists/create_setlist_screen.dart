@@ -906,6 +906,20 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                     ),
                     const SizedBox(height: MonoPulseSpacing.sm),
                   ],
+                  // The rows have no drag handle (it squeezed the song name), so
+                  // say how they move and go (UX audit P1-11).
+                  if (_selectedItems.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: MonoPulseSpacing.sm,
+                      ),
+                      child: Text(
+                        'Hold a song to move it. Swipe left to remove it.',
+                        style: MonoPulseTypography.bodySmall.copyWith(
+                          color: context.mp.textSecondary,
+                        ),
+                      ),
+                    ),
                   if (_selectedItems.isEmpty)
                     Container(
                       padding: const EdgeInsets.all(MonoPulseSpacing.xxxl),

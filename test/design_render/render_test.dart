@@ -23,6 +23,7 @@ const kFrameHeights = <String, double>{
   'app_settings': 3000,
   'rehearsal_detail': 3000,
   'rehearsal_edit': 3000,
+  'rehearsal_new': 3000,
   'metronome_launchpad': 3000,
   'event_kit_editor_sheet_l181': 3000,
   'event_kit_editor_sheet_l191': 3000,

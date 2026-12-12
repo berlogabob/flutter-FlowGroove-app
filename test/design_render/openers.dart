@@ -230,6 +230,10 @@ final kOpeners = <String, Opener>{
       await tester.pumpAndSettle();
     },
   ),
+  'rehearsal_new': Opener(
+    (_, _, _) {},
+    route: '/main/bands/band1/rehearsals/create',
+  ),
   'rehearsal_edit': Opener(
     (_, _, _) {},
     route: '/main/bands/band1/rehearsals/reh1',
