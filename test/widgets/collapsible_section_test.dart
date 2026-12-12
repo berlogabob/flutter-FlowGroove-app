@@ -132,4 +132,30 @@ void main() {
     // Content should be hidden initially
     expect(find.text('Test Content'), findsNothing);
   });
+
+  testWidgets('a section with a memory key reopens the way it was left', (
+    tester,
+  ) async {
+    addTearDown(CollapsibleSection.remembered.clear);
+    Widget section() => const MaterialApp(
+      home: Scaffold(
+        body: CollapsibleSection(
+          title: 'Key & BPM',
+          initiallyExpanded: false,
+          memoryKey: 'test.key_bpm',
+          child: Text('Grid'),
+        ),
+      ),
+    );
+    await tester.pumpWidget(section());
+    expect(find.text('Grid'), findsNothing);
+    await tester.tap(find.text('Key & BPM'));
+    await tester.pumpAndSettle();
+    expect(find.text('Grid'), findsOneWidget);
+
+    // A fresh form (new screen) opens it straight away.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(section());
+    expect(find.text('Grid'), findsOneWidget);
+  });
 }

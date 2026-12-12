@@ -192,6 +192,7 @@ class SongForm extends StatelessWidget {
           // when Our isn't set); expanded shows an aligned Original/Our grid.
           CollapsibleSection(
             title: 'Key & BPM',
+            memoryKey: 'song_form.key_bpm',
             icon: Icons.music_note,
             initiallyExpanded: false,
             preview: _keyBpmPreview(
@@ -217,6 +218,7 @@ class SongForm extends StatelessWidget {
           // Links — collapsible bubble.
           CollapsibleSection(
             title: 'Links',
+            memoryKey: 'song_form.links',
             icon: Icons.link,
             initiallyExpanded: false,
             preview: links.isEmpty
@@ -236,6 +238,7 @@ class SongForm extends StatelessWidget {
           // Song structure ("scheme") — collapsible with a song-map preview.
           CollapsibleSection(
             title: 'Song Structure',
+            memoryKey: 'song_form.structure',
             icon: Icons.queue_music,
             initiallyExpanded: false,
             preview: sections.isEmpty
@@ -254,6 +257,7 @@ class SongForm extends StatelessWidget {
           // Notes — collapsible with a snippet preview.
           CollapsibleSection(
             title: 'Notes',
+            memoryKey: 'song_form.notes',
             icon: Icons.notes,
             initiallyExpanded: false,
             preview: notesController.text.trim().isEmpty
@@ -269,6 +273,7 @@ class SongForm extends StatelessWidget {
           // Tags — collapsible with the selected tags as preview.
           CollapsibleSection(
             title: 'Tags',
+            memoryKey: 'song_form.tags',
             icon: Icons.label_outline,
             initiallyExpanded: false,
             preview: selectedTags.isEmpty

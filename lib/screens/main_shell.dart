@@ -185,6 +185,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                   ),
                   selected: !_pushed && safeIndex == 4,
                   showBadge: _currentMenu()?.items.isNotEmpty ?? false,
+                  opensMenu: true,
                   onTap: () => _openMenu(context),
                 ),
               ),

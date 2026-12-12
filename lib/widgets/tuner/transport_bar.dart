@@ -139,11 +139,11 @@ class _MainActionButton extends StatelessWidget {
                   height: 30,
                   child: CircularProgressIndicator(
                     strokeWidth: 3,
-                    color: MonoPulseColors.white,
+                    color: MonoPulseColors.black,
                   ),
                 )
               else
-                Icon(icon, color: MonoPulseColors.white, size: 44),
+                Icon(icon, color: MonoPulseColors.black, size: 44),
               if (label != null)
                 Positioned(
                   bottom: -18,
