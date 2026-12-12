@@ -5,6 +5,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import '../models/event_access.dart';
 import '../models/event_kit.dart';
 import '../models/event_suggestion.dart';
+import '../models/live_session.dart';
 import '../models/section.dart';
 import '../models/setlist.dart';
 import '../models/song.dart';
@@ -426,6 +427,15 @@ class EventShareService {
   /// path. Afterwards the security rules let them work directly.
   Future<Map<String, dynamic>> claimShare(String token) =>
       _call('claimEventShare', {'token': token});
+
+  /// Live sessions linked to events of the caller's bands, newest first.
+  Future<List<BandLiveSession>> myLiveSessions() async {
+    final out = await _call('getMyLiveSessions', const {});
+    return [
+      for (final raw in (out['sessions'] as List<dynamic>? ?? const []))
+        BandLiveSession.fromJson(Map<String, dynamic>.from(raw as Map)),
+    ];
+  }
 
   /// Links the event to [sessionId], or clears its link when that is null.
   /// Pass [endedSessionId] when clearing: the link goes only if it still

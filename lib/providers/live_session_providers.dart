@@ -259,3 +259,29 @@ class LiveHostController extends Notifier<String?> {
     _metronomeSub = null;
   }
 }
+
+/// How often the "Live now" card asks again while it is on screen.
+const liveNowRefresh = Duration(minutes: 1);
+
+/// Live sessions on the user's band events that someone else hosts, for the
+/// "Live now" card. Re-asks every [liveNowRefresh] while watched; empty when
+/// signed out or when the server cannot be reached.
+final myLiveSessionsProvider =
+    FutureProvider.autoDispose<List<BandLiveSession>>((ref) async {
+      final user = ref.watch(authStateProvider).value;
+      if (user == null) return const [];
+      final timer = Timer(liveNowRefresh, ref.invalidateSelf);
+      ref.onDispose(timer.cancel);
+      try {
+        final sessions = await ref
+            .read(eventShareServiceProvider)
+            .myLiveSessions();
+        return [
+          for (final session in sessions)
+            if (!session.isHost) session,
+        ];
+      } catch (error) {
+        debugPrint('Unable to load live sessions: $error');
+        return const [];
+      }
+    });

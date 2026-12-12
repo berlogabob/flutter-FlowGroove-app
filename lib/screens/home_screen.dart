@@ -7,6 +7,7 @@ import '../providers/data/data_providers.dart';
 import '../providers/permissions_provider.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/dashboard_grid.dart';
+import '../widgets/live/live_now_card.dart';
 import '../widgets/practice_dashboard_card.dart';
 import '../widgets/practice_resume_card.dart';
 import '../widgets/quick_action_button.dart';
@@ -33,9 +34,8 @@ class HomeScreen extends ConsumerWidget {
     // Home leads with actions (#97): no greeting card, no stat counters —
     // the top slot carries the practice dashboard instead (#133).
     return DashboardGrid(
-      greetingCard: const Column(
-        children: [PracticeDashboardCard(), PracticeResumeCard()],
-      ),
+      // Live now first (live jam discovery), then practice: see _HomeTopCards.
+      greetingCard: const _HomeTopCards(),
       statistics: const [],
       quickActions: [
         QuickActionButton(
@@ -202,6 +202,19 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Home's top slot. A session someone in the band hosts right now comes
+/// first, because it is happening now; it takes no space when nothing is live.
+class _HomeTopCards extends StatelessWidget {
+  const _HomeTopCards();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      children: [LiveNowCard(), PracticeDashboardCard(), PracticeResumeCard()],
     );
   }
 }

@@ -18,6 +18,7 @@ import '../../utils/snackbar.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_suggestions_inbox.dart';
+import '../../widgets/live/live_now_card.dart';
 import '../../widgets/loading_indicator.dart';
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/setlist_break_row.dart';
@@ -250,11 +251,16 @@ class SetlistViewScreen extends ConsumerWidget {
             canResolve: canEdit,
           )
         : const SizedBox.shrink();
+    // Join live, when someone in the band hosts this event right now.
+    final liveNow = bandId != null
+        ? LiveNowCard(setlistId: setlist.id)
+        : const SizedBox.shrink();
 
     if (items.isEmpty && (setlist.eventKit?.isEmpty ?? true)) {
       return ListView(
         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
         children: [
+          liveNow,
           if (bandId == null) inbox,
           const EmptyState(
             icon: Icons.music_note,
@@ -293,6 +299,7 @@ class SetlistViewScreen extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              liveNow,
               inbox,
               if (items.any((item) => !item.isBreak))
                 Padding(

@@ -487,9 +487,59 @@ exports.setEventLive = functions.https.onCall(async (request) => {
     if (!session.exists || session.data().hostUid !== uid) {
       throw new functions.https.HttpsError("permission-denied", "Only the session host can link it.");
     }
-    tx.set(publication, { sessionId, hostUid: uid, updatedAt: new Date().toISOString() });
+    // bandId lets getMyLiveSessions find a band's live events with one
+    // collection-group query; personal events keep no such field.
+    tx.set(publication, {
+      sessionId, hostUid: uid, setlistId, ...(scope.bandId ? { bandId: scope.bandId } : {}),
+      updatedAt: new Date().toISOString(),
+    });
   });
   return { sessionId };
+});
+
+/**
+ * The band events the caller can join live right now: every band they are in
+ * whose setlist has a linked session that is still live. Feeds the app's
+ * "Live now" card, so a band member finds the session without the link.
+ * Ordered newest first; empty when nothing is live.
+ */
+exports.getMyLiveSessions = functions.https.onCall(async (request) => {
+  const uid = requireAuth(request);
+  const bands = await db.collection("bands").where("memberUids", "array-contains", uid).get();
+  if (bands.empty) return { sessions: [] };
+  const bandById = new Map(bands.docs.map((b) => [b.id, b.data()]));
+  const ids = [...bandById.keys()];
+  const links = [];
+  // "in" takes at most 30 values.
+  for (let i = 0; i < ids.length; i += 30) {
+    const snap = await db.collectionGroup("eventPublication")
+      .where("bandId", "in", ids.slice(i, i + 30)).get();
+    links.push(...snap.docs.filter((d) => d.id === "live").map((d) => d.data()));
+  }
+  const sessions = [];
+  for (const link of links) {
+    if (!link.sessionId || !link.setlistId) continue;
+    const [session, setlist] = await Promise.all([
+      db.collection("liveSessions").doc(link.sessionId).get(),
+      setlistRef({ bandId: link.bandId }, link.setlistId).get(),
+    ]);
+    if (!session.exists || !setlist.exists || !isSessionLive(session.data())) continue;
+    const band = bandById.get(link.bandId) || {};
+    const host = (band.members || []).find((m) => m && m.uid === session.data().hostUid);
+    sessions.push({
+      sessionId: link.sessionId,
+      bandId: link.bandId,
+      bandName: band.name || "",
+      setlistId: link.setlistId,
+      setlistName: setlist.data().name || "",
+      hostUid: session.data().hostUid,
+      hostName: (host && host.displayName) || "",
+      isHost: session.data().hostUid === uid,
+      updatedAt: link.updatedAt || "",
+    });
+  }
+  sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return { sessions };
 });
 
 exports.setEventSuggestionCandidate = functions.https.onCall(async (request) => {

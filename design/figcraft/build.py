@@ -1569,6 +1569,19 @@ comp("ErrorBanner", [], lambda v: {"t": "col", "name": "ErrorBanner", "bg": "err
                                     "Title": n.get("title", "Error title")}),
      axes={"Style": ["Banner", "Card", "Inline"]},
      props=[("Message", "text", "Message", "Error message"), ("Title", "text", "Title", "Error title")])
+comp("LiveNowCard", [], lambda v: {"t": "card", "name": "LiveNowCard", "dir": "h", "pad": 16, "gap": 16,
+     "cross": "center", "radius": 12, "c": [
+         {"t": "badge", "v": "LIVE", "bg": "accentOrange", "color": "charcoal", "name": "Badge"},
+         {"t": "col", "w": "fill", "gap": 2, "c": [
+             {"t": "text", "v": "Live now · Jam night", "style": "bodyLarge", "color": "textPrimary",
+              "name": "Title", "maxLines": 1},
+             {"t": "text", "v": "Keys is playing · Jam band", "style": "bodyMedium", "color": "textSecondary",
+              "name": "Subtitle", "maxLines": 1}]},
+         {"t": "text", "v": "Join", "style": "labelLarge", "color": "textPrimary", "name": "Join"}]},
+     _component_instance(lambda n: {"Title": n.get("title", "Live now · Jam night"),
+                                    "Subtitle": n.get("subtitle", "Keys is playing · Jam band")}),
+     props=[("Title", "text", "Title", "Live now · Jam night"),
+            ("Subtitle", "text", "Subtitle", "Keys is playing · Jam band")])
 comp("QuickActionButton", [], lambda v: {"t": "row", "name": "QuickActionButton", "bg": "surfaceRaised",
      "border": "borderDefault", "radius": 6, "pad": [12, 4, 12, 4], "gap": 8, "cross": "center", "c": [
          {"t": "icon", "v": "add", "size": 24, "color": "accentOrange", "name": "Icon"},
@@ -2166,6 +2179,9 @@ CONNECT = {
     "ErrorBanner": (APP + "error_banner.dart", "ErrorBanner",
               'ErrorBanner(message: {Message}, title: {Title}, style: ErrorBannerStyle.{Style}, showRetry: true, onRetry: retry)',
               "Error feedback with error icon, title, message and optional retry action. Style selects banner, card or inline."),
+    "LiveNowCard": (APP + "live/live_now_card.dart", "LiveNowCard",
+              'LiveNowCard(setlistId: null)',
+              "Join a live session someone in the band hosts on one of its events: LIVE badge, event, host and band, Join. Shows nothing when nothing is live."),
     "QuickActionButton": (APP + "quick_action_button.dart", "QuickActionButton",
               'QuickActionButton(icon: Icons.add, label: {Label}, onTap: onTap)',
               "Raised quick action tile with orange icon and a two-line label."),

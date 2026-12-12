@@ -331,7 +331,7 @@
   {
     "key": "rehearsal_detail_screen._suggestTime",
     "kind": "dialog",
-    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:133",
+    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:134",
     "widget": "_suggestTime",
     "spec": "design/figcraft/specs/rehearsal_detail_suggest_a_different_time.json"
   },
@@ -371,6 +371,13 @@
     "source": "lib/screens/bands/the_band_screen.dart:382",
     "widget": "EditDescriptionDialog",
     "spec": "design/figcraft/specs/the_band_edit_description.json"
+  },
+  {
+    "key": "home_live_now",
+    "kind": "state",
+    "source": "lib/screens/home_screen.dart:1",
+    "widget": "Home \u00b7 Live now",
+    "spec": "design/figcraft/specs/home_live_now.json"
   },
   {
     "key": "home_screen._openRehearsals",
@@ -820,6 +827,13 @@
     "source": "lib/screens/setlists/performer_sheet.dart:34",
     "widget": "ModalBottomSheet",
     "spec": "design/figcraft/specs/performer_sheet_sheet_l32.json"
+  },
+  {
+    "key": "band_setlist_view_live",
+    "kind": "state",
+    "source": "lib/screens/setlists/setlist_view_screen.dart:1",
+    "widget": "Band setlist \u00b7 Live now",
+    "spec": "design/figcraft/specs/band_setlist_view_live.json"
   },
   {
     "key": "api_access_screen.TokenDialog",
