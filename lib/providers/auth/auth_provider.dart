@@ -100,6 +100,12 @@ final pendingEventTokenStoreProvider = Provider<PendingEventTokenStore>((ref) {
   return PendingEventTokenStore();
 });
 
+/// True while the login or register screen finishes its own navigation after
+/// auth (pending event token, live link, join code). The router's "signed in
+/// on an auth page" redirect waits meanwhile; otherwise it sends the user to
+/// /main/home first, the screen unmounts, and the pending link is dropped.
+bool authScreenNavigating = false;
+
 /// Storage boundary for a live session captured before auth.
 class PendingLiveSessionStore {
   Future<void> setPendingLiveSession(String id) async {
@@ -115,7 +121,9 @@ class PendingLiveSessionStore {
   }
 }
 
-final pendingLiveSessionStoreProvider = Provider<PendingLiveSessionStore>((ref) {
+final pendingLiveSessionStoreProvider = Provider<PendingLiveSessionStore>((
+  ref,
+) {
   return PendingLiveSessionStore();
 });
 
@@ -388,8 +396,7 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
   /// per environment with `--dart-define=GOOGLE_WEB_CLIENT_ID=...`.
   static const String _googleServerClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    defaultValue:
-        '703941154390-kq214etvh0r0ka6ahs01gbi5hhd5ii66.apps.googleusercontent.com',
+    defaultValue: '703941154390-kq214etvh0r0ka6ahs01gbi5hhd5ii66.apps.googleusercontent.com',
   );
 
   /// google_sign_in v7 requires a one-time [GoogleSignIn.initialize] before

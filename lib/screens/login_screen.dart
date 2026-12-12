@@ -86,6 +86,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _isLoading = true;
       _currentError = null;
     });
+    authScreenNavigating = true;
     try {
       final idToken = event.user.authentication.idToken;
       if (idToken == null) {
@@ -100,6 +101,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e, stackTrace) {
       _handleError(ApiError.fromException(e, stackTrace: stackTrace));
     } finally {
+      authScreenNavigating = false;
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -206,6 +208,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _currentError = null;
     });
 
+    authScreenNavigating = true;
     try {
       final authNotifier = ref.read(appUserProvider.notifier);
       await authNotifier.signInWithEmailAndPassword(
@@ -220,6 +223,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final error = ApiError.fromException(e, stackTrace: stackTrace);
       _handleError(error);
     } finally {
+      authScreenNavigating = false;
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -235,6 +239,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _currentError = null;
     });
 
+    authScreenNavigating = true;
     try {
       await ref.read(appUserProvider.notifier).signInWithGoogle();
       await _afterLoginSuccess('google');
@@ -246,6 +251,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final error = ApiError.fromException(e, stackTrace: stackTrace);
       _handleError(error);
     } finally {
+      authScreenNavigating = false;
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -387,7 +393,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   label: const Text('Continue with Google'),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.mdPlus),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: MonoPulseSpacing.mdPlus,
+                    ),
                   ),
                 ),
               const SizedBox(height: MonoPulseSpacing.lg),
@@ -416,7 +424,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 icon: const Icon(Icons.visibility_outlined),
                 label: const Text('Try Demo Account'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.mdPlus),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: MonoPulseSpacing.mdPlus,
+                  ),
                   foregroundColor: MonoPulseColors.accentOrange,
                   side: const BorderSide(color: MonoPulseColors.accentOrange),
                 ),
