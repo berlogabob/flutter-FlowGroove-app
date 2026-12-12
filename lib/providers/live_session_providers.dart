@@ -36,6 +36,7 @@ class LiveHostController extends Notifier<String?> {
   int _lastBarWallMs = 0;
   bool _awaitingFirstBar = false;
   EventLink? _eventLink;
+  String? _bandId;
 
   @override
   String? build() {
@@ -80,6 +81,7 @@ class LiveHostController extends Notifier<String?> {
               setlistId: event.setlistId,
             );
       _eventLink = link;
+      _bandId = bandId ?? event?.bandId;
       if (link != null) {
         // Not awaited: the session works without the event's Join live link.
         unawaited(() async {
@@ -209,6 +211,13 @@ class LiveHostController extends Notifier<String?> {
     );
     final index = _hasSetlist ? metronome.currentSetlistIndex : null;
     final repository = ref.read(liveSessionRepositoryProvider);
+    // A jam started outside a band that then loads band music becomes the
+    // band's session: tag it once so band mates see it in "Live now".
+    final band = song.bandId ?? metronome.sourceBandId;
+    if (_bandId == null && band != null && band.isNotEmpty) {
+      _bandId = band;
+      _updates = _updates.then((_) => repository.setBand(id, band));
+    }
     _updates = _updates.then(
       (_) => repository.changeSong(
         id,
