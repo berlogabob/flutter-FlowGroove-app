@@ -309,14 +309,16 @@ class _RecordingCard extends ConsumerWidget {
 List<Song> _linkTargets(WidgetRef ref) {
   final own = ref.watch(songsProvider).asData?.value ?? const <Song>[];
   final bands = ref.watch(bandsProvider).asData?.value ?? const [];
+  final ownIds = {for (final song in own) song.id};
   return [
-    ...own.where((s) => s.bandId == null || s.bandId!.isEmpty),
+    // A personal song links personally, whatever bandId it was copied with.
+    for (final song in own) song.copyWith(bandId: null),
     for (final band in bands)
       if (ref.watch(canEditBandProvider(band.id)))
         for (final song
             in ref.watch(bandSongsProvider(band.id)).asData?.value ??
                 const <Song>[])
-          song.copyWith(bandId: band.id),
+          if (!ownIds.contains(song.id)) song.copyWith(bandId: band.id),
   ];
 }
 
