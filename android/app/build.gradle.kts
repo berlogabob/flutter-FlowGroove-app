@@ -24,7 +24,7 @@ if (hasReleaseSigning) {
 android {
     namespace = "com.flowgroove.app"
     // compileSdk 36: required by androidx deps (browser/activity/core) pulled by plugins.
-    // targetSdk stays 35 (Play's minimum) — compileSdk and targetSdk are independent.
+    // targetSdk 36: Google Play's minimum for new apps and updates since 2026-08-31.
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -39,7 +39,7 @@ android {
         // minSdk deliberately inherits from the pinned Flutter SDK (#44: targetSdk is the
         // Play-determinism knob and is pinned below; minSdk follows the toolchain).
         minSdk = flutter.minSdkVersion
-        targetSdk = 35
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

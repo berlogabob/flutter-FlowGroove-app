@@ -17,19 +17,22 @@ Collected data types:
 |---|---|---|---|---|
 | Email address | Yes | No | Account management | Required for sign-in |
 | Name (display name) | Yes | No | Account management, app functionality (band member lists) | Optional |
-| Photos (avatar) | Yes | No | App functionality | Optional |
+| Photos (profile and band pictures) | Yes | No | App functionality | Optional |
 | User-generated content (songs, setlists, bands, rehearsals) | Yes | No | App functionality | — |
 | Practice history (metronome session logs: start time, duration, tempo, linked song) | Yes | No | App functionality (weekly minutes, streak, session logbook) | — |
 | User IDs (Firebase UID) | Yes | No | Account management | — |
 | App interactions (analytics) | Yes — **on by default**, with an in-app opt-out (Settings → Privacy → Share usage analytics). Switching it off disables Firebase Analytics collection entirely, including automatic session events. | No | Analytics | Optional |
 | Crash logs / diagnostics | Yes, via Firebase Crashlytics, **on by default**, same opt-out switch as analytics (Settings → Privacy → Share usage analytics) | No | App functionality, Analytics | Optional |
-| **Audio** | **NOT collected** — microphone audio is processed on-device for tuner pitch detection only; never recorded, stored, or uploaded | No | — | — |
-| Location, contacts, financial, health, browsing, files | Not collected | — | — | — |
+| Voice or sound recordings (audio notes, Recorder and Lab takes) | Yes, only when the user presses record; uploaded to Firebase Storage. Tuner audio stays on the device and is not collected. | No | App functionality | Optional |
+| Music files (audio files attached to a song in the Lab) | Yes, when the user attaches one | No | App functionality | Optional |
+| Approximate location | Yes: Google Analytics derives a coarse location from the masked IP address. Same opt-out as analytics. | No | Analytics | Optional |
+| Device or other IDs (Analytics app-instance ID, Crashlytics installation ID) | Yes | No | Analytics | Optional |
+| Precise location, contacts, financial, health, messages, browsing history | Not collected | — | — | — |
 
 ## Data deletion
 
 - Account creation: **Yes** (email/password, Google)
-- In-app deletion path: **Profile → Delete account** (server-authoritative cascade: auth user, songs, setlists, practice history, band memberships, avatar)
+- In-app deletion path: **Profile → Delete account** (server-authoritative cascade: auth user, songs, setlists, practice history, band memberships, profile picture, personal audio notes; recordings linked to a band song stay with the band)
 - Web resource: `https://flowgroove.app/delete-account/`
 
 ## App access (reviewer account)
@@ -45,8 +48,8 @@ Collected data types:
 ## Content rating questionnaire (IARC)
 
 Music & Audio utility app. Expected answers: violence No, sexuality No, language No,
-controlled substances No, gambling No, user-to-user communication **No** (band membership
-shares content but there is no chat/messaging), user-generated content visible only to
+controlled substances No, gambling No. Users interact or exchange content: **Yes** (band members
+share songs, setlists, audio notes and live sessions; there is no open chat or public profile), user-generated content visible only to
 self-selected band members (invite code/QR), no location sharing, no personal-info sharing
 with other users beyond display name/email within a band.
 
@@ -67,7 +70,9 @@ with other users beyond display name/email within a band.
 
 ## Permissions summary (for reference)
 
-- `RECORD_AUDIO` — tuner pitch detection, on-device only (matches privacy policy §microphone).
+- `RECORD_AUDIO` — tuner pitch detection (on-device only) and audio notes the user records (uploaded, see privacy policy §Microphone & Audio).
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Settings offers to exempt the metronome from battery optimisation. Play restricts this permission; fine for internal testing, but production review may ask for a justification or its removal.
+- `POST_NOTIFICATIONS` — metronome playback notification.
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` — metronome.
 - `INTERNET` — Firebase.
 - No storage, location, camera, or contacts permissions.
