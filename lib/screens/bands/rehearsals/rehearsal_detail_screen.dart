@@ -222,8 +222,10 @@ class _Body extends ConsumerWidget {
                   ? null
                   : (answer) {
                       // Logged here, below the dialogs' source anchors.
-                      AnalyticsService.logAvailabilityVoted(answer: answer)
-                          .ignore();
+                      AnalyticsService.logAvailabilityVoted(
+                        answer: answer,
+                        bandId: band.id,
+                      ).ignore();
                       _vote(ref, uid, slot.id, answer);
                     },
               onConfirm: canEdit

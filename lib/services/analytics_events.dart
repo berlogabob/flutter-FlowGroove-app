@@ -72,6 +72,7 @@ class AnalyticsEvents {
   static const String undoUsed = 'undo_used';
   static const String filterZeroResults = 'filter_zero_results';
   static const String searchSongOpen = 'search_song_open';
+  static const String songSearch = 'song_search';
   static const String inviteGenerated = 'invite_generated';
   static const String inviteLinkOpened = 'invite_link_opened';
   static const String bandOpened = 'band_opened';

@@ -70,10 +70,71 @@ void main() {
         ],
       ]);
     });
+    test('band_joined never sends the invite code or band name', () async {
+      await AnalyticsService.logBandJoined(bandId: 'b1', source: 'link');
+      expect(events, [
+        [
+          {
+            'eventName': 'band_joined',
+            'parameters': {'band_id': 'b1', 'source': 'link'},
+          },
+        ],
+      ]);
+    });
+    test('bool parameters are sent as 1/0', () async {
+      await AnalyticsService.logConsentChanged(enabled: true);
+      expect(events, [
+        [
+          {
+            'eventName': 'consent_changed',
+            'parameters': {'enabled': 1},
+          },
+        ],
+      ]);
+    });
+    test('song_search sends only its event name', () async {
+      await AnalyticsService.logSongSearch();
+      expect(events, [
+        [
+          {'eventName': 'song_search', 'parameters': null},
+        ],
+      ]);
+    });
+    test('availability_voted carries the band id', () async {
+      await AnalyticsService.logAvailabilityVoted(answer: 'yes', bandId: 'b1');
+      expect(events, [
+        [
+          {
+            'eventName': 'availability_voted',
+            'parameters': {'answer': 'yes', 'band_id': 'b1'},
+          },
+        ],
+      ]);
+    });
+    test('setlist_saved sends band_id only for band setlists', () async {
+      await AnalyticsService.logSetlistSaved(isBand: true, bandId: 'b1');
+      await AnalyticsService.logSetlistSaved(isBand: false);
+      expect(events, [
+        [
+          {
+            'eventName': 'setlist_saved',
+            'parameters': {'is_band': 1, 'band_id': 'b1'},
+          },
+        ],
+        [
+          {
+            'eventName': 'setlist_saved',
+            'parameters': {'is_band': 0},
+          },
+        ],
+      ]);
+    });
     for (final logEvent in <Future<void> Function()>[
       AnalyticsService.logEventShareCreated,
       AnalyticsService.logEventLinkOpened,
       AnalyticsService.logEventSuggestionSubmitted,
+      AnalyticsService.logSongSearch,
+      () => AnalyticsService.logBandJoined(bandId: 'b1', source: 'code'),
     ].indexed) {
       test('consent off suppresses event ${logEvent.$1}', () async {
         AnalyticsService.enabled = false;

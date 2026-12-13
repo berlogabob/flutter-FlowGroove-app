@@ -188,28 +188,17 @@ class AnalyticsService {
     );
   }
 
-  /// Log band joined via invite
+  /// A: a user joined a band. [source] is 'link' when the join screen was
+  /// opened from an invite link/App Link with the code filled in, 'code' when
+  /// the code was typed. The invite code and band name are never sent: a code
+  /// is a join credential, and a band name is user-written text.
   static Future<void> logBandJoined({
     required String bandId,
-    required String bandName,
-    required String inviteCode,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.bandJoined,
-        parameters: {
-          AnalyticsParams.bandId: bandId,
-          AnalyticsParams.bandName: bandName,
-          AnalyticsParams.inviteCode: inviteCode,
-        },
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: band_joined (name: $bandName)');
-      }
-    } catch (e) {
-      _logError('logBandJoined', e);
-    }
-  }
+    required String source,
+  }) => _log(AnalyticsEvents.bandJoined, {
+    AnalyticsParams.bandId: bandId,
+    'source': source,
+  });
 
   /// Log member removed
   static Future<void> logMemberRemoved({
@@ -684,7 +673,16 @@ class AnalyticsService {
     if (!enabled) return;
     debugLogAttempts++;
     try {
-      await _analytics.logEvent(name: name, parameters: parameters);
+      // GA4 takes only string and number values. A bool trips the plugin's
+      // debug assert (the event is lost in debug builds and DebugView) and is
+      // not a valid value in release either, so send flags as 1/0.
+      await _analytics.logEvent(
+        name: name,
+        parameters: parameters?.map(
+          (key, value) =>
+              MapEntry(key, value is bool ? (value ? 1 : 0) : value),
+        ),
+      );
       if (_debugMode) {
         debugPrint(
           '📊 Event: $name${parameters != null ? ' $parameters' : ''}',
@@ -741,6 +739,11 @@ class AnalyticsService {
   static Future<void> logSearchSongOpen() =>
       _log(AnalyticsEvents.searchSongOpen);
 
+  /// T: a search began on the songs list (the query went from empty to
+  /// non-empty). The denominator for `search_song_open`; the query text is
+  /// never sent.
+  static Future<void> logSongSearch() => _log(AnalyticsEvents.songSearch);
+
   /// A: a band invite (QR/code/link) was generated or shared.
   static Future<void> logInviteGenerated({required String bandId}) =>
       _log(AnalyticsEvents.inviteGenerated, {AnalyticsParams.bandId: bandId});
@@ -771,8 +774,13 @@ class AnalyticsService {
   /// R: a setlist save completed. [isBand]: shared band setlist vs. personal.
   /// Its own event name: it used to share `setlist_edited` with a different
   /// parameter shape.
-  static Future<void> logSetlistSaved({required bool isBand}) =>
-      _log(AnalyticsEvents.setlistSaved, {'is_band': isBand});
+  /// [bandId] is sent for band setlists so saves can be counted per band
+  /// (a second member editing a shared setlist is a collaboration signal).
+  static Future<void> logSetlistSaved({required bool isBand, String? bandId}) =>
+      _log(AnalyticsEvents.setlistSaved, {
+        'is_band': isBand,
+        if (isBand) AnalyticsParams.bandId: ?bandId,
+      });
 
   /// H: the analytics switch in Settings changed. Logged while collection is
   /// still on: before turning it off, after turning it on.
@@ -824,9 +832,15 @@ class AnalyticsService {
     'has_bpm': hasBpm,
   });
 
-  /// R: a member answered a rehearsal time slot.
-  static Future<void> logAvailabilityVoted({required String answer}) =>
-      _log(AnalyticsEvents.availabilityVoted, {'answer': answer});
+  /// R: a member answered a rehearsal time slot. [bandId] lets a band count
+  /// how many of its members vote (members active together).
+  static Future<void> logAvailabilityVoted({
+    required String answer,
+    required String bandId,
+  }) => _log(AnalyticsEvents.availabilityVoted, {
+    'answer': answer,
+    AnalyticsParams.bandId: bandId,
+  });
 
   /// R: a rehearsal time was confirmed.
   static Future<void> logRehearsalConfirmed({required String bandId}) => _log(
