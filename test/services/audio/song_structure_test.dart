@@ -327,4 +327,24 @@ void main() {
     expect(result!.sections.first.startMs, 0);
     expect(result.sections.last.endMs, 18000);
   });
+  test('counts bars from the band after a free-time opening', () {
+    final pcm = Int16List(40 * 22050);
+    const grid = AudioGrid(bpm: 120);
+    final plain = analyseStructure(pcm, 22050, grid)!;
+    final entered = analyseStructure(pcm, 22050, grid, entryMs: 6100)!;
+    // Phrases run from the band's first bar at 6 s (three bars in), not
+    // from bar lines run back over the opening; the opening leads in.
+    expect(entered.sections.first.startMs, 0);
+    expect(entered.parts.first.endMs, greaterThan(6000));
+    for (final part in entered.parts.skip(1)) {
+      expect((part.startMs - 6000) % 4000, 0, reason: '${part.startMs}');
+    }
+    expect(plain.parts.skip(1).map((p) => p.startMs % 4000), everyElement(0));
+    // An entry within two bars of the start keeps the first downbeat.
+    final early = analyseStructure(pcm, 22050, grid, entryMs: 2100)!;
+    expect(
+      early.parts.map((p) => p.startMs),
+      plain.parts.map((p) => p.startMs),
+    );
+  });
 }

@@ -197,6 +197,70 @@ void main() {
     }
     expect(estimateGrid(band, sr)!.firstDownbeatMs, closeTo(1300, 20));
   });
+  group('freeTimeEntryMs', () {
+    const sr = 22050;
+    // A band at 120 BPM from [entry] s: a bass line, a kick on every bar,
+    // a click on every beat. Before it, [leadIn] fills the opening.
+    Int16List song(double entry, void Function(Int16List pcm) leadIn) {
+      final pcm = Int16List(sr * 30);
+      leadIn(pcm);
+      for (var i = (entry * sr).round(); i < pcm.length; i++) {
+        pcm[i] += (2000 * sin(2 * pi * 60 * i / sr)).round();
+      }
+      for (var beat = 0; entry + beat * 0.5 < 29.5; beat++) {
+        final start = ((entry + beat * 0.5) * sr).round();
+        for (var i = 0; i < sr ~/ 5; i++) {
+          final kick = beat % 4 == 0
+              ? 18000 * sin(2 * pi * 60 * i / sr) * exp(-i / sr / 0.04)
+              : 0.0;
+          final click = i < 220
+              ? 12000 * sin(2 * pi * 2000 * i / sr) * sin(pi * i / 220)
+              : 0.0;
+          pcm[start + i] = (pcm[start + i] + kick + click).round().clamp(
+            -32768,
+            32767,
+          );
+        }
+      }
+      return pcm;
+    }
+
+    const grid = AudioGrid(bpm: 120);
+
+    test('finds the band after a sung opening in free time', () {
+      final pcm = song(8, (pcm) {
+        // A held, swelling voice with soft onsets off any beat.
+        for (var i = 0; i < 8 * sr; i++) {
+          final swell = 0.5 + 0.5 * sin(2 * pi * 0.37 * i / sr);
+          pcm[i] = (4000 * swell * sin(2 * pi * 660 * i / sr)).round();
+        }
+        for (final t in [0.9, 2.15, 3.62, 4.4, 5.83, 6.71]) {
+          final start = (t * sr).round();
+          for (var i = 0; i < 400; i++) {
+            pcm[start + i] += (6000 * sin(2 * pi * 900 * i / sr)).round();
+          }
+        }
+      });
+      expect(freeTimeEntryMs(pcm, sr, grid), closeTo(8000, 30));
+    });
+
+    test('keeps the start of a riff on the grid that the drums join', () {
+      final pcm = song(8, (pcm) {
+        for (var beat = 0; beat < 16; beat++) {
+          final start = (beat * 0.5 * sr).round();
+          for (var i = 0; i < 300; i++) {
+            pcm[start + i] = (10000 * sin(2 * pi * 1500 * i / sr)).round();
+          }
+        }
+      });
+      expect(freeTimeEntryMs(pcm, sr, grid), isNull);
+    });
+
+    test('keeps a band that is in from the start', () {
+      expect(freeTimeEntryMs(song(0.5, (_) {}), sr, grid), isNull);
+    });
+  });
+
   test('estimateGrid takes the octave from the song BPM', () {
     expect(estimateGrid(pcm, 22050, hintBpm: 240)!.bpm, closeTo(240, 1));
     expect(estimateGrid(pcm, 22050, hintBpm: 60)!.bpm, closeTo(60, 0.5));
