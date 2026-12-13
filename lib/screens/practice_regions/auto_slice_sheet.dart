@@ -10,7 +10,7 @@ import '../../services/audio/song_structure.dart'
 import '../../theme/mono_pulse_theme.dart';
 
 SongStructure? analyseStructureRequest((Int16List, AudioGrid) request) =>
-    analyseStructure(request.$1, 22050, request.$2);
+    _songStructure(request.$1, request.$2);
 
 Future<Object?> showAutoSliceSheet(
   BuildContext context, {
@@ -255,3 +255,14 @@ Future<Object?> showAutoSliceSheet(
 }
 
 int _none() => 0;
+
+/// The Song Map's structure of [pcm] (22.05 kHz) on [grid], its phrases
+/// counted from where the band comes in after an opening in free time.
+// Here at the end: a line added above the sheet's dialogs unlinks their spec.
+SongStructure? _songStructure(Int16List pcm, AudioGrid grid) =>
+    analyseStructure(
+      pcm,
+      22050,
+      grid,
+      entryMs: freeTimeEntryMs(pcm, 22050, grid),
+    );

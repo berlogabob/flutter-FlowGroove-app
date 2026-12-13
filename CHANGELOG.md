@@ -16,6 +16,7 @@ UX audit design items: Save always in reach, per-gig key and BPM, rehearsal pres
 - Keyboard: Space plays and pauses the metronome and Concert Mode; Arrow Up/Down or +/- change the tempo (Shift: 5 BPM). Forgot password submits on Enter.
 - Screen readers: every icon-only button has a name.
 - Dialogs: yes/no questions share one look (icon, centred text, red confirm for destructive actions). Dialog titles are readable in the light theme.
+- Song Map: **Analyze song** counts a song's phrases from where the band comes in when it opens in free time (a sung intro), so the sections no longer land a bar off.
 
 ## 0.40.0+2386 — 2026-12-12
 

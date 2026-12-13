@@ -38,6 +38,10 @@ typedef StructureUnit = ({
 
 /// Analyse bars from the first downbeat, matching the Lua feature state.
 /// Regions include the pickup and trailing partial bar; null under eight bars.
+/// [entryMs], where the band comes in after an opening in free time
+/// (`freeTimeEntryMs`), moves the first analysed bar to the bar line there:
+/// phrases are then counted from the band's first bar, not from bars run
+/// back over the opening, which put every section a bar off.
 /// ponytail: 4/4 assumed and functional names are guesses; drifting tempo and
 /// ambiguous verse/chorus roles still need the musician's manual map.
 SongStructure? analyseStructure(
@@ -45,8 +49,9 @@ SongStructure? analyseStructure(
   int sampleRate,
   // The non-UI typedef is dynamic; Flutter keeps the model parameter type.
   // ignore: avoid_annotating_with_dynamic
-  model.AudioGrid grid,
-) {
+  model.AudioGrid grid, {
+  int? entryMs,
+}) {
   // The non-UI interface has just these two fields; keep dynamic at this edge.
   // ignore: avoid_dynamic_calls
   final bpm = grid.bpm as double;
@@ -55,7 +60,10 @@ SongStructure? analyseStructure(
   if (sampleRate <= 0 || !bpm.isFinite || bpm <= 0) return null;
   final bar = 240000 / bpm;
   final duration = pcm.length * 1000 / sampleRate;
-  final down = offsetMs - (offsetMs / bar).floor() * bar;
+  var down = offsetMs - (offsetMs / bar).floor() * bar;
+  if (entryMs != null) {
+    down = _entryDownbeat(down: down, bar: bar, entryMs: entryMs);
+  }
   final starts = <double>[];
   for (var t = down; t + 0.99 * bar <= duration; t += bar) {
     starts.add(t);
@@ -92,6 +100,19 @@ SongStructure? analyseStructure(
     endMs: duration.round(),
   );
 }
+
+/// The bar line nearest [entryMs], counted in bars of [bar] ms from [down],
+/// when it is [_leadInBars] bars and more after [down]; else [down].
+double _entryDownbeat({
+  required double down,
+  required double bar,
+  required int entryMs,
+}) {
+  final k = ((entryMs - down) / bar).round();
+  return k < _leadInBars ? down : down + k * bar;
+}
+
+const _leadInBars = 2;
 
 const _fftSize = 4096;
 List<double> _zeros(int n) => List<double>.filled(n, 0);
