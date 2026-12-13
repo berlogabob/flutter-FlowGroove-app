@@ -48,6 +48,10 @@ class LiveSessionRepository {
     'transport': transport.toJson(),
   });
 
+  /// Tags a running session with a band, so band mates see it in "Live now".
+  Future<void> setBand(String id, String bandId) =>
+      _db.collection('liveSessions').doc(id).update({'bandId': bandId});
+
   /// Tells followers the host is still there; see [LiveSession.hostGone].
   Future<void> heartbeat(String id) => _db
       .collection('liveSessions')

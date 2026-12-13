@@ -246,13 +246,17 @@ GoRouter createAppRouter({
               }
               final liveSession = state.uri.queryParameters['s'];
               if (isLive && liveSession != null && liveSession.isNotEmpty) {
-                unawaited(PendingLiveSessionStore().setPendingLiveSession(liveSession));
+                unawaited(
+                  PendingLiveSessionStore().setPendingLiveSession(liveSession),
+                );
               }
               return '/login';
             }
 
             // Logged in and on auth pages -> go to main
-            if (isLoggedIn && (isLoggingIn || isRegistering)) {
+            if (isLoggedIn &&
+                (isLoggingIn || isRegistering) &&
+                !authScreenNavigating) {
               return '/main/home';
             }
 
@@ -312,9 +316,8 @@ List<RouteBase> _buildAppRoutes() {
     GoRoute(
       path: '/live',
       name: 'live-follow',
-      builder: (context, state) => LiveFollowScreen(
-        sessionId: state.uri.queryParameters['s'] ?? '',
-      ),
+      builder: (context, state) =>
+          LiveFollowScreen(sessionId: state.uri.queryParameters['s'] ?? ''),
     ),
     // Invite Welcome screen. The /join redirect sends logged-out and demo
     // visitors here (with the code preserved) so they see the band they've

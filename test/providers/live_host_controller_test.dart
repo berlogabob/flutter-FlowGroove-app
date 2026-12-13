@@ -26,6 +26,12 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   final songs = <({LiveSong song, int? index, LiveTransport transport})>[];
   final hostRoles = <String>[];
   final createdBandIds = <String?>[];
+  final setBands = <String>[];
+
+  @override
+  Future<void> setBand(String id, String bandId) async {
+    setBands.add(bandId);
+  }
 
   @override
   Future<void> setHostRole(String id, String role) async {
@@ -554,6 +560,51 @@ void main() {
       bandId: 'band',
     );
     expect(repository.createdBandIds, ['band']);
+    await controller.end();
+  });
+
+  test('a jam that loads a band song is tagged with the band once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final metronome = FakeMetronome();
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(() => metronome),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 0, now: () => 0),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(liveJamSong(container.read(metronomeProvider)));
+    expect(repository.createdBandIds, [null]);
+    final now = DateTime(2020);
+    for (final id in ['1', '2']) {
+      container
+          .read(metronomeProvider.notifier)
+          .loadSongTempo(
+            Song(
+              id: id,
+              title: 'Song $id',
+              artist: '',
+              bandId: 'band',
+              createdAt: now,
+              updatedAt: now,
+            ),
+            sourceBandId: 'band',
+          );
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(repository.setBands, ['band']);
+    expect(repository.songs, hasLength(2));
     await controller.end();
   });
 }

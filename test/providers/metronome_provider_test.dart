@@ -690,6 +690,26 @@ void main() {
         expect(state.loadedSong, isNull);
       });
 
+      test('keeps the band context for a jam started afterwards', () {
+        final container = createContainer();
+
+        final song = Song(
+          id: 'song-1',
+          title: 'Test Song',
+          artist: 'Test Artist',
+          createdAt: DateTime(2024),
+          updatedAt: DateTime(2024),
+        );
+
+        container.read(metronomeProvider.notifier)
+          ..loadSongTempo(song, sourceBandId: 'band-1')
+          ..clearLoadedContent();
+
+        final state = container.read(metronomeProvider);
+        expect(state.activeSong, isNull);
+        expect(state.sourceBandId, 'band-1');
+      });
+
       test('clears loaded setlist', () {
         final container = createContainer();
 

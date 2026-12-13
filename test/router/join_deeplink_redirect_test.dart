@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/router/app_router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,42 @@ void main() {
           (call) async => null,
         );
   });
+
+  for (final screenNavigating in [true, false]) {
+    testWidgets(
+      'sign-in on /login ${screenNavigating ? 'leaves navigation to the screen' : 'redirects to home'} '
+      'when authScreenNavigating is $screenNavigating',
+      (tester) async {
+        final controller = StreamController<User?>.broadcast();
+        addTearDown(controller.close);
+        final auth = _RaceAuthClient(controller);
+        addTearDown(() => authScreenNavigating = false);
+
+        final router = createAppRouter(
+          authClient: auth,
+          navigatorKey: GlobalKey<NavigatorState>(),
+          routes: _routes(),
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        controller.add(null);
+        await tester.pumpAndSettle();
+
+        // The login screen is mid-flow: signed in, about to open a pending
+        // live link. The redirect must not race it to /main/home.
+        authScreenNavigating = screenNavigating;
+        auth.user = _userWithEmail('outsider@jam.test');
+        controller.add(auth.user);
+        await tester.pumpAndSettle();
+
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          screenNavigating ? '/login' : '/main/home',
+        );
+      },
+    );
+  }
 
   testWidgets(
     'join deep link reaches join-band for an already-authenticated real user '

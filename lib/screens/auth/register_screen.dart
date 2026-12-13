@@ -78,6 +78,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _isLoading = true;
     });
 
+    authScreenNavigating = true;
     try {
       await ref
           .read(firebaseAuthProvider)
@@ -119,6 +120,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         );
       }
     } finally {
+      authScreenNavigating = false;
       if (mounted) {
         setState(() {
           _isLoading = false;

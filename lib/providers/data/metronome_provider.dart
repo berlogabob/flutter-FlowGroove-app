@@ -380,7 +380,10 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     if (state.isPlaying) _startSession();
   }
 
-  /// Clear loaded song/setlist
+  /// Clear loaded song/setlist. Keeps [MetronomeState.sourceBandId]: the
+  /// metronome is still in that band's context, so a jam started now is
+  /// tagged with the band and shows in band mates' "Live now". Every loader
+  /// sets the band again.
   void clearLoadedContent() {
     _queueSync
       ..cancelLiveSources()
@@ -389,7 +392,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       loadedSong: null,
       loadedSetlist: null,
       loadedSetlistSongs: const [],
-      sourceBandId: null,
       currentSetlistIndex: 0,
     );
   }
