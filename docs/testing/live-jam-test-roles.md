@@ -173,6 +173,19 @@ per role.
 3. Fixed in 0.40.0: a newcomer who signs up from an event share link that
    grants editing keeps that link (register claims it like login does).
 
+## Findings from the clumsy-user bot (2026-12-12)
+
+The bot in `scripts/clumsy_bot/` walked all four roles on two Android emulators. Full
+log: `docs/handoff/2026-12-12-clumsy-user-bot.md`.
+
+1. Fixed: the login form applied the sign-up password rule, so `jam-test-1234` (and
+   any 6-character password without an uppercase letter) could not sign in.
+2. Fixed: signing in with email from a live link landed on Home; the link was lost.
+3. Fixed: a jam started in the band's context (or that loads band music later) had
+   no band, so the drummer got no "Live now" card.
+4. Fix in PR 283: followers saw empty "Current section" and "Next section" cards for a song
+   without backing; they now get the whole chart.
+
 ## Proposed: how a band member finds a running session
 
 There are no user journeys in the repo yet. FigCraft holds one spec per
