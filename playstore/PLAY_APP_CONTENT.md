@@ -55,7 +55,8 @@ with other users beyond display name/email within a band.
 
 ## Target audience
 
-- Age: **13+** (not child-directed). Do not tick any under-13 bracket.
+- Age groups: **16–17** and **18 and over** (matches the privacy policy: not for under 16s).
+  Not child-directed; no Families policy review. Appeal to children: No.
 
 ## Ads
 
