@@ -29,3 +29,12 @@ Shortcut: assumes a rock/pop backbeat in 4/4; a song with its snare on 1 and 3 w
 
 ## For the owner
 Re-run Analyze on Summer of '69 and Bad Name on the phone (a build with #285, #286 and this) and check bar 1.
+
+## State at stop (owner asked to stop and save, 2026-12-13 evening)
+- #285 (free-time intro) and #286 (Android click follows song bars) are merged into second01.
+- This PR (#287) is open as a draft against second01, with CI green. It is not merged: merging waits for the owner's OK.
+- Not checked on a phone yet: no second01 build with #285/#286/#287 has been installed on the test phone. Next step: build it,
+  then re-run Analyze on the 3 rehearsal songs (Bad Name with "Keep", not Stretch) and listen to Click & drums following the drift.
+- Not done: adding the band's existing song "Give In to Me" (stored at double tempo, 174; the recording is 87 BPM, E minor) to the
+  rehearsal setlist. It needs the phone (the account is only reachable there); the owner hasn't said yet whether to do it himself.
+- Still open in Song Map: too many sections, generic "Part X"/"Bridge" names, duplicate part names; AAC import makes small files larger.
