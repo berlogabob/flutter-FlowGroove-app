@@ -121,8 +121,17 @@ New findings from the reruns:
     signed in showed the login page, and the next sign-in kept spinning.
 14. The bar counter starts at the host's bar ("296 : 1") for someone who just joined.
 
+## State at stop (2026-12-13)
+
+- Merged into second01: PR 276 (login password rule), PR 281 (live link kept through
+  sign-in), PR 282 (jams tagged with the band, "Live now").
+- Open, all checks green, owner approved the merge: PR 283 (finding 12) and this PR
+  (the bot and these notes). The merge was waiting on a permission prompt when work
+  stopped.
+- Emulators, Firebase emulators and the local web server are stopped. Nothing runs.
+
 ## Next
 
-- Merge PR 283 (finding 12: followers get the whole chart when the host has no backing).
+- Merge PR 283 and this PR.
 - Check finding 13 by hand on a real browser.
 - Move the model to the studio PC with `--backend openai` and compare.
