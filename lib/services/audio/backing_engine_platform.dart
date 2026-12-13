@@ -56,6 +56,8 @@ class PlatformBackingEngine implements BackingEngine {
         'renderBpm': stems.renderBpm,
         'ticksPerBar': stems.ticksPerBar,
         'intervalMicros': stems.intervalMicros,
+        // A song that holds no one tempo: the click follows its own bars.
+        'barStarts': ?stems.barStarts,
       });
     } catch (_) {
       await directory.delete(recursive: true);

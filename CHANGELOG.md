@@ -16,6 +16,7 @@ UX audit design items: Save always in reach, per-gig key and BPM, rehearsal pres
 - Keyboard: Space plays and pauses the metronome and Concert Mode; Arrow Up/Down or +/- change the tempo (Shift: 5 BPM). Forgot password submits on Enter.
 - Screen readers: every icon-only button has a name.
 - Dialogs: yes/no questions share one look (icon, centred text, red confirm for destructive actions). Dialog titles are readable in the light theme.
+- Song Map on Android: **Click & drums** now works on songs recorded without a click. The click and drums follow the song's own bars as its tempo drifts, as they already did on the web, iPhone and Mac.
 
 ## 0.40.0+2386 — 2026-12-12
 

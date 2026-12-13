@@ -88,6 +88,18 @@ void main() {
     },
   );
 
+  test("Android's engine gets the bars of a song that drifts", () async {
+    final transport = container.read(backingTransportProvider.notifier);
+    await transport.attachAudio(
+      audio: Int16List(4000),
+      spans: const [],
+      bpm: 120,
+      bars: const [500, 2500, 4400, 6600],
+    );
+    // Seconds from bar 0, which is frame 0 of the song's audio.
+    expect(engine.loads.single.barStarts, [0, 2, 3.9, 6.1]);
+  });
+
   test('the platform engine receives a stereo song', () async {
     final transport = container.read(backingTransportProvider.notifier);
     final audio = Int16List(4000);
@@ -116,19 +128,16 @@ void main() {
     },
   );
 
-  test(
-    'the platform engine follows the fractional song tempo',
-    () async {
-      final transport = container.read(backingTransportProvider.notifier);
-      await transport.attachAudio(
-        audio: Int16List(4000),
-        spans: const [],
-        bpm: 119.6,
-      );
-      expect(engine.loads.single.renderBpm, 119.6);
-      expect(engine.loads.single.intervalMicros, (60000000 / 119.6).round());
-    },
-  );
+  test('the platform engine follows the fractional song tempo', () async {
+    final transport = container.read(backingTransportProvider.notifier);
+    await transport.attachAudio(
+      audio: Int16List(4000),
+      spans: const [],
+      bpm: 119.6,
+    );
+    expect(engine.loads.single.renderBpm, 119.6);
+    expect(engine.loads.single.intervalMicros, (60000000 / 119.6).round());
+  });
 
   group('where the click follows the song', () {
     late SequencerDriver driver;
@@ -188,9 +197,7 @@ void main() {
       },
     );
 
-    testWidgets('any steady tempo locks on either engine', (
-      tester,
-    ) async {
+    testWidgets('any steady tempo locks on either engine', (tester) async {
       Future<bool> locks(List<Object?> overrides, AudioGrid? grid) async {
         late bool answer;
         await tester.pumpWidget(

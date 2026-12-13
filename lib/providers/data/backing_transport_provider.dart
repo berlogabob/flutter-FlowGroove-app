@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
-    show debugPrint, kDebugMode, kIsWeb;
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/audio_region.dart';
@@ -63,9 +63,14 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
 // Asked while a screen builds, so it reads the switch and not the engine:
 // reading the engine would make one.
 bool songLocks(WidgetRef ref, AudioGrid? grid) =>
-    ref.read(sequencerEnabledProvider)
+    ref.read(sequencerEnabledProvider) || followsSongBars
     ? canLockToSong(grid)
     : grid?.bars == null && canLockToSong(grid);
+
+/// Whether the engine without the sequencer follows a song's own bars
+/// ([AudioGrid.bars]): Android's native engine does.
+bool get followsSongBars =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 /// The song as PCM for play with the click: stereo where the engine plays
 /// stereo and the song is short enough to hold that way, else through [mono]
@@ -344,7 +349,8 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     final sampleRate = await _engine.engineSampleRate();
     if (drums != null) await preloadDrumSamples();
     if (!ref.mounted || generation != _generation) return;
-    final barStarts = bars == null || _engine is! SequencerBackingEngine
+    final barStarts =
+        bars == null || (_engine is! SequencerBackingEngine && !followsSongBars)
         ? null
         : [for (final ms in bars) (ms - bars.first) / 1000];
     final frames = audio.length ~/ channels;

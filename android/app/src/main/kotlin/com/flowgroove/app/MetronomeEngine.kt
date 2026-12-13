@@ -393,6 +393,11 @@ internal class AndroidMetronomeEngine(
         var tailEpochFrame = 0L
         var tailStartTick = 0L
         var tailEndTick = 0L
+        // The song bars the click follows while the loaded stems play ([BackingMixer.clickBars]).
+        fun barsFor(config: NativeMetronomeConfig): SongBars? =
+            synchronized(backing) { backing.clickBars(config.bpm, config.intervalMicros.toDouble()) }
+        var activeBars = barsFor(active)
+        var tailBars: SongBars? = null
 
         try {
             // Default-priority threads get starved by aggressive vendor CPU
@@ -416,10 +421,14 @@ internal class AndroidMetronomeEngine(
                     // Haptics/volume/wave only: keep the grid and its accent phase.
                     active = pend.copy(initialTick = active.initialTick)
                 } else {
+                    val pendBars = barsFor(pend)
                     val anchor = rebaseGrid(
-                        active, epochFrame, gridStartTick, pend, framesWritten, nextBar, sampleRate
+                        active, epochFrame, gridStartTick, pend, framesWritten, nextBar, sampleRate,
+                        activeBars, pendBars
                     )
                     tailConfig = active
+                    tailBars = activeBars
+                    activeBars = pendBars
                     tailEpochFrame = epochFrame
                     tailStartTick = gridStartTick
                     tailEndTick = anchor.oldGridEndTick
@@ -430,6 +439,18 @@ internal class AndroidMetronomeEngine(
                 }
             }
 
+            // Stems loaded or cleared while the click runs: follow the bars they bring.
+            val loadedBars = barsFor(active)
+            if (loadedBars !== activeBars) {
+                val anchor = rebaseGrid(
+                    active, epochFrame, gridStartTick, active.copy(resetPhase = false), framesWritten,
+                    nextBar, sampleRate, activeBars, loadedBars
+                )
+                epochFrame = anchor.epochFrame
+                gridStartTick = anchor.gridStartTick
+                activeBars = loadedBars
+            }
+
             java.util.Arrays.fill(scratch, 0.0)
             java.util.Arrays.fill(backingLeft, 0.0)
             java.util.Arrays.fill(backingRight, 0.0)
@@ -438,22 +459,30 @@ internal class AndroidMetronomeEngine(
 
             tailConfig?.let { tail ->
                 val tailEnd = absoluteTickFrame(
-                    tailEndTick - 1, tail.intervalMicros.toDouble(), sampleRate, tailEpochFrame
+                    tailEndTick - 1, tail.intervalMicros.toDouble(), sampleRate, tailEpochFrame,
+                    tailBars, tail.ticksPerBar
                 ) + renderer.voiceLen
                 if (tailEnd <= chunkStart) {
                     tailConfig = null
                 } else {
                     mixTicks(
                         scratch, tail, tailEpochFrame, tailStartTick, tailEndTick - 1,
-                        chunkStart, chunkEnd, null
+                        chunkStart, chunkEnd, null, tailBars
                     )
                 }
             }
             if (active.ticks.isNotEmpty() && intervalFrames > 0) {
                 mixTicks(
                     scratch, active, epochFrame, gridStartTick,
-                    floor((chunkEnd - epochFrame) / intervalFrames).toLong(),
-                    chunkStart, chunkEnd, uiQueue
+                    if (activeBars == null) {
+                        floor((chunkEnd - epochFrame) / intervalFrames).toLong()
+                    } else {
+                        firstTickAtOrAfter(
+                            chunkEnd, gridStartTick, active.intervalMicros.toDouble(), sampleRate,
+                            epochFrame, activeBars, active.ticksPerBar
+                        )
+                    },
+                    chunkStart, chunkEnd, uiQueue, activeBars
                 )
             }
 
@@ -466,7 +495,7 @@ internal class AndroidMetronomeEngine(
             while (true) {
                 val barFrame = barStartFrame(
                     nextBar, active.ticksPerBar, active.intervalMicros.toDouble(),
-                    sampleRate, epochFrame
+                    sampleRate, epochFrame, activeBars
                 )
                 if (barFrame >= chunkEnd) break
                 if (barFrame >= chunkStart) barQueue.addLast(barFrame to nextBar)
@@ -607,16 +636,24 @@ internal class AndroidMetronomeEngine(
         toTick: Long,
         chunkStart: Long,
         chunkEnd: Long,
-        uiQueue: ArrayDeque<Triple<Long, Int, Boolean>>?
+        uiQueue: ArrayDeque<Triple<Long, Int, Boolean>>?,
+        bars: SongBars? = null
     ) {
         if (config.ticks.isEmpty()) return
         val interval = config.intervalMicros.toDouble()
         val intervalFrames = interval * sampleRate / 1_000_000.0
         val size = config.ticks.size
-        var j = floor((chunkStart - epochFrame - renderer.voiceLen) / intervalFrames)
-            .toLong().coerceAtLeast(fromTick)
+        var j = if (bars == null) {
+            floor((chunkStart - epochFrame - renderer.voiceLen) / intervalFrames)
+                .toLong().coerceAtLeast(fromTick)
+        } else {
+            firstTickAtOrAfter(
+                chunkStart - renderer.voiceLen, fromTick, interval, sampleRate, epochFrame,
+                bars, config.ticksPerBar
+            )
+        }
         while (j <= toTick) {
-            val tickFrame = absoluteTickFrame(j, interval, sampleRate, epochFrame)
+            val tickFrame = absoluteTickFrame(j, interval, sampleRate, epochFrame, bars, config.ticksPerBar)
             if (tickFrame + renderer.voiceLen > chunkStart && tickFrame < chunkEnd) {
                 val listIndex = ((config.initialTick + 1 + j).mod(size.toLong())).toInt()
                 val tick = config.ticks[listIndex]
