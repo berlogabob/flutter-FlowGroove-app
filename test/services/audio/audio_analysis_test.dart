@@ -197,6 +197,45 @@ void main() {
     }
     expect(estimateGrid(band, sr)!.firstDownbeatMs, closeTo(1300, 20));
   });
+  test('the "one" is the kick beat, not a louder snare on 2 and 4', () {
+    const sr = 22050;
+    final pcm = Int16List(sr * 24);
+    void hit(double t, double Function(int i) wave) {
+      final start = (t * sr).round();
+      for (var i = 0; i < sr ~/ 5 && start + i < pcm.length; i++) {
+        pcm[start + i] = (pcm[start + i] + wave(i)).round().clamp(
+          -32768,
+          32767,
+        );
+      }
+    }
+
+    final noise = Random(7);
+    double kick(int i) =>
+        14000 * sin(2 * pi * 65 * i / sr) * exp(-i / sr / 0.05);
+    double snare(int i) =>
+        exp(-i / sr / 0.06) *
+        (20000 * sin(2 * pi * 250 * i / sr) +
+            9000 * (noise.nextDouble() * 2 - 1));
+    // A snare pickup, then kick on 1 and 3, snare on 2 and 4, at 120 BPM.
+    hit(0, snare);
+    for (var bar = 0; bar < 11; bar++) {
+      final one = 0.5 + bar * 2.0;
+      hit(one, kick);
+      hit(one + 0.5, snare);
+      hit(one + 1.0, kick);
+      hit(one + 1.5, snare);
+    }
+    final grid = estimateGrid(pcm, sr)!;
+    expect(grid.bpm, closeTo(120, 0.5));
+    final bar = 240000 / grid.bpm;
+    expect(
+      (grid.firstDownbeatMs - 500) % bar,
+      anyOf(lessThan(25), greaterThan(bar - 25)),
+      reason: 'downbeat was ${grid.firstDownbeatMs} ms',
+    );
+  });
+
   group('freeTimeEntryMs', () {
     const sr = 22050;
     // A band at 120 BPM from [entry] s: a bass line, a kick on every bar,
