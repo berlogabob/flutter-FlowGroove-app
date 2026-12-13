@@ -51,7 +51,7 @@ Screenshots and run logs stay in `scripts/clumsy_bot/runs/` (not committed).
 3. Rerun of outsider and newcomer: newcomer signed up and landed on the live session
    (37 steps). Outsider signed in and lost the link; confirmed by hand (finding 2).
 
-Model use for all runs: about $16 at list price, on the subscription.
+Model use: about $16 for the first runs and about $12 for the reruns, at list price, on the subscription.
 
 ## Findings
 
@@ -60,13 +60,13 @@ Confirmed:
 1. **Fixed in PR 276.** Login applied the sign-up strength rule (uppercase, lowercase,
    digit). Sign-up only needs 6 characters, so such accounts, and every seeded test
    account (`jam-test-1234`), could not sign in.
-2. **Open, bug.** Email sign-in from a live link lands on Home and the link is lost
+2. **Fixed in PR 281.** Email sign-in from a live link lands on Home and the link is lost
    (web, outsider). Likely cause: on the auth change the router redirects `/login` to
    `/main/home` (`app_router.dart`, "Logged in and on auth pages"), which unmounts
    `LoginScreen` while `_afterLoginSuccess` is still awaiting analytics, and its
    `if (!mounted) return` drops the pending live session. Sign-up reached the session
    in this run, but it has the same shape and may race too.
-3. **Open, design gap.** A jam the organizer starts from the band's setlist screen
+3. **Fixed in PR 282.** A jam the organizer starts from the band's setlist screen
    (song unloaded first) has no `bandId`, so band members get no "Live now" card. The
    drummer searched Home, Bands, Setlists and Rehearsals for 38 steps.
 
@@ -91,9 +91,38 @@ test account, the red emulator banner covering the bottom buttons.
 Unverified: "Passwords do not match" staying after the fix (newcomer step 35) may be
 the bot appending text rather than the app.
 
+## Follow-up (2026-12-13): fixes and reruns
+
+The owner asked for every problem found to be closed, so findings 2 and 3 were fixed
+and the roles rerun on a local build with PRs 276, 281 and 282 merged together.
+
+- PR 281 (finding 2): login and register now hold the router's "signed in on an auth
+  page" redirect (`authScreenNavigating`) until they have navigated themselves.
+  Rerun: the outsider signed in from the link and landed on the live view.
+- PR 282 (finding 3): clearing the loaded song keeps the metronome's band, and Go live
+  tags a jam with it. The organizer rerun then found a second way the session stayed
+  hidden: going live from the plain metronome first and loading the band's setlist
+  after. The host now tags the session with the band the first time it publishes a
+  band song. Rerun: the session doc had `bandId: live-jam-band`, and the drummer found
+  "Join live: Live now · Jam In C" on Home, joined, left by mistake and got back in.
+- Harness: reseeding while the functions emulator runs deleted the band again.
+  The seed deletes the old band, and `onBandDeleted` then wipes the one just recreated.
+  `run_all.py` now waits, checks the band and seeds a second time if it is gone.
+  The Chrome flags file on the follower emulator can vanish after a cold boot; write
+  it again at setup.
+
+New findings from the reruns:
+
+12. **Open, bug.** Followers see the "Current section" and "Next section" cards empty
+    although the host has "Jam In C" (4 sections) loaded; only the beat counter moves.
+    The published song has `sections` but empty `spans`, which the follow screen
+    seems to need. Seen in three runs (drummer and outsider).
+13. **Unverified.** On web, opening the live link a second time in a new tab while
+    signed in showed the login page, and the next sign-in kept spinning.
+14. The bar counter starts at the host's bar ("296 : 1") for someone who just joined.
+
 ## Next
 
-- Fix finding 2 (and check sign-up for the same race).
-- Decide on finding 3: should a jam started in a band carry `bandId`?
-- Rerun the drummer with the organizer going live from the setlist with the song loaded.
+- Fix finding 12 (followers need sections without backing spans).
+- Check finding 13 by hand on a real browser.
 - Move the model to the studio PC with `--backend openai` and compare.

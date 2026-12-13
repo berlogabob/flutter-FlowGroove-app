@@ -180,10 +180,11 @@ log: `docs/handoff/2026-12-12-clumsy-user-bot.md`.
 
 1. Fixed: the login form applied the sign-up password rule, so `jam-test-1234` (and
    any 6-character password without an uppercase letter) could not sign in.
-2. Open: signing in with email from a live link lands on Home; the link is lost.
-   Sign-up kept it.
-3. Open: a jam started from the band's setlist screen with the song unloaded has no
-   band, so the drummer gets no "Live now" card and cannot find it without the link.
+2. Fixed: signing in with email from a live link landed on Home; the link was lost.
+3. Fixed: a jam started in the band's context (or that loads band music later) had
+   no band, so the drummer got no "Live now" card.
+4. Open: followers see empty "Current section" and "Next section" cards for a song
+   without backing; only the beat moves.
 
 ## Proposed: how a band member finds a running session
 

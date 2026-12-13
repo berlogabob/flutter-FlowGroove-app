@@ -6,7 +6,7 @@ devices, and the web build served for the web roles (see README.md).
 
     uv run scripts/clumsy_bot/run_all.py --host emulator-5554 --follower emulator-5556
 """
-import argparse, json, os, subprocess, sys, urllib.request
+import argparse, json, os, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -17,10 +17,25 @@ PROJECT = os.environ.get("GCLOUD_PROJECT", "repsync-app-8685c")
 FIRESTORE = os.environ.get("FIRESTORE_EMULATOR_HOST", "127.0.0.1:8080")
 
 
+def band_exists():
+    url = f"http://{FIRESTORE}/v1/projects/{PROJECT}/databases/(default)/documents/bands/live-jam-band"
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer owner"}))
+        return True
+    except urllib.error.HTTPError:
+        return False
+
+
 def seed():
     env = dict(os.environ, FIRESTORE_EMULATOR_HOST=FIRESTORE,
                FIREBASE_AUTH_EMULATOR_HOST=os.environ.get("FIREBASE_AUTH_EMULATOR_HOST", "127.0.0.1:9099"))
     subprocess.run(["node", str(HERE.parent / "seed_live_jam_roles.js")], env=env, check=True)
+    # Reseeding deletes the old band; the functions emulator's onBandDeleted then
+    # wipes the band just recreated. Wait it out and seed once more (no delete then).
+    time.sleep(8)
+    if not band_exists():
+        subprocess.run(["node", str(HERE.parent / "seed_live_jam_roles.js")], env=env, check=True)
+    assert band_exists(), "seeded band is missing"
 
 
 def live_session_id():
