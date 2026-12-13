@@ -26,7 +26,7 @@ Collected data types:
 | Voice or sound recordings (audio notes, Recorder and Lab takes) | Yes, only when the user presses record; uploaded to Firebase Storage. Tuner audio stays on the device and is not collected. | No | App functionality | Optional |
 | Music files (audio files attached to a song in the Lab) | Yes, when the user attaches one | No | App functionality | Optional |
 | Approximate location | Yes: Google Analytics derives a coarse location from the masked IP address. Same opt-out as analytics. | No | Analytics | Optional |
-| Device or other IDs (Analytics app-instance ID, Crashlytics installation ID) | Yes | No | Analytics | Optional |
+| Device or other IDs (advertising ID, Analytics app-instance ID, Crashlytics installation ID) | Yes | No | Analytics | Optional |
 | Precise location, contacts, financial, health, messages, browsing history | Not collected | — | — | — |
 
 ## Data deletion
@@ -60,7 +60,12 @@ with other users beyond display name/email within a band.
 
 ## Ads
 
-- **No ads.**
+- Contains ads: **No.**
+
+## Advertising ID
+
+- Does your app use advertising ID? **Yes.** Purpose: **Analytics** only (Firebase Analytics
+  adds the AD_ID permission). Kept by the owner's choice on 2026-12-13; stated in the privacy policy.
 
 ## Foreground service declaration
 

@@ -47,7 +47,10 @@ This privacy policy explains how we collect, use, store, and protect your person
   Crashlytics records the error, the app version and the device model and OS.
   It follows the same **Share usage analytics** switch: turn it off and no crash
   reports are sent.
-- **Device data:** Device type, browser type, operating system
+- **Device data:** Device type, browser type, operating system. On Android, Google
+  Analytics also reads the device's advertising ID, which we use only for analytics
+  (FlowGroove shows no ads). It follows the same **Share usage analytics** switch,
+  and you can reset or delete the advertising ID in your Android settings.
 - **Log data:** IP address, access times, pages viewed
 
 ### Photos

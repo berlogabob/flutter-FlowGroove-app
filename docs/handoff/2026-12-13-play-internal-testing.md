@@ -19,6 +19,10 @@ internal testing release.
 - `playstore/PLAY_APP_CONTENT.md` (Data safety, content rating, permissions) and
   `playstore/LISTING.md` updated to match.
 
+## Decisions
+- Target audience: 16–17 and 18+, to match the privacy policy (not for under 16s).
+- Advertising ID: kept and declared for Analytics (owner's choice); the privacy policy now says so.
+
 ## Still to do (owner, in Play Console)
 1. Build the signed AAB on the Mac (`make release SKIP_BUMP=1` after this PR merges; the
    upload keystore is only there, CI has no keystore secret).
