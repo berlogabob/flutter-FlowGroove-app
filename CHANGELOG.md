@@ -4,10 +4,12 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
-## Unreleased
+## 0.41.0+2387 — 2026-12-13
 
-UX audit design items: Save always in reach, per-gig key and BPM, rehearsal presets, batch song actions, first-run help, and accessibility polish.
+First Google Play build (internal testing). UX audit design items: Save always in reach, per-gig key and BPM, rehearsal presets, batch song actions, first-run help, and accessibility polish.
 
+- Android: the app targets Android 16 (API 36), which Google Play requires for new apps.
+- Privacy policy and account deletion page: they now say that audio notes, recordings and profile or band pictures are uploaded and stored with your account, and that deleting your account deletes your personal recordings.
 - Forms: **Save** sits in the bottom bar in portrait and in a top bar in landscape, so it is never hidden. Forms opened outside the main tabs keep their own Save bar.
 - Setlists: tap a song's key/BPM in a setlist to set a key and tempo for this gig only. A dot marks songs with a gig value; the song itself is unchanged. The metronome and Perform use the gig values.
 - Rehearsals: a new rehearsal offers **Same as last time** (times move to the next matching week) and invites every band member as Required.

@@ -10,7 +10,7 @@ summary: "FlowGroove privacy policy — how we collect, use, and protect your da
 
 # Privacy Policy
 
-**Last Updated:** August 11, 2026
+**Last Updated:** December 13, 2026
 
 ## Who We Are
 
@@ -30,7 +30,7 @@ This privacy policy explains how we collect, use, store, and protect your person
 
 ### Information You Provide
 - **Account data:** Email address, display name
-- **Content data:** Setlists, songs, notes, and other content you create
+- **Content data:** Setlists, songs, notes, audio notes and recordings, and other content you create
 - **Practice data:** When you use the metronome, we record the session — when it
   started, how long it ran, the tempo, and which song it was attached to. This is
   what powers your weekly minutes, practice streak and session logbook. It is
@@ -47,16 +47,30 @@ This privacy policy explains how we collect, use, store, and protect your person
   Crashlytics records the error, the app version and the device model and OS.
   It follows the same **Share usage analytics** switch: turn it off and no crash
   reports are sent.
-- **Device data:** Device type, browser type, operating system
+- **Device data:** Device type, browser type, operating system. On Android, Google
+  Analytics also reads the device's advertising ID, which we use only for analytics
+  (FlowGroove shows no ads). It follows the same **Share usage analytics** switch,
+  and you can reset or delete the advertising ID in your Android settings.
 - **Log data:** IP address, access times, pages viewed
 
+### Photos
+- **Profile and band pictures:** If you add a profile photo or a band picture, we
+  upload that image to Firebase Storage so your bandmates can see it. You can
+  remove or replace it at any time.
+
 ### Microphone & Audio
-- The **tuner** uses your device microphone **only** to detect pitch, on your device, in real time.
-- Audio is processed locally and is **never recorded, stored, or transmitted** to us or anyone else.
-- The microphone is used only while the tuner is open, and only after you grant permission.
+- The **tuner** uses your device microphone **only** to detect pitch, on your
+  device, in real time. Tuner audio is **never recorded, stored or sent** anywhere.
+- **Audio notes and recordings:** When you record an audio note (Recorder, or a
+  take in a song's Lab) or attach an audio file to a song, the file is uploaded to
+  Firebase Storage and stored with your account, so you can play it on your other
+  devices. If you link a recording to a band song, the members of that band can
+  play and edit it. Recordings are made only when you press record.
+- You can delete a recording at any time. Deleting your account deletes your
+  personal recordings.
 
 ### Information We Don't Collect
-- We **don't** record or upload audio (the microphone is used live, on-device, for the tuner only)
+- We **don't** record audio in the background (we record only when you press record)
 - We **don't** collect precise location data
 - We **don't** collect biometric data
 - We **don't** collect financial information (no payment processing on our side)
@@ -92,10 +106,10 @@ Under the General Data Protection Regulation (GDPR), we process your data based 
 We **don't sell** your personal data. We only share with:
 
 ### Service Providers
-- **Google Firebase:** Cloud storage and real-time sync (encrypted)
+- **Google Firebase:** Sign-in, cloud storage (including your photos and recordings) and real-time sync (encrypted)
 - **Google Analytics 4:** Anonymous usage analytics
 - **Firebase Crashlytics:** Crash reports from the mobile apps
-- **Microsoft Clarity:** User behavior heatmaps (anonymized)
+- **Microsoft Clarity:** User behavior heatmaps on the website (anonymized; not used in the mobile apps)
 
 ### Legal Requirements
 We may disclose data if required by law or to protect rights, safety, and property.
