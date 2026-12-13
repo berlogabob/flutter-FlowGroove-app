@@ -106,6 +106,22 @@ void main() {
     expect((calls.single.arguments as Map)['channels'], [2]);
   });
 
+  test('passes the bars of a song that holds no one tempo', () async {
+    final input = stems();
+    await engine.load(
+      BackingStems(
+        stems: [Int16List(4)],
+        names: const ['Song'],
+        sampleRate: input.sampleRate,
+        renderBpm: input.renderBpm,
+        ticksPerBar: input.ticksPerBar,
+        intervalMicros: input.intervalMicros,
+        barStarts: const [0, 2, 3.9],
+      ),
+    );
+    expect((calls.single.arguments as Map)['barStarts'], [0, 2, 3.9]);
+  });
+
   test('sends every command field and stem gain', () async {
     for (final kind in BackingKind.values) {
       await engine.command(

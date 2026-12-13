@@ -19,6 +19,7 @@ First Google Play build (internal testing). UX audit design items: Save always i
 - Screen readers: every icon-only button has a name.
 - Dialogs: yes/no questions share one look (icon, centred text, red confirm for destructive actions). Dialog titles are readable in the light theme.
 - Song Map: **Analyze song** counts a song's phrases from where the band comes in when it opens in free time (a sung intro), so the sections no longer land a bar off.
+- Song Map on Android: **Click & drums** now works on songs recorded without a click. The click and drums follow the song's own bars as its tempo drifts, as they already did on the web, iPhone and Mac.
 
 ## 0.40.0+2386 — 2026-12-12
 

@@ -13,6 +13,7 @@ import 'package:flowgroove/services/audio/seq/sequencer.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_driver.dart';
 import 'package:flowgroove/services/audio/seq/voice_backend.dart';
 import 'package:flowgroove/utils/play_mode.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,8 +152,38 @@ void main() {
 
     // Its average is a whole 120, and still it holds no one tempo.
     const wandering = AudioGrid(bpm: 120, bars: [0, 2000, 3960]);
-    expect(await locks(wandering, following: true), isTrue);
-    expect(await locks(wandering, following: false), isFalse);
-    expect(await locks(const AudioGrid(bpm: 120), following: false), isTrue);
+    // An engine without the sequencer that does not follow bars (not Android).
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      expect(await locks(wandering, following: true), isTrue);
+      expect(await locks(wandering, following: false), isFalse);
+      expect(await locks(const AudioGrid(bpm: 120), following: false), isTrue);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets("Android's own engine follows such a song", (tester) async {
+    late bool answer;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sequencerEnabledProvider.overrideWithValue(false)],
+          child: Consumer(
+            builder: (context, ref, _) {
+              answer = songLocks(
+                ref,
+                const AudioGrid(bpm: 120, bars: [0, 2000, 3960]),
+              );
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+    expect(answer, isTrue);
   });
 }

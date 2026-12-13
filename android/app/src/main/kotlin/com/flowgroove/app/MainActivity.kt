@@ -163,8 +163,12 @@ class MainActivity : FlutterActivity() {
                     val renderBpm = requireNotNull(args["renderBpm"] as? Number) { "Missing renderBpm" }.toDouble()
                     val ticksPerBar = requireNotNull(args["ticksPerBar"] as? Number) { "Missing ticksPerBar" }.toInt()
                     val intervalMicros = requireNotNull(args["intervalMicros"] as? Number) { "Missing intervalMicros" }.toDouble()
+                    // A song that holds no one tempo: its bars, in seconds from bar 0.
+                    val barStarts = (args["barStarts"] as? List<*>)
+                        ?.map { requireNotNull(it as? Number) { "Invalid barStarts" }.toDouble() }
+                        ?.toDoubleArray()
                     synchronized(backing) {
-                        backing.load(stems, renderBpm, ticksPerBar, intervalMicros, stemChannels)
+                        backing.load(stems, renderBpm, ticksPerBar, intervalMicros, stemChannels, barStarts)
                     }
                 }
                 "backingCommand" -> handleMetronomeCall(call, result) { args ->

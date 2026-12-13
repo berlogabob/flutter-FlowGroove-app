@@ -4,9 +4,41 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** Frame of absolute tick [index] on the engine grid; click and backing both use this. */
-fun absoluteTickFrame(index: Long, intervalMicros: Double, sampleRate: Int, epochFrame: Long): Long =
+/**
+ * A recorded song's own bars, for a song that holds no one tempo: bar `i` starts
+ * [starts]`[i]` seconds after bar 0 (`starts[0]` is 0). Bars before the first and
+ * after the last are as long as the one next to them, as in Dart's `AudioGrid.bars`.
+ */
+class SongBars(private val starts: DoubleArray) {
+    init {
+        require(starts.size >= 2 && starts.all { it.isFinite() }) { "A bar map needs two bars" }
+        for (i in 1 until starts.size) require(starts[i] > starts[i - 1]) { "Bars must rise" }
+    }
+
+    /** Seconds after bar 0 where [bar] starts; a fraction is a place inside it. */
+    fun seconds(bar: Double): Double {
+        val i = floor(bar).toLong().coerceIn(0L, starts.size - 2L).toInt()
+        return starts[i] + (bar - i) * (starts[i + 1] - starts[i])
+    }
+}
+
+/**
+ * Frame of absolute tick [index] on the engine grid; click and backing both use this.
+ * With [bars] the ticks follow the song's own bars, [ticksPerBar] to a bar, evenly
+ * inside each; without, they are [intervalMicros] apart.
+ */
+fun absoluteTickFrame(
+    index: Long,
+    intervalMicros: Double,
+    sampleRate: Int,
+    epochFrame: Long,
+    bars: SongBars? = null,
+    ticksPerBar: Int = 1
+): Long = if (bars == null) {
     epochFrame + Math.round(index * (intervalMicros * sampleRate / 1_000_000.0))
+} else {
+    epochFrame + Math.round(bars.seconds(index.toDouble() / ticksPerBar) * sampleRate)
+}
 
 /** Uses the same absolute tick grid as MetronomeEngine, without accumulating drift. */
 fun barStartFrame(
@@ -14,8 +46,9 @@ fun barStartFrame(
     ticksPerBar: Int,
     intervalMicros: Double,
     sampleRate: Int,
-    epochFrame: Long
-): Long = absoluteTickFrame(bar.toLong() * ticksPerBar, intervalMicros, sampleRate, epochFrame)
+    epochFrame: Long,
+    bars: SongBars? = null
+): Long = absoluteTickFrame(bar.toLong() * ticksPerBar, intervalMicros, sampleRate, epochFrame, bars, ticksPerBar)
 
 /** Additive backing playback on the engine's absolute frame grid. */
 class BackingMixer(val sampleRate: Int) {
@@ -37,6 +70,7 @@ class BackingMixer(val sampleRate: Int) {
     private var renderBpm = 0.0
     private var renderInterval = 0.0
     private var renderTicks = 0
+    private var songBars: SongBars? = null
     private var epoch: Long? = null
     private var interval: Double? = null
     private var nextFrame: Long? = null
@@ -46,7 +80,8 @@ class BackingMixer(val sampleRate: Int) {
         renderBpm: Double,
         ticksPerBar: Int,
         intervalMicros: Double,
-        channels: Map<String, Int> = emptyMap()
+        channels: Map<String, Int> = emptyMap(),
+        barStarts: DoubleArray? = null
     ) {
         require(stems.all { (key, pcm) -> (channels[key] ?: 1) in 1..2 && pcm.size % (channels[key] ?: 1) == 0 })
         this.channels = channels.toMap()
@@ -58,6 +93,7 @@ class BackingMixer(val sampleRate: Int) {
         this.renderBpm = renderBpm
         renderTicks = ticksPerBar
         renderInterval = intervalMicros
+        songBars = barStarts?.let { SongBars(it) }
         commands.clear()
         playing = null
         epoch = null
@@ -65,6 +101,16 @@ class BackingMixer(val sampleRate: Int) {
         nextFrame = null
         stopReason = null
     }
+
+    /**
+     * The loaded song's own bars, when the engine runs the grid the stems were
+     * rendered on ([audible]): the click then follows them. Null otherwise.
+     */
+    fun clickBars(engineBpm: Double, intervalMicros: Double): SongBars? =
+        songBars?.takeIf { audible(engineBpm, intervalMicros) }
+
+    private fun audible(engineBpm: Double, intervalMicros: Double) =
+        kotlin.math.abs(renderBpm - engineBpm) < 0.001 && renderInterval == intervalMicros
 
     // Commands sharing a bar take effect in submission order.
     fun command(token: String, kind: String, fromBar: Int, bars: Int, loop: Boolean, atBar: Int) {
@@ -111,7 +157,10 @@ class BackingMixer(val sampleRate: Int) {
     ) {
         require(right == null || right.size == out.size)
         validateGrid(ticksPerBar, intervalMicros)
-        fun start(bar: Int) = barStartFrame(bar, ticksPerBar, intervalMicros, sampleRate, epochFrame)
+        val audible = audible(engineBpm, intervalMicros)
+        // Engine bars and song bars are the same bars: the click follows the song's.
+        val bars = if (audible) songBars else null
+        fun start(bar: Int) = barStartFrame(bar, ticksPerBar, intervalMicros, sampleRate, epochFrame, bars)
         fun barAt(frame: Long): Int {
             var bar = floor(
                 (frame - epochFrame) / (ticksPerBar * (intervalMicros * sampleRate / 1_000_000.0))
@@ -131,7 +180,6 @@ class BackingMixer(val sampleRate: Int) {
         interval = intervalMicros
         val skipped = max(0L, chunkStart - (nextFrame ?: chunkStart))
         gains.values.forEach { it.advance(skipped) }
-        val audible = kotlin.math.abs(renderBpm - engineBpm) < 0.001 && renderInterval == intervalMicros
         var offset = 0
         while (offset < out.size) {
             val frame = chunkStart + offset
@@ -143,7 +191,7 @@ class BackingMixer(val sampleRate: Int) {
             if (audible && active != null && bar >= active.atBar) {
                 val elapsed = bar - active.atBar
                 val songBar = active.fromBar + if (active.loop) elapsed % active.bars else elapsed
-                fun songStart(b: Int) = barStartFrame(b, renderTicks, renderInterval, sampleRate, 0L)
+                fun songStart(b: Int) = barStartFrame(b, renderTicks, renderInterval, sampleRate, 0L, bars)
                 val sourceStart = songStart(songBar)
                 val sourceEnd = songStart(songBar + 1)
                 val source = sourceStart + frame - start(bar)
