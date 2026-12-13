@@ -113,7 +113,7 @@ and the roles rerun on a local build with PRs 276, 281 and 282 merged together.
 
 New findings from the reruns:
 
-12. **Open, bug.** Followers see the "Current section" and "Next section" cards empty
+12. **Fix in PR 283.** Followers see the "Current section" and "Next section" cards empty
     although the host has "Jam In C" (4 sections) loaded; only the beat counter moves.
     The published song has `sections` but empty `spans`, which the follow screen
     seems to need. Seen in three runs (drummer and outsider).
@@ -123,6 +123,6 @@ New findings from the reruns:
 
 ## Next
 
-- Fix finding 12 (followers need sections without backing spans).
+- Merge PR 283 (finding 12: followers get the whole chart when the host has no backing).
 - Check finding 13 by hand on a real browser.
 - Move the model to the studio PC with `--backend openai` and compare.

@@ -183,8 +183,8 @@ log: `docs/handoff/2026-12-12-clumsy-user-bot.md`.
 2. Fixed: signing in with email from a live link landed on Home; the link was lost.
 3. Fixed: a jam started in the band's context (or that loads band music later) had
    no band, so the drummer got no "Live now" card.
-4. Open: followers see empty "Current section" and "Next section" cards for a song
-   without backing; only the beat moves.
+4. Fix in PR 283: followers saw empty "Current section" and "Next section" cards for a song
+   without backing; they now get the whole chart.
 
 ## Proposed: how a band member finds a running session
 
