@@ -1169,3 +1169,41 @@ int suggestedSectionCuts(
 }) => songSections > 1
     ? min(songSections - 1, cuts.length)
     : cuts.where((cut) => cut.strength >= 0.5).length;
+
+/// Where the band comes in, in ms, when the song opens in free time: a sung
+/// or spoken opening whose hits do not stand on the beats of [grid] before
+/// the band. Null when the song plays on the grid from its start (a guitar
+/// riff the drums join later is on the grid), when the band is in within
+/// two bars, or when no entry is found. [pcm] is at [sampleRate].
+int? freeTimeEntryMs(Int16List pcm, int sampleRate, AudioGrid grid) {
+  final kick = firstKickSeconds(pcm, sampleRate);
+  if (kick == null || !grid.bpm.isFinite || grid.bpm <= 0) return null;
+  final level = _stepLevels(pcm);
+  final step = _fitStep / sampleRate;
+  final beats = grid.beatsPerBar;
+  var (on, all, count, bars) = (0.0, 0.0, 0, 0);
+  // The grid's own bars (its bar map where it has one), each wholly before
+  // the entry, as [gridWithBars] weighs them.
+  for (var k = grid.barAt(0).ceil(); ; k++) {
+    final start = grid.msOfBar(k) / 1000;
+    final end = grid.msOfBar(k + 1) / 1000;
+    if (end > kick) break;
+    final bar = _standing(
+      level,
+      step,
+      start,
+      (end - start) / beats,
+      to: beats - 1,
+    );
+    (on, all, count, bars) = (
+      on + bar.on,
+      all + bar.all,
+      count + bar.count,
+      bars + 1,
+    );
+  }
+  if (bars < 2) return null;
+  return _holds((on: on, all: all, count: count), bars * beats * 1.0)
+      ? null
+      : (kick * 1000).round();
+}
