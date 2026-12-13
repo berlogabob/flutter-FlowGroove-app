@@ -21,6 +21,7 @@ LiveSession _session({
   required String status,
   required bool playing,
   LiveSetlist? setlist,
+  bool backing = true,
 }) => LiveSession(
   id: 's1',
   hostUid: 'host',
@@ -35,10 +36,12 @@ LiveSession _session({
       Section(id: 'v', name: 'Verse', chordChart: '[Am]Hold on to the sound'),
       Section(id: 'c', name: 'Chorus', chordChart: '[F]We were born'),
     ],
-    spans: const [
-      SectionSpan(sectionId: 'v', startBar: 0, bars: 8),
-      SectionSpan(sectionId: 'c', startBar: 8, bars: 8),
-    ],
+    spans: backing
+        ? const [
+            SectionSpan(sectionId: 'v', startBar: 0, bars: 8),
+            SectionSpan(sectionId: 'c', startBar: 8, bars: 8),
+          ]
+        : const [],
   ),
   transport: LiveTransport(
     playing: playing,
@@ -46,7 +49,7 @@ LiveSession _session({
     beatsPerBar: 4,
     anchorBar: 0,
     anchorServerMs: _now,
-    playingId: playing ? 'v' : null,
+    playingId: playing && backing ? 'v' : null,
   ),
 );
 
@@ -160,6 +163,43 @@ void main() {
     expect(ended, findsOneWidget);
     expect(find.text('LIVE'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('without a backing track the follower sees the whole song', (
+    tester,
+  ) async {
+    final sessions = StreamController<LiveSession?>();
+    final runtime = MetronomeTestRuntime();
+    final container = ProviderContainer(
+      overrides: [
+        ...runtime.overrides,
+        liveSessionProvider('s1').overrideWith((ref) => sessions.stream),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => _now, now: () => _now),
+        ),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await runtime.dispose();
+      await sessions.close();
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const LiveFollowScreen(sessionId: 's1'),
+        ),
+      ),
+    );
+    sessions.add(_session(status: 'live', playing: true, backing: false));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Whole song').hitTestable(), findsOneWidget);
+    expect(find.text('Verse').hitTestable(), findsOneWidget);
+    expect(find.text('Chorus').hitTestable(), findsOneWidget);
+    expect(find.text('Current section'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }
