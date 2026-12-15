@@ -29,7 +29,7 @@ ICON = {"iconbtn": 48, "fab": 56, "checkbox": 40, "switch": 48}
 def bot_system():
     global SYSTEM
     if SYSTEM is None:
-        src = (HERE.parent / "bot.py").read_text()
+        src = (HERE.parent / "bot.py").read_text(encoding="utf-8")
         SYSTEM = re.search(r'SYSTEM = """(.*?)"""', src, re.S).group(1)
     return SYSTEM
 
@@ -40,7 +40,7 @@ READ_SYSTEM = ("You look at one phone screenshot and answer a question about wha
 
 def frame(frames, name):
     png = next(frames.glob(f"{name}@dark-412-1.00.png"))
-    tree = json.loads(png.with_suffix(".json").read_text())
+    tree = json.loads(png.with_suffix(".json").read_text(encoding="utf-8"))
     w, h = struct.unpack(">II", png.read_bytes()[16:24])
     return png, tree, w, h
 
@@ -82,8 +82,10 @@ def call(base, model, system, prompt, png, max_tokens, key):
         {"role": "system", "content": system},
         {"role": "user", "content": [{"type": "text", "text": prompt},
                                      {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img}"}}]}]}
-    req = urllib.request.Request(f"{base.rstrip('/')}/chat/completions", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    headers = {"Content-Type": "application/json"}
+    if key:  # some local servers (Unsloth Studio) reject any bearer token they did not issue
+        headers["Authorization"] = f"Bearer {key}"
+    req = urllib.request.Request(f"{base.rstrip('/')}/chat/completions", json.dumps(body).encode(), headers)
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=900) as r:
         d = json.load(r)
@@ -151,7 +153,7 @@ def run(a):
     frames = Path(a.frames)
     out = HERE / "results"
     out.mkdir(exist_ok=True)
-    log = (out / f"{a.label}.jsonl").open("a")
+    log = (out / f"{a.label}.jsonl").open("a", encoding="utf-8")
     variants = ["bot", "sized"] if a.variant == "both" else [a.variant]
     only = set(a.only.split(",")) if a.only else None
     for rnd in range(1, a.rounds + 1):
@@ -194,7 +196,7 @@ def run(a):
 
 
 def report():
-    rows = [json.loads(l) for f in sorted((HERE / "results").glob("*.jsonl")) for l in f.open()]
+    rows = [json.loads(l) for f in sorted((HERE / "results").glob("*.jsonl")) for l in f.open(encoding="utf-8")]
     by = defaultdict(list)
     for r in rows:
         by[(r["label"], r["variant"])].append(r)
@@ -228,7 +230,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--frames", help="directory with the render test's PNG + JSON frames")
     p.add_argument("--base", default="http://localhost:8888/v1")
-    p.add_argument("--key", default="none")
+    p.add_argument("--key", default="", help="bearer token; empty sends none")
     p.add_argument("--model")
     p.add_argument("--label", help="name for this model in the results")
     p.add_argument("--rounds", type=int, default=3)

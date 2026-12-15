@@ -69,7 +69,7 @@ BOT_OPENAI_BASE=http://<studio-pc>:<port>/v1 BOT_OPENAI_KEY=none \
   --backend openai --model <vision-model-name>
 ```
 
-Start with one role and compare its report with a `--backend claude` run of the same role
+Leave `BOT_OPENAI_KEY` unset unless the server issued a key. Start with one role and compare its report with a `--backend claude` run of the same role
 before switching the whole set over. The model cost in reports shows 0 for this backend.
 
 ## Physical phone
@@ -77,3 +77,10 @@ before switching the whole set over. The model cost in reports shows 0 for this 
 Build the APK with `FIREBASE_EMULATOR_HOST=127.0.0.1`, forward the emulator ports over USB
 (`adb -s <serial> reverse tcp:8080 tcp:8080`, the same for 9099, 5001, 9199 and 8765),
 and pass `--serial <serial>`; use `--web http://127.0.0.1:8765` in `run_all.py`.
+
+### Which local model
+
+`bench/` compares models on 30 bot steps and 14 screen questions (see `bench/README.md`).
+Result on 2026-12-15, 3 rounds, both via Unsloth Studio at 4-bit: Qwen4-35B-A3B (UD-Q4_K_XL)
+90% of steps right, Ornith 1.5 35B (Q4_K_M) 84-86%; both 100% on screen questions and live-jam
+steps, about 13.5 s per step. Use Qwen4 for the singer roles.
