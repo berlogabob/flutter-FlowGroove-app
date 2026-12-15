@@ -64,7 +64,7 @@ local model server rather than going through an agent CLI. Each step sends a scr
 must accept images (a vision model); a text-only model fails on the first step.
 
 ```sh
-BOT_OPENAI_BASE=http://<studio-pc>:<port>/v1 BOT_OPENAI_KEY=none \
+BOT_OPENAI_BASE=http://<studio-pc>:<port>/v1 \
   uv run --no-project scripts/clumsy_bot/run_all.py --roles singers --follower emulator-5554 --no-seed \
   --backend openai --model <vision-model-name>
 ```
