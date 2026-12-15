@@ -16,7 +16,7 @@ import argparse, base64, datetime, html, json, os, re, subprocess, sys, time, ur
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from roles import ROLES  # noqa: E402
+from roles import ROLES, SINGER_ROLES  # noqa: E402,F401
 
 ADB = os.environ.get("ADB") or str(Path.home() / "Library/Android/sdk/platform-tools/adb")
 APP = "com.flowgroove.app"
