@@ -53,7 +53,8 @@ def main():
     p.add_argument("--host", default="emulator-5554")
     p.add_argument("--follower", default="emulator-5556")
     p.add_argument("--web", default="http://10.0.2.2:8765", help="web build as the follower device sees it")
-    p.add_argument("--roles", default="organizer,drummer,outsider,newcomer")
+    p.add_argument("--roles", default="organizer,drummer,outsider,newcomer",
+                   help="comma-separated roles; 'singers' expands to the seven singer-* roles")
     p.add_argument("--backend", default=os.environ.get("BOT_BACKEND", "claude"))
     p.add_argument("--model", default=os.environ.get("BOT_MODEL", "sonnet"))
     p.add_argument("--max-steps", type=int, default=40)
@@ -62,8 +63,11 @@ def main():
     a = p.parse_args()
     if not a.no_seed:
         seed()
+    roles = []
+    for r in a.roles.split(","):
+        roles += sorted(bot.SINGER_ROLES) if r == "singers" else [r]
     reports = []
-    for role in a.roles.split(","):
+    for role in roles:
         serial = a.host if role == "organizer" else a.follower
         link = None
         if bot.ROLES[role]["surface"] == "web":

@@ -16,7 +16,7 @@ import argparse, base64, datetime, html, json, os, re, subprocess, sys, time, ur
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from roles import ROLES  # noqa: E402
+from roles import ROLES, SINGER_ROLES  # noqa: E402,F401
 
 ADB = os.environ.get("ADB") or str(Path.home() / "Library/Android/sdk/platform-tools/adb")
 APP = "com.flowgroove.app"
@@ -140,9 +140,10 @@ def ask_openai(prompt, image, model):
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": [{"type": "text", "text": prompt},
                                      {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img}"}}]}]}
-    req = urllib.request.Request(f"{base}/chat/completions", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json",
-                                  "Authorization": f"Bearer {os.environ.get('BOT_OPENAI_KEY', 'none')}"})
+    headers = {"Content-Type": "application/json"}
+    if os.environ.get("BOT_OPENAI_KEY"):  # Unsloth Studio rejects a bearer token it did not issue
+        headers["Authorization"] = f"Bearer {os.environ['BOT_OPENAI_KEY']}"
+    req = urllib.request.Request(f"{base}/chat/completions", json.dumps(body).encode(), headers)
     with urllib.request.urlopen(req, timeout=300) as resp:
         return json.load(resp)["choices"][0]["message"]["content"], 0
 
