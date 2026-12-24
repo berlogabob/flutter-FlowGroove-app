@@ -211,6 +211,11 @@ describe("linked (schemaVersion 2) songs", () => {
     assert.equal(out.result.songsCreated, 0);
     assert.equal(out.result.songsUpdated, 1);
     assert.deepEqual(writes.find((w) => w.sub === "setlists").v.songIds, ["linked1"]);
+    // The update must land where the app reads linked songs.
+    const songWrite = writes.find((w) => w.sub === "songs").v;
+    assert.equal(songWrite.delta.ourKey, "Am");
+    assert.equal(songWrite.materialized.ourKey, "Am");
+    assert.equal(songWrite.ourKey, undefined);
   });
 });
 

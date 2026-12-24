@@ -671,6 +671,14 @@ describe("event sharing callables", function () {
         assert.equal((await db.doc(`users/eng/eventInvites/${SETLIST}`).get()).exists, true);
       });
 
+      it("does not restore a removed guest when an older event arrives late", async () => {
+        const noGuests = { ...before, eventKit: { ...before.eventKit, people: [] } };
+        await trigger(noGuests);
+        await events.syncEventGrants(scope, SETLIST, { before: noGuests, after: before });
+        assert.equal((await db.doc(`${path}/grants/eng`).get()).exists, false);
+        assert.equal((await db.doc(`users/eng/eventInvites/${SETLIST}`).get()).exists, false);
+      });
+
       it("creates a grant when the first guest is added", async () => {
         await db.doc(`${path}/grants/eng`).delete();
         await events.syncEventGrants(scope, SETLIST, {
