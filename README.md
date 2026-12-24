@@ -2,7 +2,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-ready-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.11+-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.41.0+2387-brightgreen.svg)](https://github.com/berlogabob/flutter-FlowGroove-app/releases)
 [![Live App](https://img.shields.io/badge/Live%20App-flowgroove.app-blue)](https://flowgroove.app)
 
@@ -237,7 +237,15 @@ FlowGroove is in active development. If the app saves your band time, you can su
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+Copyright (C) 2026 the FlowGroove authors.
+
+FlowGroove is free and open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). You may use, change and share it, also commercially. If you share a changed version, or let people use one over a network, you must offer them its source code under the same licence.
+
+**Additional permission under section 7 of the AGPL-3.0:** you may combine this program with the Google Play services and Firebase client libraries, and share the result, even though parts of those libraries are not free software. The AGPL-3.0 still applies to all other parts of the program.
+
+By contributing, you agree that your contribution is licensed under the AGPL-3.0, and that the project owner may also release it under other licences, including commercial ones.
+
+Bundled third-party files keep their own licences: the [MP3 encoder](web/vendor/README.md) (LGPL), the fonts (SIL Open Font License) and the [drum samples](assets/sounds/drums/LICENSE.txt) (public domain).
 
 ## Status
 
