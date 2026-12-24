@@ -234,7 +234,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     String? initialLabel,
   }) {
     var selectedType = initialType ?? SetlistBreakType.breakPause.id;
-    final labelController = TextEditingController(text: initialLabel ?? '');
+    final labelController = _breakLabelController..text = initialLabel ?? '';
     return showModalBottomSheet<({String type, String? label})>(
       context: context,
       isScrollControlled: true,
@@ -290,7 +290,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
           ),
         ),
       ),
-    ).whenComplete(labelController.dispose);
+    );
   }
 
   @override
@@ -298,6 +298,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     _nameController.dispose();
     _descriptionController.dispose();
     _eventLocationController.dispose();
+    _breakLabelController.dispose();
     super.dispose();
   }
 
@@ -577,6 +578,9 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         ) ??
         false;
   }
+
+  // Not disposed with the Break sheet, which still draws it while closing.
+  final _breakLabelController = TextEditingController();
 
   /// The newest stored copy of the setlist being edited, from the live list
   /// the app already holds; the copy this form opened with when there is none.

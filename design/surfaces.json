@@ -205,98 +205,98 @@
   {
     "key": "/main/bands/:id/rehearsals/:rid",
     "kind": "route",
-    "source": "lib/router/app_router.dart:554",
+    "source": "lib/router/app_router.dart:559",
     "widget": "BandRouteResolver",
     "spec": "design/figcraft/specs/rehearsal_detail.json"
   },
   {
     "key": "/main/setlists",
     "kind": "route",
-    "source": "lib/router/app_router.dart:573",
+    "source": "lib/router/app_router.dart:578",
     "widget": "SetlistsListScreen",
     "spec": "design/figcraft/specs/setlists_list.json"
   },
   {
     "key": "/main/setlists/create",
     "kind": "route",
-    "source": "lib/router/app_router.dart:578",
+    "source": "lib/router/app_router.dart:583",
     "widget": "CreateSetlistScreen",
     "spec": "design/figcraft/specs/create_setlist.json"
   },
   {
     "key": "/main/setlists/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:599",
+    "source": "lib/router/app_router.dart:604",
     "widget": "SetlistRouteResolver",
     "spec": "design/figcraft/specs/setlist_view.json"
   },
   {
     "key": "/main/setlists/:id/edit",
     "kind": "route",
-    "source": "lib/router/app_router.dart:622",
+    "source": "lib/router/app_router.dart:627",
     "widget": "SetlistRouteResolver",
     "spec": "design/figcraft/specs/setlist_edit.json"
   },
   {
     "key": "/main/profile",
     "kind": "route",
-    "source": "lib/router/app_router.dart:653",
+    "source": "lib/router/app_router.dart:658",
     "widget": "ProfileScreen",
     "spec": "design/figcraft/specs/profile.json"
   },
   {
     "key": "/main/metronome",
     "kind": "route",
-    "source": "lib/router/app_router.dart:669",
+    "source": "lib/router/app_router.dart:674",
     "widget": "MetronomeScreen",
     "spec": "design/figcraft/specs/metronome.json"
   },
   {
     "key": "/main/practice",
     "kind": "route",
-    "source": "lib/router/app_router.dart:675",
+    "source": "lib/router/app_router.dart:680",
     "widget": "PracticeScreen",
     "spec": "design/figcraft/specs/practice.json"
   },
   {
     "key": "/main/recorder",
     "kind": "route",
-    "source": "lib/router/app_router.dart:681",
+    "source": "lib/router/app_router.dart:686",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/audio-note/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:693",
+    "source": "lib/router/app_router.dart:698",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/practice-regions/:id",
     "kind": "route",
-    "source": "lib/router/app_router.dart:711",
+    "source": "lib/router/app_router.dart:716",
     "widget": "RecorderScreen",
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
     "key": "/main/tuner",
     "kind": "route",
-    "source": "lib/router/app_router.dart:729",
+    "source": "lib/router/app_router.dart:734",
     "widget": "TunerScreen",
     "spec": "design/figcraft/specs/tuner.json"
   },
   {
     "key": "/main/settings",
     "kind": "route",
-    "source": "lib/router/app_router.dart:741",
+    "source": "lib/router/app_router.dart:746",
     "widget": "AppSettingsScreen",
     "spec": "design/figcraft/specs/app_settings.json"
   },
   {
     "key": "/main/join-band",
     "kind": "route",
-    "source": "lib/router/app_router.dart:747",
+    "source": "lib/router/app_router.dart:752",
     "widget": "JoinBandScreen",
     "spec": "design/figcraft/specs/join_band.json"
   },
@@ -338,12 +338,12 @@
   {
     "key": "rehearsal_edit_screen._pickDeadline",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:132",
     "widget": "_pickDeadline",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:142"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:132",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:139"
     ]
   },
   {
@@ -750,25 +750,25 @@
   {
     "key": "create_setlist_screen._pickDate",
     "kind": "system",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:305",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:306",
     "widget": "_pickDate",
     "spec": null
   },
   {
     "key": "create_setlist_screen.SongPicker",
     "kind": "sheet",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:352",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:353",
     "widget": "SongPicker",
     "spec": "design/figcraft/specs/create_setlist_sheet_l350.json",
     "sources": [
-      "lib/screens/setlists/create_setlist_screen.dart:352",
-      "lib/screens/setlists/create_setlist_screen.dart:355"
+      "lib/screens/setlists/create_setlist_screen.dart:353",
+      "lib/screens/setlists/create_setlist_screen.dart:356"
     ]
   },
   {
     "key": "create_setlist_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:569",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:570",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/create_setlist_discard_changes.json"
   },

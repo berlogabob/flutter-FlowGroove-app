@@ -197,6 +197,9 @@ class _LoadedSongCard extends ConsumerWidget {
                     : <Song>[],
               );
 
+              // Undo runs after this card is gone, when `ref` no longer works.
+              final notifier = ref.read(metronomeProvider.notifier);
+
               // Clear the loaded content
               onClear();
 
@@ -207,7 +210,6 @@ class _LoadedSongCard extends ConsumerWidget {
                 actionLabel: 'Undo',
                 analyticsAction: 'song_unload',
                 onAction: () {
-                  final notifier = ref.read(metronomeProvider.notifier);
                   if (cachedState.setlist != null) {
                     // Reload the setlist
                     notifier.loadSetlistQueue(

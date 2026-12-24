@@ -69,6 +69,38 @@ void main() {
       verifyNever(firestore.saveBandSetlist(any, any));
     });
 
+    testWidgets('a break with a custom label closes without an error', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentUserProvider.overrideWithValue(
+              const AsyncValue<User?>.data(null),
+            ),
+            songsProvider.overrideWith((ref) => Stream.value(const <Song>[])),
+            setlistsProvider.overrideWith(
+              (ref) => Stream.value(const <Setlist>[]),
+            ),
+          ],
+          child: const MaterialApp(home: CreateSetlistScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final breakButton = find.widgetWithText(TextButton, 'Break');
+      await tester.ensureVisible(breakButton);
+      await tester.tap(breakButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).last, 'EUSTACE');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('EUSTACE'), findsOneWidget);
+    });
+
     testWidgets('saves a band-scoped setlist to the shared band collection', (
       tester,
     ) async {
