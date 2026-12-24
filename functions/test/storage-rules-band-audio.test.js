@@ -45,6 +45,13 @@ describe("Storage rules: band lab audio", function () {
     });
   });
 
+  it("only members can read and list", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref("lab_audio/band/b1/s1/a.m4a").put(bytes); });
+    await assertSucceeds(ref("member").getMetadata());
+    await assertFails(ref("outsider").getMetadata());
+    await assertFails(ref("outsider").parent.listAll());
+  });
+
   it("non-member cannot write or delete", async () => {
     await assertFails(ref("outsider").put(bytes));
     await env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref("lab_audio/band/b1/s1/a.m4a").put(bytes); });

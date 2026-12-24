@@ -122,4 +122,20 @@ void main() {
     await tester.pump();
     expect(find.text('First Song'), findsNothing);
   });
+
+  testWidgets('Undo after clearing loads the song again', (tester) async {
+    await tester.pumpWidget(buildWidget());
+    await tester.tap(find.text('Songs & Setlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('First Song'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear loaded song'));
+    await tester.pumpAndSettle();
+    expect(find.text('First Song'), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('First Song'), findsOneWidget);
+  });
 }

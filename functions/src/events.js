@@ -1208,8 +1208,16 @@ async function syncEventGrants(scope, setlistId, { before, after }) {
   const people = after && after.eventKit && after.eventKit.people;
   if (Array.isArray(people) &&
       roster(people) !== roster(before && before.eventKit && before.eventKit.people)) {
+    // Triggers are not delivered in order: an older "guest added" event can
+    // run after the removal, so grants follow the stored roster, not `after`.
+    // shortcut: read and write are not one transaction, fix if two roster
+    // edits within the same moment ever leave a wrong grant.
+    const snap = await setlistRef(scope, setlistId).get();
+    const current = snap.data();
+    const currentPeople = current && current.eventKit && current.eventKit.people;
+    if (!Array.isArray(currentPeople)) return { deleted: 0, refreshed: 0 };
     const existing = await setlistRef(scope, setlistId).collection("grants").get();
-    const granted = await writeGrants(scope, setlistId, people, after);
+    const granted = await writeGrants(scope, setlistId, currentPeople, current);
     const wanted = new Set(granted.map((p) => p.uid));
     return {
       deleted: existing.docs.filter((doc) => !wanted.has(doc.id)).length,

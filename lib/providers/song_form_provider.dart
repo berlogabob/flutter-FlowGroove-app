@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -101,12 +103,12 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
   /// Initialize form with existing song data.
   void initFromSong(Song song) {
-    _draftId = null;
+    _startFrom(song);
     state = SongFormState.fromSong(song);
   }
 
   void initFromFormData(SongFormData formData) {
-    _draftId = null;
+    _startFrom(null);
     state = SongFormState(formData: formData);
   }
 
@@ -295,13 +297,15 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     state = state.copyWith(isSaving: true);
 
     try {
-      final song = state.formData.toSong(
+      final form = state.formData.toSong(
         id: _newSongId(isEditing, existingSong),
         createdAt: isEditing && existingSong != null
             ? existingSong.createdAt
             : DateTime.now(),
         bandId: bandId,
       );
+      final startedFrom = _base;
+      final song = _keepOthersEdits(form, existingSong);
 
       final canonicalSongId =
           await _canonicalSongIdForSelectedSuggestion() ??
@@ -319,19 +323,16 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
         existingSong,
       );
 
-      if (bandId != null) {
-        if (isEditing) {
-          await songRepo.updateBandSong(songWithMetadata, bandId);
-        } else {
-          await songRepo.saveBandSong(songWithMetadata, bandId);
-        }
-      } else {
-        if (isEditing) {
-          await songRepo.updateSong(songWithMetadata, uid: uid);
-        } else {
-          await songRepo.saveSong(songWithMetadata, uid: uid);
-        }
-      }
+      await _write(
+        songWithMetadata,
+        form: form,
+        startedFrom: startedFrom,
+        existing: existingSong,
+        songRepo: songRepo,
+        uid: uid,
+        bandId: bandId,
+        isEditing: isEditing,
+      );
 
       // Log analytics event for new song
       if (!isEditing) {
@@ -380,28 +381,27 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     setAutoSaving(true);
 
     try {
-      final song = state.formData.toSong(
+      final form = state.formData.toSong(
         id: _newSongId(isEditing, existingSong),
         createdAt: isEditing && existingSong != null
             ? existingSong.createdAt
             : DateTime.now(),
         bandId: bandId,
       );
+      final startedFrom = _base;
+      final song = _keepOthersEdits(form, existingSong);
       final songWithMetadata = _preserveExistingMetadata(song, existingSong);
 
-      if (bandId != null) {
-        if (isEditing) {
-          await songRepo.updateBandSong(songWithMetadata, bandId);
-        } else {
-          await songRepo.saveBandSong(songWithMetadata, bandId);
-        }
-      } else {
-        if (isEditing) {
-          await songRepo.updateSong(songWithMetadata, uid: uid);
-        } else {
-          await songRepo.saveSong(songWithMetadata, uid: uid);
-        }
-      }
+      await _write(
+        songWithMetadata,
+        form: form,
+        startedFrom: startedFrom,
+        existing: existingSong,
+        songRepo: songRepo,
+        uid: uid,
+        bandId: bandId,
+        isEditing: isEditing,
+      );
 
       clearUnsavedChanges();
       setAutoSaving(false);
@@ -427,13 +427,13 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
   /// Reset form to initial state.
   void reset() {
-    _draftId = null;
+    _startFrom(null);
     state = SongFormState.initial();
   }
 
   /// Reset form from song.
   void resetFromSong(Song song) {
-    _draftId = null;
+    _startFrom(song);
     state = SongFormState.fromSong(song);
   }
 
@@ -723,4 +723,107 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   /// is a failure and the form stays dirty.
   bool _isLinkedEdit(bool isEditing, Song? existingSong) =>
       isEditing && (existingSong?.canonicalSongId ?? '').isNotEmpty;
+
+  /// The song form's own fields, as `Song.toJson` names them.
+  static const _formFields = [
+    'title',
+    'artist',
+    'originalKey',
+    'originalBPM',
+    'ourKey',
+    'ourBPM',
+    'links',
+    'notes',
+    'tags',
+    'spotifyUrl',
+    'accentBeats',
+    'regularBeats',
+    'beatModes',
+    'sections',
+  ];
+
+  /// Form fields (JSON-encoded) as they were when loaded or last saved; what
+  /// differs from this is the user's own edit. Null for a new song.
+  Map<String, String>? _base;
+
+  /// The stored copy handed to the last save, and what that save wrote. Until
+  /// the library stream emits a newer copy, [_written] is the newest one.
+  Song? _lastExisting;
+  Song? _written;
+
+  void _startFrom(Song? song) {
+    _draftId = null;
+    _base = song == null ? null : _encodeFields(_throughForm(song));
+    _lastExisting = null;
+    _written = null;
+  }
+
+  static Map<String, String> _encodeFields(Song song) {
+    final json = song.toJson();
+    return {for (final f in _formFields) f: jsonEncode(json[f])};
+  }
+
+  /// [song] as an untouched form would write it back, so the form's own clean
+  /// up (trimming, the default beat grid) does not look like an edit.
+  static Song _throughForm(Song song) {
+    final data = SongFormData.fromSong(song);
+    if (data.beatModes.isEmpty) data.initializeBeatModes();
+    return data.toSong(id: song.id, createdAt: song.createdAt);
+  }
+
+  /// [form] with every field the user did not touch taken from [existing], the
+  /// newest stored copy, so saving does not undo a bandmate's change. When both
+  /// changed the same field the save is refused instead of picking a loser.
+  Song _keepOthersEdits(Song form, Song? existing) {
+    final base = _base;
+    if (base == null || existing == null) return form;
+    final latest = identical(existing, _lastExisting)
+        ? _written ?? existing
+        : existing;
+    final ours = _encodeFields(form);
+    final theirs = _encodeFields(_throughForm(latest));
+    final latestJson = latest.toJson();
+    final merged = form.toJson();
+    for (final f in _formFields) {
+      if (ours[f] == base[f]) {
+        merged[f] = latestJson[f];
+      } else if (theirs[f] != base[f] && theirs[f] != ours[f]) {
+        throw ApiError.validation(
+          message: 'This song changed in another session. Reload it before saving again.',
+        );
+      }
+    }
+    return Song.fromJson(merged);
+  }
+
+  /// Writes [song] and remembers what is now stored. [startedFrom] is [_base]
+  /// when the save began: another song may have been opened in the form since.
+  Future<void> _write(
+    Song song, {
+    required Song form,
+    required Map<String, String>? startedFrom,
+    required Song? existing,
+    required SongRepository songRepo,
+    required String uid,
+    required String? bandId,
+    required bool isEditing,
+  }) async {
+    if (bandId != null) {
+      if (isEditing) {
+        await songRepo.updateBandSong(song, bandId);
+      } else {
+        await songRepo.saveBandSong(song, bandId);
+      }
+    } else {
+      if (isEditing) {
+        await songRepo.updateSong(song, uid: uid);
+      } else {
+        await songRepo.saveSong(song, uid: uid);
+      }
+    }
+    if (startedFrom == null || !identical(_base, startedFrom)) return;
+    _base = _encodeFields(form);
+    _lastExisting = existing;
+    _written = song;
+  }
 }

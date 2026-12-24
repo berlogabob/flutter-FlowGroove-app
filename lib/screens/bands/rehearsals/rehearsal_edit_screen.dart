@@ -118,10 +118,7 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
       start.hour,
       start.minute,
     );
-    var endDt = DateTime(date.year, date.month, date.day, end.hour, end.minute);
-    if (!endDt.isAfter(startDt)) {
-      endDt = startDt.add(const Duration(hours: 2));
-    }
+    final endDt = slotEnd(startDt, hour: end.hour, minute: end.minute);
     setState(() {
       _slots.add(
         CandidateSlot(id: _uuid.v4(), startTime: startDt, endTime: endDt),

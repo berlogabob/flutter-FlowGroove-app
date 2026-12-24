@@ -73,7 +73,9 @@ describe("remindRehearsalVoters callable", function () {
   });
 
   it("notifies only invitees who haven't voted yet", async () => {
-    await db.collection("bands").doc("b1").set({ adminUids: ["admin1"] });
+    await db.collection("bands").doc("b1").set({
+      adminUids: ["admin1"], memberUids: ["admin1", "u1", "u2"],
+    });
     const rehearsalRef = db
       .collection("bands")
       .doc("b1")
@@ -99,7 +101,9 @@ describe("remindRehearsalVoters callable", function () {
   });
 
   it("still reminds a member who only left a comment without voting", async () => {
-    await db.collection("bands").doc("b1").set({ adminUids: ["admin1"] });
+    await db.collection("bands").doc("b1").set({
+      adminUids: ["admin1"], memberUids: ["admin1", "u1", "u2"],
+    });
     const rehearsalRef = db
       .collection("bands")
       .doc("b1")

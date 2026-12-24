@@ -11,7 +11,10 @@ const functions = require("firebase-functions");
 const { db } = require("./telegram/config");
 const { notifyUids } = require("./telegram/services/notifications");
 
-/** Required + optional invited uids, falling back to every band member. */
+/**
+ * Required + optional invited uids, falling back to every band member. The
+ * lists are written by the client, so only current band members count.
+ */
 async function resolveInvited(bandId, data) {
   const required = Array.isArray(data.requiredMemberUids)
     ? data.requiredMemberUids
@@ -20,10 +23,12 @@ async function resolveInvited(bandId, data) {
     ? data.optionalMemberUids
     : [];
   const invited = [...new Set([...required, ...optional])];
-  if (invited.length > 0) return invited;
 
   const bandDoc = await db.collection("bands").doc(bandId).get();
-  return bandDoc.exists ? bandDoc.data().memberUids || [] : [];
+  const members = (bandDoc.exists && bandDoc.data().memberUids) || [];
+  return invited.length > 0
+    ? invited.filter((uid) => members.includes(uid))
+    : members;
 }
 
 /** Core logic for onRehearsalCreated, injectable for tests. */

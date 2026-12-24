@@ -1,3 +1,4 @@
+const crypto = require("node:crypto");
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 
@@ -15,6 +16,12 @@ async function isDemoUser(uid, token) {
   if (token && token.demo === true) return true;
   const userDoc = await db.collection("users").doc(uid).get();
   return userDoc.exists && userDoc.data().accessRole === "demo";
+}
+
+// Same alphabet and length as Band.generateUniqueInviteCode in the app.
+const CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+function newInviteCode() {
+  return Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(36)]).join("");
 }
 
 /**
@@ -161,6 +168,10 @@ exports.joinBand = functions.https.onCall(async (request) => {
     }
 
     const band = bandDoc.data() || {};
+    // The lookup ran outside the transaction: the code may have been replaced.
+    if (band.inviteCode !== code) {
+      throw new functions.https.HttpsError("not-found", "Invalid invite code.");
+    }
     const members = Array.isArray(band.members) ? band.members : [];
     const bandName = band.name || "";
 
@@ -218,7 +229,9 @@ const VALID_ROLES = ["admin", "editor", "viewer"];
  * Input: { bandId, targetUid, action, role?, musicRoles? }
  *   action = "setRole"        -> set targetUid's permission role (requires role)
  *   action = "setMusicRoles"  -> replace targetUid's musicRoles (requires musicRoles[])
- *   action = "remove"         -> remove targetUid from the band
+ *   action = "remove"         -> remove targetUid from the band; an admin
+ *                                removing someone else also replaces the
+ *                                invite code, which that person has seen
  *
  * The caller must be an effective admin, except for self-removal. Members and
  * affected permission array entries are updated atomically; removing a
@@ -358,7 +371,13 @@ exports.updateBandMember = functions.https.onCall(async (request) => {
 
     transaction.set(
       bandRef,
-      { members, ...arrays },
+      {
+        members,
+        ...arrays,
+        ...(action === "remove" && !isSelfRemoval
+          ? { inviteCode: newInviteCode() }
+          : {}),
+      },
       { merge: true },
     );
   });

@@ -9,6 +9,7 @@ import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/providers/song_autocomplete_provider.dart';
 import 'package:flowgroove/screens/songs/add_song_screen.dart';
+import 'package:flowgroove/screens/songs/components/import_lyrics_dialog.dart';
 import 'package:flowgroove/screens/songs/song_page_screen.dart';
 import 'package:flowgroove/widgets/menu_items_scope.dart';
 import 'package:flowgroove/widgets/performance_sheet_view.dart';
@@ -54,6 +55,30 @@ class _DemoUserNotifier extends AppUserNotifier {
 }
 
 void main() {
+  test('song editor result keeps what a bandmate saved meanwhile', () {
+    final opened = MockDataHelper.createMockSong(id: 's1').copyWith(
+      title: 'Title',
+      ourKey: 'C',
+      ourBPM: 100,
+      sections: const <Section>[],
+    );
+    final latest = opened.copyWith(ourBPM: 140, notes: 'theirs');
+    final saved = applyEditorResult(
+      ImportedSong(
+        sections: const [],
+        title: 'My title',
+        ourKey: 'C',
+        ourBpm: 100,
+      ),
+      opened: opened,
+      latest: latest,
+    );
+    expect(saved.title, 'My title');
+    expect(saved.ourKey, 'C');
+    expect(saved.ourBPM, 140);
+    expect(saved.notes, 'theirs');
+  });
+
   group('SongPageScreen', () {
     late MockFirebaseAuth mockAuth;
 

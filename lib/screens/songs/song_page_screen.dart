@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../models/section.dart';
 import '../../models/song.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
@@ -169,16 +171,12 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
           ),
         );
     if (result == null || !mounted) return;
-    final trimmedTitle = result.title?.trim();
-    final trimmedArtist = result.artist?.trim();
-    final updated = song.copyWith(
-      sections: result.sections,
-      title: (trimmedTitle?.isNotEmpty ?? false) ? trimmedTitle : null,
-      artist: (trimmedArtist?.isNotEmpty ?? false) ? trimmedArtist : null,
-      ourKey: result.ourKey ?? song.ourKey,
-      ourBPM: result.ourBpm ?? song.ourBPM,
-      accentBeats: result.timeTop,
-    );
+    // A bandmate may have saved while the editor was open.
+    final songs = widget.bandId == null
+        ? ref.read(songsProvider).value
+        : ref.read(bandSongsProvider(widget.bandId!)).value;
+    final latest = songs?.where((s) => s.id == song.id).firstOrNull ?? song;
+    final updated = applyEditorResult(result, opened: song, latest: latest);
     try {
       final repo = ref.read(songRepositoryProvider);
       if (widget.bandId case final b?) {
@@ -553,4 +551,33 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
       ),
     );
   }
+}
+
+/// The full-screen editor's [result] on top of [latest], the newest stored
+/// copy. Only what the user changed since [opened] is taken from [result], so
+/// a bandmate's change to another field survives.
+@visibleForTesting
+Song applyEditorResult(
+  ImportedSong result, {
+  required Song opened,
+  required Song latest,
+}) {
+  T? changed<T>(T? value, T? before) => value == before ? null : value;
+  String? text(String? value) =>
+      (value?.trim().isEmpty ?? true) ? null : value!.trim();
+  String encoded(List<Section> sections) =>
+      jsonEncode([for (final s in sections) s.toJson()]);
+
+  return latest.copyWith(
+    sections: encoded(result.sections) == encoded(opened.sections)
+        ? null
+        : result.sections,
+    title: changed(text(result.title), opened.title),
+    artist: changed(text(result.artist), opened.artist),
+    ourKey: changed(result.ourKey, opened.ourKey) ?? latest.ourKey,
+    ourBPM:
+        changed(result.ourBpm, opened.ourBPM ?? opened.originalBPM) ??
+        latest.ourBPM,
+    accentBeats: changed(result.timeTop, opened.accentBeats),
+  );
 }

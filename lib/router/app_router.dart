@@ -545,9 +545,14 @@ List<RouteBase> _buildAppRoutes() {
                   name: 'edit-rehearsal',
                   builder: (context, state) => BandRouteResolver(
                     bandId: state.pathParameters['id'],
-                    builder: (band) => RehearsalEditScreen(
-                      band: band,
-                      rehearsal: _extraAs<Rehearsal>(state),
+                    builder: (band) => RehearsalRouteResolver(
+                      bandId: band.id,
+                      rehearsalId: state.pathParameters['rid']!,
+                      extra: _extraAs<Rehearsal>(state),
+                      builder: (rehearsal) => RehearsalEditScreen(
+                        band: band,
+                        rehearsal: rehearsal,
+                      ),
                     ),
                   ),
                 ),
@@ -1002,6 +1007,43 @@ class SetlistRouteResolver extends ConsumerWidget {
       );
     }
     return builder(null);
+  }
+}
+
+/// Resolves the [Rehearsal] for the edit-rehearsal route. `extra` is gone after
+/// a page refresh; without this the form opened empty and saved a duplicate.
+class RehearsalRouteResolver extends ConsumerWidget {
+  const RehearsalRouteResolver({
+    required this.bandId,
+    required this.rehearsalId,
+    required this.builder,
+    this.extra,
+    super.key,
+  });
+
+  final String bandId;
+  final String rehearsalId;
+  final Rehearsal? extra;
+  final Widget Function(Rehearsal rehearsal) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (extra != null) return builder(extra!);
+    final provider = rehearsalProvider((bandId, rehearsalId));
+    final async = ref.watch(provider);
+    if (async.value case final rehearsal?) return builder(rehearsal);
+    if (async.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (async.hasError) {
+      return RouteLoadError(
+        message: 'Could not load this rehearsal.',
+        onRetry: () => ref.invalidate(provider),
+      );
+    }
+    return const RouteLoadError(
+      message: 'This rehearsal was deleted or you no longer have access.',
+    );
   }
 }
 

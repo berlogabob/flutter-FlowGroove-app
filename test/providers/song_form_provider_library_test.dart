@@ -219,6 +219,88 @@ void main() {
     );
   });
 
+  group('a bandmate saves while the form is open', () {
+    late ProviderContainer container;
+    late _RecordingSongRepository repository;
+    late SongFormStateNotifier notifier;
+
+    final opened = Song(
+      id: 'song-1',
+      title: 'Title',
+      artist: 'Artist',
+      ourBPM: 100,
+      notes: 'old',
+      bandId: 'band-1',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    setUp(() {
+      container = ProviderContainer();
+      repository = _RecordingSongRepository();
+      notifier = container.read(songFormStateProvider.notifier)
+        ..initFromSong(opened);
+    });
+    tearDown(() => container.dispose());
+
+    Future<bool> save(Song live) => notifier.saveSong(
+      songRepo: repository,
+      uid: 'user-1',
+      bandId: 'band-1',
+      isEditing: true,
+      existingSong: live,
+    );
+
+    test('their change to another field survives', () async {
+      notifier.updateTitle('My title');
+      expect(await save(opened.copyWith(ourBPM: 140)), isTrue);
+
+      expect(repository.updatedBandSong!.title, 'My title');
+      expect(repository.updatedBandSong!.ourBPM, 140);
+    });
+
+    test(
+      'the same field changed by both is refused, not overwritten',
+      () async {
+        notifier.updateNotes('mine');
+        expect(await save(opened.copyWith(notes: 'theirs')), isFalse);
+
+        expect(repository.updatedBandSong, isNull);
+        final state = container.read(songFormStateProvider);
+        expect(state.error?.message, contains('changed in another session'));
+        expect(state.hasUnsavedChanges, isTrue);
+        expect(state.formData.notes, 'mine');
+      },
+    );
+
+    test('a second save keeps the first one and their later change', () async {
+      notifier.updateTitle('My title');
+      await save(opened.copyWith(ourBPM: 140));
+      final stored = repository.updatedBandSong!;
+
+      notifier.updateArtist('My artist');
+      await save(stored.copyWith(notes: 'theirs'));
+
+      final second = repository.updatedBandSong!;
+      expect(second.title, 'My title');
+      expect(second.artist, 'My artist');
+      expect(second.ourBPM, 140);
+      expect(second.notes, 'theirs');
+    });
+
+    test('a second save before the stream updates keeps the first', () async {
+      final live = opened.copyWith(ourBPM: 140);
+      notifier.updateTitle('My title');
+      await save(live);
+      notifier.updateArtist('My artist');
+      await save(live);
+
+      expect(repository.updatedBandSong!.title, 'My title');
+      expect(repository.updatedBandSong!.artist, 'My artist');
+      expect(repository.updatedBandSong!.ourBPM, 140);
+    });
+  });
+
   group('new-song draft id (issue #78 duplicates)', () {
     late ProviderContainer container;
     late _RecordingSongRepository repository;

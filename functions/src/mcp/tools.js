@@ -403,8 +403,10 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
   const targetSongs = songsColFor(db, uid, bandId);
   const existingSnap = await targetSongs.limit(MAX_LIBRARY_SCAN).get();
   const byKey = new Map();
+  const linkedIds = new Set();
   for (const d of existingSnap.docs) {
     const x = songFields(d.data());
+    if (isLinked(d.data())) linkedIds.add(d.id);
     byKey.set(`${(x.title || "").toLowerCase()}|${(x.artist || "").toLowerCase()}`, d.id);
   }
 
@@ -436,7 +438,15 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
     }
     const key = `${(song.title || "").toLowerCase()}|${(song.artist || "").toLowerCase()}`;
     let songId = byKey.get(key);
-    if (songId) {
+    if (songId && linkedIds.has(songId)) {
+      // Linked songs keep their fields in delta/materialized; flat fields
+      // would be stored but never shown in the app. Re-read, because the same
+      // song can appear twice in the list.
+      const ref = targetSongs.doc(songId);
+      const data = (await ref.get()).data();
+      await applySongUpdate(db, { ref, data, patch: raw, uid, bandId });
+      updated += 1;
+    } else if (songId) {
       // Enrich the existing song with the supplied fields (key, chord
       // sections, notes, …) instead of bare-reusing it — a re-import fixes
       // songs that were previously created without their metadata. merge:true

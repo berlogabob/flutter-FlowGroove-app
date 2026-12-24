@@ -24,6 +24,7 @@ describe("rehearsal Telegram notifications", function () {
 
   describe("notifyRehearsalCreated", () => {
     it("notifies required + optional invitees, not the whole band", async () => {
+      await db.collection("bands").doc("b1").set({ memberUids: ["u1", "u2", "u3"] });
       const sent = [];
       const notified = await notifyRehearsalCreated(
         "b1",
@@ -37,6 +38,17 @@ describe("rehearsal Telegram notifications", function () {
       assert.equal(notified, 2);
       assert.deepEqual(sent[0].uids.sort(), ["u1", "u2"]);
       assert.match(sent[0].text, /Friday jam/);
+    });
+
+    it("never notifies people outside the band", async () => {
+      await db.collection("bands").doc("b1").set({ memberUids: ["u1"] });
+      const sent = [];
+      await notifyRehearsalCreated(
+        "b1",
+        { requiredMemberUids: ["u1", "stranger"], optionalMemberUids: ["other"] },
+        { notify: async (uids, text) => (sent.push({ uids, text }), uids.length) },
+      );
+      assert.deepEqual(sent[0].uids, ["u1"]);
     });
 
     it("falls back to every band member when no one is explicitly invited", async () => {
@@ -53,6 +65,7 @@ describe("rehearsal Telegram notifications", function () {
 
   describe("notifyRehearsalConfirmed", () => {
     it("notifies on collecting -> confirmed transition", async () => {
+      await db.collection("bands").doc("b1").set({ memberUids: ["u1"] });
       const sent = [];
       const notified = await notifyRehearsalConfirmed(
         "b1",

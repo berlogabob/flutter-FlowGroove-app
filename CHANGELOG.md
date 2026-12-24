@@ -4,6 +4,15 @@ All notable changes to FlowGroove are documented here. Versions follow
 `MAJOR.MINOR.PATCH+BUILD` (the build number is always strictly increasing for
 Play Store `versionCode`).
 
+## Unreleased
+
+- Songs: when a bandmate saves a song while you have it open, saving no longer undoes their change. If you both changed the same field, FlowGroove says so instead of overwriting.
+- Rehearsals: refreshing the page while editing a rehearsal keeps it, instead of opening an empty form that saved a second copy. A time option can end after midnight.
+- Setlists: adding a **Break** with a custom label no longer shows an error.
+- Metronome: **Undo** after unloading a song works again.
+- Bands: removing a member also makes a new invite code, so send the new link to anyone still waiting. Rehearsal messages go to band members only.
+- AI assistants: creating a setlist from a list now updates songs you already have, so the changes show in the app.
+
 ## 0.41.0+2387 — 2026-12-13
 
 First Google Play build (internal testing). UX audit design items: Save always in reach, per-gig key and BPM, rehearsal presets, batch song actions, first-run help, and accessibility polish.

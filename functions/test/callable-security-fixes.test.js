@@ -110,6 +110,18 @@ describe("audit security fixes", function () {
     assert.deepEqual((await ref.get()).data().adminUids, ["own"]);
   });
 
+  it("removing a member replaces the invite code they have seen", async () => {
+    const ref = db.collection("bands").doc("b1");
+    await ref.update({
+      members: [{ uid: "own", role: "admin" }, { uid: "outsider", role: "viewer" }],
+      memberUids: ["own", "outsider"],
+    });
+    await call(update, "own", { bandId: "b1", targetUid: "outsider", action: "remove" });
+    assert.match((await ref.get()).data().inviteCode, /^[A-Z0-9]{6}$/);
+    await assert.rejects(call(join, "outsider", { code: "ABC123" }), { code: "not-found" });
+    assert.deepEqual((await ref.get()).data().memberUids, ["own"]);
+  });
+
   for (const action of ["setRole", "remove"]) {
     it(`protects the last effective admin from ${action}`, async () => {
       await db.collection("bands").doc("b1").update({
