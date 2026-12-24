@@ -104,6 +104,11 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
   flutter_test:
     sdk: flutter
+  button_walk:
+    git:
+      url: https://github.com/berlogabob/TypstSeq
+      path: packages/button_walk
+      ref: 414653fdcbbe6e92a1d23dbe3dd1246e2af84ceb
   integration_test:
     sdk: flutter
   json_serializable: ^6.13.0

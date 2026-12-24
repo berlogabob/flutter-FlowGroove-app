@@ -1,0 +1,4 @@
+{
+  "test": "test/every_button_test.dart",
+  "pages": "(Screen|Sheet|Dialog)$"
+}
