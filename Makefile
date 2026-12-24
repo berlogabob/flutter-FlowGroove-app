@@ -219,7 +219,8 @@ deploy-pages: check-env-test build-web-github
 	@echo ""
 	@echo "📦 Copying to docs/..."
 	@if [ -f docs/config.js ]; then cp docs/config.js /tmp/docs-config.js.backup; fi
-	@find docs -mindepth 1 -maxdepth 1 ! -name plans ! -name landing-preview -exec rm -rf {} +
+	@# Copy over the old build, never empty docs/ first: it also holds hand-written files (plans, handoff, testing).
+	@# shortcut: files a newer build no longer ships stay in docs/, clear them by hand if they add up.
 	@cp -r build/web/* docs/
 	@if [ -f /tmp/docs-config.js.backup ]; then cp /tmp/docs-config.js.backup docs/config.js; rm /tmp/docs-config.js.backup; fi
 	@echo "✅ Files copied to docs/"
