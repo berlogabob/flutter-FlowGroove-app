@@ -214,6 +214,9 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
         (index >= 0 && index + 1 < spans.length
             ? spans[index + 1].startBar
             : null);
+    // Without a backing track the host has no section position to share, so
+    // followers get the whole chart instead of two empty cards.
+    final wholeSong = spans.isEmpty && session.song.sections.isNotEmpty;
     final remaining = nextBar == null
         ? null
         : (nextBar - position.bar).clamp(0, nextBar);
@@ -296,16 +299,22 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                                   builder: (context, constraints) {
                                     final currentCard = _sectionCard(
                                       context,
-                                      current,
-                                      current?.name ?? 'Current section',
+                                      wholeSong
+                                          ? session.song.sections
+                                          : [?current],
+                                      wholeSong
+                                          ? 'Whole song'
+                                          : current?.name ?? 'Current section',
                                       false,
                                     );
-                                    final nextLabel = next == null
+                                    final nextLabel = wholeSong
+                                        ? 'No section cues: the host has no backing track'
+                                        : next == null
                                         ? 'Next section'
                                         : 'Next: ${next.name}${remaining == null ? '' : ' · in $remaining bars'}';
                                     final nextCard = _sectionCard(
                                       context,
-                                      next,
+                                      [?next],
                                       nextLabel,
                                       true,
                                     );
@@ -472,7 +481,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
 
   Widget _sectionCard(
     BuildContext context,
-    Section? section,
+    List<Section> sections,
     String title,
     bool next,
   ) {
@@ -498,19 +507,28 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
             ),
-            const SizedBox(height: MonoPulseSpacing.sm),
-            ChordChartView(
-              chart: section?.chordChart ?? '',
-              lyricStyle:
-                  (next
-                          ? MonoPulseTypography.bodyMedium
-                          : MonoPulseTypography.headlineSmall)
-                      .copyWith(color: color),
-              chordColor: next
-                  ? context.mp.textTertiary
-                  : MonoPulseColors.accentOrange,
-              lineSpacing: MonoPulseSpacing.sm,
-            ),
+            for (final section in sections) ...[
+              const SizedBox(height: MonoPulseSpacing.sm),
+              if (sections.length > 1)
+                Text(
+                  section.name,
+                  style: MonoPulseTypography.labelMedium.copyWith(
+                    color: context.mp.textSecondary,
+                  ),
+                ),
+              ChordChartView(
+                chart: section.chordChart ?? '',
+                lyricStyle:
+                    (next
+                            ? MonoPulseTypography.bodyMedium
+                            : MonoPulseTypography.headlineSmall)
+                        .copyWith(color: color),
+                chordColor: next
+                    ? context.mp.textTertiary
+                    : MonoPulseColors.accentOrange,
+                lineSpacing: MonoPulseSpacing.sm,
+              ),
+            ],
           ],
         ),
       ),
