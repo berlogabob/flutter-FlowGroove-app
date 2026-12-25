@@ -2,7 +2,6 @@
 # knowledge graph free of minified-JS junk nodes (was ~7,300 of them).
 docs/
 web/vendor/
-UXUI_audit/screenshots/
 site/static/
 site/themes/
 playstore/

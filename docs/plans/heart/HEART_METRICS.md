@@ -1,7 +1,7 @@
 # FlowGroove HEART metrics: Goals, Signals, Metrics and the dashboard
 
-Status: 2026-12-12. Builds on the HEART section of `UXUI_audit/AUDIT.md` (2026-07) and items P2-1…P2-6 of
-`UXUI_audit/2026-08-18/fix_plan.csv`. Every signal below is tied to an event name that the app logs today
+Status: 2026-12-12. Builds on the HEART section of the July 2026 UX audit and items P2-1…P2-6 of the
+August 2026 fix plan (both are in the git history under `UXUI_audit/`). Every signal below is tied to an event name that the app logs today
 (`lib/services/analytics_events.dart`, `lib/services/analytics_service.dart`) or that GA4/Firebase logs on its own.
 
 What HEART is for here: usability tests and the test bot find *specific* problems. HEART tells you, week by week,
