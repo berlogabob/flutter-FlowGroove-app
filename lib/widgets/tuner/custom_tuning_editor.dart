@@ -107,32 +107,13 @@ class _CustomTuningEditorState extends ConsumerState<CustomTuningEditor> {
     if (!scopes.contains(_scope)) _scope = TunerPresetScope.local;
     final selectedScope = _scope;
     final saveUid = ref.read(appUserProvider).value?.uid;
-    return Container(
+    return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.8,
-      ),
-      decoration: BoxDecoration(
-        color: context.mp.surface,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Handle bar
-          Padding(
-            padding: const EdgeInsets.only(top: MonoPulseSpacing.sm),
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.mp.borderStrong,
-                borderRadius: BorderRadius.circular(MonoPulseRadius.handle),
-              ),
-            ),
-          ),
-
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: MonoPulseSpacing.xl,
@@ -492,7 +473,7 @@ class _DropdownSelector<T> extends StatelessWidget {
           borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
           dropdownColor: context.mp.surfaceRaised,
           style: MonoPulseTypography.bodyMedium.copyWith(
-            color: context.mp.textHighEmphasis,
+            color: context.mp.textPrimary,
           ),
           icon: Icon(Icons.arrow_drop_down, color: context.mp.textTertiary),
           items: items.map((item) {

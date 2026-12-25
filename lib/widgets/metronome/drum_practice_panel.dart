@@ -277,7 +277,11 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       builder: (context, controller) => SafeArea(
         child: ListView(
           controller: controller,
-          padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.lg,
+            right: MonoPulseSpacing.lg,
+            bottom: MonoPulseSpacing.lg,
+          ),
           children: [
             Text('Drums', style: Theme.of(context).textTheme.titleLarge),
             entries.when(

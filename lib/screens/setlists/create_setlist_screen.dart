@@ -16,6 +16,7 @@ import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/confirmed_write.dart';
 import '../../utils/snackbar.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/field_label.dart';
@@ -235,15 +236,13 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   }) {
     var selectedType = initialType ?? SetlistBreakType.breakPause.id;
     final labelController = _breakLabelController..text = initialLabel ?? '';
-    return showModalBottomSheet<({String type, String? label})>(
+    return showAppSheet<({String type, String? label})>(
       context: context,
-      isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheet) => Padding(
           padding: EdgeInsets.only(
             left: MonoPulseSpacing.lg,
             right: MonoPulseSpacing.lg,
-            top: MonoPulseSpacing.lg,
             bottom:
                 MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
           ),
@@ -350,9 +349,8 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       for (final item in _selectedItems) ?_songsById[item.songId],
     ];
 
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
       builder: (context) => DraggableScrollableSheet(
         initialChildSize: 0.7,
         minChildSize: 0.5,
@@ -524,7 +522,9 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
 
       await AnalyticsService.logSetlistCreatedFromSetlist(setlist);
       await AnalyticsService.logSetlistSaved(
-          isBand: _isBandScope, bandId: bandId);
+        isBand: _isBandScope,
+        bandId: bandId,
+      );
 
       if (!mounted) return;
       // Invalidate the setlists provider to ensure UI refresh
@@ -571,8 +571,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
           context: context,
           builder: (context) => ConfirmationDialog(
             title: 'Discard Changes?',
-            message:
-                'You have unsaved changes. Are you sure you want to discard them?',
+            message: 'You have unsaved changes. Are you sure you want to discard them?',
             confirmLabel: 'Discard',
           ),
         ) ??
@@ -1094,7 +1093,9 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                                         ),
                                         SetlistBpmSlot(song.ourBPM),
                                         if (song.spotifyUrl != null) ...[
-                                          const SizedBox(width: MonoPulseSpacing.xs),
+                                          const SizedBox(
+                                            width: MonoPulseSpacing.xs,
+                                          ),
                                           InkWell(
                                             onTap: () async {
                                               final uri = Uri.parse(
@@ -1178,7 +1179,11 @@ class _SongPickerSheetState extends State<_SongPickerSheet> {
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.lg,
+            right: MonoPulseSpacing.lg,
+            bottom: MonoPulseSpacing.lg,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

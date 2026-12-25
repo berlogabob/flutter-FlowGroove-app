@@ -20,13 +20,7 @@ class InstrumentPicker extends ConsumerWidget {
 
     // Material, not a decorated Container: the ListTiles paint ink on it (F92).
     return Material(
-      color: context.mp.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.7,
@@ -34,26 +28,12 @@ class InstrumentPicker extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle bar
-            Padding(
-              padding: const EdgeInsets.only(top: MonoPulseSpacing.sm),
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.mp.borderStrong,
-                  borderRadius: BorderRadius.circular(MonoPulseRadius.small),
-                ),
-              ),
-            ),
-
             // Header
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MonoPulseSpacing.xl,
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.xl,
-                MonoPulseSpacing.md,
+              padding: const EdgeInsets.only(
+                left: MonoPulseSpacing.xl,
+                right: MonoPulseSpacing.xl,
+                bottom: MonoPulseSpacing.md,
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

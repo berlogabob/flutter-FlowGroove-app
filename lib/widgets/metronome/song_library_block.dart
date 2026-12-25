@@ -9,6 +9,7 @@ import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../app_sheet.dart';
 import '../app_dropdown_field.dart';
 import '../../widgets/field_label.dart';
 import '../error_banner.dart' show ErrorBanner, ErrorBannerStyle;
@@ -84,11 +85,8 @@ class SongLibraryBlock extends ConsumerWidget {
     WidgetRef ref,
     MetronomeNotifier notifier,
   ) {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: MonoPulseColors.transparent,
       builder: (sheetContext) => _SongLibrarySheet(
         onLoadSong: (song, bandId) {
           HapticFeedback.mediumImpact();
@@ -259,96 +257,80 @@ class _SongLibrarySheetState extends ConsumerState<_SongLibrarySheet> {
   Widget build(BuildContext context) {
     final bandsAsync = ref.watch(bandsProvider);
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.78,
-        ),
-        decoration: BoxDecoration(
-          color: context.mp.surfaceRaised,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(MonoPulseRadius.massive),
-          ),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: MonoPulseSpacing.md),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.mp.borderDefault,
-                borderRadius: BorderRadius.circular(MonoPulseRadius.small),
-              ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.lg,
             ),
-            Padding(
-              padding: const EdgeInsets.all(MonoPulseSpacing.lg),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Songs & Setlists',
-                      style: MonoPulseTypography.headlineSmall.copyWith(
-                        color: context.mp.textHighEmphasis,
-                      ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Songs & Setlists',
+                    style: MonoPulseTypography.headlineSmall.copyWith(
+                      color: context.mp.textHighEmphasis,
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, color: context.mp.textSecondary),
-                  ),
-                ],
-              ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close, color: context.mp.textSecondary),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: MonoPulseSpacing.lg,
-              ),
-              child: Row(
-                children: _LibraryTab.values
-                    .map(
-                      (tab) => Expanded(
-                        child: _LibraryTabButton(
-                          label: tab == _LibraryTab.songs
-                              ? 'Songs'
-                              : 'Setlists',
-                          icon: tab == _LibraryTab.songs
-                              ? Icons.music_note
-                              : Icons.playlist_play,
-                          selected: _tab == tab,
-                          onTap: () => setState(() => _tab = tab),
-                        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: MonoPulseSpacing.lg,
+            ),
+            child: Row(
+              children: _LibraryTab.values
+                  .map(
+                    (tab) => Expanded(
+                      child: _LibraryTabButton(
+                        label: tab == _LibraryTab.songs ? 'Songs' : 'Setlists',
+                        icon: tab == _LibraryTab.songs
+                            ? Icons.music_note
+                            : Icons.playlist_play,
+                        selected: _tab == tab,
+                        onTap: () => setState(() => _tab = tab),
                       ),
-                    )
-                    .toList(),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              MonoPulseSpacing.lg,
+              MonoPulseSpacing.md,
+              MonoPulseSpacing.lg,
+              MonoPulseSpacing.sm,
+            ),
+            child: bandsAsync.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (_, _) => _SourceDropdown(
+                bands: const [],
+                bandId: null,
+                onChanged: (_) {},
+              ),
+              data: (bands) => _SourceDropdown(
+                bands: bands,
+                bandId: _bandId,
+                onChanged: (value) => setState(() => _bandId = value),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.md,
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.sm,
-              ),
-              child: bandsAsync.when(
-                loading: () => const LinearProgressIndicator(),
-                error: (_, _) => _SourceDropdown(
-                  bands: const [],
-                  bandId: null,
-                  onChanged: (_) {},
-                ),
-                data: (bands) => _SourceDropdown(
-                  bands: bands,
-                  bandId: _bandId,
-                  onChanged: (value) => setState(() => _bandId = value),
-                ),
-              ),
-            ),
-            Expanded(child: _buildContent()),
-          ],
-        ),
+          ),
+          Expanded(child: _buildContent()),
+        ],
       ),
     );
   }

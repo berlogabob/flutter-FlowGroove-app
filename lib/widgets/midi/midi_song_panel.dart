@@ -54,7 +54,11 @@ class MidiSongPanel extends ConsumerWidget {
       builder: (context, controller) => SafeArea(
         child: ListView(
           controller: controller,
-          padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.lg,
+            right: MonoPulseSpacing.lg,
+            bottom: MonoPulseSpacing.lg,
+          ),
           children: [
             Text(
               useBackingTransport

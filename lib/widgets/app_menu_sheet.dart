@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../providers/auth/auth_provider.dart';
 import '../services/analytics_service.dart';
 import '../theme/mono_pulse_theme.dart';
+import 'app_sheet.dart';
 import 'help_sheet.dart';
 import 'support_sheet.dart';
 import 'user_avatar.dart';
@@ -51,15 +52,8 @@ Future<void> showAppMenuSheet(
   WidgetRef? ref,
 }) {
   AnalyticsService.logMenuOpened(screen: title);
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    backgroundColor: context.mp.blackSurface,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(MonoPulseRadius.xlarge),
-      ),
-    ),
     builder: (sheetContext) {
       // StatefulBuilder gives room for future in-sheet local-state toggles.
       // The two current live-toggle use cases (Metronome Haptics, Tuner
@@ -74,11 +68,10 @@ Future<void> showAppMenuSheet(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    MonoPulseSpacing.lg,
-                    MonoPulseSpacing.lg,
-                    MonoPulseSpacing.lg,
-                    MonoPulseSpacing.sm,
+                  padding: const EdgeInsets.only(
+                    left: MonoPulseSpacing.lg,
+                    right: MonoPulseSpacing.lg,
+                    bottom: MonoPulseSpacing.sm,
                   ),
                   child: Row(
                     children: [

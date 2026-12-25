@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../app_sheet.dart';
 import 'settings_sheet.dart';
 
 /// Bottom Transport Bar widget for Tuner screen
@@ -66,10 +68,8 @@ class TransportBar extends ConsumerWidget {
 
           _CalibrationButton(
             referenceHz: state.referenceA4,
-            onTap: () => showModalBottomSheet<void>(
+            onTap: () => showAppSheet<void>(
               context: context,
-              backgroundColor: Colors.transparent,
-              isScrollControlled: true,
               builder: (context) => const TunerSettingsSheet(),
             ),
           ),
@@ -231,7 +231,9 @@ class _VolumeControlState extends State<_VolumeControl> {
                       height: 3,
                       decoration: BoxDecoration(
                         color: MonoPulseColors.accentOrange,
-                        borderRadius: BorderRadius.circular(MonoPulseRadius.handle),
+                        borderRadius: BorderRadius.circular(
+                          MonoPulseRadius.handle,
+                        ),
                       ),
                     ),
                   ),

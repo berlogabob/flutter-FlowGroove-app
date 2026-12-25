@@ -6,6 +6,7 @@ import '../../models/event_kit.dart';
 import '../../models/lineup.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/music_role_icon.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/role_picker_widget.dart';
@@ -31,9 +32,8 @@ Future<PerformerSheetResult?> showPerformerSheet({
   required int songNumber,
   required String songTitle,
 }) {
-  return showModalBottomSheet<PerformerSheetResult>(
+  return showAppSheet<PerformerSheetResult>(
     context: context,
-    isScrollControlled: true,
     builder: (context) => _PerformerSheet(
       selected: selected,
       kit: kit,
@@ -102,7 +102,7 @@ class _PerformerSheetState extends State<_PerformerSheet> {
   }
 
   Future<void> _linkToMember(EventPerson person) async {
-    final member = await showModalBottomSheet<BandMember>(
+    final member = await showAppSheet<BandMember>(
       context: context,
       builder: (context) => SafeArea(
         child: ListView(
@@ -137,12 +137,10 @@ class _PerformerSheetState extends State<_PerformerSheet> {
   }
 
   Future<void> _addPerson() async {
-    final result =
-        await showModalBottomSheet<({String name, String role, bool all})>(
-          context: context,
-          isScrollControlled: true,
-          builder: (context) => const _AddPersonForm(),
-        );
+    final result = await showAppSheet<({String name, String role, bool all})>(
+      context: context,
+      builder: (context) => const _AddPersonForm(),
+    );
     if (result == null) return;
     final person = EventPerson(
       id: const Uuid().v4(),
@@ -161,7 +159,11 @@ class _PerformerSheetState extends State<_PerformerSheet> {
     final lineup = _lineup;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,7 +295,6 @@ class _AddPersonFormState extends State<_AddPersonForm> {
       padding: EdgeInsets.only(
         left: MonoPulseSpacing.lg,
         right: MonoPulseSpacing.lg,
-        top: MonoPulseSpacing.lg,
         bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
       ),
       child: Column(

@@ -6,6 +6,7 @@ import '../providers/auth/auth_provider.dart';
 import '../providers/data/data_providers.dart';
 import '../providers/permissions_provider.dart';
 import '../theme/mono_pulse_theme.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/dashboard_grid.dart';
 import '../widgets/first_run_hint.dart';
 import '../widgets/live/live_now_card.dart';
@@ -113,7 +114,7 @@ class HomeScreen extends ConsumerWidget {
       );
       return;
     }
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: ListView(
@@ -163,11 +164,15 @@ class HomeScreen extends ConsumerWidget {
 
   void _showRehearsalsEmptyState(BuildContext context, WidgetRef ref) {
     final isDemo = ref.read(isDemoUserProvider);
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.lg,
+            right: MonoPulseSpacing.lg,
+            bottom: MonoPulseSpacing.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

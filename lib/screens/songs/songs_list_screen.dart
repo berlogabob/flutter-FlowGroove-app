@@ -19,6 +19,7 @@ import '../../utils/key_utils.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/song_tags.dart';
 import '../../widgets/app_filter_chip.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/first_run_hint.dart';
@@ -449,17 +450,8 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     final bpmFieldKey = GlobalKey();
     final bpmController = TextEditingController();
 
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) {
           final state = ref.read(songsFilterSortProvider);
@@ -504,7 +496,11 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
           }
 
           return Padding(
-            padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+            padding: const EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.lg,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

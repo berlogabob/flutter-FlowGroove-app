@@ -1201,7 +1201,7 @@ void main() {
     await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
     final divider = tester.getCenter(find.byType(PopupMenuDivider).last).dy;
-    expect(tester.getCenter(find.text('Analyze song')).dy, lessThan(divider));
+    expect(tester.getCenter(find.text('Auto slice')).dy, lessThan(divider));
     expect(
       tester.getCenter(find.text('Delete recording')).dy,
       greaterThan(divider),

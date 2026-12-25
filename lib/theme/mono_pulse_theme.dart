@@ -350,11 +350,40 @@ class MonoPulseTheme {
         ),
       ),
 
-      // Input Fields
+      // Bottom sheets: one surface, one handle (showAppSheet).
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surface,
+        modalBackgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: p.borderDefault,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(MonoPulseRadius.xlarge),
+          ),
+        ),
+      ),
+
+      // Menus and dropdown lists share one surface; their text is onSurface
+      // (= textPrimary). DropdownButton has no theme: it sets dropdownColor.
+      popupMenuTheme: PopupMenuThemeData(
+        color: p.surfaceRaised,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+        ),
+      ),
+      menuTheme: MenuThemeData(style: _menuStyle(p)),
+      dropdownMenuTheme: DropdownMenuThemeData(menuStyle: _menuStyle(p)),
+
+      // Input Fields. They are white in both themes, so hint and icons use the
+      // light ink in both.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: MonoPulseColors.white,
-        hintStyle: TextStyle(color: p.textTertiary),
+        hintStyle: const TextStyle(color: MonoPulseLight.textTertiary),
+        prefixIconColor: MonoPulseLight.textTertiary,
+        suffixIconColor: MonoPulseLight.textTertiary,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
           borderSide: BorderSide(color: p.borderDefault),
@@ -540,6 +569,16 @@ class MonoPulseTheme {
       ),
     );
   }
+
+  static MenuStyle _menuStyle(MonoPulsePalette p) => MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(p.surfaceRaised),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+      ),
+    ),
+  );
 
   /// Pressed/hover/focus/disabled overlay shared by the button themes.
   static WidgetStateProperty<Color?> _stateOverlay(Color hover) =>

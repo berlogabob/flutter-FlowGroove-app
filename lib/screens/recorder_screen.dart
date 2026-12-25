@@ -15,6 +15,7 @@ import '../services/idea_recorder.dart';
 import '../services/pending_storage_deletes.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/snackbar.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/tools/tool_scaffold.dart';
 import 'songs/components/lab_recording_sheet.dart';
 
@@ -186,7 +187,7 @@ class _RecordingCard extends ConsumerWidget {
   Future<void> _linkToSong(BuildContext context, WidgetRef ref) async {
     final uid = _editableUid(ref);
     if (uid == null) return;
-    final target = await showModalBottomSheet<Song>(
+    final target = await showAppSheet<Song>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: ListView(

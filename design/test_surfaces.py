@@ -147,6 +147,20 @@ void open() { showModalBottomSheet(builder: (c) => EditSectionDialog()); }
             (specs / 'edit_section_dialog.json').write_text(json.dumps({'name': 'Edit Section Dialog', 'source': 'lib/other.dart:1'}))
             self.assertEqual('design/figcraft/specs/edit_section_dialog.json', surfaces.inventory(root)[0]['spec'])
 
+    def test_app_sheet_calls_are_sheets_but_the_helper_itself_is_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'lib/widgets').mkdir(parents=True)
+            (root / 'design/figcraft/specs').mkdir(parents=True)
+            (root / 'lib/widgets/app_sheet.dart').write_text('''
+Future<T?> showAppSheet<T>({required BuildContext context}) {
+  return showModalBottomSheet<T>(context: context);
+}
+''')
+            (root / 'lib/a.dart').write_text('void open() { showAppSheet<void>(builder: (c) => Column()); }\n')
+            found = surfaces.inventory(root)
+            self.assertEqual([('a.open', 'sheet')], [(s['key'], s['kind']) for s in found])
+
     def test_app_picker_helpers_and_their_calls_are_not_surfaces(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../theme/mono_pulse_theme.dart';
+import '../../../widgets/app_sheet.dart';
 
 typedef SongMapTempoResult = ({int bpm, bool listen});
 
@@ -14,10 +15,8 @@ Future<SongMapTempoResult?> showSongMapTempoSheet(
   BuildContext context, {
   required int bpm,
   required bool listen,
-}) => showModalBottomSheet<SongMapTempoResult>(
+}) => showAppSheet<SongMapTempoResult>(
   context: context,
-  isScrollControlled: true,
-  backgroundColor: context.mp.surfaceRaised,
   builder: (_) => SongMapTempoSheet(bpm: bpm, listen: listen),
 );
 
@@ -79,11 +78,10 @@ class _SongMapTempoSheetState extends State<SongMapTempoSheet> {
     );
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          MonoPulseSpacing.xl,
-          MonoPulseSpacing.lg,
-          MonoPulseSpacing.xl,
-          MonoPulseSpacing.xl,
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.xl,
+          right: MonoPulseSpacing.xl,
+          bottom: MonoPulseSpacing.xl,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -13,6 +13,7 @@ import '../screens/songs/components/lab_recording_sheet.dart';
 import '../services/analytics_service.dart';
 import '../services/audio/audio_note_edit.dart';
 import '../utils/snackbar.dart';
+import '../widgets/app_sheet.dart';
 
 /// The virtual song id holding unlinked audio ideas (#145). The parent doc
 /// is never created, so it can't surface in the library; the deployed
@@ -83,9 +84,8 @@ Future<void> captureIdea(
   }
 
   if (!authorized()) return;
-  final result = await showModalBottomSheet<LabRecordingResult>(
+  final result = await showAppSheet<LabRecordingResult>(
     context: context,
-    isScrollControlled: true,
     builder: (_) => LabRecordingSheet(autoStart: autoStart),
   );
   if (result == null || !authorized()) return;

@@ -12,6 +12,7 @@ import '../../theme/mono_pulse_theme.dart';
 import '../../utils/music_role_icon.dart';
 import '../../utils/snackbar.dart';
 import '../../widgets/app_dropdown_field.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/field_label.dart';
 import 'event_kit_editor_screen.dart';
@@ -104,9 +105,8 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   Future<void> _suggest() async {
     final view = _view;
     if (view == null) return;
-    final result = await showModalBottomSheet<_SuggestionDraft>(
+    final result = await showAppSheet<_SuggestionDraft>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => _SuggestSheet(view: view),
     );
     if (result == null ||
@@ -493,7 +493,11 @@ class _SuggestSheetState extends State<_SuggestSheet> {
     padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
     child: SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

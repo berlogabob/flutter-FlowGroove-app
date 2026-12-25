@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../app_sheet.dart';
 import 'unified_item_model.dart';
 
 /// The setlist-card action catalog: key → (label, icon). Mirrors the song-card
@@ -62,7 +63,7 @@ Future<void> showSetlistQuickActionPicker(
   WidgetRef ref,
 ) async {
   final current = ref.read(setlistQuickActionProvider);
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showAppSheet<String>(
     context: context,
     builder: (context) => SafeArea(
       child: RadioGroup<String>(

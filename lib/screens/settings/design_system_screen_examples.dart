@@ -466,7 +466,8 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
           value: value,
           isDense: true,
           isExpanded: true,
-          borderRadius: BorderRadius.circular(MonoPulseRadius.xsmall),
+          dropdownColor: context.mp.surfaceRaised,
+          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
           items: [
             for (final choice in choices)
               DropdownMenuItem(value: choice, child: Text(choice)),

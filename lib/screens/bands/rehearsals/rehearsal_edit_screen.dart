@@ -350,6 +350,8 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
             data: (setlists) => DropdownButton<String?>(
               isExpanded: true,
               value: _setlistId,
+              dropdownColor: context.mp.surfaceRaised,
+              borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
               hint: const Text('No setlist'),
               items: [
                 const DropdownMenuItem(child: Text('No setlist')),

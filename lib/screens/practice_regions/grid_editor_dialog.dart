@@ -69,6 +69,8 @@ Future<AudioGrid?> showGridEditorDialog(
                 Text('Downbeat ${preciseTime(offsetMs)}'),
                 DropdownButton<int>(
                   value: beats,
+                  dropdownColor: context.mp.surfaceRaised,
+                  borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
                   items: [
                     for (var n = 2; n <= 7; n++)
                       DropdownMenuItem(

@@ -24,6 +24,7 @@ import '../../utils/member_label.dart';
 import '../../utils/snackbar.dart';
 import '../../widgets/app_filter_chip.dart';
 import '../../widgets/app_menu_sheet.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
@@ -145,9 +146,8 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
 
   Future<void> _compose(LabEntryType type, {SongLabEntry? existing}) async {
     if (!_canEditNow()) return;
-    final result = await showModalBottomSheet<_ComposeResult>(
+    final result = await showAppSheet<_ComposeResult>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => _ComposeEntrySheet(
         type: existing?.type ?? type,
         song: widget.song,
@@ -333,9 +333,8 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
 
   Future<void> _saveVersion() async {
     if (!_canEditNow()) return;
-    final result = await showModalBottomSheet<(String, String?, bool)>(
+    final result = await showAppSheet<(String, String?, bool)>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => const _SaveVersionSheet(),
     );
     if (result == null || !mounted || !_canEditNow()) return;
@@ -509,7 +508,9 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance),
+                      padding: const EdgeInsets.only(
+                        bottom: MonoPulseSpacing.fabClearance,
+                      ),
                       itemCount: visible.length,
                       itemBuilder: (context, i) => _entryCard(visible[i]),
                     ),
@@ -554,7 +555,9 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
                           'to prepare.',
                     )
                   : ListView(
-                      padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance),
+                      padding: const EdgeInsets.only(
+                        bottom: MonoPulseSpacing.fabClearance,
+                      ),
                       children: [
                         for (final t in open) _taskCard(t),
                         if (closed.isNotEmpty)
@@ -667,9 +670,8 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
         : (ref.read(bandsProvider).value ?? [])
               .where((b) => b.id == widget.bandId)
               .firstOrNull;
-    final result = await showModalBottomSheet<SongTask>(
+    final result = await showAppSheet<SongTask>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => _ComposeTaskSheet(
         songId: widget.song.id,
         bandId: widget.bandId,
@@ -798,9 +800,8 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
       ),
       child: ListTile(
         onTap: !kIsWeb && e.type == LabEntryType.midi && e.midiSong != null
-            ? () => showModalBottomSheet<void>(
+            ? () => showAppSheet<void>(
                 context: context,
-                isScrollControlled: true,
                 builder: (_) => MidiSongPanel(entry: e, bandId: widget.bandId),
               )
             : e.type == LabEntryType.recording && e.attachmentIds.isNotEmpty
@@ -930,7 +931,11 @@ class _ComposeEntrySheetState extends State<_ComposeEntrySheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -942,10 +947,7 @@ class _ComposeEntrySheetState extends State<_ComposeEntrySheet> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: MonoPulseSpacing.md),
-            CustomTextField(
-              label: 'Title (optional)',
-              controller: _title,
-            ),
+            CustomTextField(label: 'Title (optional)', controller: _title),
             const SizedBox(height: MonoPulseSpacing.md),
             CustomTextField(
               label: 'What happened?',
@@ -956,16 +958,19 @@ class _ComposeEntrySheetState extends State<_ComposeEntrySheet> {
             ),
             if (widget.song.sections.isNotEmpty && widget.existing == null) ...[
               const SizedBox(height: MonoPulseSpacing.md),
-              LabeledField(label: 'Section (optional)', child: AppDropdownField<String?>(
-                initialValue: _sectionId,
-                
-                items: [
-                  const DropdownMenuItem(child: Text('—')),
-                  for (final s in widget.song.sections)
-                    DropdownMenuItem(value: s.id, child: Text(s.name)),
-                ],
-                onChanged: (v) => setState(() => _sectionId = v),
-              )),
+              LabeledField(
+                label: 'Section (optional)',
+                child: AppDropdownField<String?>(
+                  initialValue: _sectionId,
+
+                  items: [
+                    const DropdownMenuItem(child: Text('—')),
+                    for (final s in widget.song.sections)
+                      DropdownMenuItem(value: s.id, child: Text(s.name)),
+                  ],
+                  onChanged: (v) => setState(() => _sectionId = v),
+                ),
+              ),
             ],
             const SizedBox(height: MonoPulseSpacing.lg),
             Row(
@@ -1032,7 +1037,11 @@ class _ComposeTaskSheetState extends State<_ComposeTaskSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1069,21 +1078,27 @@ class _ComposeTaskSheetState extends State<_ComposeTaskSheet> {
             ),
             if (widget.members.isNotEmpty) ...[
               const SizedBox(height: MonoPulseSpacing.md),
-              LabeledField(label: 'Assignee (optional)', child: AppDropdownField<String?>(
-                initialValue: _assignee,
-                
-                items: [
-                  const DropdownMenuItem(child: Text('—')),
-                  for (final m in widget.members)
-                    DropdownMenuItem(
-                      value: m.uid,
-                      child: Text(
-                        memberLabel(displayName: m.displayName, email: m.email),
+              LabeledField(
+                label: 'Assignee (optional)',
+                child: AppDropdownField<String?>(
+                  initialValue: _assignee,
+
+                  items: [
+                    const DropdownMenuItem(child: Text('—')),
+                    for (final m in widget.members)
+                      DropdownMenuItem(
+                        value: m.uid,
+                        child: Text(
+                          memberLabel(
+                            displayName: m.displayName,
+                            email: m.email,
+                          ),
+                        ),
                       ),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _assignee = v),
-              )),
+                  ],
+                  onChanged: (v) => setState(() => _assignee = v),
+                ),
+              ),
             ],
             const SizedBox(height: MonoPulseSpacing.lg),
             Row(
@@ -1151,7 +1166,11 @@ class _SaveVersionSheetState extends State<_SaveVersionSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

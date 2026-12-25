@@ -581,7 +581,11 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

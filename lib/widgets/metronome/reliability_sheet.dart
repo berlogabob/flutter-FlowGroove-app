@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/power_reliability.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../app_sheet.dart';
 import '../custom_button.dart';
 
 Future<void> showReliabilitySheet(
@@ -13,20 +14,15 @@ Future<void> showReliabilitySheet(
   final family = await reliability.family();
   if (!context.mounted) return;
 
-  await showModalBottomSheet<void>(
+  await showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: context.mp.blackSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(MonoPulseRadius.xlarge),
-      ),
-    ),
     builder: (context) => SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

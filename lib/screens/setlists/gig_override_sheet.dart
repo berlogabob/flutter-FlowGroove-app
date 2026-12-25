@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/song.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_button.dart';
 import '../songs/components/bpm_selector.dart';
 import '../songs/models/song_form_data.dart';
@@ -21,9 +22,8 @@ Future<GigOverrideResult?> showGigOverrideSheet({
   String? keyOverride,
   int? bpmOverride,
 }) {
-  return showModalBottomSheet<GigOverrideResult>(
+  return showAppSheet<GigOverrideResult>(
     context: context,
-    isScrollControlled: true,
     builder: (context) => GigOverrideSheet(
       song: song,
       keyOverride: keyOverride,
@@ -102,7 +102,6 @@ class _GigOverrideSheetState extends State<GigOverrideSheet> {
       padding: EdgeInsets.only(
         left: MonoPulseSpacing.lg,
         right: MonoPulseSpacing.lg,
-        top: MonoPulseSpacing.lg,
         bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
       ),
       child: Column(

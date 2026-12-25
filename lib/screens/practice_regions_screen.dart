@@ -38,6 +38,7 @@ import '../services/audio/song_structure.dart' show SongStructure;
 import '../theme/mono_pulse_theme.dart';
 import '../utils/play_mode.dart';
 import '../utils/snackbar.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/confirmation_dialog.dart';
 import '../widgets/stable_slot_text.dart';
 import 'practice_regions/auto_slice_sheet.dart';
@@ -1178,10 +1179,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       );
     }
 
-    final result = await showModalBottomSheet<int>(
+    final result = await showAppSheet<int>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surface,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, sheetSetState) {
           // Re-loop the seam once the marker settles after a change.
@@ -1193,11 +1192,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           void nudge(int delta) =>
               sheetSetState(() => ms = snapped(ms + delta));
           return Padding(
-            padding: EdgeInsets.fromLTRB(
-              MonoPulseSpacing.lg,
-              MonoPulseSpacing.lg,
-              MonoPulseSpacing.lg,
-              MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.lg,
+            padding: EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom:
+                  MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.lg,
             ),
             child: SafeArea(
               child: SingleChildScrollView(
@@ -2954,13 +2953,16 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   Future<void> _playbackOptions() async {
     if (_busy) return;
     final grid = _entry.grid;
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      backgroundColor: context.mp.surface,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, sheetSetState) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+            padding: const EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.lg,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

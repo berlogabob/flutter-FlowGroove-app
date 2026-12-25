@@ -172,6 +172,18 @@ void main() {
         greaterThanOrEqualTo(4.5),
         reason: '$name menu item $text on $menu',
       );
+      // Dropdown lists and popup menus are one surface.
+      expect(menu, theme.popupMenuTheme.color, reason: name);
+    });
+
+    test('hint is readable on the white field, lighter than text ($name)', () {
+      final input = theme.inputDecorationTheme;
+      final hint = input.hintStyle!.color!;
+      expect(_contrast(hint, input.fillColor!), greaterThanOrEqualTo(4.5));
+      expect(
+        hint.computeLuminance(),
+        greaterThan(theme.textTheme.bodyLarge!.color!.computeLuminance()),
+      );
     });
   }
 }

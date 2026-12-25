@@ -19,6 +19,7 @@ import '../../utils/member_label.dart';
 import '../../utils/music_role_icon.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/stage_gear.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
@@ -155,9 +156,8 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   // ---- stage ----
 
   Future<void> _addToZone(String zoneId) async {
-    final placements = await showModalBottomSheet<List<StagePlacement>>(
+    final placements = await showAppSheet<List<StagePlacement>>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => _AddPlacementSheet(
         members: _members,
         placedLabels: {
@@ -182,9 +182,8 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   // ---- people / rider ----
 
   Future<void> _addPerson() async {
-    final person = await showModalBottomSheet<EventPerson>(
+    final person = await showAppSheet<EventPerson>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => const _AddPersonSheet(),
     );
     if (person == null) return;
@@ -192,9 +191,8 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   }
 
   Future<void> _editPerson(EventPerson person) async {
-    final edited = await showModalBottomSheet<EventPerson>(
+    final edited = await showAppSheet<EventPerson>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => _AddPersonSheet(person: person),
     );
     if (edited == null) return;
@@ -257,9 +255,8 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   }
 
   Future<void> _addRiderItem() async {
-    final label = await showModalBottomSheet<String>(
+    final label = await showAppSheet<String>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => const _AddRiderSheet(),
     );
     if (label == null || label.isEmpty) return;
@@ -815,7 +812,11 @@ class _AddPlacementSheetState extends State<_AddPlacementSheet> {
           height:
               (mediaQuery.size.height - mediaQuery.viewInsets.bottom) * 0.85,
           child: Padding(
-            padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+            padding: const EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.lg,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1209,7 +1210,11 @@ class _AddPersonSheetState extends State<_AddPersonSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1500,7 +1505,11 @@ class _AddRiderSheet extends StatelessWidget {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: CustomTextField(
           label: 'Rider item (e.g. XLR cables ×4)',
           controller: controller,

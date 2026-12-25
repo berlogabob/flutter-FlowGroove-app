@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import '../theme/mono_pulse_theme.dart';
 import '../utils/responsive_breakpoints.dart';
+import 'app_sheet.dart';
 import 'wiki_panel.dart';
 
 /// Whether the desktop wiki panel is beside the app. The app column's own
@@ -17,18 +17,8 @@ bool wikiPanelShown(BuildContext context) {
 /// under the sheet, the same page the desktop panel shows beside the app.
 Future<void> showHelpSheet(BuildContext context) {
   final path = _topPath(context);
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    clipBehavior: Clip.antiAlias,
-    backgroundColor: context.mp.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(MonoPulseRadius.xlarge),
-      ),
-    ),
     builder: (sheetContext) => FractionallySizedBox(
       heightFactor: _helpHeight,
       child: WikiPanel(path: path),

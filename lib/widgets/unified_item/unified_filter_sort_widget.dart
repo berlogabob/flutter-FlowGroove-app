@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../theme/mono_pulse_theme.dart';
 
 /// Sort options for unified lists
@@ -67,7 +68,9 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
             child: Semantics(
               label: widget.hintText,
               child: Semantics(
-                label: widget.hintText == 'Search bands...' ? 'Search bands' : null,
+                label: widget.hintText == 'Search bands...'
+                    ? 'Search bands'
+                    : null,
                 child: Semantics(
                   label: widget.hintText,
                   child: TextField(
@@ -81,7 +84,9 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
                     ),
                     controller: _controller,
                     onChanged: widget.onFilterChanged,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                    style: MonoPulseTypography.bodyLarge.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ),
@@ -104,6 +109,8 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
           child: DropdownButton<SortOption>(
             value: widget.currentSort,
             onChanged: widget.onSortChanged,
+            dropdownColor: context.mp.surfaceRaised,
+            borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
             items: SortOption.values.map((option) {
               return DropdownMenuItem<SortOption>(
                 value: option,

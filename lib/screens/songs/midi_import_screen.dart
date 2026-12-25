@@ -154,7 +154,8 @@ class _TrackRow extends StatelessWidget {
           DropdownButton<MidiRole>(
             value: track.effectiveRole,
             isExpanded: true,
-            dropdownColor: context.mp.surface,
+            dropdownColor: context.mp.surfaceRaised,
+            borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
             style: MonoPulseTypography.bodyMedium.copyWith(
               color: context.mp.textPrimary,
             ),

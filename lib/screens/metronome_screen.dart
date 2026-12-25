@@ -27,6 +27,7 @@ import '../services/analytics_service.dart';
 import '../services/power_reliability.dart';
 import '../services/wakelock_controller.dart';
 import '../utils/snackbar.dart' show showGlobalSnackBar;
+import '../widgets/app_sheet.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/metronome/backing_sheet.dart';
 import '../widgets/metronome/metronome_keyboard_shortcuts.dart';
@@ -658,10 +659,8 @@ class _MetronomeSongLibrary extends ConsumerWidget {
     final active = ref.watch(drumActiveProvider);
 
     void onPressed() {
-      showModalBottomSheet<void>(
+      showAppSheet<void>(
         context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
         builder: (_) => state.activeSong == null
             ? SafeArea(
                 child: ListView(

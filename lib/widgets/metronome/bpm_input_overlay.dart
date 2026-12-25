@@ -7,21 +7,15 @@ import '../../models/metronome_runtime_state.dart';
 import '../../models/metronome_tempo_range.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../app_sheet.dart';
 import '../custom_button.dart';
 
 /// Opens the tempo-input overlay shown when the dial centre is tapped.
 ///
 /// Offers two ways to set the tempo: typing a BPM, or tapping it out.
 Future<void> showTempoInputSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: context.mp.blackSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(MonoPulseRadius.xlarge),
-      ),
-    ),
     builder: (_) => const _TempoInputSheet(),
   );
 }
@@ -42,21 +36,11 @@ class _TempoInputSheetState extends ConsumerState<_TempoInputSheet> {
       padding: EdgeInsets.only(
         left: MonoPulseSpacing.lg,
         right: MonoPulseSpacing.lg,
-        top: MonoPulseSpacing.md,
         bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: context.mp.borderDefault,
-              borderRadius: BorderRadius.circular(MonoPulseRadius.handle),
-            ),
-          ),
-          const SizedBox(height: MonoPulseSpacing.lg),
           _ModeToggle(
             mode: _mode,
             onChanged: (value) => setState(() => _mode = value),

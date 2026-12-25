@@ -16,6 +16,7 @@ import '../../utils/snackbar.dart';
 import '../../utils/song_tags.dart';
 import '../../utils/suggestion_links.dart';
 import '../../widgets/app_menu_sheet.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner;
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/primary_action_bar.dart';
@@ -421,9 +422,8 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
   /// to the form, appending the parsed sections to any existing ones.
   Future<void> _importLyrics() async {
     final form = ref.read(songFormStateProvider).formData;
-    final imported = await showModalBottomSheet<ImportedSong>(
+    final imported = await showAppSheet<ImportedSong>(
       context: context,
-      isScrollControlled: true,
       builder: (_) =>
           ImportLyricsDialog(seedTitle: form.title, seedArtist: form.artist),
     );

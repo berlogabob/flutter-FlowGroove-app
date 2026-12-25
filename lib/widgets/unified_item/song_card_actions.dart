@@ -17,6 +17,7 @@ import '../../providers/permissions_provider.dart';
 import '../../screens/songs/components/paste_list/paste_list_flow.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../app_sheet.dart';
 import 'unified_item_model.dart';
 
 /// Which action is pinned on song cards ('practice' default). Persisted.
@@ -61,7 +62,7 @@ final songQuickActionProvider =
 /// Settings screen (#129).
 Future<void> showQuickActionPicker(BuildContext context, WidgetRef ref) async {
   final current = ref.read(songQuickActionProvider);
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showAppSheet<String>(
     context: context,
     builder: (context) => SafeArea(
       child: RadioGroup<String>(
@@ -211,16 +212,8 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (targetBands.isEmpty) return _explainNoEditableBand(bands);
     final uid = ref.read(appUserProvider).value?.uid;
     final currentBandId = songActionsBandId;
-    final bandId = await showModalBottomSheet<String>(
+    final bandId = await showAppSheet<String>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -14,6 +14,7 @@ import '../../utils/music_role_icon.dart';
 import '../../utils/snackbar.dart';
 import '../../widgets/app_badge.dart';
 import '../../widgets/app_menu_sheet.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/role_picker_widget.dart';
 import '../../widgets/user_avatar.dart';
@@ -492,7 +493,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
       email: member.email,
     );
 
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       builder: (sheetContext) {
         return SafeArea(

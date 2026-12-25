@@ -21,6 +21,7 @@ import '../services/telegram_service.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/music_role_icon.dart';
 import '../utils/responsive_breakpoints.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/role_picker_widget.dart';
 import '../widgets/standard_screen_scaffold.dart';
 import '../utils/snackbar.dart';
@@ -176,16 +177,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           )
         : null;
     final uploaded = _photoSource == 'upload' && _avatarUrl != null;
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -925,11 +918,10 @@ class _DangerZoneState extends State<_DangerZone> {
           AnimatedCrossFade(
             firstChild: const SizedBox(width: double.infinity),
             secondChild: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MonoPulseSpacing.lg,
-                0,
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.md,
+              padding: const EdgeInsets.only(
+                left: MonoPulseSpacing.lg,
+                right: MonoPulseSpacing.lg,
+                bottom: MonoPulseSpacing.md,
               ),
               child: Align(
                 alignment: Alignment.centerLeft,
