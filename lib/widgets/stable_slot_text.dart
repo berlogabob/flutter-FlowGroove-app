@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A single-line label with space reserved for its longest expected value.
+/// A single-line label with space reserved for its longest expected value. A
+/// label that is wider still (the phone's own font) shrinks and is never cut.
 class StableSlotText extends StatelessWidget {
   const StableSlotText(
     this.label, {
@@ -37,17 +38,23 @@ class StableSlotText extends StatelessWidget {
       fit: BoxFit.scaleDown,
       child: SizedBox(
         width: width,
-        child: Text(
-          label,
-          semanticsLabel: semanticsLabel,
-          textAlign: alignment.x < 0
-              ? TextAlign.left
-              : alignment.x > 0
-              ? TextAlign.right
-              : TextAlign.center,
-          style: style,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        child: FittedBox(
+          alignment: alignment,
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: width),
+            child: Text(
+              label,
+              semanticsLabel: semanticsLabel,
+              textAlign: alignment.x < 0
+                  ? TextAlign.left
+                  : alignment.x > 0
+                  ? TextAlign.right
+                  : TextAlign.center,
+              style: style,
+              maxLines: 1,
+            ),
+          ),
         ),
       ),
     );

@@ -16,6 +16,7 @@ import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/confirmed_write.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
@@ -559,7 +560,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         context,
         _isBandScope
             ? 'Could not save the shared setlist. Check your band permissions and try again.'
-            : 'Could not save the setlist. Please try again.',
+            : userMessage(error, what: 'Could not save the setlist.'),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);

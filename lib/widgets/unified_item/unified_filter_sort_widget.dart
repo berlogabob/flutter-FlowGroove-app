@@ -84,9 +84,6 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
                     ),
                     controller: _controller,
                     onChanged: widget.onFilterChanged,
-                    style: MonoPulseTypography.bodyLarge.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
                   ),
                 ),
               ),

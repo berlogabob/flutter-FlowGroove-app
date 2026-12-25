@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../theme/mono_pulse_theme.dart';
 import 'tool_scaffold.dart';
 
@@ -135,15 +136,17 @@ class _ModePill extends StatelessWidget {
                 const SizedBox(width: MonoPulseSpacing.sm),
               ],
               Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MonoPulseTypography.labelLarge.copyWith(
-                    color: isActive
-                        ? MonoPulseColors.charcoal
-                        : context.mp.textSecondary,
-                    fontWeight: MonoPulseTypography.semibold,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: MonoPulseTypography.labelLarge.copyWith(
+                      color: isActive
+                          ? MonoPulseColors.charcoal
+                          : context.mp.textSecondary,
+                      fontWeight: MonoPulseTypography.semibold,
+                    ),
                   ),
                 ),
               ),

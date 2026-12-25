@@ -106,29 +106,31 @@ class ToolButton extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: Row(
+          child: Stack(
+            alignment: Alignment.centerRight,
             children: [
-              Icon(icon, color: iconColor, size: iconSize),
-              const SizedBox(width: MonoPulseSpacing.sm),
-              Expanded(
-                child: Text(
-                  label,
-                  style: MonoPulseTypography.labelLarge.copyWith(
-                    color: labelColor,
-                    fontWeight: FontWeight.w600,
-                    fontSize: fontSize,
-                    height: 1.2,
+              Row(
+                children: [
+                  Icon(icon, color: iconColor, size: iconSize),
+                  const SizedBox(width: MonoPulseSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: MonoPulseTypography.labelLarge.copyWith(
+                        color: labelColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: fontSize,
+                        height: 1.2,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                ],
               ),
-              Visibility(
-                visible: !isEnabled,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: Container(
+              // Over the tile, so the label always has the full width.
+              if (!isEnabled)
+                Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: MonoPulseSpacing.sm,
                     vertical: MonoPulseSpacing.xxs,
@@ -145,7 +147,6 @@ class ToolButton extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

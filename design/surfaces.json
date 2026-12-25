@@ -750,25 +750,25 @@
   {
     "key": "create_setlist_screen._pickDate",
     "kind": "system",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:305",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:306",
     "widget": "_pickDate",
     "spec": null
   },
   {
     "key": "create_setlist_screen.SongPicker",
     "kind": "sheet",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:352",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:353",
     "widget": "SongPicker",
     "spec": "design/figcraft/specs/create_setlist_sheet_l350.json",
     "sources": [
-      "lib/screens/setlists/create_setlist_screen.dart:352",
-      "lib/screens/setlists/create_setlist_screen.dart:354"
+      "lib/screens/setlists/create_setlist_screen.dart:353",
+      "lib/screens/setlists/create_setlist_screen.dart:355"
     ]
   },
   {
     "key": "create_setlist_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:570",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:571",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/create_setlist_discard_changes.json"
   },
