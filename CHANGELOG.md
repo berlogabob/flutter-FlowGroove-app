@@ -6,6 +6,12 @@ Play Store `versionCode`).
 
 ## Unreleased
 
+## 0.41.1+2388 — 2026-12-25
+
+Fixes for lost song edits, rehearsals, setlist breaks and Undo. Live followers see the whole chart.
+
+- Live session: when the host plays a song without a backing track, followers see the whole chart with its sections. Before, the current and next section cards were empty.
+- Song Map on Android: **Click & drums** now works on songs recorded without a click. The click and drums follow the song's own bars as its tempo drifts. The 0.41.0 notes listed this too early: it was not in that build.
 - Songs: when a bandmate saves a song while you have it open, saving no longer undoes their change. If you both changed the same field, FlowGroove says so instead of overwriting.
 - Rehearsals: refreshing the page while editing a rehearsal keeps it, instead of opening an empty form that saved a second copy. A time option can end after midnight.
 - Setlists: adding a **Break** with a custom label no longer shows an error.
@@ -28,7 +34,6 @@ First Google Play build (internal testing). UX audit design items: Save always i
 - Screen readers: every icon-only button has a name.
 - Dialogs: yes/no questions share one look (icon, centred text, red confirm for destructive actions). Dialog titles are readable in the light theme.
 - Song Map: **Analyze song** counts a song's phrases from where the band comes in when it opens in free time (a sung intro), so the sections no longer land a bar off.
-- Song Map on Android: **Click & drums** now works on songs recorded without a click. The click and drums follow the song's own bars as its tempo drifts, as they already did on the web, iPhone and Mac.
 
 ## 0.40.0+2386 — 2026-12-12
 
