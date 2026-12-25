@@ -11,7 +11,12 @@ class SectionCard extends StatelessWidget {
   final bool queued;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: Section.nameColors,
+    builder: (context, _, _) => _buildCard(context),
+  );
+
+  Widget _buildCard(BuildContext context) {
     final chart = section.chordChart?.trim() ?? '';
     return Card(
       child: Padding(

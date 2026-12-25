@@ -11,14 +11,18 @@ class PillView extends StatelessWidget {
   final List<Section> sections;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: Section.nameColors,
+    builder: (context, _, _) => _buildPill(context),
+  );
+
+  Widget _buildPill(BuildContext context) {
     if (sections.isEmpty) {
       return Center(
         child: Text(
           'No structure yet',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.outline,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.outline),
         ),
       );
     }
@@ -26,9 +30,8 @@ class PillView extends StatelessWidget {
     return Container(
       height: AppDimensions.pillHeight,
       decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.primaryContainer.withValues(alpha: 0.5),
+        color: Theme.of(context).colorScheme.primaryContainer
+            .withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(AppDimensions.pillBorderRadius),
       ),
       padding: const EdgeInsets.all(MonoPulseSpacing.xs),

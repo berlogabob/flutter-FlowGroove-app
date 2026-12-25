@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../../../theme/mono_pulse_theme.dart';
 
 /// Color palette for Song Structure Constructor.
@@ -84,11 +85,7 @@ class SectionColorPalette {
           MonoPulseColors.section13,
         ];
       case 'solo':
-        return [
-          MonoPulseColors.section2,
-          MonoPulseColors.section2,
-          MonoPulseColors.section1,
-        ];
+        return [MonoPulseColors.section2, MonoPulseColors.section1];
       case 'pause':
         return [
           MonoPulseColors.textSecondary,

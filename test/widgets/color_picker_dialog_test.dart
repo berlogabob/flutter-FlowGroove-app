@@ -1,5 +1,6 @@
 import 'package:flowgroove/screens/songs/components/song_constructor/widgets/color_picker_dialog.dart';
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,21 +23,24 @@ void main() {
                 .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
+          // As section_picker.dart shows it: no padding of its own around it.
           home: const Scaffold(
             body: Dialog(
-              // The padding that section_picker.dart puts around it.
-              child: Padding(
-                padding: EdgeInsets.all(MonoPulseSpacing.xxl),
-                child: ColorPickerDialog(
-                  sectionName: 'Verse',
-                  initialColor: Colors.red,
-                ),
+              child: ColorPickerDialog(
+                sectionName: 'Verse',
+                initialColor: Colors.red,
               ),
             ),
           ),
         ),
       );
       for (final tab in ['Theme', 'Wheel', 'Hex']) {
+        final label = tester.renderObject<RenderParagraph>(find.text(tab));
+        expect(
+          label.size.width,
+          greaterThanOrEqualTo(label.getMaxIntrinsicWidth(double.infinity)),
+          reason: '$tab is cut',
+        );
         await tester.tap(find.text(tab));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: tab);
@@ -52,4 +56,25 @@ void main() {
       }
     });
   }
+
+  testWidgets('swatches are named once each and say when selected', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ColorPickerDialog(
+            sectionName: 'Solo',
+            initialColor: MonoPulseColors.section2,
+          ),
+        ),
+      ),
+    );
+    // Once in the theme grid, once (not twice) under Suggested.
+    final purple = find.bySemanticsLabel('Color #9C27B0');
+    expect(purple, findsNWidgets(2));
+    expect(tester.getSemantics(purple.first), isSemantics(isSelected: true));
+    semantics.dispose();
+  });
 }

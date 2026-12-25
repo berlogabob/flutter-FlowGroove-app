@@ -9,6 +9,7 @@ import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/repositories/song_repository.dart';
 import 'package:flowgroove/screens/songs/songs_list_screen.dart';
+import 'package:flowgroove/utils/snackbar.dart';
 import 'package:flowgroove/widgets/custom_text_field.dart';
 import 'package:flowgroove/widgets/unified_item/song_card_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -620,6 +621,39 @@ void main() {
         expect(find.text('Browse catalog'), findsOneWidget);
       },
     );
+
+    testWidgets('a message does not cover the add button', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 800);
+      addTearDown(tester.view.reset);
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: overridesFor(songs: Stream.value([])),
+        themeMode: ThemeMode.light,
+      );
+      await tester.pumpAndSettle();
+      showAppSnackBar(
+        tester.element(find.byType(FloatingActionButton)),
+        'Song deleted',
+        actionLabel: 'Undo',
+        onAction: () {},
+      );
+      await tester.pumpAndSettle();
+
+      final message = find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.byType(Material),
+      );
+      expect(find.text('Song deleted'), findsOneWidget);
+      expect(
+        tester
+            .getRect(message.first)
+            .overlaps(tester.getRect(find.byType(FloatingActionButton))),
+        isFalse,
+      );
+    });
 
     testWidgets('navigates to add song from FAB', (tester) async {
       final router = await pumpRoutedTestApp(

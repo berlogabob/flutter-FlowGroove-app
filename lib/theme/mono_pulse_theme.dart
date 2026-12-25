@@ -519,6 +519,17 @@ class MonoPulseTheme {
           borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
         ),
         actionTextColor: MonoPulseColors.accentOrange,
+        // Messages sit beside the add button, never on it: the shell shows
+        // them on its own Scaffold, so a page's button cannot move up.
+        behavior: SnackBarBehavior.floating,
+        insetPadding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right:
+              MonoPulseSpacing.massive +
+              MonoPulseSpacing.xxxl +
+              MonoPulseSpacing.sm,
+          bottom: MonoPulseSpacing.lg,
+        ),
       ),
 
       // Dialog

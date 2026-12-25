@@ -159,6 +159,8 @@ class _SheetMessageState extends State<_SheetMessage> {
           liveRegion: true,
           child: SnackBar(
             content: Text(widget.message),
+            // Nothing to keep clear over a sheet: full width, as before.
+            behavior: SnackBarBehavior.fixed,
             backgroundColor: widget.error ? MonoPulseColors.error : null,
             animation: kAlwaysCompleteAnimation,
           ),

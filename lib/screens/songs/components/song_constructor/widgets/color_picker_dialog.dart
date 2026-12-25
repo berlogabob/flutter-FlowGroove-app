@@ -106,6 +106,8 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
       controller: _tabController,
       labelColor: Theme.of(context).colorScheme.primary,
       unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+      // The default side padding cuts the labels on a narrow phone.
+      labelPadding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.xs),
       tabs: const [
         Tab(text: 'Theme'),
         Tab(text: 'Wheel'),
@@ -185,8 +187,17 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
     );
   }
 
+  /// Names a color swatch for screen readers.
+  Widget _named(Color color, Widget swatch) => Semantics(
+    container: true,
+    button: true,
+    selected: _selectedColor == color,
+    label: 'Color #${SectionColorPalette.colorToHex(color)}',
+    child: swatch,
+  );
+
   Widget _buildColorCircle(BuildContext context, Color color) {
-    return GestureDetector(
+    final swatch = GestureDetector(
       onTap: () {
         setState(() {
           _selectedColor = color;
@@ -211,6 +222,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
             : null,
       ),
     );
+    return _named(color, swatch);
   }
 
   Widget _buildWheelTab(BuildContext context) {
@@ -308,30 +320,33 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
       runSpacing: 6,
       children: [
         for (int i = 0; i < SectionColorPalette.sectionColors.length; i++)
-          SizedBox(
-            width: 48,
-            height: 48,
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _selectedColor = SectionColorPalette.sectionColors[i];
-                  _hexController.text = SectionColorPalette.colorToHex(
-                    _selectedColor,
-                  );
-                });
-              },
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: SectionColorPalette.sectionColors[i],
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color:
-                        _selectedColor == SectionColorPalette.sectionColors[i]
-                        ? Theme.of(context).colorScheme.primary
-                        : MonoPulseColors.transparent,
-                    width: 2,
+          _named(
+            SectionColorPalette.sectionColors[i],
+            SizedBox(
+              width: kMinInteractiveDimension,
+              height: kMinInteractiveDimension,
+              child: GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _selectedColor = SectionColorPalette.sectionColors[i];
+                    _hexController.text = SectionColorPalette.colorToHex(
+                      _selectedColor,
+                    );
+                  });
+                },
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: SectionColorPalette.sectionColors[i],
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color:
+                          _selectedColor == SectionColorPalette.sectionColors[i]
+                          ? Theme.of(context).colorScheme.primary
+                          : MonoPulseColors.transparent,
+                      width: 2,
+                    ),
                   ),
                 ),
               ),
@@ -383,6 +398,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
         return _HexPresetChip(
           color: Color(entry.value),
           hex: entry.key,
+          selected: _selectedColor == Color(entry.value),
           onTap: (hex, color) {
             setState(() {
               _selectedColor = color;
@@ -399,42 +415,49 @@ class _HexPresetChip extends StatelessWidget {
   const _HexPresetChip({
     required this.color,
     required this.hex,
+    required this.selected,
     required this.onTap,
   });
 
   final Color color;
   final String hex;
+  final bool selected;
   final void Function(String, Color) onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => onTap(hex, color),
-      behavior: HitTestBehavior.opaque,
-      // The chip stays as drawn; only the area that takes a tap grows.
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Center(
-          widthFactor: 1,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: MonoPulseSpacing.sm,
-              vertical: MonoPulseSpacing.xs,
-            ),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(MonoPulseRadius.large),
-              border: Border.all(
-                color: MonoPulseColors.black.withValues(alpha: 0.26),
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: () => onTap(hex, color),
+        behavior: HitTestBehavior.opaque,
+        // The chip stays as drawn; only the area that takes a tap grows.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: MonoPulseSpacing.sm,
+                vertical: MonoPulseSpacing.xs,
               ),
-            ),
-            child: Text(
-              hex,
-              style: MonoPulseTypography.labelSmall.copyWith(
-                fontWeight: MonoPulseTypography.bold,
-                color: color.computeLuminance() > 0.5
-                    ? MonoPulseColors.black
-                    : MonoPulseColors.white,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(MonoPulseRadius.large),
+                border: Border.all(
+                  color: MonoPulseColors.black.withValues(alpha: 0.26),
+                ),
+              ),
+              child: Text(
+                hex,
+                style: MonoPulseTypography.labelSmall.copyWith(
+                  fontWeight: MonoPulseTypography.bold,
+                  color: color.computeLuminance() > 0.5
+                      ? MonoPulseColors.black
+                      : MonoPulseColors.white,
+                ),
               ),
             ),
           ),

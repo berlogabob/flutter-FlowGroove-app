@@ -21,7 +21,12 @@ class SectionCard extends StatelessWidget {
   final bool enableDrag;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: Section.nameColors,
+    builder: (context, _, _) => _buildCard(context),
+  );
+
+  Widget _buildCard(BuildContext context) {
     final color = section.color;
 
     return Card(
@@ -59,9 +64,8 @@ class SectionCard extends StatelessWidget {
     return Text(
       section.name,
       style:
-          Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700) ??
+          Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700) ??
           const TextStyle(fontWeight: FontWeight.w700),
     );
   }
@@ -84,9 +88,8 @@ class SectionCard extends StatelessWidget {
           Text(
             section.notes,
             style:
-                Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic) ??
+                Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontStyle: FontStyle.italic) ??
                 const TextStyle(fontStyle: FontStyle.italic),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
