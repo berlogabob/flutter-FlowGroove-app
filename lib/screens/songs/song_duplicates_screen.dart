@@ -9,6 +9,7 @@ import '../../services/matching/song_duplicate_detector.dart';
 import '../../services/song_library_merge_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/menu_items_scope.dart';
 import 'song_cluster_merge_screen.dart';
 
@@ -56,8 +57,15 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
           bottom: false,
           child: songs.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) =>
-                Center(child: Text('Could not load songs: $error')),
+            error: (error, stack) => Center(
+              child: Text(
+                userMessage(
+                  error,
+                  what: 'Could not load songs.',
+                  stackTrace: stack,
+                ),
+              ),
+            ),
             data: (items) {
               final matches = _detector
                   .findLibraryDuplicates(
@@ -82,7 +90,9 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
                     child: clusters.isEmpty
                         ? const Center(child: Text('No duplicate songs found.'))
                         : ListView.builder(
-                            padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance),
+                            padding: const EdgeInsets.only(
+                              bottom: MonoPulseSpacing.fabClearance,
+                            ),
                             itemCount: clusters.length,
                             itemBuilder: (context, index) =>
                                 _clusterCard(clusters[index]),

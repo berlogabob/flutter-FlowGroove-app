@@ -19,6 +19,7 @@ import '../../utils/member_label.dart';
 import '../../utils/music_role_icon.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/stage_gear.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_button.dart';
@@ -137,13 +138,18 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
             bandId: widget.bandId,
             uid: widget.ownerUid ?? ref.read(currentUserProvider).value?.uid,
           );
-    } catch (e) {
+    } catch (e, stack) {
       // Root messenger: this autosave often completes after the editor was
       // closed, where a context-bound snackbar would silently drop the error.
+      final message = userMessage(
+        e,
+        what: 'Could not save the event kit.',
+        stackTrace: stack,
+      );
       if (mounted) {
-        showAppSnackBar(context, 'Save failed: $e');
+        showAppSnackBar(context, message);
       } else {
-        showGlobalSnackBar('Event kit save failed: $e', error: true);
+        showGlobalSnackBar(message, error: true);
       }
     }
   }
@@ -238,8 +244,13 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
         'Link for ${person.name} copied — they will see '
         '${_areaSummary(person.access)}.',
       );
-    } catch (e) {
-      if (mounted) showAppSnackBar(context, 'Could not create the link: $e');
+    } catch (e, stack) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not create the link.', stackTrace: stack),
+        );
+      }
     }
   }
 
@@ -1384,10 +1395,14 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
         _hasMore = page.hasMore;
         _loading = false;
       });
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
       setState(() {
-        _error = '$e';
+        _error = userMessage(
+          e,
+          what: 'Could not load the share links.',
+          stackTrace: stack,
+        );
         _loadFailed = true;
         _loading = false;
       });
@@ -1413,8 +1428,16 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
       await widget.service.revokeShare(share.tokenId);
       if (!mounted) return;
       setState(() => _revoked.add(share.tokenId));
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Could not revoke link: $e');
+    } catch (e, stack) {
+      if (mounted) {
+        setState(
+          () => _error = userMessage(
+            e,
+            what: 'Could not revoke the link.',
+            stackTrace: stack,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _revoking.remove(share.tokenId));
     }

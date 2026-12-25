@@ -1075,7 +1075,9 @@ void main() {
       expect(audio.players.values.single.loadedUri, _url);
       expect(
         find.textContaining(
-          action == 'Shrink file' ? 'Trim failed' : 'Split failed',
+          action == 'Shrink file'
+              ? 'Could not trim the recording.'
+              : 'Could not split the recording.',
         ),
         findsOneWidget,
       );

@@ -11,6 +11,7 @@ import '../../models/song_lab.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/midi_song_player.dart';
 import '../../services/audio/midi/midi_track_renderer.dart';
+import '../../utils/user_message.dart';
 import 'backing_transport_provider.dart';
 import 'metronome_provider.dart';
 import 'midi_song_provider.dart';
@@ -294,8 +295,16 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
   Future<void> _persist(SongLabEntry updated) async {
     try {
       await _onPersist?.call(updated);
-    } catch (error) {
-      if (!_disposed) state = state.copyWith(error: error.toString());
+    } catch (error, stack) {
+      if (!_disposed) {
+        state = state.copyWith(
+          error: userMessage(
+            error,
+            what: 'Could not save the track settings.',
+            stackTrace: stack,
+          ),
+        );
+      }
     }
   }
 
@@ -317,8 +326,14 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
         if (state.skippedTracks.contains(i)) continue;
         _player.setTrackGain(bufferIndex++, gains[i]);
       }
-    } catch (error) {
-      state = state.copyWith(error: error.toString());
+    } catch (error, stack) {
+      state = state.copyWith(
+        error: userMessage(
+          error,
+          what: 'Could not change the volume.',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -336,8 +351,16 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
         await ref
             .read(backingTransportProvider.notifier)
             .launch(transport.spans.first.sectionId);
-      } catch (error) {
-        if (!_disposed) state = state.copyWith(error: error.toString());
+      } catch (error, stack) {
+        if (!_disposed) {
+          state = state.copyWith(
+            error: userMessage(
+              error,
+              what: 'Could not play the backing.',
+              stackTrace: stack,
+            ),
+          );
+        }
       }
       return;
     }
@@ -366,8 +389,16 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     state = state.copyWith(playing: false, loading: false);
     try {
       await _player.stop();
-    } catch (error) {
-      if (!_disposed) state = state.copyWith(error: error.toString());
+    } catch (error, stack) {
+      if (!_disposed) {
+        state = state.copyWith(
+          error: userMessage(
+            error,
+            what: 'Could not stop the backing.',
+            stackTrace: stack,
+          ),
+        );
+      }
     }
   }
 
@@ -403,19 +434,20 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
             for (var i = 0; i < state.tracks.length; i++) state.tracks[i],
           ],
         );
-        await ref
-            .read(backingTransportProvider.notifier)
-            .attach(entry.copyWith(midiSong: meta), [
-              Section(
-                id: 'song',
-                name: 'Song',
-                duration:
-                    (endTick /
-                            song.ppq /
-                            ref.read(metronomeProvider).beatsPerMeasure)
-                        .ceil(),
-              ),
-            ]);
+        await ref.read(backingTransportProvider.notifier).attach(
+          entry.copyWith(midiSong: meta),
+          [
+            Section(
+              id: 'song',
+              name: 'Song',
+              duration:
+                  (endTick /
+                          song.ppq /
+                          ref.read(metronomeProvider).beatsPerMeasure)
+                      .ceil(),
+            ),
+          ],
+        );
         if (!_current(operationId)) return;
         state = state.copyWith(loading: false);
         if (resume != null && ref.read(metronomeProvider).isPlaying) {
@@ -444,7 +476,7 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     state = state.copyWith(
       loading: false,
       playing: false,
-      error: error.toString(),
+      error: userMessage(error, what: 'Could not play the backing.'),
     );
     try {
       if (!_useBackingTransport) await _player.stop();

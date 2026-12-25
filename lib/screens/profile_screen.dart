@@ -25,6 +25,7 @@ import '../widgets/app_sheet.dart';
 import '../widgets/role_picker_widget.dart';
 import '../widgets/standard_screen_scaffold.dart';
 import '../utils/snackbar.dart';
+import '../utils/user_message.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/confirmation_dialog.dart';
 
@@ -148,9 +149,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
       if (!mounted) return;
       setState(() => _profilePhotoPath = null);
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, 'Error uploading photo: $e');
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not upload the photo.',
+            stackTrace: stack,
+          ),
+        );
       }
     }
   }
@@ -204,9 +212,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   // Server writes photoURL to users/{uid}; the live doc
                   // stream refreshes all screens.
                   await AvatarFunctionService().importTelegramAvatar();
-                } catch (e) {
+                } catch (e, stack) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Telegram import failed: $e')),
+                    SnackBar(
+                      content: Text(
+                        userMessage(
+                          e,
+                          what: 'Could not import the Telegram photo.',
+                          stackTrace: stack,
+                        ),
+                      ),
+                    ),
                   );
                 }
               },
@@ -227,9 +243,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   final messenger = ScaffoldMessenger.of(context);
                   try {
                     await AvatarFunctionService().importGoogleAvatar();
-                  } catch (e) {
+                  } catch (e, stack) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Google import failed: $e')),
+                      SnackBar(
+                        content: Text(
+                          userMessage(
+                            e,
+                            what: 'Could not import the Google photo.',
+                            stackTrace: stack,
+                          ),
+                        ),
+                      ),
                     );
                   }
                 },
@@ -430,9 +454,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         setState(() => _isEditingName = false);
         showAppSnackBar(context, 'Name updated');
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, 'Error updating name: $e');
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not update your name.',
+            stackTrace: stack,
+          ),
+        );
       }
     }
   }
@@ -575,7 +606,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 IconButton(
                                   tooltip: 'Edit name',
                                   icon: const Icon(Icons.edit, size: 16),
-                                  visualDensity: VisualDensity.compact,
                                   onPressed: () {
                                     _nameController.text = displayName == 'User'
                                         ? ''
@@ -831,9 +861,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         if (mounted) {
           showAppSnackBar(context, 'Roles updated');
         }
-      } catch (e) {
+      } catch (e, stack) {
         if (mounted) {
-          showAppSnackBar(context, 'Error updating roles: $e');
+          showAppSnackBar(
+            context,
+            userMessage(
+              e,
+              what: 'Could not update your roles.',
+              stackTrace: stack,
+            ),
+          );
         }
       }
     }

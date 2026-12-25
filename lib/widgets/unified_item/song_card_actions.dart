@@ -10,6 +10,7 @@ import '../../models/api_error.dart';
 import '../../models/band.dart';
 import '../../models/song.dart';
 import '../../models/tuner_launch_context.dart';
+import '../../models/user_error.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
@@ -375,7 +376,7 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                   ? null
                   : (updatedSong) async {
                       if (!canSave() || updatedSong.id != song.id) {
-                        throw StateError(
+                        throw UserStateError(
                           'Check your permissions before linking this song',
                         );
                       }

@@ -14,6 +14,7 @@ import '../../../utils/ics_export.dart';
 import '../../../utils/member_label.dart';
 import '../../../utils/rehearsal_scoring.dart';
 import '../../../utils/snackbar.dart';
+import '../../../utils/user_message.dart';
 import '../../../widgets/custom_button.dart';
 import '../../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../../widgets/live/live_now_card.dart';
@@ -44,9 +45,13 @@ class RehearsalDetailScreen extends ConsumerWidget {
       title: 'Rehearsal',
       body: rehearsalAsync.when(
         loading: () => const LoadingIndicator(),
-        error: (e, _) => Center(
+        error: (e, stack) => Center(
           child: ErrorBanner(
-            message: e.toString(),
+            message: userMessage(
+              e,
+              what: 'Could not load the rehearsal.',
+              stackTrace: stack,
+            ),
             style: ErrorBannerStyle.card,
           ),
         ),
@@ -57,7 +62,15 @@ class RehearsalDetailScreen extends ConsumerWidget {
           final votesAsync = ref.watch(rehearsalVotesProvider(key));
           return votesAsync.when(
             loading: () => const LoadingIndicator(),
-            error: (e, _) => Center(child: Text('$e')),
+            error: (e, stack) => Center(
+              child: Text(
+                userMessage(
+                  e,
+                  what: 'Could not load the votes.',
+                  stackTrace: stack,
+                ),
+              ),
+            ),
             data: (votes) => _Body(
               band: band,
               rehearsal: rehearsal,
@@ -336,9 +349,16 @@ class _Body extends ConsumerWidget {
                     if (context.mounted) {
                       showAppSnackBar(context, 'Reminder sent');
                     }
-                  } catch (e) {
+                  } catch (e, stack) {
                     if (context.mounted) {
-                      showAppSnackBar(context, 'Could not send reminder: $e');
+                      showAppSnackBar(
+                        context,
+                        userMessage(
+                          e,
+                          what: 'Could not send the reminder.',
+                          stackTrace: stack,
+                        ),
+                      );
                     }
                   }
                 },

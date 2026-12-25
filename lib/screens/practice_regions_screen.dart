@@ -38,6 +38,7 @@ import '../services/audio/song_structure.dart' show SongStructure;
 import '../theme/mono_pulse_theme.dart';
 import '../utils/play_mode.dart';
 import '../utils/snackbar.dart';
+import '../utils/user_message.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/confirmation_dialog.dart';
 import '../widgets/stable_slot_text.dart';
@@ -239,11 +240,15 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _applyTempoSpeed(),
         _tempoPrefs.setBool(_tempoPreferenceKey, stretch),
       ]);
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
           context,
-          "Couldn't apply tempo choice: $e",
+          userMessage(
+            e,
+            what: "Couldn't apply the tempo choice.",
+            stackTrace: stack,
+          ),
           error: true,
         );
       }
@@ -397,9 +402,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         }
         await prefs.setBool('practice_setup_seen_${_entry.id}', true);
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, "Couldn't load audio: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't load the audio.", stackTrace: stack),
+          error: true,
+        );
       }
     }
   }
@@ -528,9 +537,15 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           _songMapCutMs = null;
         });
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (requireSuccess) rethrow;
-      if (mounted) showAppSnackBar(context, "Couldn't save: $e", error: true);
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't save.", stackTrace: stack),
+          error: true,
+        );
+      }
     }
   }
 
@@ -696,9 +711,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _lastPosMs = target.inMilliseconds;
       });
       if (wasPlaying) unawaited(_player.play());
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, "Couldn't set loop: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't set the loop.", stackTrace: stack),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _changingClip = false);
@@ -870,12 +889,16 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _withDrums = withDrums;
       });
       if (resumePlayer) _syncLaunch(); // keep playing from the target bar
-    } catch (e) {
+    } catch (e, stack) {
       if (resumePlayer) unawaited(_player.play());
       if (mounted) {
         showAppSnackBar(
           context,
-          "Couldn't start click & drums: $e",
+          userMessage(
+            e,
+            what: "Couldn't start click & drums.",
+            stackTrace: stack,
+          ),
           error: true,
         );
       }
@@ -947,9 +970,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           await _pseek(Duration.zero);
         }
         if (mounted) unawaited(_player.play());
-      } catch (e) {
+      } catch (e, stack) {
         if (!mounted) return;
-        showAppSnackBar(context, "Couldn't change playback: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't change playback.", stackTrace: stack),
+          error: true,
+        );
       }
     }));
   }
@@ -2078,9 +2105,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       });
       await _applyTempoSpeed();
       await _applyLoop();
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, "Couldn't use new map: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't use the new map.", stackTrace: stack),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -3177,11 +3208,15 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final beatsPerBar = _syncGrid.beatsPerBar;
     try {
       return await _songDrums() ?? defaultDrumPattern(beatsPerBar: beatsPerBar);
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
           context,
-          "Couldn't load the drum pattern: $e",
+          userMessage(
+            e,
+            what: "Couldn't load the drum pattern.",
+            stackTrace: stack,
+          ),
           error: true,
         );
       }

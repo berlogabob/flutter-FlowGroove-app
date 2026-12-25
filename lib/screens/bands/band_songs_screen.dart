@@ -8,6 +8,7 @@ import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_text_field.dart';
@@ -128,7 +129,15 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
             data: (songs) =>
                 _buildContent(context, ref, songs, canEdit, isAdmin),
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error: $e')),
+            error: (e, stack) => Center(
+              child: Text(
+                userMessage(
+                  e,
+                  what: 'Could not load songs.',
+                  stackTrace: stack,
+                ),
+              ),
+            ),
           ),
         ),
         floatingActionButton: canEdit

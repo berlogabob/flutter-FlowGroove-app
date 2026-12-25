@@ -15,6 +15,7 @@ import '../../services/avatar_function_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/responsive_breakpoints.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/dashboard_grid.dart';
@@ -295,9 +296,8 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
           const SizedBox(width: MonoPulseSpacing.md),
           Text(
             memberCount == 1 ? '1 member' : '$memberCount members',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: context.mp.textTertiary),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: context.mp.textTertiary),
           ),
         ],
       ),
@@ -364,9 +364,16 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
         Navigator.pop(dialogContext);
         showAppSnackBar(context, 'Band name updated successfully');
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, 'Error updating band name: $e');
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not update the band name.',
+            stackTrace: stack,
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -435,9 +442,16 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
         Navigator.pop(dialogContext);
         showAppSnackBar(context, 'Description updated successfully');
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, 'Error updating description: $e');
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not update the description.',
+            stackTrace: stack,
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -519,9 +533,17 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
       );
       if (!mounted) return;
       setState(() => _band = _band.copyWith(photoURL: url));
-    } catch (e) {
+    } catch (e, stack) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Avatar upload failed: $e')),
+        SnackBar(
+          content: Text(
+            userMessage(
+              e,
+              what: 'Could not upload the picture.',
+              stackTrace: stack,
+            ),
+          ),
+        ),
       );
     }
   }
@@ -532,9 +554,17 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
       await AvatarFunctionService().removeBandAvatar(_band.id);
       if (!mounted) return;
       setState(() => _band = _band.copyWith(photoURL: null));
-    } catch (e) {
+    } catch (e, stack) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Avatar removal failed: $e')),
+        SnackBar(
+          content: Text(
+            userMessage(
+              e,
+              what: 'Could not remove the picture.',
+              stackTrace: stack,
+            ),
+          ),
+        ),
       );
     }
   }

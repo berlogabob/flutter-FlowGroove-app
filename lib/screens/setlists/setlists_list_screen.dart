@@ -15,6 +15,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
@@ -227,9 +228,13 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
     return setlistsAsync.when(
       data: _buildContent,
       loading: () => const LoadingIndicator(),
-      error: (e, _) => Center(
+      error: (e, stack) => Center(
         child: ErrorBanner(
-          message: e.toString(),
+          message: userMessage(
+            e,
+            what: 'Could not load setlists.',
+            stackTrace: stack,
+          ),
           onRetry: () => ref.invalidate(setlistsProvider),
           showRetry: true,
           style: ErrorBannerStyle.card,
@@ -299,9 +304,8 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
               subtitle: Text(
                 [
                   if (event.eventDateTime != null)
-                    DateFormat.yMMMd(
-                      Localizations.localeOf(context).toString(),
-                    ).format(event.eventDateTime!),
+                    DateFormat.yMMMd(Localizations.localeOf(context).toString())
+                        .format(event.eventDateTime!),
                   if (event.eventLocation != null) event.eventLocation!,
                 ].join(' · '),
               ),
@@ -342,7 +346,9 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
     final canReorder = canEdit && _sortOption == SortOption.manual;
     return UnifiedItemList<SetlistItemAdapter>(
       items: adapters,
-      padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance), // clear the FAB (F-004)
+      padding: const EdgeInsets.only(
+        bottom: MonoPulseSpacing.fabClearance,
+      ), // clear the FAB (F-004)
       enableReorder: canReorder,
       onReorder: canReorder ? _handleReorder : null,
       onDelete: canEdit ? _handleDelete : null,
@@ -422,9 +428,12 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
         layout: choice.layout,
         performerId: choice.performerId,
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'Error: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+      );
     }
   }
 }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../models/midi_song.dart';
 import '../models/song_lab.dart';
+import '../models/user_error.dart';
 import 'audio/midi/midi_song_meta_builder.dart';
 import 'audio/midi/smf_parser.dart';
 import 'audio/midi/smf_song_parser.dart';
@@ -42,7 +43,7 @@ Future<SongLabEntry> saveMidiImport({
   upload,
 }) async {
   if (bytes.length >= 25 * 1024 * 1024) {
-    throw Exception('MIDI file is larger than 25MB');
+    throw const UserException('MIDI file is larger than 25MB');
   }
 
   Map<String, dynamic>? midi;
@@ -72,7 +73,7 @@ Future<SongLabEntry> saveMidiImport({
   );
   final entry = buildEntry(null);
   if (jsonEncode(entry.toJson()).length >= 900000) {
-    throw Exception('MIDI import is too large to save');
+    throw const UserException('MIDI import is too large to save');
   }
 
   final url = await upload(

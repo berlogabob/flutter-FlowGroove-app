@@ -9,6 +9,7 @@ import 'package:flowgroove/providers/live_session_providers.dart';
 import 'package:flowgroove/screens/live/live_follow_screen.dart';
 import 'package:flowgroove/services/server_clock.dart';
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
+import 'package:flowgroove/widgets/error_banner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +55,45 @@ LiveSession _session({
 );
 
 void main() {
+  testWidgets('a session that will not load offers Retry and a way out', (
+    tester,
+  ) async {
+    var loads = 0;
+    final runtime = MetronomeTestRuntime();
+    addTearDown(runtime.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        // No automatic retry: only the button may load again.
+        retry: (_, _) => null,
+        overrides: [
+          ...runtime.overrides,
+          serverClockProvider.overrideWithValue(
+            ServerClock(fetchServerMs: () async => _now, now: () => _now),
+          ),
+          liveSessionProvider('s1').overrideWith((ref) {
+            loads++;
+            return Stream<LiveSession?>.error(StateError('secret internals'));
+          }),
+        ],
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const LiveFollowScreen(sessionId: 's1'),
+        ),
+      ),
+    );
+    // The screen's ticker never stops, so there is nothing to settle.
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final banner = find.byType(ErrorBanner);
+    expect(tester.getSize(banner).height, lessThan(300));
+    expect(find.textContaining('secret internals'), findsNothing);
+    expect(find.text('Open FlowGroove'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(loads, 2);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('setlist position and next song are shown', (tester) async {
     final sessions = StreamController<LiveSession?>();
     final runtime = MetronomeTestRuntime();

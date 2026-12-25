@@ -11,6 +11,7 @@ import 'package:flowgroove/models/song.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/beat_mode.dart';
+import '../../utils/user_message.dart';
 import 'song_csv_schema.dart';
 
 const Uuid _uuid = Uuid();
@@ -76,7 +77,11 @@ class SongCsvParser {
           }
         } catch (e, stackTrace) {
           result.errors.add(
-            'Row ${rowIndex + 1}: Parse error: $e\n$stackTrace',
+            userMessage(
+              e,
+              what: 'Row ${rowIndex + 1}: Could not read this row.',
+              stackTrace: stackTrace,
+            ),
           );
         }
       }
@@ -85,7 +90,13 @@ class SongCsvParser {
     } catch (e, stackTrace) {
       return SongParseResult(
         successful: [],
-        errors: ['CSV parsing failed: $e\n$stackTrace'],
+        errors: [
+          userMessage(
+            e,
+            what: 'Could not read this CSV file.',
+            stackTrace: stackTrace,
+          ),
+        ],
       );
     }
   }
@@ -391,8 +402,12 @@ class SongCsvParser {
         sections: sections,
       );
       return SongParseResultItem(success: song);
-    } catch (e) {
-      return SongParseResultItem(errors: ['Failed to create Song: $e']);
+    } catch (e, stack) {
+      return SongParseResultItem(
+        errors: [
+          userMessage(e, what: 'Could not create the song.', stackTrace: stack),
+        ],
+      );
     }
   }
 

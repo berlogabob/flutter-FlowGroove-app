@@ -5,6 +5,7 @@ import '../models/setlist.dart';
 import '../models/song.dart';
 import '../repositories/setlist_repository.dart';
 import '../repositories/song_repository.dart';
+import '../utils/user_message.dart';
 
 class SongLibraryMergeService {
   SongLibraryMergeService({required this._firestore});
@@ -33,8 +34,12 @@ class SongLibraryMergeService {
             'createdAt': FieldValue.serverTimestamp(),
           });
       return null;
-    } catch (error) {
-      return 'Updated "${merged.title}", but could not record merge history: $error';
+    } catch (error, stack) {
+      return userMessage(
+        error,
+        what: 'Updated "${merged.title}", but the merge history was not saved.',
+        stackTrace: stack,
+      );
     }
   }
 
@@ -70,20 +75,18 @@ class SongLibraryMergeService {
     }
 
     await songRepository.deleteSong(duplicate.id, uid: uid);
-    await _firestore
-        .collection('users')
-        .doc(uid)
-        .collection('song_merges')
-        .add({
-          'type': 'library_merge',
-          'keeperId': keeperBefore.id,
-          'duplicateId': duplicate.id,
-          'keeperBefore': keeperBefore.toJson(),
-          'duplicateBefore': duplicate.toJson(),
-          'mergedSong': merged.toJson(),
-          'rewrittenSetlistIds': changedSetlists,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+    await _firestore.collection('users').doc(uid).collection('song_merges').add(
+      {
+        'type': 'library_merge',
+        'keeperId': keeperBefore.id,
+        'duplicateId': duplicate.id,
+        'keeperBefore': keeperBefore.toJson(),
+        'duplicateBefore': duplicate.toJson(),
+        'mergedSong': merged.toJson(),
+        'rewrittenSetlistIds': changedSetlists,
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    );
   }
 
   /// Cluster merge (#81): one merged song survives, every other member is
@@ -124,20 +127,18 @@ class SongLibraryMergeService {
       await songRepository.deleteSong(duplicate.id, uid: uid);
     }
 
-    await _firestore
-        .collection('users')
-        .doc(uid)
-        .collection('song_merges')
-        .add({
-          'type': 'cluster_merge',
-          'keeperId': keeperBefore.id,
-          'duplicateIds': duplicates.map((s) => s.id).toList(),
-          'keeperBefore': keeperBefore.toJson(),
-          'duplicatesBefore': duplicates.map((s) => s.toJson()).toList(),
-          'mergedSong': merged.toJson(),
-          'rewrittenSetlistIds': changedSetlists,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+    await _firestore.collection('users').doc(uid).collection('song_merges').add(
+      {
+        'type': 'cluster_merge',
+        'keeperId': keeperBefore.id,
+        'duplicateIds': duplicates.map((s) => s.id).toList(),
+        'keeperBefore': keeperBefore.toJson(),
+        'duplicatesBefore': duplicates.map((s) => s.toJson()).toList(),
+        'mergedSong': merged.toJson(),
+        'rewrittenSetlistIds': changedSetlists,
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    );
   }
 
   /// Points every entry of [duplicateIds] in [setlist] at [keeperId].

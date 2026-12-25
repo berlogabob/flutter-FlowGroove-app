@@ -17,6 +17,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/chordpro.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/menu_items_scope.dart';
@@ -188,9 +189,12 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
         );
       }
       if (mounted) setState(() => _editEpoch++);
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'Save failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not save the song.', stackTrace: stack),
+      );
     }
   }
 
@@ -207,18 +211,28 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
         timeTop: song.accentBeats,
         fitOnePage: layout == SetlistPdfLayout.compact,
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'PDF export failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+      );
     }
   }
 
   Future<void> _exportChordPro(Song song) async {
     try {
       await shareSongChordPro(song);
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'ChordPro export failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(
+          e,
+          what: 'Could not export the ChordPro file.',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -270,9 +284,12 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
       } else {
         context.goNamed('band-songs', pathParameters: {'id': bandId});
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'Delete failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not delete the song.', stackTrace: stack),
+      );
     }
   }
 

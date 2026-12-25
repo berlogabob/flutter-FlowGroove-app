@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import '../models/api_error.dart';
+import '../models/user_error.dart';
 
 /// Service for handling Firebase Storage operations.
 ///
@@ -77,7 +78,7 @@ class StorageService {
   }) async {
     _requireAuth();
     if (bytes.length >= 100 * 1024 * 1024) {
-      throw Exception('Recording is larger than 100MB');
+      throw const UserException('Recording is larger than 100MB');
     }
     final owner = bandId == null ? 'user/$_currentUserId' : 'band/$bandId';
     final name = objectSuffix == null ? entryId : '${entryId}_$objectSuffix';

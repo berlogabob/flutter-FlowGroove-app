@@ -27,6 +27,7 @@ import '../services/analytics_service.dart';
 import '../services/power_reliability.dart';
 import '../services/wakelock_controller.dart';
 import '../utils/snackbar.dart' show showGlobalSnackBar;
+import '../utils/user_message.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/metronome/backing_sheet.dart';
@@ -387,17 +388,19 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
         context,
         "Saved metronome settings to '${updatedSong.title}'",
       );
-    } catch (e) {
+    } catch (e, stack) {
+      final message = userMessage(
+        e,
+        what: 'Could not save metronome settings.',
+        stackTrace: stack,
+      );
       if (!context.mounted) {
         // The debounced auto-save regularly fires after navigating away —
         // the root messenger keeps the failure visible instead of dropping it.
-        showGlobalSnackBar(
-          'Failed to save metronome settings: $e',
-          error: true,
-        );
+        showGlobalSnackBar(message, error: true);
         return;
       }
-      _showErrorSnackBar(context, 'Failed to save: $e');
+      _showErrorSnackBar(context, message);
     }
   }
 

@@ -10,6 +10,7 @@ import '../../providers/permissions_provider.dart';
 import '../../services/audio/midi/midi_song_facts.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/split_bars.dart';
+import '../../utils/user_message.dart';
 import '../app_dropdown_field.dart';
 import '../../widgets/field_label.dart';
 
@@ -63,11 +64,15 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
     try {
       await ref.read(labRepositoryProvider).saveEntry(updated, bandId: _bandId);
       if (mounted) Navigator.of(context).pop(updated);
-    } catch (error) {
+    } catch (error, stack) {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = '$error';
+          _error = userMessage(
+            error,
+            what: 'Could not save.',
+            stackTrace: stack,
+          );
         });
       }
     }
@@ -102,7 +107,14 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
     );
     final midi = ref.watch(midiSongProvider(widget.entry));
     if (songs.hasError || midi.hasError) {
-      return SafeArea(child: Text('${songs.error ?? midi.error}'));
+      return SafeArea(
+        child: Text(
+          userMessage(
+            (songs.error ?? midi.error)!,
+            what: 'Could not load the arrangement.',
+          ),
+        ),
+      );
     }
     if (songs.isLoading || midi.isLoading) {
       return const SafeArea(child: Center(child: CircularProgressIndicator()));

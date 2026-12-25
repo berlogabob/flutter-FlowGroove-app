@@ -11,6 +11,7 @@ import '../../services/band_function_service.dart';
 import '../../services/secure_storage_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
@@ -78,10 +79,14 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
               : 'Could not check that code. Please try again.';
         });
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
         setState(() {
-          _error = 'Error loading band: $e';
+          _error = userMessage(
+            e,
+            what: 'Could not check that code.',
+            stackTrace: stack,
+          );
         });
       }
     } finally {

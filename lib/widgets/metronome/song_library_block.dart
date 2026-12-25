@@ -9,6 +9,7 @@ import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../app_sheet.dart';
 import '../app_dropdown_field.dart';
 import '../../widgets/field_label.dart';
@@ -475,9 +476,13 @@ class _AsyncSongList extends StatelessWidget {
   Widget build(BuildContext context) {
     return songsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
+      error: (error, stack) => Center(
         child: ErrorBanner(
-          message: 'Failed to load songs: $error',
+          message: userMessage(
+            error,
+            what: 'Could not load songs.',
+            stackTrace: stack,
+          ),
           onRetry: onRetry,
           showRetry: true,
           style: ErrorBannerStyle.card,
@@ -515,9 +520,13 @@ class _AsyncSetlistList extends StatelessWidget {
   Widget build(BuildContext context) {
     return setlistsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
+      error: (error, stack) => Center(
         child: ErrorBanner(
-          message: 'Failed to load setlists: $error',
+          message: userMessage(
+            error,
+            what: 'Could not load setlists.',
+            stackTrace: stack,
+          ),
           onRetry: onRetry,
           showRetry: true,
           style: ErrorBannerStyle.card,

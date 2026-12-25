@@ -55,6 +55,23 @@ class _SongClusterMergeScreenState extends State<SongClusterMergeScreen> {
           : '${s.sections.length} sections · ${s.accentBeats}/4',
   };
 
+  /// Everything [f] carries over in a merge: two arrangements can read the
+  /// same on screen ("2 sections · 4/4") and still differ.
+  String _contentOf(ClusterField f, Song s) => f != ClusterField.arrangement
+      ? _valueFor(f, s)
+      : [
+          s.accentBeats,
+          s.regularBeats,
+          s.beatModes,
+          for (final x in s.sections)
+            [x.name, x.duration, x.notes, x.chordChart, x.colorValue],
+        ].toString();
+
+  late final List<ClusterField> _differing = [
+    for (final f in ClusterField.values)
+      if (widget.songs.map((s) => _contentOf(f, s)).toSet().length > 1) f,
+  ];
+
   void _merge() {
     final merged = _resolver.mergeCluster(
       widget.songs,
@@ -90,21 +107,24 @@ class _SongClusterMergeScreenState extends State<SongClusterMergeScreen> {
               ),
             ),
             const SizedBox(height: MonoPulseSpacing.lg),
-            for (final f in ClusterField.values) ...[
-              Text(_fieldLabels[f]!, style: MonoPulseTypography.titleMedium),
-              const SizedBox(height: MonoPulseSpacing.sm),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < widget.songs.length; i++) ...[
-                      if (i > 0) const SizedBox(width: MonoPulseSpacing.sm),
-                      _valueBlock(f, i),
-                    ],
-                  ],
-                ),
+            if (_differing.isEmpty)
+              const Text(
+                'These songs have the same details.',
+                style: MonoPulseTypography.bodyMedium,
+              )
+            else if (_differing.length < ClusterField.values.length) ...[
+              const Text(
+                'Fields that are the same in every version are not shown.',
+                style: MonoPulseTypography.bodyMedium,
               ),
+              const SizedBox(height: MonoPulseSpacing.lg),
+            ],
+            for (final f in _differing) ...[
+              Text(_fieldLabels[f]!, style: MonoPulseTypography.titleMedium),
+              for (var i = 0; i < widget.songs.length; i++) ...[
+                const SizedBox(height: MonoPulseSpacing.sm),
+                _valueBlock(f, i),
+              ],
               const SizedBox(height: MonoPulseSpacing.lg),
             ],
             const SizedBox(height: 72),
@@ -121,7 +141,7 @@ class _SongClusterMergeScreenState extends State<SongClusterMergeScreen> {
       onTap: () => setState(() => _picks[f] = index),
       borderRadius: BorderRadius.circular(MonoPulseRadius.small),
       child: Container(
-        width: 180,
+        width: double.infinity,
         padding: const EdgeInsets.all(MonoPulseSpacing.md),
         decoration: BoxDecoration(
           color: selected ? MonoPulseColors.stone : context.mp.surface,

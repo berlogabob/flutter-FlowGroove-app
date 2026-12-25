@@ -666,7 +666,8 @@ void main() {
   test('fetch failures surface in state', () async {
     failFetch = true;
     await notifier.loadEntry();
-    expect(current().error, contains('fetch failed'));
+    expect(current().error, startsWith('Could not play the backing.'));
+    expect(current().error, isNot(contains('fetch failed')));
     expect(current().loading, isFalse);
     expect(current().playing, isFalse);
   });
@@ -674,7 +675,8 @@ void main() {
   test('player load failures surface in state', () async {
     player.failLoad = true;
     await notifier.loadEntry();
-    expect(current().error, contains('load failed'));
+    expect(current().error, startsWith('Could not play the backing.'));
+    expect(current().error, isNot(contains('load failed')));
     expect(current().loading, isFalse);
     expect(current().playing, isFalse);
   });
@@ -684,11 +686,11 @@ void main() {
     player.failStart = true;
     metronome.playing(value: true);
     await _until(() => current().error != null);
-    expect(current().error, contains('start failed'));
+    expect(current().error, startsWith('Could not play the backing.'));
     expect(current().playing, isFalse);
     player.failStop = true;
     await notifier.stop();
-    expect(current().error, contains('stop failed'));
+    expect(current().error, startsWith('Could not stop the backing.'));
   });
 
   test('persistence failures surface in state', () async {
@@ -697,7 +699,7 @@ void main() {
     );
     notifier.setMute(0, mute: true);
     await pumpEventQueue();
-    expect(current().error, contains('save failed'));
+    expect(current().error, startsWith('Could not save the track settings.'));
     expect(player.gains[0], 0);
   });
 

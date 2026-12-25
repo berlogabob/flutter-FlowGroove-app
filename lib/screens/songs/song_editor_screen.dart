@@ -8,6 +8,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/chordpro.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
@@ -213,9 +214,12 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
         timeTop: m.timeTop,
         fitOnePage: layout == SetlistPdfLayout.compact,
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'PDF export failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+      );
     }
   }
 

@@ -6,6 +6,7 @@
 // duplicated the widget's condition. Those pass just as well if the widget
 // stops using the condition. These render the page instead.
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 // Firebase Core's installed test mocks; no production dependency is needed.
@@ -20,6 +21,7 @@ import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 
@@ -34,6 +36,11 @@ class FakeEventShareService implements EventShareService {
   final List<Map<String, dynamic>> submissions = [];
   bool failSubmit = false;
   bool failLoad = false;
+  // The server refusing the link, unless a test says otherwise.
+  Object loadError = FirebaseFunctionsException(
+    code: 'permission-denied',
+    message: 'denied',
+  );
   int loads = 0;
 
   @override
@@ -44,7 +51,7 @@ class FakeEventShareService implements EventShareService {
     String? setlistId,
   }) async {
     loads++;
-    if (failLoad) throw StateError('denied');
+    if (failLoad) throw loadError;
     return view;
   }
 
@@ -352,11 +359,65 @@ void main() {
       service: FakeEventShareService(view)..failLoad = true,
     );
     expect(find.textContaining('This link is not valid'), findsOneWidget);
+    // Asking again cannot help a refused link; leaving can.
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Open FlowGroove'), findsOneWidget);
     expect(analyticsEvents, [
       [
         {'eventName': 'event_link_opened', 'parameters': null},
       ],
     ]);
+  });
+
+  testWidgets('a load that fails offline offers Retry and a way out', (
+    tester,
+  ) async {
+    final view = _view(access: const {});
+    final fake = FakeEventShareService(view)
+      ..failLoad = true
+      ..loadError = StateError('offline');
+    final router = GoRouter(
+      initialLocation: '/e',
+      routes: [
+        GoRoute(
+          path: '/e',
+          builder: (context, state) => const EventShareScreen(token: 't.s'),
+        ),
+        GoRoute(
+          path: '/main/home',
+          builder: (context, state) => const Text('start page'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          eventShareServiceProvider.overrideWithValue(fake),
+          currentUserProvider.overrideWithValue(
+            const AsyncValue<User?>.data(null),
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Could not open this event. '
+        'Check your internet connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('offline'), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(fake.loads, 2);
+
+    await tester.tap(find.text('Open FlowGroove'));
+    await tester.pumpAndSettle();
+    expect(find.text('start page'), findsOneWidget);
   });
 
   testWidgets('refresh, rebuild and editor return do not repeat a token open', (

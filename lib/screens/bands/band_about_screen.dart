@@ -12,6 +12,7 @@ import '../../theme/mono_pulse_theme.dart';
 import '../../utils/member_label.dart';
 import '../../utils/music_role_icon.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_badge.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_sheet.dart';
@@ -223,7 +224,11 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(MonoPulseRadius.huge),
-      child: chip,
+      // The badge stays as drawn; only the area that takes a tap grows.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Center(widthFactor: 1, child: chip),
+      ),
     );
   }
 
@@ -670,8 +675,12 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
         ref.invalidate(bandsProvider);
         _showMessage(successMessage);
       }
-    } catch (e) {
-      if (mounted) _showMessage('Error: $e');
+    } catch (e, stack) {
+      if (mounted) {
+        _showMessage(
+          userMessage(e, what: 'Could not save the change.', stackTrace: stack),
+        );
+      }
     }
   }
 
@@ -718,9 +727,12 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
         });
         showAppSnackBar(context, 'Band updated successfully');
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, 'Error updating band: $e');
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not update the band.', stackTrace: stack),
+        );
       }
     }
   }

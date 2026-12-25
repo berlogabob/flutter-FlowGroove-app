@@ -36,6 +36,7 @@ import 'services/crash_reporting.dart';
 import 'services/metronome_preferences.dart';
 import 'theme/mono_pulse_theme.dart';
 import 'utils/adaptive_text_scale.dart';
+import 'utils/app_locales.dart';
 import 'utils/responsive_breakpoints.dart';
 import 'utils/snackbar.dart';
 import 'widgets/config_error_widget.dart';
@@ -351,6 +352,9 @@ class FlowGrooveApp extends ConsumerWidget {
       darkTheme: MonoPulseTheme.theme,
       themeMode: ref.watch(themeModeProvider),
       routerConfig: appRouter,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: appSupportedLocales,
+      localeListResolutionCallback: resolveAppLocale,
       builder: (context, child) {
         // Handle loading state
         // Note: child can be null during initial route resolution

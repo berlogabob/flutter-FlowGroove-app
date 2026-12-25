@@ -7,6 +7,7 @@ import '../models/song.dart';
 import '../providers/data/data_providers.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/snackbar.dart';
+import '../utils/user_message.dart';
 
 /// The band's side of event sharing: what guests asked for, and the two
 /// buttons that answer them.
@@ -58,10 +59,17 @@ class _EventSuggestionsInboxState extends ConsumerState<EventSuggestionsInbox> {
             accept: accept,
           );
       // The stream carries the new status back, so nothing to set here.
-    } catch (e) {
+    } catch (e, stack) {
       // showGlobalSnackBar, not the local one: resolving can outlive this
       // widget if the user navigates away mid-call.
-      showGlobalSnackBar('Could not answer that request: $e', error: true);
+      showGlobalSnackBar(
+        userMessage(
+          e,
+          what: 'Could not answer that request.',
+          stackTrace: stack,
+        ),
+        error: true,
+      );
     } finally {
       if (mounted) setState(() => _busy.remove(s.id));
     }

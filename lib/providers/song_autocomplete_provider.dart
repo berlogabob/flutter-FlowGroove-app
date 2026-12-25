@@ -12,6 +12,7 @@ import '../models/song_suggestion.dart';
 import '../providers/data/data_providers.dart';
 import '../services/musicbrainz_service.dart';
 import '../services/song_suggestion_service.dart';
+import '../utils/user_message.dart';
 
 /// State for autocomplete search.
 class AutocompleteSearchState {
@@ -108,11 +109,11 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
       );
 
       state = state.copyWith(suggestions: suggestions, isLoading: false);
-    } catch (e) {
+    } catch (e, stack) {
       state = state.copyWith(
         suggestions: [],
         isLoading: false,
-        error: e.toString(),
+        error: userMessage(e, what: 'Could not search.', stackTrace: stack),
       );
     }
   }

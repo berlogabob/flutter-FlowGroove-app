@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/midi_song.dart';
 import '../../services/midi_song_import.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/user_message.dart';
 
 class MidiImportScreen extends StatefulWidget {
   const MidiImportScreen({
@@ -47,8 +48,16 @@ class _MidiImportScreenState extends State<MidiImportScreen> {
     });
     try {
       await widget.onSave(_meta);
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+    } catch (error, stack) {
+      if (mounted) {
+        setState(
+          () => _error = userMessage(
+            error,
+            what: 'Could not save.',
+            stackTrace: stack,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

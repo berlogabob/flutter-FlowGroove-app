@@ -22,6 +22,7 @@ import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../app_badge.dart';
 import '../app_sheet.dart';
 import '../custom_button.dart';
@@ -617,8 +618,13 @@ class LiveHostBar extends ConsumerWidget {
       );
       if (!context.mounted) return;
       await showLiveShareSheet(context, sessionId: id, onStop: notifier.end);
-    } catch (e) {
-      if (context.mounted) showAppSnackBar(context, 'Could not go live: $e');
+    } catch (e, stack) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not go live.', stackTrace: stack),
+        );
+      }
     }
   }
 

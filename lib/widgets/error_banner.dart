@@ -64,6 +64,8 @@ class ErrorBanner extends StatelessWidget {
         border: Border.all(color: MonoPulseColors.error30),
       ),
       child: Column(
+        // As tall as its text, also inside a Center.
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -107,6 +109,7 @@ class ErrorBanner extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
               Icons.error_outline,

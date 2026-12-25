@@ -59,6 +59,15 @@ Future<void> openMember(WidgetTester tester, String name) async {
 }
 
 void main() {
+  testWidgets('the members chip is a full touch target', (tester) async {
+    await pumpAbout(tester);
+    final chip = find.ancestor(
+      of: find.text('3 members'),
+      matching: find.byType(InkWell),
+    );
+    expect(tester.getSize(chip.first).height, greaterThanOrEqualTo(48));
+  });
+
   for (final action in ['Editor role', 'Viewer role', 'Remove from band']) {
     testWidgets('sole live array admin is protected from $action', (
       tester,

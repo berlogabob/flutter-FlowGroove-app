@@ -53,6 +53,23 @@ Widget? _trailing(WidgetTester tester, String title) =>
     tester.widget<ListTile>(find.widgetWithText(ListTile, title)).trailing;
 
 void main() {
+  testWidgets('Edit name is a full touch target', (tester) async {
+    await pumpRoutedTestApp(
+      tester,
+      initialLocation: '/main/profile',
+      overrides: renderOverrides(key: 'profile'),
+      productionRoutes: true,
+    );
+    await tester.pumpAndSettle();
+    final button = find.ancestor(
+      of: find.byTooltip('Edit name'),
+      matching: find.byType(IconButton),
+    );
+    final size = tester.getSize(button);
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+  });
+
   testWidgets('photo sheet: in-use mark is trailing green text', (
     tester,
   ) async {

@@ -1234,6 +1234,22 @@ void main() {
     expect(clip?.end, const Duration(seconds: 8));
   });
 
+  testWidgets('Delete note is a full touch target', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(430, 1400);
+    addTearDown(tester.view.reset);
+    await pump(tester, _entry().copyWith(body: '00:02 good entry'));
+
+    final button = find.ancestor(
+      of: find.byTooltip('Delete note'),
+      matching: find.byType(IconButton),
+    );
+    final size = tester.getSize(button);
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+  });
+
   testWidgets('renders two named regions without autoplay', (tester) async {
     await pump(tester, _entry());
     expect(find.text('Practice regions'), findsOneWidget);

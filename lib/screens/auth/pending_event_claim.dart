@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/event_share_service.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 
 /// Bind a share link to the account that just signed in or signed up, then
 /// open the event. Login and register both end here, so a newcomer who opened
@@ -41,19 +42,26 @@ Future<void> claimPendingEvent(
       'band-setlist-view',
       pathParameters: {'id': bandId, 'setlistId': setlistId},
     );
-  } on FirebaseFunctionsException catch (e) {
+  } on FirebaseFunctionsException catch (e, stack) {
     if (!context.mounted) return;
     showAppSnackBar(context, switch (e.code) {
       'permission-denied' =>
         'That link has already been used, or is no longer valid.',
       'failed-precondition' =>
         'The demo account cannot join an event. Sign in with your own account.',
-      _ => 'Could not open that event: ${e.message ?? e.code}',
+      _ => userMessage(
+        e,
+        what: 'Could not open that event.',
+        stackTrace: stack,
+      ),
     });
     context.go('/main/home');
-  } catch (e) {
+  } catch (e, stack) {
     if (!context.mounted) return;
-    showAppSnackBar(context, 'Could not open that event: $e');
+    showAppSnackBar(
+      context,
+      userMessage(e, what: 'Could not open that event.', stackTrace: stack),
+    );
     context.go('/main/home');
   }
 }

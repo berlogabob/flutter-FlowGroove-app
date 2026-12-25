@@ -41,6 +41,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: tab);
       }
+      // The Hex tab is open: every preset takes taps over at least 48.
+      final presets = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_HexPresetChip',
+      );
+      expect(presets, findsWidgets);
+      for (final preset in presets.evaluate()) {
+        expect(preset.size!.width, greaterThanOrEqualTo(48));
+        expect(preset.size!.height, greaterThanOrEqualTo(48));
+      }
     });
   }
 }

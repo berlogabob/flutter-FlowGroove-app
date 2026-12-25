@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../theme/mono_pulse_theme.dart';
 import '../../../../utils/snackbar.dart';
+import '../../../../utils/user_message.dart';
 import '../../../../widgets/custom_button.dart';
 import '../../../../widgets/loading_indicator.dart';
 
@@ -312,12 +313,18 @@ class _SongImportDialogState extends State<SongImportDialog> {
       }
       if (!mounted) return;
       _setResult(result);
-    } catch (error) {
+    } catch (error, stack) {
       if (!mounted) return;
       _setResult(
         SongParseResult(
           successful: const [],
-          errors: ['Failed to read clipboard: $error'],
+          errors: [
+            userMessage(
+              error,
+              what: 'Could not read the clipboard.',
+              stackTrace: stack,
+            ),
+          ],
         ),
       );
     }

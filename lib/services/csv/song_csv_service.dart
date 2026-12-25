@@ -17,6 +17,7 @@ import '../../models/section.dart';
 import '../../models/song.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/picked_file.dart';
+import '../../utils/user_message.dart';
 import '../analytics_service.dart';
 import 'song_csv_parser.dart';
 import 'song_csv_serializer.dart';
@@ -54,7 +55,9 @@ class SongCsvService {
     } catch (e, stackTrace) {
       return SongParseResult(
         successful: [],
-        errors: ['Import failed: $e\n$stackTrace'],
+        errors: [
+          userMessage(e, what: 'Import failed.', stackTrace: stackTrace),
+        ],
       );
     }
   }
@@ -71,7 +74,9 @@ class SongCsvService {
     } catch (e, stackTrace) {
       return SongParseResult(
         successful: [],
-        errors: ['Import failed: $e\n$stackTrace'],
+        errors: [
+          userMessage(e, what: 'Import failed.', stackTrace: stackTrace),
+        ],
       );
     }
   }

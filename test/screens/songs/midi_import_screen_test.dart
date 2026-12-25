@@ -162,10 +162,11 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(MidiImportScreen),
-        matching: find.text(error.toString()),
+        matching: find.text('Could not save. Please try again.'),
       ),
       findsOneWidget,
     );
+    expect(find.textContaining(error.message), findsNothing);
     expect(find.byType(Dialog), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
     expect(find.text('Studio drums'), findsOneWidget);

@@ -2,6 +2,7 @@ import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/theme/mono_pulse_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +47,20 @@ void main() {
 
       expect(find.text('Search bands...'), findsOneWidget);
       expect(find.byIcon(Icons.sort), findsOneWidget);
+    });
+
+    testWidgets('Join band keeps the page top spacing', (tester) async {
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/bands',
+        overrides: overridesFor(
+          Stream.value([MockDataHelper.createMockBand(id: '1', name: 'Band')]),
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Join band')).dy,
+        greaterThanOrEqualTo(MonoPulseSpacing.lg),
+      );
     });
 
     testWidgets('displays one create floating action button', (tester) async {

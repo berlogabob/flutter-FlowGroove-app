@@ -12,6 +12,7 @@ import '../../../services/analytics_service.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../utils/member_label.dart';
 import '../../../utils/snackbar.dart';
+import '../../../utils/user_message.dart';
 import '../../../widgets/app_card.dart';
 import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/custom_button.dart';
@@ -242,10 +243,16 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
       }
       if (!mounted) return;
       context.pop();
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('Save failed: $e');
+      _snack(
+        userMessage(
+          e,
+          what: 'Could not save the rehearsal.',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 

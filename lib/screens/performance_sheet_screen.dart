@@ -11,6 +11,7 @@ import '../services/export/setlist_export_sheet.dart';
 import '../services/wakelock_controller.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/snackbar.dart';
+import '../utils/user_message.dart';
 import '../widgets/app_menu_sheet.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/bottom_nav_or_action_bar.dart';
@@ -93,18 +94,28 @@ class _PerformanceSheetScreenState
         timeTop: widget.timeTop,
         fitOnePage: layout == SetlistPdfLayout.compact,
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'PDF export failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+      );
     }
   }
 
   Future<void> _exportChordPro(Song song) async {
     try {
       await shareSongChordPro(song);
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'ChordPro export failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(
+          e,
+          what: 'Could not export the ChordPro file.',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 

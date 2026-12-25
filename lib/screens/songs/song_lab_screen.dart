@@ -22,6 +22,7 @@ import '../../theme/mono_pulse_theme.dart';
 import '../../utils/chordpro.dart';
 import '../../utils/member_label.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_filter_chip.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_sheet.dart';
@@ -242,8 +243,14 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
             ? 'Linked; 1 region has no matching section'
             : 'Linked; ${result.unmatched} regions have no matching section',
       );
-    } catch (e) {
-      if (mounted) showAppSnackBar(context, 'Save failed: $e', error: true);
+    } catch (e, stack) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not save.', stackTrace: stack),
+          error: true,
+        );
+      }
     }
   }
 
@@ -473,7 +480,11 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
     final entriesAsync = ref.watch(labEntriesProvider(_key));
     return entriesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Failed to load Lab: $e')),
+      error: (e, stack) => Center(
+        child: Text(
+          userMessage(e, what: 'Could not load the Lab.', stackTrace: stack),
+        ),
+      ),
       data: (entries) {
         _migrateNotesIfNeeded(entries);
         final visible = _typeFilter == null
@@ -527,7 +538,11 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
     final tasksAsync = ref.watch(labTasksProvider(_key));
     return tasksAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Failed to load tasks: $e')),
+      error: (e, stack) => Center(
+        child: Text(
+          userMessage(e, what: 'Could not load tasks.', stackTrace: stack),
+        ),
+      ),
       data: (tasks) {
         final open = tasks.where((t) => t.isOpen).toList();
         final closed = tasks.where((t) => !t.isOpen).toList();

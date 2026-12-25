@@ -295,7 +295,15 @@ void main() {
       expect(find.text('No share links yet.'), findsNothing);
       first.completeError(StateError('offline'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('offline'), findsOneWidget);
+      // The word "offline" marks a network failure; its own text is not shown.
+      expect(
+        find.text(
+          'Could not load the share links. '
+          'Check your internet connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('offline'), findsNothing);
       expect(find.text('No share links yet.'), findsNothing);
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
@@ -383,7 +391,10 @@ void main() {
       await tester.tap(find.text('Load more'));
       await tester.pumpAndSettle();
       expect(find.text('Ana'), findsOneWidget);
-      expect(find.textContaining('offline'), findsOneWidget);
+      expect(
+        find.textContaining('Check your internet connection'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.text('Ana'), findsOneWidget);
@@ -659,7 +670,7 @@ void main() {
       );
       if (scenario == 'service failure' || scenario == 'clipboard failure') {
         expect(
-          find.textContaining('Could not create the link:'),
+          find.textContaining('Could not create the link.'),
           findsOneWidget,
         );
       }

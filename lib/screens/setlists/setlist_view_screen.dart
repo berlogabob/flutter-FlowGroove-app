@@ -18,6 +18,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/event_suggestions_inbox.dart';
@@ -483,8 +484,13 @@ class SetlistViewScreen extends ConsumerWidget {
             ? "${song.title}: back to the song's key and BPM"
             : '${song.title}: key and BPM set for this gig',
       );
-    } catch (e) {
-      if (context.mounted) showAppSnackBar(context, 'Could not save: $e');
+    } catch (e, stack) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not save.', stackTrace: stack),
+        );
+      }
     }
   }
 
@@ -601,9 +607,12 @@ class SetlistViewScreen extends ConsumerWidget {
         layout: choice.layout,
         performerId: choice.performerId,
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!context.mounted) return;
-      showAppSnackBar(context, 'Error: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+      );
     }
   }
 }

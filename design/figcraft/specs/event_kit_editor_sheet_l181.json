@@ -1,7 +1,7 @@
 {
   "name": "Event kit editor sheet L181",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/setlists/event_kit_editor_screen.dart:182",
+  "source": "lib/screens/setlists/event_kit_editor_screen.dart:188",
   "slot": 2,
   "modal": "sheet",
   "body": [

@@ -12,6 +12,7 @@ import '../../providers/keep_screen_on_provider.dart';
 import '../../providers/theme_mode_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/app_version.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/metronome/reliability_sheet.dart';
 import '../../widgets/support_sheet.dart';
@@ -86,11 +87,17 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
         'requestIgnoreBatteryOptimizations',
       );
       await _loadBatteryState();
-    } on PlatformException catch (e) {
+    } on PlatformException catch (e, stack) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not open battery settings: ${e.message}'),
+          content: Text(
+            userMessage(
+              e,
+              what: 'Could not open battery settings.',
+              stackTrace: stack,
+            ),
+          ),
         ),
       );
     } on MissingPluginException {

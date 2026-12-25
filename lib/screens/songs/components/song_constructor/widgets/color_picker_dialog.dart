@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../../theme/mono_pulse_theme.dart';
 import '../../../../../widgets/custom_text_field.dart';
 import '../core/theme/app_colors.dart';
@@ -409,25 +410,33 @@ class _HexPresetChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () => onTap(hex, color),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: MonoPulseSpacing.sm,
-          vertical: MonoPulseSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(MonoPulseRadius.large),
-          border: Border.all(
-            color: MonoPulseColors.black.withValues(alpha: 0.26),
-          ),
-        ),
-        child: Text(
-          hex,
-          style: MonoPulseTypography.labelSmall.copyWith(
-            fontWeight: MonoPulseTypography.bold,
-            color: color.computeLuminance() > 0.5
-                ? MonoPulseColors.black
-                : MonoPulseColors.white,
+      behavior: HitTestBehavior.opaque,
+      // The chip stays as drawn; only the area that takes a tap grows.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: MonoPulseSpacing.sm,
+              vertical: MonoPulseSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(MonoPulseRadius.large),
+              border: Border.all(
+                color: MonoPulseColors.black.withValues(alpha: 0.26),
+              ),
+            ),
+            child: Text(
+              hex,
+              style: MonoPulseTypography.labelSmall.copyWith(
+                fontWeight: MonoPulseTypography.bold,
+                color: color.computeLuminance() > 0.5
+                    ? MonoPulseColors.black
+                    : MonoPulseColors.white,
+              ),
+            ),
           ),
         ),
       ),
