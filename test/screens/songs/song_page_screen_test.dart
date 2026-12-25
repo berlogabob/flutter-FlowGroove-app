@@ -215,6 +215,7 @@ void main() {
       expect(labels, contains('Song editor'));
       expect(labels, contains('Export PDF'));
       expect(labels, contains('Export ChordPro'));
+      expect(labels.last, 'Delete');
     });
 
     testWidgets('menu hides Song editor for demo users', (tester) async {

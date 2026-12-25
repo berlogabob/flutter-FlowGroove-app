@@ -186,7 +186,6 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               Icons.add_to_queue,
               () => unawaited(pickBandAndAdd(song, bands)),
             ),
-          if (onDelete != null) ('Delete', Icons.delete_outline, onDelete),
           (
             'Quick action…',
             Icons.push_pin_outlined,
@@ -194,7 +193,9 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               unawaited(pickQuickAction());
             },
           ),
+          if (onDelete != null) ('Delete', Icons.delete_outline, onDelete),
         ],
+        destructiveLast: onDelete != null,
       ),
     ];
   }

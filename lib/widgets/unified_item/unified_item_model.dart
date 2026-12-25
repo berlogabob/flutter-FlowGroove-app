@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../theme/mono_pulse_theme.dart';
 
 /// Base interface for all unified items (Song, Band, Setlist)
@@ -78,9 +79,17 @@ class IconAction implements UnifiedItemAction {
 
 /// 3-dots overflow menu of (label, icon, callback) entries.
 class OverflowMenuAction implements UnifiedItemAction {
-  OverflowMenuAction({required this.entries, this.semanticLabel, this.tooltip = 'More'});
+  OverflowMenuAction({
+    required this.entries,
+    this.semanticLabel,
+    this.tooltip = 'More',
+    this.destructiveLast = false,
+  });
 
   final List<(String, IconData, VoidCallback)> entries;
+
+  /// The last entry deletes something: a divider sets it apart.
+  final bool destructiveLast;
   final String? semanticLabel;
   final String tooltip;
 
@@ -91,7 +100,9 @@ class OverflowMenuAction implements UnifiedItemAction {
       tooltip: tooltip,
       onSelected: (i) => entries[i].$3(),
       itemBuilder: (context) => [
-        for (var i = 0; i < entries.length; i++)
+        for (var i = 0; i < entries.length; i++) ...[
+          if (destructiveLast && i > 0 && i == entries.length - 1)
+            const PopupMenuDivider(),
           PopupMenuItem<int>(
             value: i,
             child: Row(
@@ -104,6 +115,7 @@ class OverflowMenuAction implements UnifiedItemAction {
               ],
             ),
           ),
+        ],
       ],
     );
   }

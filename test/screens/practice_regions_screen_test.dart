@@ -1674,6 +1674,18 @@ void main() {
     expect(repo.saved.single.regions, hasLength(2));
   });
 
+  testWidgets('Tempo grid shows a whole BPM and keeps the stored fraction', (
+    tester,
+  ) async {
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120.25)));
+    await openMore(tester, 'Tempo grid');
+    expect(find.widgetWithText(TextField, '120'), findsOneWidget);
+    await tester.tap(find.text('+10 ms'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settleAudio(tester);
+    expect(repo.saved.single.grid!.bpm, 120.25);
+  });
+
   testWidgets('Click & drums is enabled with a fractional-BPM grid', (
     tester,
   ) async {

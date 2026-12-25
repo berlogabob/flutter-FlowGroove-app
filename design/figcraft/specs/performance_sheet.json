@@ -220,7 +220,7 @@
       },
       {
        "t": "text",
-       "v": "35 px/s",
+       "v": "100%",
        "style": "labelLarge",
        "w": "hug"
       },

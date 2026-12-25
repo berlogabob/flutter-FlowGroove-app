@@ -226,7 +226,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('No results found'), findsOneWidget);
-      expect(find.text('Try searching for "missing"'), findsOneWidget);
+      expect(
+        find.text('Nothing matches "missing". Try fewer or different words.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('tapping a setlist card opens the read-only view screen', (

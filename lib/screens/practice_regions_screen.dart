@@ -482,7 +482,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _songMap?.dispose();
     _auditionTimer?.cancel();
     _flushSession();
-    if (_sync) _metronome..stop()..clearSongGridBpm();
+    if (_sync)
+      _metronome
+        ..stop()
+        ..clearSongGridBpm();
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }
@@ -819,7 +822,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final grid = _clickGrid;
     if (!on || grid == null) {
       _flushSession();
-      _metronome..stop()..clearSongGridBpm();
+      _metronome
+        ..stop()
+        ..clearSongGridBpm();
       setState(() => _sync = false);
       return;
     }
@@ -2595,10 +2600,6 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                     enabled: _loaded && _durationMs > 0,
                     child: const Text('Split at playhead'),
                   ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete recording'),
-                ),
                 if (grid != null)
                   CheckedPopupMenuItem(
                     value: 'snap',
@@ -2615,6 +2616,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                   value: 'analyze',
                   enabled: _canAnalyze && _mapCandidate == null,
                   child: const Text('Analyze song'),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete recording'),
                 ),
               ],
             ],
@@ -3168,8 +3174,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   Future<MidiPattern?> _songDrumsOrWarn() async {
     final beatsPerBar = _syncGrid.beatsPerBar;
     try {
-      return await _songDrums() ??
-          defaultDrumPattern(beatsPerBar: beatsPerBar);
+      return await _songDrums() ?? defaultDrumPattern(beatsPerBar: beatsPerBar);
     } catch (e) {
       if (mounted) {
         showAppSnackBar(

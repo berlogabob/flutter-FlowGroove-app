@@ -210,6 +210,15 @@ class MonoPulseTheme {
     );
   }
 
+  /// Secondary ink where it reads on the page (4.5:1), else primary. Without it
+  /// an unselected segment falls back to orange and looks selected.
+  static Color _quietInk(MonoPulsePalette p) {
+    final a = p.textSecondary.computeLuminance() + 0.05;
+    final b = p.black.computeLuminance() + 0.05;
+    final ratio = a > b ? a / b : b / a;
+    return ratio >= 4.5 ? p.textSecondary : p.textPrimary;
+  }
+
   static ThemeData _build(MonoPulsePalette p, Brightness brightness) {
     final dark = brightness == Brightness.dark;
     // White-based hover reads on dark; flip to black-based on light.
@@ -336,7 +345,7 @@ class MonoPulseTheme {
             if (states.contains(WidgetState.disabled)) return null;
             return states.contains(WidgetState.selected)
                 ? MonoPulseColors.charcoal
-                : null;
+                : _quietInk(p);
           }),
         ),
       ),

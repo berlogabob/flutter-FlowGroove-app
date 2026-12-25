@@ -163,6 +163,27 @@ void main() {
       expect(findText('No Icon'), findsOneWidget);
     });
 
+    testWidgets('without an icon the label is centred and loading keeps the '
+        'size', (tester) async {
+      Future<Size> pump({required bool isLoading}) async {
+        await pumpAppWidget(
+          tester,
+          Center(
+            child: CustomButton(label: 'Save', isLoading: isLoading),
+          ),
+        );
+        return tester.getSize(find.byType(ElevatedButton));
+      }
+
+      final idle = await pump(isLoading: false);
+      expect(
+        tester.getCenter(find.text('Save')).dx,
+        moreOrLessEquals(tester.getCenter(find.byType(ElevatedButton)).dx),
+      );
+      expect(await pump(isLoading: true), idle);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    });
+
     testWidgets('tonal is a FilledButton, danger is red and disables while '
         'loading', (tester) async {
       await pumpAppWidget(

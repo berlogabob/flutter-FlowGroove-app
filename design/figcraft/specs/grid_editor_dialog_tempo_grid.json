@@ -1,7 +1,7 @@
 {
   "name": "Grid editor dialog: Tempo grid",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/practice_regions/grid_editor_dialog.dart:20",
+  "source": "lib/screens/practice_regions/grid_editor_dialog.dart:26",
   "slot": 19,
   "modal": "dialog",
   "body": [

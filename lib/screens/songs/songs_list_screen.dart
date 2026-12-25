@@ -793,14 +793,14 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
                     ),
                   PopupMenuItem<VoidCallback>(
                     value: _handleImport,
-                    child: const Text('Import from CSV'),
+                    child: const Text('Import songs'),
                   ),
                   PopupMenuItem<VoidCallback>(
                     enabled: songs.isNotEmpty,
                     value: songs.isNotEmpty
                         ? () => _handleExport(List<Song>.from(songs))
                         : null,
-                    child: const Text('Export to CSV'),
+                    child: const Text('Export songs'),
                   ),
                 ],
               ),
@@ -991,7 +991,9 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
   ) {
     return UnifiedItemList<SongItemAdapter>(
       items: songAdapters,
-      padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance), // clear the FAB (F-004)
+      padding: const EdgeInsets.only(
+        bottom: MonoPulseSpacing.fabClearance,
+      ), // clear the FAB (F-004)
       enableReorder: enableReorder,
       onReorder: _handleReorder,
       onDelete: _deleteSongByIndex,

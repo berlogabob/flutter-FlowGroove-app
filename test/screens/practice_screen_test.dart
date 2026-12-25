@@ -50,7 +50,7 @@ void main() {
           ],
         );
         await tester.pumpAndSettle();
-        expect(find.text('Progress'), findsOneWidget);
+        expect(find.text('Practice'), findsOneWidget);
         expect(find.text('Tools'), findsOneWidget);
         expect(find.text('Quick start'), findsNothing);
         final start = find.widgetWithText(FilledButton, 'Start practice');

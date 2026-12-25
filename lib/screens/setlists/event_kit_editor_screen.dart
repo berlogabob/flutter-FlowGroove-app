@@ -339,7 +339,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                   onTap: widget.bandId == null ? () => _editPerson(p) : null,
                   subtitle: Text(
                     [
-                      p.role,
+                      EventRole.label(p.role),
                       if (_songNumbers[p.id] case final songs?
                           when songs.isNotEmpty)
                         songs.map((n) => '#$n').join(', '),
@@ -491,7 +491,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                 ),
               ),
               Text(
-                c.role,
+                EventRole.label(c.role),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -708,67 +708,11 @@ class _AddPlacementSheetState extends State<_AddPlacementSheet> {
     BuildContext context,
     String category,
     String? current,
-  ) async {
-    final brands = StageGear.brandsFor(category);
-    var selected = current ?? '';
-    final custom = TextEditingController(
-      text: brands.contains(current) ? '' : current ?? '',
-    );
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Brand (optional)'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final brand in brands)
-                      ChoiceChip(
-                        label: Text(brand),
-                        selected: selected == brand,
-                        onSelected: (isSelected) => setDialogState(() {
-                          selected = isSelected ? brand : '';
-                          custom.clear();
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: MonoPulseSpacing.md),
-                CustomTextField(
-                  label: 'Custom brand',
-                  controller: custom,
-                  onChanged: (value) =>
-                      setDialogState(() => selected = value.trim()),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, ''),
-              child: const Text('Clear'),
-            ),
-            CustomButton(
-              onPressed: () => Navigator.pop(context, selected.trim()),
-              label: 'Done',
-            ),
-          ],
-        ),
-      ),
-    );
-    custom.dispose();
-    return result;
-  }
+  ) => showDialog<String>(
+    context: context,
+    builder: (context) =>
+        _BrandDialog(brands: StageGear.brandsFor(category), current: current),
+  );
 
   Widget _sectionLabel(String label) => SectionHeader(
     label,
@@ -1059,6 +1003,79 @@ class _AddPlacementSheetState extends State<_AddPlacementSheet> {
   }
 }
 
+/// The dialog owns its text controller: it still draws the field while it
+/// animates out, after showDialog has already returned.
+class _BrandDialog extends StatefulWidget {
+  const _BrandDialog({required this.brands, required this.current});
+
+  final List<String> brands;
+  final String? current;
+
+  @override
+  State<_BrandDialog> createState() => _BrandDialogState();
+}
+
+class _BrandDialogState extends State<_BrandDialog> {
+  late String _selected = widget.current ?? '';
+  late final _custom = TextEditingController(
+    text: widget.brands.contains(widget.current) ? '' : widget.current ?? '',
+  );
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Brand (optional)'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final brand in widget.brands)
+                ChoiceChip(
+                  label: Text(brand),
+                  selected: _selected == brand,
+                  onSelected: (isSelected) => setState(() {
+                    _selected = isSelected ? brand : '';
+                    _custom.clear();
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: MonoPulseSpacing.md),
+          CustomTextField(
+            label: 'Custom brand',
+            controller: _custom,
+            onChanged: (value) => setState(() => _selected = value.trim()),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context, ''),
+        child: const Text('Clear'),
+      ),
+      CustomButton(
+        onPressed: () => Navigator.pop(context, _selected.trim()),
+        label: 'Done',
+      ),
+    ],
+  );
+}
+
 /// Roles offered as one-tap chips — the ones that actually turn up at a gig
 /// and need different things from the event.
 const _suggestedRoles = [
@@ -1142,7 +1159,9 @@ class _AddPersonSheet extends StatefulWidget {
 
 class _AddPersonSheetState extends State<_AddPersonSheet> {
   late final _name = TextEditingController(text: widget.person?.name);
-  late final _role = TextEditingController(text: widget.person?.role);
+  late final _role = TextEditingController(
+    text: EventRole.label(widget.person?.role ?? ''),
+  );
   late final _notes = TextEditingController(text: widget.person?.notes);
   late Map<String, String> _access;
   late bool _canSuggest;
@@ -1163,6 +1182,16 @@ class _AddPersonSheetState extends State<_AddPersonSheet> {
     _presetRole = role.trim();
     _access = Map.of(preset.access);
     _canSuggest = preset.canSuggest;
+  }
+
+  /// The field shows a label; the id behind it is what gets saved.
+  String _storedRole() {
+    final text = _role.text.trim();
+    return [
+          if (widget.person case final person?) person.role,
+          ..._suggestedRoles,
+        ].where((role) => EventRole.label(role) == text).firstOrNull ??
+        text;
   }
 
   @override
@@ -1206,8 +1235,8 @@ class _AddPersonSheetState extends State<_AddPersonSheet> {
                   ActionChip(
                     label: Text(MusicRoleIcon.getDisplayWithIcon(role)),
                     onPressed: () => setState(() {
-                      _role.text = role;
-                      _resetForRole(role);
+                      _role.text = EventRole.label(role);
+                      _resetForRole(_role.text);
                     }),
                   ),
               ],
@@ -1278,7 +1307,7 @@ class _AddPersonSheetState extends State<_AddPersonSheet> {
                         access: _access,
                         canSuggest: _canSuggest,
                         name: name,
-                        role: _role.text.trim(),
+                        role: _storedRole(),
                         notes: _notes.text.trim().isEmpty
                             ? null
                             : _notes.text.trim(),
@@ -1421,7 +1450,7 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
                                 : share.name,
                           ),
                           subtitle: Text(
-                            '${share.role.isEmpty ? 'No role' : share.role} · ${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}',
+                            '${share.role.isEmpty ? 'No role' : EventRole.label(share.role)} ·${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}',
                           ),
                           trailing:
                               share.state == 'active' &&

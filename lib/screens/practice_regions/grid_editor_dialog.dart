@@ -13,7 +13,13 @@ Future<AudioGrid?> showGridEditorDialog(
   required String Function(int) preciseTime,
   required Future<void> Function() onRemoveGrid,
 }) async {
-  final bpm = TextEditingController(text: '${getGrid()?.bpm ?? 120}');
+  // People see whole numbers; an untouched field keeps the stored fraction.
+  final stored = getGrid()?.bpm;
+  final shown = '${stored?.round() ?? 120}';
+  final bpm = TextEditingController(text: shown);
+  double? bpmValue() => stored != null && bpm.text.trim() == shown
+      ? stored
+      : double.tryParse(bpm.text.trim());
   var beats = getGrid()?.beatsPerBar ?? 4;
   var offsetMs = getGrid()?.offsetMs ?? 0;
   String? error;
@@ -42,7 +48,7 @@ Future<AudioGrid?> showGridEditorDialog(
                   children: [
                     TextButton(
                       onPressed: () => dialogSetState(() {
-                        final value = double.tryParse(bpm.text.trim());
+                        final value = bpmValue();
                         if (value != null && value.isFinite && value > 0) {
                           offsetMs = (positionMs() % (60000 / value * beats))
                               .round();
@@ -90,7 +96,7 @@ Future<AudioGrid?> showGridEditorDialog(
             ),
             FilledButton(
               onPressed: () {
-                final value = double.tryParse(bpm.text.trim());
+                final value = bpmValue();
                 if (value == null || !value.isFinite || value <= 0) {
                   dialogSetState(() => error = 'Enter a positive BPM');
                   return;

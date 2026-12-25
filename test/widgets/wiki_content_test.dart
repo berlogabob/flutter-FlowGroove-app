@@ -1,5 +1,11 @@
+import 'dart:async';
+
+import 'package:flowgroove/widgets/help_sheet.dart';
 import 'package:flowgroove/widgets/wiki_content.dart';
+import 'package:flowgroove/widgets/wiki_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('stripFrontMatter', () {
@@ -33,6 +39,39 @@ void main() {
       expect(wikiKeyForPath('/'), '_index');
       expect(wikiKeyForPath('/app/'), '_index');
     });
+  });
+
+  testWidgets('help follows a page opened with pushNamed', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/main/home',
+      routes: [
+        ShellRoute(
+          builder: (_, _, child) => child,
+          routes: [
+            GoRoute(
+              path: '/main/home',
+              builder: (_, _) => const Scaffold(body: Text('home')),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/main/practice',
+          name: 'practice',
+          builder: (_, _) => const Scaffold(body: Text('practice page')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    unawaited(router.pushNamed('practice'));
+    await tester.pumpAndSettle();
+
+    unawaited(showHelpSheet(tester.element(find.text('practice page'))));
+    await tester.pump();
+
+    final panel = tester.widget<WikiPanel>(find.byType(WikiPanel));
+    expect(wikiKeyForPath(panel.path!), 'practice');
   });
 
   test('wikiAssetForKey builds the asset path', () {

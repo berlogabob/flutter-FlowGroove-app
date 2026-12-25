@@ -182,31 +182,30 @@ final kOpeners = <String, Opener>{
     then: (tester) async {
       await tester.enterText(find.byType(TextField).first, 'Friday Night');
       await tester.pump();
-      unawaited(Navigator.of(tester.element(find.byType(Scaffold).last)).maybePop());
+      unawaited(
+        Navigator.of(tester.element(find.byType(Scaffold).last)).maybePop(),
+      );
       await tester.pumpAndSettle();
     },
   ),
   // Real path: API access -> New key -> Create (the callable answers a token).
-  'api_access_token_dialog': Opener(
-    (context, _, _) {
-      setupRenderApiKeys().then((_) {
-        if (!context.mounted) return;
-        Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute<void>(builder: (_) => const ApiAccessScreen()),
-        );
-        tapWhenBuilt(
-          find.byType(FloatingActionButton, skipOffstage: false),
-          (element) =>
-              (element.widget as FloatingActionButton).onPressed!(),
-        );
-        tapWhenBuilt(
-          find.widgetWithText(FilledButton, 'Create', skipOffstage: false),
-          (element) => (element.widget as FilledButton).onPressed!(),
-        );
-      });
-    },
-    realAsync: true,
-  ),
+  'api_access_token_dialog': Opener((context, _, _) {
+    setupRenderApiKeys().then((_) {
+      if (!context.mounted) return;
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(MaterialPageRoute<void>(builder: (_) => const ApiAccessScreen()));
+      tapWhenBuilt(
+        find.byType(FloatingActionButton, skipOffstage: false),
+        (element) => (element.widget as FloatingActionButton).onPressed!(),
+      );
+      tapWhenBuilt(
+        find.widgetWithText(FilledButton, 'Create', skipOffstage: false),
+        (element) => (element.widget as FilledButton).onPressed!(),
+      );
+    });
+  }, realAsync: true),
   // Real path: the Setlists list opens the editor with the tapped setlist as extra.
   'setlist_edit': Opener(
     (_, _, router) => router.push(
@@ -1688,7 +1687,7 @@ final kOpeners = <String, Opener>{
     ),
   ),
   'songs_list_importing_songs': Opener((_, _, _) {
-    // Real path: Songs 'Library actions' menu -> 'Import from CSV' -> _handleImport.
+    // Real path: Songs 'Library actions' menu -> 'Import songs' -> _handleImport.
     tapWhenBuilt(
       find.byWidgetPredicate(
         (w) => w is PopupMenuButton && w.tooltip == 'Library actions',
@@ -1698,7 +1697,7 @@ final kOpeners = <String, Opener>{
         ((menu as StatefulElement).state as dynamic).showButtonMenu();
         tapWhenBuilt(
           find.ancestor(
-            of: find.text('Import from CSV'),
+            of: find.text('Import songs'),
             matching: find.byType(InkWell),
           ),
           (item) => (item.widget as InkWell).onTap!(),

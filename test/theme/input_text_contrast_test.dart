@@ -1,7 +1,10 @@
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
 import 'package:flowgroove/widgets/app_dropdown_field.dart';
+import 'package:flowgroove/widgets/setlist_song_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../helpers/mocks.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance();
@@ -18,6 +21,40 @@ void main() {
     ('dark', MonoPulseTheme.theme),
     ('light', MonoPulseTheme.lightTheme),
   ]) {
+    testWidgets('current setlist row is readable on its fill ($name)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: SetlistSongRow(
+              index: 0,
+              isCurrent: true,
+              song: MockDataHelper.createMockSong(
+                title: 'Title',
+                artist: 'Artist',
+                ourBPM: 108,
+              ),
+              trailing: const SetlistKeyBpmSlots(
+                songKey: 'C',
+                bpm: 108,
+                overridden: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      for (final text in ['1', 'Title', 'Artist', '108']) {
+        final color = tester.widget<Text>(find.text(text)).style!.color!;
+        expect(
+          _contrast(color, MonoPulseColors.selection),
+          greaterThanOrEqualTo(4.5),
+          reason: '$name $text $color',
+        );
+      }
+    });
+
     testWidgets('typed text in a plain TextField/TextFormField contrasts with '
         'the white fill ($name)', (tester) async {
       await tester.pumpWidget(

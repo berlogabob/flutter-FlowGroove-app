@@ -16,11 +16,7 @@ bool wikiPanelShown(BuildContext context) {
 /// Help on phones and tablets (UX audit P3-10): the wiki page for the screen
 /// under the sheet, the same page the desktop panel shows beside the app.
 Future<void> showHelpSheet(BuildContext context) {
-  final path = GoRouter.maybeOf(context)
-      ?.routerDelegate
-      .currentConfiguration
-      .uri
-      .path;
+  final path = _topPath(context);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -38,6 +34,15 @@ Future<void> showHelpSheet(BuildContext context) {
       child: WikiPanel(path: path),
     ),
   );
+}
+
+/// Location of the page on top. `currentConfiguration.uri` stays on the page
+/// below one opened with `pushNamed`; `last` looks inside the shell.
+String? _topPath(BuildContext context) {
+  final config = GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration;
+  if (config == null) return null;
+  final top = config.isEmpty ? null : config.last;
+  return (top is ImperativeRouteMatch ? top.matches.uri : config.uri).path;
 }
 
 /// Share of the screen the help sheet covers.

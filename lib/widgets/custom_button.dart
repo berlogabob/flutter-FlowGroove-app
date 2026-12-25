@@ -120,36 +120,47 @@ class CustomButton extends StatelessWidget {
     final onLight =
         variant == ButtonVariant.secondary || variant == ButtonVariant.danger;
     const spinnerSize = MonoPulseIcons.sizeSmall;
-    final slotSize = icon == null ? spinnerSize : _iconSize;
+    final spinner = SizedBox.square(
+      dimension: spinnerSize,
+      child: isLoading
+          ? CircularProgressIndicator(
+              strokeWidth: 2,
+              color: onLight
+                  ? MonoPulseColors.charcoal
+                  : context.mp.textPrimary,
+            )
+          : null,
+    );
+    // No icon: no slot beside the label, so it sits in the middle. The spinner
+    // is drawn over the hidden label, whose size the button keeps (S1).
+    if (icon == null) {
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          Visibility(
+            visible: !isLoading,
+            maintainSize: true,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSemantics: true,
+            child: Text(label),
+          ),
+          spinner,
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox.square(
-          dimension: slotSize,
+          dimension: _iconSize,
           child: Center(
-            child: isLoading
-                ? SizedBox.square(
-                    dimension: spinnerSize,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: onLight
-                          ? MonoPulseColors.charcoal
-                          : context.mp.textPrimary,
-                    ),
-                  )
-                : icon == null
-                ? null
-                : Icon(icon, size: _iconSize),
+            child: isLoading ? spinner : Icon(icon, size: _iconSize),
           ),
         ),
         if (label.isNotEmpty) ...[
           const SizedBox(width: MonoPulseSpacing.sm),
-          Flexible(
-            child: Text(
-              label,
-              overflow: icon == null ? null : TextOverflow.ellipsis,
-            ),
-          ),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
         ],
       ],
     );

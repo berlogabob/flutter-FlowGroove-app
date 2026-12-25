@@ -112,7 +112,12 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
   );
 
   Widget _statusBar(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(MonoPulseSpacing.mdPlus, MonoPulseSpacing.sm, MonoPulseSpacing.mdPlus, MonoPulseSpacing.xs),
+    padding: const EdgeInsets.fromLTRB(
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.sm,
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.xs,
+    ),
     child: Row(
       children: [
         Text('9:41', style: Theme.of(context).textTheme.labelSmall),
@@ -131,7 +136,12 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
   );
 
   Widget _brandBar(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(MonoPulseSpacing.mdPlus, MonoPulseSpacing.sm, MonoPulseSpacing.mdPlus, MonoPulseSpacing.sm),
+    padding: const EdgeInsets.fromLTRB(
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.sm,
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.sm,
+    ),
     decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: context.mp.borderDefault)),
     ),
@@ -160,7 +170,12 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
   );
 
   Widget _setlistView(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(MonoPulseSpacing.mdPlus, MonoPulseSpacing.md, MonoPulseSpacing.mdPlus, MonoPulseSpacing.md),
+    padding: const EdgeInsets.fromLTRB(
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.md,
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.md,
+    ),
     children: [
       Text(
         'Setlist / Lisbon',
@@ -180,7 +195,10 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
       const SizedBox(height: MonoPulseSpacing.sm),
       AppCard(
         variant: AppCardVariant.raised,
-        padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.md, vertical: MonoPulseSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MonoPulseSpacing.md,
+          vertical: MonoPulseSpacing.sm,
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -200,7 +218,9 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
             '${_songs[i].ourKey}\n${_songs[i].ourBPM} BPM',
             textAlign: TextAlign.right,
             style: MonoPulseTypography.labelSmall.copyWith(
-              color: context.mp.textSecondary,
+              color: i == 1
+                  ? MonoPulseColors.charcoal
+                  : context.mp.textSecondary,
             ),
           ),
         ),
@@ -209,7 +229,12 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
   );
 
   Widget _songView(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(MonoPulseSpacing.mdPlus, MonoPulseSpacing.md, MonoPulseSpacing.mdPlus, MonoPulseSpacing.mdPlus),
+    padding: const EdgeInsets.fromLTRB(
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.md,
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.mdPlus,
+    ),
     children: [
       Text(
         'Song / our version',
@@ -221,9 +246,8 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
       Text('Viento Helado', style: Theme.of(context).textTheme.headlineMedium),
       Text(
         'Sol Vk',
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: context.mp.textSecondary),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: context.mp.textSecondary),
       ),
       const SizedBox(height: MonoPulseSpacing.sm),
       const Wrap(
@@ -247,7 +271,10 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.xs),
           child: AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.sm, vertical: MonoPulseSpacing.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: MonoPulseSpacing.sm,
+              vertical: MonoPulseSpacing.sm,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -258,9 +285,8 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
                 ),
                 Text(
                   section.$2,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.mp.textTertiary,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: context.mp.textTertiary),
                 ),
                 const SizedBox(width: MonoPulseSpacing.sm),
                 Text(
@@ -280,8 +306,7 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
         variant: AppCardVariant.raised,
         padding: EdgeInsets.all(MonoPulseSpacing.md),
         child: ChordChartView(
-          chart:
-              '[Am]Viento helado\nme lleva [F]lejos\n\n[C]Entre la sombra\ny el [G]sol',
+          chart: '[Am]Viento helado\nme lleva [F]lejos\n\n[C]Entre la sombra\ny el [G]sol',
           lineSpacing: 4,
         ),
       ),
@@ -289,7 +314,12 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
   );
 
   Widget _addSongView(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(MonoPulseSpacing.mdPlus, MonoPulseSpacing.md, MonoPulseSpacing.mdPlus, MonoPulseSpacing.mdPlus),
+    padding: const EdgeInsets.fromLTRB(
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.md,
+      MonoPulseSpacing.mdPlus,
+      MonoPulseSpacing.mdPlus,
+    ),
     children: [
       Text(
         'New song / details',
@@ -325,7 +355,10 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
       ),
       const SizedBox(height: MonoPulseSpacing.sm),
       AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.md, vertical: MonoPulseSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MonoPulseSpacing.md,
+          vertical: MonoPulseSpacing.sm,
+        ),
         child: Row(
           children: [
             Icon(Icons.speed, color: context.mp.textSecondary, size: 19),
@@ -371,7 +404,10 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
       ),
       const SizedBox(height: MonoPulseSpacing.sm),
       AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.md, vertical: MonoPulseSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MonoPulseSpacing.md,
+          vertical: MonoPulseSpacing.sm,
+        ),
         child: Row(
           children: [
             Icon(Icons.drag_indicator, color: context.mp.textTertiary),
@@ -405,9 +441,8 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
       const SizedBox(height: MonoPulseSpacing.sm),
       Text(
         'Audio, lyrics and links can be added anytime.',
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: context.mp.textSecondary),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: context.mp.textSecondary),
       ),
     ],
   );
@@ -417,22 +452,30 @@ class _FlowGrooveScreenExamplesState extends State<FlowGrooveScreenExamples> {
     String label,
     String value,
     List<String> choices,
-  ) => LabeledField(label: label, child: InputDecorator(
-    decoration: const InputDecoration(contentPadding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.md, vertical: MonoPulseSpacing.xs)),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<String>(
-        value: value,
-        isDense: true,
-        isExpanded: true,
-        borderRadius: BorderRadius.circular(MonoPulseRadius.xsmall),
-        items: [
-          for (final choice in choices)
-            DropdownMenuItem(value: choice, child: Text(choice)),
-        ],
-        onChanged: (_) {},
+  ) => LabeledField(
+    label: label,
+    child: InputDecorator(
+      decoration: const InputDecoration(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: MonoPulseSpacing.md,
+          vertical: MonoPulseSpacing.xs,
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value,
+          isDense: true,
+          isExpanded: true,
+          borderRadius: BorderRadius.circular(MonoPulseRadius.xsmall),
+          items: [
+            for (final choice in choices)
+              DropdownMenuItem(value: choice, child: Text(choice)),
+          ],
+          onChanged: (_) {},
+        ),
       ),
     ),
-  ));
+  );
 
   Widget _saveSongBar(BuildContext context) => Container(
     padding: const EdgeInsets.all(MonoPulseSpacing.sm),
@@ -499,7 +542,10 @@ class _ReadoutPlate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.sm, vertical: MonoPulseSpacing.sm),
+    padding: const EdgeInsets.symmetric(
+      horizontal: MonoPulseSpacing.sm,
+      vertical: MonoPulseSpacing.sm,
+    ),
     decoration: BoxDecoration(
       color: context.mp.surfaceRaised,
       border: Border.all(color: context.mp.borderDefault),

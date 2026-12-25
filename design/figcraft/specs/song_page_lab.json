@@ -66,7 +66,7 @@
         {"t": "iconbtn", "v": "play_arrow", "bg": "accentOrange", "color": "black", "radius": 24},
         {"t": "spacer", "size": 8},
         {"t": "iconbtn", "v": "remove"},
-        {"t": "text", "v": "35 px/s", "style": "labelLarge", "w": "hug"},
+        {"t": "text", "v": "100%", "style": "labelLarge", "w": "hug"},
         {"t": "iconbtn", "v": "add"},
         {"t": "spacer"},
         {"t": "chip", "v": "Manual"}

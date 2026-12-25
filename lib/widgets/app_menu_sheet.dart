@@ -102,8 +102,17 @@ Future<void> showAppMenuSheet(
                     shrinkWrap: true,
                     padding: EdgeInsets.zero,
                     children: [
-                      for (final item in items)
+                      for (final (i, item) in items.indexed) ...[
+                        // Destructive actions sit apart from the rest.
+                        if (i > 0 &&
+                            item.destructive &&
+                            !items.take(i).any((other) => other.destructive))
+                          Divider(
+                            height: 1,
+                            color: sheetContext.mp.borderSubtle,
+                          ),
                         _AppMenuRow(item: item, sheetContext: sheetContext),
+                      ],
                       if (showProfileRow) ...[
                         Divider(height: 1, color: sheetContext.mp.borderSubtle),
                         _ProfileRow(ref: ref, sheetContext: sheetContext),

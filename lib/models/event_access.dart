@@ -65,6 +65,12 @@ abstract final class EventRole {
 
   /// Plays some of the set without being in the band (a dep, a guest).
   static const String performingGuest = 'performing_guest';
+
+  /// What people read: a stored id such as `performing_guest` becomes
+  /// "Performing guest"; a typed role stays as typed.
+  static String label(String role) => !RegExp(r'^[a-z][a-z_]*$').hasMatch(role)
+      ? role
+      : role[0].toUpperCase() + role.substring(1).replaceAll('_', ' ');
 }
 
 /// A role's default grant. Manual ticks layer on top of this and persist, so

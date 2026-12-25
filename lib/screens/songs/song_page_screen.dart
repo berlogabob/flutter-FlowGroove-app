@@ -308,13 +308,6 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
           label: 'Song editor',
           onTap: () => _openSongEditor(song),
         ),
-      if (_canEditSong())
-        AppMenuItem(
-          icon: Icons.delete_outline,
-          label: 'Delete',
-          destructive: true,
-          onTap: () => _deleteSong(song),
-        ),
       AppMenuItem(
         icon: Icons.picture_as_pdf_outlined,
         label: 'Export PDF',
@@ -325,6 +318,13 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
         label: 'Export ChordPro',
         onTap: () => _exportChordPro(song),
       ),
+      if (_canEditSong())
+        AppMenuItem(
+          icon: Icons.delete_outline,
+          label: 'Delete',
+          destructive: true,
+          onTap: () => _deleteSong(song),
+        ),
     ];
   }
 

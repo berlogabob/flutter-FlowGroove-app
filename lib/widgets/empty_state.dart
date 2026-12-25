@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/mono_pulse_theme.dart';
 import 'custom_button.dart';
 
@@ -61,7 +62,7 @@ class EmptyState extends StatelessWidget {
       icon: Icons.search_off,
       message: 'No results found',
       hint: query != null
-          ? 'Try searching for "$query"'
+          ? 'Nothing matches "$query". Try fewer or different words.'
           : 'Try different keywords',
     );
   }

@@ -145,7 +145,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('No results found'), findsOneWidget);
-      expect(find.text('Try searching for "metal"'), findsOneWidget);
+      expect(
+        find.text('Nothing matches "metal". Try fewer or different words.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('navigates to create band from create FAB', (tester) async {

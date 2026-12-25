@@ -147,7 +147,7 @@ Future<Object?> showAutoSliceSheet(
                       Text(
                         suggestion == null
                             ? 'Not enough audio to suggest a tempo grid.'
-                            : '${suggestion!.bpm.toStringAsFixed(1)} BPM · downbeat '
+                            : '${suggestion!.bpm.round()} BPM · downbeat '
                                   '${time(suggestion!.firstDownbeatMs)}.'
                                   '${(suggestion!.firstDownbeatMs % 1000).toString().padLeft(3, '0')}',
                       ),

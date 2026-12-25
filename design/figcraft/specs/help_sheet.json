@@ -1,7 +1,7 @@
 {
   "name": "Help sheet",
   "page": "Sheets & Dialogs",
-  "source": "lib/widgets/help_sheet.dart:24",
+  "source": "lib/widgets/help_sheet.dart:20",
   "slot": 44,
   "modal": "sheet",
   "body": [

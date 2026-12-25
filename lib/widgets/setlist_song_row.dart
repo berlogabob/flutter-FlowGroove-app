@@ -55,6 +55,19 @@ class SetlistSongRow extends StatelessWidget {
     final performers = this.performers;
     final showPerformers =
         song != null && performers != null && performers.isNotEmpty;
+    // The current row is pale mint in both themes: dark ink on it, and the
+    // light palette for the caller's leading and trailing widgets.
+    final ink = isCurrent ? MonoPulseColors.charcoal : null;
+    Widget onFill(Widget child) => !isCurrent
+        ? child
+        : Theme(
+            data: Theme.of(context)
+                .copyWith(extensions: const [MonoPulsePalette.light]),
+            child: IconTheme.merge(
+              data: const IconThemeData(color: MonoPulseColors.charcoal),
+              child: child,
+            ),
+          );
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -83,16 +96,16 @@ class SetlistSongRow extends StatelessWidget {
               SizedBox(
                 width: 44,
                 child: Center(
-                  child:
-                      leading ??
-                      Text(
-                        '${index + 1}',
-                        style: TextStyle(
-                          color: context.mp.textTertiary,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                  child: leading != null
+                      ? onFill(leading!)
+                      : Text(
+                          '${index + 1}',
+                          style: MonoPulseTypography.bodyMedium.copyWith(
+                            color: ink ?? context.mp.textTertiary,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
-                      ),
                 ),
               ),
               const SizedBox(width: MonoPulseSpacing.md),
@@ -107,7 +120,7 @@ class SetlistSongRow extends StatelessWidget {
                               ? savedTitle!
                               : 'Unavailable song'),
                       style: TextStyle(
-                        color: context.mp.textPrimary,
+                        color: ink ?? context.mp.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -115,19 +128,25 @@ class SetlistSongRow extends StatelessWidget {
                       if (savedArtist?.trim().isNotEmpty == true)
                         Text(
                           savedArtist!,
-                          style: TextStyle(color: context.mp.textSecondary),
+                          style: MonoPulseTypography.bodyMedium.copyWith(
+                            color: ink ?? context.mp.textSecondary,
+                          ),
                         ),
                       Text(
                         loadFailed
                             ? 'Could not load songs. Try again later.'
                             : 'Deleted or no longer shared with you.',
-                        style: TextStyle(color: context.mp.textSecondary),
+                        style: MonoPulseTypography.bodyMedium.copyWith(
+                          color: ink ?? context.mp.textSecondary,
+                        ),
                       ),
                     ],
                     if (song != null) ...[
                       Text(
                         song.artist,
-                        style: TextStyle(color: context.mp.textSecondary),
+                        style: MonoPulseTypography.bodyMedium.copyWith(
+                          color: ink ?? context.mp.textSecondary,
+                        ),
                       ),
                       if (showPerformers)
                         Text(
@@ -135,7 +154,7 @@ class SetlistSongRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: MonoPulseTypography.bodySmall.copyWith(
-                            color: context.mp.textTertiary,
+                            color: ink ?? context.mp.textTertiary,
                           ),
                         ),
                     ],
@@ -144,7 +163,7 @@ class SetlistSongRow extends StatelessWidget {
               ),
               if (song != null && trailing != null) ...[
                 const SizedBox(width: MonoPulseSpacing.sm),
-                trailing!,
+                onFill(trailing!),
               ],
             ],
           ),

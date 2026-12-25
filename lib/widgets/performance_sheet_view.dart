@@ -5,6 +5,7 @@ import '../models/section.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/chordpro.dart';
 import 'chord_chart_view.dart';
+import 'stable_slot_text.dart';
 
 /// The performance-sheet body: chords-over-lyrics rows with live ± transpose
 /// and the auto-scroll transport. Extracted from [PerformanceSheetScreen] so
@@ -291,8 +292,10 @@ class _AutoScrollBar extends StatelessWidget {
                       icon: const Icon(Icons.remove),
                       tooltip: 'Slower',
                     ),
-                    Text(
-                      '${speed.round()} px/s',
+                    // Relative to the default manual speed.
+                    StableSlotText(
+                      '${(speed / PerformanceSheetViewState._manualBase * 100).round()}%',
+                      sample: '000%',
                       style: MonoPulseTypography.labelLarge,
                     ),
                     IconButton(

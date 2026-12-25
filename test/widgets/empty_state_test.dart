@@ -310,7 +310,10 @@ void main() {
 
       expect(findIcon(Icons.search_off), findsOneWidget);
       expect(findText('No results found'), findsOneWidget);
-      expect(find.textContaining('test query'), findsOneWidget);
+      expect(
+        findText('Nothing matches "test query". Try fewer or different words.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('does not render action button', (tester) async {

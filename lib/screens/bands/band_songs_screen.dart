@@ -115,7 +115,7 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
             // CSV import needs a band-aware merge; only export is shared.
             AppMenuItem(
               icon: Icons.download,
-              label: 'Export to CSV',
+              label: 'Export songs',
               onTap: () => _exportCsv(songsAsync.value ?? const <Song>[]),
             ),
           ],
@@ -236,7 +236,8 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
               ],
             ),
           ),
-        if (contributors.isNotEmpty) const SizedBox(height: MonoPulseSpacing.sm),
+        if (contributors.isNotEmpty)
+          const SizedBox(height: MonoPulseSpacing.sm),
       ],
     );
   }

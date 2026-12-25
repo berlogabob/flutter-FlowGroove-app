@@ -74,11 +74,14 @@ class _GigOverrideSheetState extends State<GigOverrideSheet> {
     super.dispose();
   }
 
-  String get _songValues {
+  String get _explanation {
     final key = widget.song.ourKey ?? '';
     final bpm = widget.song.ourBPM;
     final parts = [if (key.isNotEmpty) key, if (bpm != null) '$bpm BPM'];
-    return parts.isEmpty ? 'no key or BPM set' : parts.join(' · ');
+    return parts.isEmpty
+        ? '${widget.song.title} has no key or BPM of its own. Changes here '
+              'are only for this gig.'
+        : '${widget.song.title}: the song stays ${parts.join(' · ')}.';
   }
 
   void _save() {
@@ -112,7 +115,7 @@ class _GigOverrideSheetState extends State<GigOverrideSheet> {
           ),
           const SizedBox(height: MonoPulseSpacing.xs),
           Text(
-            '${widget.song.title}: the song stays $_songValues.',
+            _explanation,
             style: MonoPulseTypography.bodySmall.copyWith(
               color: context.mp.textSecondary,
             ),

@@ -98,7 +98,7 @@ void main() {
             'Metronome',
             'Tuner',
             'Recorder',
-            'Progress',
+            'Practice',
             'Test User',
             'Settings',
             'Help for this screen',
@@ -120,7 +120,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('Library actions'));
       await tester.pumpAndSettle();
-      for (final label in ['Find duplicates', 'Export to CSV']) {
+      for (final label in ['Find duplicates', 'Export songs']) {
         expect(
           tester
               .widget<PopupMenuItem<VoidCallback>>(
@@ -134,7 +134,7 @@ void main() {
         );
       }
       expect(find.text('Browse catalog'), findsOneWidget);
-      expect(find.text('Import from CSV'), findsOneWidget);
+      expect(find.text('Import songs'), findsOneWidget);
     });
 
     testWidgets('renders songs list screen with title and search', (
@@ -522,7 +522,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('No results found'), findsOneWidget);
-      expect(find.text('Try searching for "missing"'), findsOneWidget);
+      expect(
+        find.text('Nothing matches "missing". Try fewer or different words.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -590,7 +593,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Library actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Import from CSV'));
+      await tester.tap(find.text('Import songs'));
       await tester.pump();
       await tester.pumpAndSettle();
 
@@ -612,14 +615,39 @@ void main() {
 
       await tester.tap(find.byTooltip('Library actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Export to CSV'));
+      await tester.tap(find.text('Export songs'));
       await tester.pump();
       await tester.pumpAndSettle();
 
       expect(find.text('Export Songs'), findsOneWidget);
       expect(find.text('Export 1 song(s) to CSV file:'), findsOneWidget);
       expect(find.text('Save to Device'), findsOneWidget);
-      expect(find.text('Share'), findsOneWidget);
+      // Save is the one filled button; Share is the outlined one.
+      expect(find.widgetWithText(OutlinedButton, 'Share'), findsOneWidget);
+      expect(
+        find.widgetWithText(ElevatedButton, 'Save to Device'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('song card menu ends with Delete below a divider', (
+      tester,
+    ) async {
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: overridesFor(
+          songs: Stream<List<Song>>.value([createTestSong()]),
+        ),
+      );
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      final divider = tester.getCenter(find.byType(PopupMenuDivider)).dy;
+      expect(
+        tester.getCenter(find.text('Quick action…')).dy,
+        lessThan(divider),
+      );
+      expect(tester.getCenter(find.text('Delete')).dy, greaterThan(divider));
     });
 
     testWidgets('shows loading indicator while songs are loading', (
