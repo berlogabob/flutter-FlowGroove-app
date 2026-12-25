@@ -653,6 +653,21 @@ class _MetronomeLandscape extends StatelessWidget {
   }
 }
 
+/// Backing tracks without a song. A class of its own, so that the every-button
+/// test tells it from the menu sheet.
+class _PickSongFirstSheet extends StatelessWidget {
+  const _PickSongFirstSheet();
+
+  @override
+  Widget build(BuildContext context) => const SafeArea(
+    child: ListTile(
+      title: Text(
+        'Pick a song first, then add a MIDI file or drum pattern to it',
+      ),
+    ),
+  );
+}
+
 class _MetronomeSongLibrary extends ConsumerWidget {
   const _MetronomeSongLibrary();
 
@@ -665,18 +680,7 @@ class _MetronomeSongLibrary extends ConsumerWidget {
       showAppSheet<void>(
         context: context,
         builder: (_) => state.activeSong == null
-            ? SafeArea(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: const [
-                    ListTile(
-                      title: Text(
-                        'Pick a song first, then add a MIDI file or drum pattern to it',
-                      ),
-                    ),
-                  ],
-                ),
-              )
+            ? const _PickSongFirstSheet()
             : BackingSheet(
                 songId: state.activeSong!.id,
                 bandId: state.sourceBandId,

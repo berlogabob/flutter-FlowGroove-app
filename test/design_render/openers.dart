@@ -53,6 +53,7 @@ import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/export/setlist_export_sheet.dart';
 import 'package:flowgroove/services/idea_recorder.dart';
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
+import 'package:flowgroove/widgets/app_sheet.dart';
 import 'package:flowgroove/widgets/confirmation_dialog.dart';
 import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flowgroove/widgets/metronome/backing_sheet.dart';
@@ -539,10 +540,8 @@ final kOpeners = <String, Opener>{
   ),
   'metronome_launchpad': Opener((_, _, router) => router.go('/main/metronome')),
   'backing_sheet': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => const BackingSheet(songId: 'song1', bandId: 'band1'),
     ),
   ),
@@ -561,9 +560,8 @@ final kOpeners = <String, Opener>{
         '{start_of_verse: Verse 2}\n'
         '[Dm]No [Am]room for an[n]y other\n'
         '{end_of_verse}';
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => const ImportLyricsDialog(),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1530,9 +1528,8 @@ final kOpeners = <String, Opener>{
     ),
   ),
   'edit_section_dialog': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => EditSectionDialog(
         section: Section(
           id: 'section1',
@@ -1649,10 +1646,8 @@ final kOpeners = <String, Opener>{
     });
   }),
   'drum_practice_panel': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => const DrumPracticePanel(songId: 'song1', bandId: 'band1'),
     ),
     then: (tester) async {
@@ -1669,10 +1664,8 @@ final kOpeners = <String, Opener>{
     },
   ),
   'drum_grid_editor': Opener(
-    (context, tester, _) => showModalBottomSheet<void>(
+    (context, tester, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => const DrumPracticePanel(songId: 'song1'),
     ),
     then: (tester) async {
@@ -1752,17 +1745,15 @@ final kOpeners = <String, Opener>{
         .onModeChanged(TunerMode.generate);
   }, route: '/main/tuner'),
   'custom_tuning_editor': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => const CustomTuningEditor(),
     ),
     route: '/main/tuner',
   ),
   'lab_recording_sheet': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => const LabRecordingSheet(),
     ),
   ),
@@ -1780,10 +1771,8 @@ final kOpeners = <String, Opener>{
     (context, _, _) => showTempoInputSheet(context),
   ),
   'instrument_picker': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) => ProviderScope(
         overrides: [tunerProvider.overrideWith(_PickerTuner.new)],
         child: const InstrumentPicker(),
@@ -1791,19 +1780,16 @@ final kOpeners = <String, Opener>{
     ),
   ),
   'midi_song_panel': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
       // Practice notifier is overridden in fixtures.dart (root): the panel's loader
       // provider is not scoped, so a nested override would not reach it.
       builder: (_) => MidiSongPanel(entry: kRenderMidiEntry),
     ),
   ),
   'tuner_settings_sheet': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) => const TunerSettingsSheet(),
     ),
   ),
@@ -1844,10 +1830,8 @@ final kOpeners = <String, Opener>{
     );
   }, route: '/main/songs/song1/lab'),
   'note_editor_sheet': Opener(
-    (context, _, _) => showModalBottomSheet<void>(
+    (context, _, _) => showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => NoteEditorSheet(
         track: const MidiTrackMeta(
           index: 0,
@@ -1923,10 +1907,8 @@ final kOpeners = <String, Opener>{
           Section(id: name.toLowerCase(), name: name),
       ],
     );
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => ProviderScope(
         overrides: [
           midiSongProvider(entry).overrideWith((ref) => midi),
