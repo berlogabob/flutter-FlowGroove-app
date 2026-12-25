@@ -248,6 +248,7 @@ class SetlistKeyBpmSlots extends StatelessWidget {
       label: values,
       hint: onTap == null ? null : 'Change key and BPM for this gig',
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(MonoPulseRadius.small),

@@ -1,4 +1,5 @@
 import 'package:flowgroove/widgets/bottom_nav_or_action_bar.dart';
+import 'package:flowgroove/widgets/setlist_song_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,6 +33,32 @@ void main() {
         value: 'This screen has actions',
         hint: 'Opens menu',
         isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('Key and BPM of a setlist row can be pressed', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SetlistKeyBpmSlots(
+            songKey: 'Am',
+            bpm: 120,
+            overridden: false,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byType(SetlistKeyBpmSlots)),
+      containsSemantics(
+        label: 'Key Am, BPM 120',
+        isButton: true,
+        hasTapAction: true,
       ),
     );
     handle.dispose();

@@ -213,16 +213,18 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
   }
 
   Widget _buildWheelTab(BuildContext context) {
-    return Column(
-      children: [
-        _buildHueSlider(context),
-        const SizedBox(height: MonoPulseSpacing.sm),
-        _buildSaturationSlider(context),
-        const SizedBox(height: MonoPulseSpacing.sm),
-        _buildBrightnessSlider(context),
-        const SizedBox(height: MonoPulseSpacing.lg),
-        _buildPaletteGrid(context),
-      ],
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          _buildHueSlider(context),
+          const SizedBox(height: MonoPulseSpacing.sm),
+          _buildSaturationSlider(context),
+          const SizedBox(height: MonoPulseSpacing.sm),
+          _buildBrightnessSlider(context),
+          const SizedBox(height: MonoPulseSpacing.lg),
+          _buildPaletteGrid(context),
+        ],
+      ),
     );
   }
 
@@ -339,12 +341,14 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
   }
 
   Widget _buildHexTab(BuildContext context) {
-    return Column(
-      children: [
-        _buildHexInput(context),
-        const SizedBox(height: MonoPulseSpacing.lg),
-        _buildHexPresets(context),
-      ],
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          _buildHexInput(context),
+          const SizedBox(height: MonoPulseSpacing.lg),
+          _buildHexPresets(context),
+        ],
+      ),
     );
   }
 

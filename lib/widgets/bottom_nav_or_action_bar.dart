@@ -239,6 +239,8 @@ class NavTab extends StatelessWidget {
       // The child Icon + Text(item.label) each emit their own semantics; without
       // excluding them the label announces twice ("Home\nHome"). See UX audit F-002.
       excludeSemantics: true,
+      // The excluded InkWell takes its tap action with it, so it goes here.
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
