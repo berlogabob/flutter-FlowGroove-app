@@ -176,7 +176,13 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
     beatSeconds,
     ((down - phase) / period).round(),
   );
-  down = phase + k * period;
+  // A snare louder than the kick can put the "one" on a backbeat, and so
+  // can a first hit that is a pickup.
+  final shift = _backbeatShift(pcm, sampleRate, [
+    for (var b = 0; (phase + (k + b) * period) * _hop < pcm.length; b++)
+      (seconds: _blockMs(phase + (k + b) * period, sampleRate) / 1000, beat: b),
+  ]);
+  down = phase + (k + shift) % 4 * period;
   final fit = fitBeats(
     pcm,
     sampleRate,
@@ -455,6 +461,70 @@ Float64List _stepLevels(Int16List pcm) {
 }
 
 /// The onset envelope of what is below about 150 Hz: the kick.
+/// Beats to move the downbeat at block [down] (beats [period] blocks apart)
+/// when it sits on a backbeat: 0, or 1 or 3. A rock bar has its kick on 1
+/// and 3 and its snare on 2 and 4; a downbeat whose beats (it and the one
+/// two later) carry the snare, while the others carry the kick, is on 2 or
+/// 4. It moves to the kick beat with the stronger kick, the next one when
+/// they are alike (a hit just before the bar is a pickup, not the one).
+// shortcut: 4/4 rock and pop backbeat; a song with its snare on 1 and 3 is
+// counted as if it had it on 2 and 4.
+int _backbeatShift(
+  Int16List pcm,
+  int sampleRate,
+  Iterable<({double seconds, int beat})> beats,
+) {
+  final kick = _bandLevels(pcm, sampleRate, 70, 0.7);
+  final snare = _bandLevels(pcm, sampleRate, 260, 1.2);
+  final k = List<double>.filled(4, 0);
+  final s = List<double>.filled(4, 0);
+  final n = List<int>.filled(4, 0);
+  // The drum's body: from just before the beat to 80 ms after it.
+  final before = (0.01 * sampleRate).round();
+  final after = (0.08 * sampleRate).round();
+  for (final (:seconds, :beat) in beats) {
+    final at = (seconds * sampleRate).round();
+    if (at < 0 || at + after >= pcm.length) continue;
+    final from = max(0, at - before);
+    final to = at + after;
+    k[beat % 4] += kick[to] - kick[from];
+    s[beat % 4] += snare[to] - snare[from];
+    n[beat % 4]++;
+  }
+  if (n.any((c) => c < 8)) return 0;
+  final onBackbeat =
+      s[0] + s[2] > _backbeatRatio * (s[1] + s[3]) &&
+      k[1] + k[3] > _backbeatRatio * (k[0] + k[2]);
+  if (!onBackbeat) return 0;
+  return k[3] > k[1] * _backbeatRatio ? 3 : 1;
+}
+
+/// How much more of the snare the backbeats carry, and of the kick the
+/// downbeats. Measured on three band recordings whose "one" was found on
+/// the snare: 1.4 to 1.6 for the snare and for the kick; under 1.1 where the
+/// one was right or the song has no backbeat.
+const _backbeatRatio = 1.25;
+
+/// Running sum of the squared output of a band-pass at [hz] ([q] its
+/// sharpness) over [pcm]: the energy from sample a to b is `sum[b] - sum[a]`.
+Float64List _bandLevels(Int16List pcm, int sampleRate, double hz, double q) {
+  final w = 2 * pi * hz / sampleRate;
+  final alpha = sin(w) / (2 * q);
+  final a0 = 1 + alpha;
+  final b0 = alpha / a0;
+  final a1 = -2 * cos(w) / a0;
+  final a2 = (1 - alpha) / a0;
+  final sum = Float64List(pcm.length + 1);
+  var (x1, x2, y1, y2) = (0.0, 0.0, 0.0, 0.0);
+  for (var i = 0; i < pcm.length; i++) {
+    final x = pcm[i] / 32768;
+    final y = b0 * (x - x2) - a1 * y1 - a2 * y2;
+    (x2, x1, y2, y1) = (x1, x, y1, y);
+    sum[i + 1] = sum[i] + y * y;
+  }
+  return sum;
+}
+
 List<double> _lowEnvelope(Int16List pcm, int sampleRate) {
   final lowPcm = Int16List(pcm.length);
   final alpha = 1 - exp(-2 * pi * 150 / sampleRate);
@@ -702,6 +772,18 @@ List<int>? estimateBars(
       one = nearest % beatsPerBar;
     }
   }
+  // The same check for a "one" on a backbeat as [estimateGrid] makes.
+  one =
+      (one +
+          _backbeatShift(pcm, sampleRate, [
+            for (var bar = 0; bar < starts.length; bar++)
+              for (var b = 0; b < beatsPerBar; b++)
+                (
+                  seconds: place(bar, 4 * ((one + b) % beatsPerBar) + off),
+                  beat: b,
+                ),
+          ])) %
+      beatsPerBar;
   // Each bar line of this count, looked for once more where it now is: the
   // ones followed began on another beat, and a tempo that changes inside
   // such a bar is not halfway between its two ends.
