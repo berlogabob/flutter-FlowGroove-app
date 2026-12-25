@@ -40,7 +40,7 @@ Free, no ads. Built by a musician, one devlog at a time — flowgroove.app/blog
 ## Still to capture (needs a device — do in one session)
 
 - 6–8 phone screenshots on the current UI: Songs library, song detail (key/BPM), performance
-  sheet, setlist, metronome, tuner, band members/invite QR. Reuse `UXUI_audit/CAPTURE_BRIEF.md`
+  sheet, setlist, metronome, tuner, band members/invite QR. Reuse the earlier capture
   device setup (1260×2800, dark theme).
 - Short screen recording for the foreground-service declaration: metronome playing → screen
   off → still clicking (see `playstore/PLAY_APP_CONTENT.md`).
