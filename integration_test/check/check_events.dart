@@ -11,6 +11,7 @@ import 'package:flowgroove/screens/bands/rehearsals/rehearsals_list_screen.dart'
 import 'package:flowgroove/screens/setlists/event_kit_editor_screen.dart';
 import 'package:flowgroove/screens/setlists/setlist_view_screen.dart';
 import 'package:flowgroove/screens/setlists/setlists_list_screen.dart';
+import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -119,8 +120,7 @@ void registerEventsChecks() {
         await tapOn(tester, find.text('OK'), 'OK in the $step picker');
         await pause(tester, 500);
       }
-      final save = find.descendant(of: find.byType(RehearsalEditScreen), matching: find.text('Save'));
-      await scrollTo(tester, save, find.byType(RehearsalEditScreen), 'Save button');
+      final save = find.widgetWithText(CustomButton, 'Save');
       await tapOn(tester, save, 'Save button');
       final snap = await eventually(
         tester,
@@ -204,8 +204,7 @@ void registerEventsChecks() {
         await pause(tester, 200);
       }
       await typeInto(tester, location, 'Garage 7', 'location field');
-      final save = find.descendant(of: find.byType(RehearsalEditScreen), matching: find.text('Save'));
-      await scrollTo(tester, save, find.byType(RehearsalEditScreen), 'Save button');
+      final save = find.widgetWithText(CustomButton, 'Save');
       await tapOn(tester, save, 'Save button');
       final data = await eventually(
         tester,
@@ -262,6 +261,7 @@ void registerEventsChecks() {
       await scrollTo(tester, find.byTooltip('Share this event with Check Guest'), find.byType(EventKitEditorScreen), 'share link button');
       await tapOn(tester, find.byTooltip('Share this event with Check Guest'), 'share link button');
       await see(tester, find.text('Link for Check Guest'), 'the sheet with the new link', seconds: 10);
+      await pause(tester, 600); // the sheet is still sliding in
       await tapOn(tester, find.text('Copy'), 'Copy in the link sheet');
       final copied = find.textContaining('Link for Check Guest copied');
       try {
@@ -286,7 +286,7 @@ void registerEventsChecks() {
       if (!found(find.textContaining('active'))) fail('expected the new share to be active; on screen: ${onScreen()}');
       await tapOn(tester, find.byTooltip('Revoke Check Guest'), 'Revoke button');
       await see(tester, find.text('Revoke share link?'), 'revoke confirmation');
-      await tapOn(tester, find.widgetWithText(TextButton, 'Revoke'), 'Revoke in the dialog');
+      await tapOn(tester, find.widgetWithText(CustomButton, 'Revoke'), 'Revoke in the dialog');
       await expectSeen(tester, find.textContaining('revoked'), 'expected the share to show as revoked', seconds: 15);
       if (found(find.byTooltip('Revoke Check Guest'))) fail('the Revoke button is still offered after revoking');
     } finally {

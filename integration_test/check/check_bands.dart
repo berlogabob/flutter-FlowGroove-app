@@ -15,7 +15,7 @@ import 'package:flowgroove/screens/bands/my_bands_screen.dart';
 import 'package:flowgroove/screens/bands/the_band_screen.dart';
 import 'package:flowgroove/screens/setlists/create_setlist_screen.dart';
 import 'package:flowgroove/screens/setlists/setlist_view_screen.dart';
-import 'package:flowgroove/widgets/primary_action_bar.dart';
+import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -56,7 +56,7 @@ void registerBandsChecks() {
       final fields = find.descendant(of: find.byType(CreateBandScreen), matching: find.byType(TextFormField));
       await typeInto(tester, fields.at(0), name, 'band name field');
       await typeInto(tester, fields.at(1), 'Made by the check suite', 'description field');
-      await tapOn(tester, find.descendant(of: find.byType(CreateBandScreen), matching: find.text('Create Band')), 'Create Band button');
+      await tapOn(tester, find.widgetWithText(CustomButton, 'Create Band'), 'Create Band button');
       await see(tester, find.text('Band Created!'), 'invite code dialog');
       final snap = await eventually(
         tester,
@@ -202,7 +202,7 @@ void registerBandsChecks() {
       await pause(tester, 500);
       await tapOn(
         tester,
-        find.descendant(of: find.byType(PrimaryActionBar), matching: find.text('Create Setlist')),
+        find.widgetWithText(CustomButton, 'Create Setlist'),
         'Create Setlist button',
       );
       final snap = await eventually(
@@ -252,7 +252,7 @@ void registerBandsChecks() {
     await openMemberSheet();
     await tapOn(tester, find.text('Remove from band'), 'Remove from band');
     await expectSeen(tester, find.text('Remove member'), 'expected the "Remove member" confirmation after tapping "Remove from band"');
-    await tapOn(tester, find.widgetWithText(TextButton, 'Remove'), 'Remove in the dialog');
+    await tapOn(tester, find.widgetWithText(CustomButton, 'Remove'), 'Remove in the dialog');
     final removed = await eventually(
       tester,
       () => _bandData(id),

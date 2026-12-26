@@ -8,7 +8,7 @@ import 'package:flowgroove/router/app_router.dart';
 import 'package:flowgroove/screens/setlists/create_setlist_screen.dart';
 import 'package:flowgroove/screens/setlists/setlist_view_screen.dart';
 import 'package:flowgroove/screens/setlists/setlists_list_screen.dart';
-import 'package:flowgroove/widgets/primary_action_bar.dart';
+import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,10 +80,7 @@ Future<void> _openEdit(WidgetTester tester, String name) async {
   await see(tester, find.byType(CreateSetlistScreen), 'setlist editor');
 }
 
-Finder _saveButton(String text) => find.descendant(
-  of: find.byType(PrimaryActionBar),
-  matching: find.text(text),
-);
+Finder _saveButton(String text) => find.widgetWithText(CustomButton, text);
 
 Finder get _nameField => find.descendant(
   of: find.byType(CreateSetlistScreen),
@@ -285,7 +282,7 @@ void registerSetlistsChecks() {
       await _openSetlists(tester, name);
       await tester.drag(label(name), const Offset(-500, 0));
       await pause(tester, 800);
-      // The app deletes without a confirmation (the snackbar offers Undo).
+      await tapOn(tester, find.widgetWithText(CustomButton, 'Delete'), 'Delete in the dialog');
       await eventually(
         tester,
         () async => (await _setlists.doc(id).get()).exists,

@@ -118,7 +118,7 @@ void registerSongsMoreChecks() {
     final c = await bootApp(tester);
     await openSongsTab(tester);
     final count = c.read(songsProvider).value?.length ?? 0;
-    await _libraryAction(tester, 'Export to CSV');
+    await _libraryAction(tester, 'Export songs');
     await see(tester, find.text('Export Songs'), 'export dialog');
     await see(tester, find.text('Export $count song(s) to CSV file:'), 'export dialog count for $count songs');
     await see(tester, find.text('Save to Device'), 'Save to Device button');
