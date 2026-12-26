@@ -45,13 +45,27 @@ class PracticeDashboardCard extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(MonoPulseSpacing.lg),
           child: statsAsync.when(
-            data: (stats) => Row(
-              children: [
-                Expanded(child: _headline(context, stats)),
-                const SizedBox(width: MonoPulseSpacing.lg),
-                _WeekBars(dailySeconds: stats.dailySeconds),
-              ],
-            ),
+            data: (stats) {
+              final bars = _WeekBars(dailySeconds: stats.dailySeconds);
+              // With large text the chart leaves the headline no room.
+              if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _headline(context, stats),
+                    const SizedBox(height: MonoPulseSpacing.sm),
+                    bars,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: _headline(context, stats)),
+                  const SizedBox(width: MonoPulseSpacing.lg),
+                  bars,
+                ],
+              );
+            },
             loading: () => Text(
               'Loading practice…',
               style: MonoPulseTypography.bodySmall.copyWith(
@@ -167,6 +181,12 @@ class _WeekBars extends StatelessWidget {
     final maxSeconds = dailySeconds.fold<int>(0, (m, v) => v > m ? v : m);
     final today = practiceCardNow().weekday; // 1=Mon..7=Sun
     const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    // A day is as wide as its letter grows; the bar stays 10 wide.
+    final scaler = MediaQuery.textScalerOf(context);
+    // Above 1.15, the app's own widening for big phones.
+    final slot = scaler.scale(1) > 1.15
+        ? scaler.scale(MonoPulseTypography.labelSmall.fontSize!)
+        : _barWidth;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -175,8 +195,14 @@ class _WeekBars extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             for (var i = 0; i < 7; i++) ...[
-              if (i > 0) const SizedBox(width: MonoPulseSpacing.xxs), // surface gap between bars
-              _bar(context, i, maxSeconds),
+              if (i > 0)
+                const SizedBox(
+                  width: MonoPulseSpacing.xxs,
+                ), // surface gap between bars
+              SizedBox(
+                width: slot,
+                child: Center(child: _bar(context, i, maxSeconds)),
+              ),
             ],
           ],
         ),
@@ -186,7 +212,7 @@ class _WeekBars extends StatelessWidget {
             for (var i = 0; i < 7; i++) ...[
               if (i > 0) const SizedBox(width: MonoPulseSpacing.xxs),
               SizedBox(
-                width: _barWidth,
+                width: slot,
                 child: Text(
                   // dailySeconds is oldest→today; today is index 6. Dart's %
                   // is non-negative for a positive divisor.
@@ -222,7 +248,9 @@ class _WeekBars extends StatelessWidget {
             ? PracticeDashboardCard._todayBar
             : PracticeDashboardCard._pastBar,
         // Rounded data-end only; flat at the baseline.
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(MonoPulseRadius.xsmall)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(MonoPulseRadius.xsmall),
+        ),
       ),
     );
   }
