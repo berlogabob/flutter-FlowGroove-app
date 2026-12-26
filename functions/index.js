@@ -30,6 +30,7 @@ exports.updateCanonicalSong = canonical.updateCanonicalSong;
 const songCleanup = require("./src/song_cleanup");
 exports.onUserSongWritten = songCleanup.onUserSongWritten;
 exports.onBandSongWritten = songCleanup.onBandSongWritten;
+exports.purgeDeletedSongs = songCleanup.purgeDeletedSongs;
 
 const metadataCallable = require("./src/metadata/callable");
 exports.lookupTrackMetadata = metadataCallable.lookupTrackMetadata;
