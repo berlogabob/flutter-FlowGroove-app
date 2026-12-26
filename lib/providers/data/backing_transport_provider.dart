@@ -3,7 +3,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, debugPrint, defaultTargetPlatform, kDebugMode, kIsWeb;
+    show
+        TargetPlatform,
+        debugPrint,
+        defaultTargetPlatform,
+        kDebugMode,
+        kIsWeb,
+        visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/audio_region.dart';
@@ -180,6 +186,10 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   String? _solo;
   String? _resumeId;
   Future<void> _engineWork = Future.value();
+
+  /// A tempo change is still waiting out its debounce.
+  @visibleForTesting
+  bool get renderPending => _debounce?.isActive ?? false;
 
   @override
   BackingTransportState build() {

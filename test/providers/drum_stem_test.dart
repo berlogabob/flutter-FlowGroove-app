@@ -102,7 +102,8 @@ void main() {
       expect(engine.commands, hasLength(1));
       final loads = engine.loads.length;
       metro.tempo(140);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await pumpEventQueue();
+      expect(transport.renderPending, isFalse);
       expect(engine.loads, hasLength(loads));
     },
   );

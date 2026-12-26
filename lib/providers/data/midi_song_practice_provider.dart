@@ -178,6 +178,10 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
 
   bool get usesBackingTransport => _useBackingTransport;
 
+  /// A tempo change is still waiting out its debounce.
+  @visibleForTesting
+  bool get reloadPending => _debounce?.isActive ?? false;
+
   @override
   MidiSongPracticeState build() {
     _useBackingTransport = ref.watch(useBackingTransportProvider);

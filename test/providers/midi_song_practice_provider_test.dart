@@ -378,7 +378,13 @@ void main() {
     metronome.bpm(180);
     await _until(() => engine.loads.length == 2 && !current().loading);
     expect(engine.loads.last.renderBpm, 180);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    await pumpEventQueue();
+    // No timer is left that could render again.
+    expect(notifier.reloadPending, isFalse);
+    expect(
+      container.read(backingTransportProvider.notifier).renderPending,
+      isFalse,
+    );
     expect(engine.loads, hasLength(2));
   });
 
@@ -622,7 +628,8 @@ void main() {
         ..bpm(240)
         ..playing(value: true);
       await _until(() => current().playing);
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      // Start took over the debounced render: none is left to come.
+      expect(notifier.reloadPending, isFalse);
       expect(player.loads, hasLength(2));
       final song = (await container.read(midiSongProvider(entry).future))!;
       expect(song.initialBpm, 120);
