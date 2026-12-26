@@ -17,6 +17,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.exp
@@ -105,6 +106,21 @@ internal data class NativeMetronomeConfig(
             latencyOffsetFrames == next.latencyOffsetFrames
 }
 
+/** The next settings, on their way from the main thread to the render thread. */
+internal class PendingConfig {
+    private val next = AtomicReference<NativeMetronomeConfig?>()
+
+    /** A new bar that was asked for and not started yet stays asked for. */
+    fun put(config: NativeMetronomeConfig) {
+        do {
+            val old = next.get()
+            val merged = if (old?.resetPhase == true) config.copy(resetPhase = true) else config
+        } while (!next.compareAndSet(old, merged))
+    }
+
+    fun take(): NativeMetronomeConfig? = next.getAndSet(null)
+}
+
 /**
  * Sample-accurate click renderer — a Kotlin port of the Dart `PcmClickRenderer`
  * (lib/services/audio/engine/pcm_click_renderer.dart). Generates a 40 ms
@@ -190,7 +206,7 @@ internal class AndroidMetronomeEngine(
         @Volatile var millis = -1
     }
 
-    @Volatile private var pendingConfig: NativeMetronomeConfig? = null
+    private val pendingConfig = PendingConfig()
     // Per-session running flag captured by the render thread, which is the sole
     // releaser of its own track. A new start() can't revive an old thread, and
     // stop() never races a track release against a blocked write.
@@ -240,7 +256,7 @@ internal class AndroidMetronomeEngine(
     fun start(args: Map<*, *>) {
         stop(notifyFlutter = false)
         val parsed = NativeMetronomeConfig.from(args)
-        pendingConfig = null
+        pendingConfig.take()
         val track = buildTrack() ?: run {
             Log.e(TAG, "AudioTrack init failed")
             return
@@ -260,7 +276,7 @@ internal class AndroidMetronomeEngine(
     fun update(args: Map<*, *>) {
         if (running?.get() == true) {
             // Picked up at the next chunk boundary; keeps playback gapless.
-            pendingConfig = NativeMetronomeConfig.from(args)
+            pendingConfig.put(NativeMetronomeConfig.from(args))
         }
     }
 
@@ -415,8 +431,7 @@ internal class AndroidMetronomeEngine(
             var tsValid = false
             var nextLeadLogNanos = playbackStartedNanos + 3_000_000_000L
             while (running.get()) {
-                pendingConfig?.let { pend ->
-                pendingConfig = null
+                pendingConfig.take()?.let { pend ->
                 if (active.sameGrid(pend)) {
                     // Haptics/volume/wave only: keep the grid and its accent phase.
                     active = pend.copy(initialTick = active.initialTick)
