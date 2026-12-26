@@ -1,8 +1,11 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flowgroove/models/event_access.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/services/cache_service.dart';
 import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records every callable invocation and replies with a canned payload.
 class _RecordingInvoker {
@@ -738,6 +741,172 @@ void main() {
         'viewer': {'access': <String, dynamic>{}, 'canSuggest': false},
       });
       expect(view.mySuggestions, isEmpty);
+    });
+  });
+
+  group('a gig that was opened once', () {
+    final gig = {
+      'setlistId': 'sl1',
+      'name': 'Gig',
+      'viewer': {
+        'access': {EventArea.runningOrder: 'view', EventArea.stage: 'edit'},
+        'canSuggest': true,
+      },
+      'songs': [
+        {'id': 's1', 'title': 'Opener'},
+      ],
+      'stage': <String, dynamic>{},
+      'liveSessionId': 'live1',
+    };
+    String? account;
+    late _RecordingInvoker server;
+    late EventShareService service;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      account = 'ana';
+      server = _RecordingInvoker(gig);
+      service = EventShareService(invoker: server.call, account: () => account);
+    });
+
+    void fail(String? code) => server.throwThis = code == null
+        ? null
+        : FirebaseFunctionsException(code: code, message: code);
+    Matcher throwsCode(String code) => throwsA(
+      isA<FirebaseFunctionsException>().having((e) => e.code, 'code', code),
+    );
+
+    // What no network looks like: Android, iPhone and the browser differ.
+    for (final code in [
+      'unavailable',
+      'deadline-exceeded',
+      'internal',
+      'unknown',
+    ]) {
+      test('opens again after "$code", with the time of the copy', () async {
+        final before = DateTime.now();
+        final live = await service.getEventView(token: 'tok.secret');
+        await pumpEventQueue();
+        final after = DateTime.now();
+        expect(live.copiedAt, isNull);
+
+        fail(code);
+        final copy = await service.getEventView(token: 'tok.secret');
+        expect(copy.name, 'Gig');
+        expect(copy.songs.single['title'], 'Opener');
+        expect(
+          copy.copiedAt!.millisecondsSinceEpoch,
+          inInclusiveRange(
+            before.millisecondsSinceEpoch,
+            after.millisecondsSinceEpoch,
+          ),
+        );
+      });
+    }
+
+    test('is read-only while it is a copy', () async {
+      final live = await service.getEventView(token: 'tok.secret');
+      expect(live.canChange(EventArea.stage), isTrue);
+      fail('unavailable');
+      final copy = await service.getEventView(token: 'tok.secret');
+      expect(copy.canSee(EventArea.stage), isTrue);
+      expect(copy.canChange(EventArea.stage), isFalse);
+      expect(copy.canSuggest, isFalse);
+      expect(copy.liveSessionId, isNull);
+    });
+
+    for (final code in ['permission-denied', 'not-found', 'invalid-argument']) {
+      test('loses its copy when the link is refused with "$code"', () async {
+        await service.getEventView(token: 'tok.secret');
+        fail(code);
+        await expectLater(
+          service.getEventView(token: 'tok.secret'),
+          throwsCode(code),
+        );
+        fail('unavailable');
+        await expectLater(
+          service.getEventView(token: 'tok.secret'),
+          throwsCode('unavailable'),
+        );
+      });
+    }
+
+    test('keeps one copy per link and per account', () async {
+      await service.getEventView(token: 'tok.secret');
+      await service.getEventView(bandId: 'b1', setlistId: 'sl1');
+      fail('unavailable');
+      await expectLater(
+        service.getEventView(token: 'other.link'),
+        throwsCode('unavailable'),
+      );
+      for (final other in ['ben', null]) {
+        account = other;
+        await expectLater(
+          service.getEventView(token: 'tok.secret'),
+          throwsCode('unavailable'),
+        );
+      }
+      account = 'ana';
+      final copy = await service.getEventView(bandId: 'b1', setlistId: 'sl1');
+      expect(copy.name, 'Gig');
+    });
+
+    test('is not kept for an account that left while it loaded', () async {
+      final slow = EventShareService(
+        invoker: (_, _) async {
+          account = 'ben';
+          return gig;
+        },
+        account: () => account,
+      );
+      await slow.getEventView(token: 'tok.secret');
+      await pumpEventQueue();
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    });
+
+    test(
+      'is erased at sign-out, and the link itself is never stored',
+      () async {
+        await service.getEventView(token: 'tok.secret');
+        await pumpEventQueue();
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getKeys(), hasLength(1));
+        final stored = '${prefs.getKeys()}${prefs.get(prefs.getKeys().single)}';
+        expect(stored, isNot(contains('tok.secret')));
+        await CacheService().clearAllUserCache('ana');
+        expect(prefs.getKeys(), isEmpty);
+      },
+    );
+
+    test('stays among the ten opened last', () async {
+      for (var i = 0; i < 11; i++) {
+        await service.getEventView(token: 'tok.$i');
+        await service.getEventView(token: 'tok.0');
+      }
+      fail('unavailable');
+      await service.getEventView(token: 'tok.0');
+      await service.getEventView(token: 'tok.2');
+      await expectLater(
+        service.getEventView(token: 'tok.1'),
+        throwsCode('unavailable'),
+      );
+    });
+
+    test('opens from the server when the stored copies are broken', () async {
+      await service.getEventView(token: 'tok.secret');
+      await pumpEventQueue();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(prefs.getKeys().single, 'not json');
+      fail('unavailable');
+      await expectLater(
+        service.getEventView(token: 'tok.secret'),
+        throwsCode('unavailable'),
+      );
+      fail(null);
+      await service.getEventView(token: 'tok.secret');
+      fail('unavailable');
+      final copy = await service.getEventView(token: 'tok.secret');
+      expect(copy.name, 'Gig');
     });
   });
 }

@@ -302,6 +302,16 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
         child: ListView(
           padding: const EdgeInsets.all(MonoPulseSpacing.lg),
           children: [
+            if (view.copyNote case final note?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: MonoPulseSpacing.md),
+                child: ErrorBanner(
+                  message: note,
+                  style: ErrorBannerStyle.inline,
+                  onRetry: _load,
+                  showRetry: true,
+                ),
+              ),
             if (view.viewerName.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: MonoPulseSpacing.md),

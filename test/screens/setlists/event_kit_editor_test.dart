@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 // Firebase Core's installed test mocks; no production dependency is needed.
@@ -20,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/mocks.mocks.dart';
 import '../../helpers/routed_test_harness.dart';
@@ -183,6 +185,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('without an answer no old list of open songs is shown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    var offline = false;
+    final service = EventShareService(
+      account: () => 'u1',
+      invoker: (name, args) async => offline
+          ? throw FirebaseFunctionsException(code: 'unavailable', message: '')
+          : {'suggestionCandidates': <Object?>[]},
+    );
+    await service.getEventView(ownerUid: 'u1', setlistId: 'sl1');
+    offline = true;
+    await pump(
+      tester,
+      personal: true,
+      ownerUid: 'u1',
+      songs: [
+        Song(
+          id: 's1',
+          title: 'Song',
+          artist: '',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ),
+      ],
+      shareService: service,
+    );
+    expect(find.textContaining('open to suggest'), findsNothing);
+  });
 
   testWidgets('at 50 only published candidates can be switched off', (
     tester,

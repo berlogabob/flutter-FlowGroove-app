@@ -1632,6 +1632,8 @@ class _SuggestionCandidatesEditorState
             setlistId: widget.setlistId,
           );
       if (!mounted) return;
+      // An old copy cannot say what is published now.
+      if (view.copiedAt != null) throw StateError('no answer');
       setState(
         () => _published = {
           for (final song in view.suggestionCandidates) song['id'] as String,
