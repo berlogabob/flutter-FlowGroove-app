@@ -17,6 +17,7 @@ import sys
 import tempfile
 import types
 import unittest
+import urllib.request  # before poster.py: patch.dict would drop a module first loaded inside it
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
