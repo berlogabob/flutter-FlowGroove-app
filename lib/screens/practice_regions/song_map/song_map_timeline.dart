@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/audio_region.dart';
 import '../../../models/song_lab.dart';
-import '../../../services/audio/audio_note_edit.dart' show waveformLevels;
+import '../../../services/audio/audio_note_edit.dart'
+    show formatTimestamp, waveformLevels;
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../widgets/audio/waveform_painter.dart';
 import 'song_map_letters.dart';
@@ -587,8 +588,11 @@ class _SongMapTimelineState extends State<SongMapTimeline> {
         : -1;
     final index = widget.editableBoundaries[ms];
     final center = (_dragBoundary == ms ? x + _dragDx : x).clamp(0.0, width);
-    final left = (center - _handleWidth / 2)
-        .clamp(0.0, math.max(0.0, width - _handleWidth))
+    final fineTune = index != null && widget.onFineTune != null;
+    // A handle to hit needs a full target; a plain boundary stays narrow.
+    final hitWidth = fineTune ? MonoPulseSpacing.massive : _handleWidth;
+    final left = (center - hitWidth / 2)
+        .clamp(0.0, math.max(0.0, width - hitWidth))
         .toDouble();
     return Positioned(
       key: ValueKey(ms),
@@ -619,10 +623,10 @@ class _SongMapTimelineState extends State<SongMapTimeline> {
             ? null
             : () => setState(() => _dragBoundary = null),
         child: Semantics(
-          label: 'Boundary at $ms ms',
+          label: 'Boundary at ${formatTimestamp(ms, padMinutes: false)}',
           selected: selected,
           child: SizedBox(
-            width: _handleWidth,
+            width: hitWidth,
             child: Stack(
               children: [
                 Positioned(
@@ -640,17 +644,37 @@ class _SongMapTimelineState extends State<SongMapTimeline> {
                     ),
                   ),
                 ),
-                if (index != null && widget.onFineTune != null)
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: GestureDetector(
-                      key: ValueKey('marker-handle-$index'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => widget.onFineTune!(index),
-                      child: Icon(
-                        Icons.drag_indicator,
-                        size: _tipSize,
-                        color: context.mp.textPrimary,
+                if (fineTune)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    width: MonoPulseSpacing.massive,
+                    height: MonoPulseSpacing.massive,
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      label: 'Adjust boundary',
+                      child: GestureDetector(
+                        key: ValueKey('marker-handle-$index'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => widget.onFineTune!(index),
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              // The icon stays on the stem at the edges too.
+                              left: (center - left - _tipSize / 2).clamp(
+                                0.0,
+                                MonoPulseSpacing.massive - _tipSize,
+                              ),
+                              top: 0,
+                              child: Icon(
+                                Icons.drag_indicator,
+                                size: _tipSize,
+                                color: context.mp.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

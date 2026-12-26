@@ -205,13 +205,13 @@ void main() {
         ),
       );
 
-      final candidate = find.bySemanticsLabel('Boundary at 8000 ms');
+      final candidate = find.bySemanticsLabel('Boundary at 0:08');
       await tester.tap(candidate);
       await tester.pumpAndSettle();
 
       view.zoomIn(1);
       await tester.pumpAndSettle();
-      final selected = find.bySemanticsLabel('Boundary at 12000 ms');
+      final selected = find.bySemanticsLabel('Boundary at 0:12');
       await tester.tap(selected);
       await tester.pump(kDoubleTapTimeout);
 
@@ -219,4 +219,26 @@ void main() {
       expect(tapped, [8000, 12000]);
     },
   );
+
+  testWidgets('the fine-tune handle is a named 48 px target', (tester) async {
+    final tuned = <int>[];
+    final semantics = tester.ensureSemantics();
+    view.zoomIn(1);
+    await pumpTimeline(
+      tester,
+      SongMapTimeline(
+        view: view,
+        editableBoundaries: const {12000: 1},
+        onFineTune: tuned.add,
+      ),
+    );
+
+    final handle = find.byKey(const ValueKey('marker-handle-1'));
+    expect(tester.getSize(handle), const Size(48, 48));
+    await tester.tapAt(tester.getCenter(handle) + const Offset(20, 20));
+    await tester.pump(kDoubleTapTimeout);
+    expect(find.bySemanticsLabel('Adjust boundary'), findsOneWidget);
+    semantics.dispose();
+    expect(tuned, [1]);
+  });
 }
