@@ -14,8 +14,10 @@ import 'package:flowgroove/repositories/firestore_lab_repository.dart';
 import 'package:flowgroove/screens/songs/components/drum_grid_editor.dart';
 import 'package:flowgroove/services/audio/midi/drum_map.dart';
 import 'package:flowgroove/services/audio/midi/drum_player.dart';
+import 'package:flowgroove/services/storage_service.dart';
 import 'package:flowgroove/utils/snackbar.dart' show rootScaffoldMessengerKey;
 import 'package:flowgroove/widgets/metronome/drum_practice_panel.dart';
+import 'package:flowgroove/widgets/midi/midi_import_flow.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +58,19 @@ class _Repository extends FirestoreLabRepository {
   @override
   Future<void> saveEntry(SongLabEntry entry, {String? bandId}) =>
       answer?.future ?? Future.value();
+}
+
+class _Storage extends Fake implements StorageService {
+  @override
+  Future<String> uploadLabAudio(
+    Uint8List bytes, {
+    required String? bandId,
+    required String songId,
+    required String entryId,
+    String? objectSuffix,
+    String ext = 'm4a',
+    String contentType = 'audio/mp4',
+  }) async => 'https://example.com/song.mid';
 }
 
 class _Picker extends FilePickerPlatform {
@@ -136,6 +151,7 @@ void main() {
         firebaseFirestoreProvider.overrideWithValue(MockFirebaseFirestore()),
         drumPlayerProvider.overrideWithValue(_Player()),
         labRepositoryProvider.overrideWithValue(repo),
+        storageServiceProvider.overrideWithValue(_Storage()),
         canEditProvider.overrideWith((ref) => true),
       ],
     );
@@ -203,6 +219,37 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.textContaining('is not saved'), findsOneWidget);
+  });
+
+  testWidgets('a MIDI import save with no answer closes and says so', (
+    tester,
+  ) async {
+    repo.answer = Completer<void>();
+    FilePickerPlatform.instance = _Picker(_long);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () =>
+                    pickAndImportMidi(context, ref, songId: 'song'),
+                child: const Text('Add MIDI'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Add MIDI'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.text('Add MIDI'), findsOneWidget);
+    expect(find.textContaining('saved on this phone'), findsOneWidget);
   });
 
   testWidgets('the editor closes when the save gets no answer', (tester) async {
