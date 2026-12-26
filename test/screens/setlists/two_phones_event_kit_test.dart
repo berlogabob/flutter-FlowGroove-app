@@ -1,6 +1,8 @@
 // Two people have the same event kit open. A change by one must not undo what
 // the other saved meanwhile.
 
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/event_kit.dart';
@@ -10,9 +12,11 @@ import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/repositories/firestore_setlist_repository.dart';
 import 'package:flowgroove/screens/setlists/event_kit_editor_screen.dart';
+import 'package:flowgroove/services/save_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/mocks.dart';
 import '../../helpers/routed_test_harness.dart';
@@ -48,6 +52,7 @@ void main() {
 
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
     deviceNetwork('wifi');
     server = FakeServer()..put(_path, opened.toJson());
     phone1 = FakePhone(server);
@@ -195,18 +200,99 @@ void main() {
     expect(stored().rider.map((r) => r.done), [true, true]);
   });
 
-  testWidgets('a change that was refused does not stay on screen', (
+  bool? ticked(WidgetTester tester, String label) => tester
+      .widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, label))
+      .value;
+
+  testWidgets('a change that was refused stays, and Retry saves it', (
     tester,
   ) async {
     await open(tester);
-    server.docs.remove(_path);
+    phone1.writesRefused = true;
     await tick(tester, 'DI box');
 
-    final row = tester.widget<CheckboxListTile>(
-      find.widgetWithText(CheckboxListTile, 'DI box'),
+    expect(ticked(tester, 'DI box'), isTrue);
+    expect(find.textContaining('is not saved'), findsWidgets);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(stored().rider.map((r) => r.done), [false, false]);
+
+    phone1.writesRefused = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(stored().rider.map((r) => r.done), [false, true]);
+    expect(ticked(tester, 'DI box'), isTrue);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('the next change saves the refused one with it', (tester) async {
+    await open(tester);
+    phone1.writesRefused = true;
+    await tick(tester, 'DI box');
+    phone1.writesRefused = false;
+    await tick(tester, 'XLR cables');
+
+    expect(stored().rider.map((r) => r.done), [true, true]);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('taking back a refused change leaves nothing to save', (
+    tester,
+  ) async {
+    await open(tester);
+    phone1.writesRefused = true;
+    await tick(tester, 'DI box');
+    phone1.writesRefused = false;
+    await tick(tester, 'DI box');
+
+    expect(stored().rider.map((r) => r.done), [false, false]);
+    expect(ticked(tester, 'DI box'), isFalse);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('an offline change that is refused much later gets Retry', (
+    tester,
+  ) async {
+    phone1.online = false;
+    await open(tester);
+    await tick(tester, 'DI box');
+    await tester.pump(const Duration(seconds: 40));
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsNothing);
+
+    phone1
+      ..writesRefused = true
+      ..reconnect();
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsOneWidget);
+    expect(ticked(tester, 'DI box'), isTrue);
+    phone1.writesRefused = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(stored().rider.map((r) => r.done), [false, true]);
+  });
+
+  testWidgets('a refused change survives closing the editor', (tester) async {
+    await open(tester);
+    final saves = ProviderScope.containerOf(
+      tester.element(find.byType(EventKitEditorScreen)),
     );
-    expect(row.value, isFalse);
-    expect(find.textContaining('Could not save'), findsOneWidget);
+    phone1.writesRefused = true;
+    await tick(tester, 'DI box');
+    await tester.pump(const Duration(seconds: 5));
+    final kept = saves.read(savesProvider).unsaved.single;
+    expect(kept.text, contains('DI box'));
+
+    unawaited(
+      Navigator.of(tester.element(find.byType(EventKitEditorScreen)))
+          .pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => const SizedBox()),
+          ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(EventKitEditorScreen), findsNothing);
+    phone1.writesRefused = false;
+    await saves.read(savesProvider.notifier).retry(kept);
+    expect(stored().rider.map((r) => r.done), [false, true]);
   });
 
   testWidgets('someone who may write but not read the event can still save', (

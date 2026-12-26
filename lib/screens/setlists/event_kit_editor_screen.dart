@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../models/api_error.dart';
 import '../../models/band.dart';
 import '../../models/event_access.dart';
 import '../../models/event_kit.dart';
@@ -13,8 +14,11 @@ import '../../models/setlist.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
+import '../../repositories/firestore_timeout.dart';
+import '../../repositories/setlist_repository.dart';
 import '../../services/analytics_service.dart';
 import '../../services/event_share_service.dart';
+import '../../services/save_state.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/event_share_url.dart';
 import '../../utils/member_label.dart';
@@ -26,6 +30,7 @@ import '../../widgets/app_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/confirmation_dialog.dart';
@@ -67,6 +72,9 @@ class EventKitEditorScreen extends ConsumerStatefulWidget {
 
 class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   late EventKit _kit = widget.setlist.eventKit ?? const EventKit();
+
+  /// Per area: the kit before the first refused change, and the saves refused.
+  final _unsaved = <String, ({EventKit before, Set<String> ids})>{};
 
   List<BandMember> get _members {
     if (widget.bandId == null) return const [];
@@ -135,45 +143,67 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
     required EventKit before,
     required EventKit after,
   }) async {
-    try {
-      final (:value, :bothChanged) = await ref
-          .read(setlistRepositoryProvider)
-          .editEventKitArea(
+    final uid = ref.read(currentUserProvider).value?.uid;
+    final repository = ref.read(setlistRepositoryProvider);
+    final saves = ref.read(savesProvider.notifier);
+    // What was refused before goes along with this change, under its id.
+    final failed = _unsaved.remove(area);
+    final base = failed?.before ?? before;
+    final id = failed?.ids.first ?? const Uuid().v4();
+    for (final other in failed?.ids.skip(1) ?? const <String>[]) {
+      unawaited(saves.remove(UnsavedText(id: other, what: '', text: '')));
+    }
+    EventKitEditResult? stored;
+    final result = await saves.save(
+      account: uid ?? '',
+      id: id,
+      what: 'Event kit "${widget.setlist.name}"',
+      text: _areaText(area, after),
+      write: () async {
+        try {
+          stored = await repository.editEventKitArea(
             setlistId: widget.setlist.id,
             area: area,
-            before: before,
+            before: base,
             after: after,
             bandId: widget.bandId,
-            uid: widget.ownerUid ?? ref.read(currentUserProvider).value?.uid,
+            uid: widget.ownerUid ?? uid,
           );
-      if (!mounted) return;
-      // Show what is stored now, with whatever was changed here since.
-      if (value != null) {
-        _rebase(area, {area: value}, before: after, after: _kit);
-      }
-      if (bothChanged.isNotEmpty) {
-        showAppSnackBar(context, bothChangedMessage(bothChanged));
-      }
-    } catch (e, stack) {
-      // Only changes are saved, so one that was refused must not stay on
-      // screen as if stored. After a timeout it is queued: that one stays.
-      final queued = e is ApiError && e.type == ErrorType.network;
-      if (mounted && !queued) {
-        _rebase(area, _kit.toJson(), before: after, after: before);
-      }
-      // Root messenger: this autosave often completes after the editor was
-      // closed, where a context-bound snackbar would silently drop the error.
-      final message = userMessage(
-        e,
-        what: 'Could not save the event kit.',
-        stackTrace: stack,
-      );
+        } on WriteStillWaiting catch (e) {
+          unawaited(e.write.catchError((Object _) => _refused(area, id, base)));
+          rethrow;
+        } catch (_) {
+          _refused(area, id, base);
+          rethrow;
+        }
+      },
+    );
+    if (result.state != SaveState.synced) {
       if (mounted) {
-        showAppSnackBar(context, message);
+        showAppSnackBar(context, result.message);
       } else {
-        showGlobalSnackBar(message, error: true);
+        final refused = result.state == SaveState.notSaved;
+        showGlobalSnackBar(result.message, error: refused);
       }
     }
+    if (!mounted || stored == null) return;
+    final (:value, :bothChanged) = stored!;
+    // Show what is stored now, with whatever is not saved or newer here.
+    if (value != null) {
+      final shown = _unsaved[area]?.before ?? after;
+      _rebase(area, {area: value}, before: shown, after: _kit);
+    }
+    if (bothChanged.isNotEmpty) {
+      showAppSnackBar(context, bothChangedMessage(bothChanged));
+    }
+  }
+
+  /// Keeps a refused change on screen, to be saved by Retry or with the next
+  /// change of its [area].
+  void _refused(String area, String id, EventKit before) {
+    final old = _unsaved[area];
+    _unsaved[area] = (before: old?.before ?? before, ids: {...?old?.ids, id});
+    if (mounted) setState(() {});
   }
 
   /// Shows [onto] with the difference between [before] and [after] applied.
@@ -333,7 +363,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
+        child: _withRetry(
           padding: const EdgeInsets.all(MonoPulseSpacing.lg),
           children: [
             if (_canManageShares)
@@ -496,6 +526,35 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   }
 
   Widget _sectionTitle(String t) => SectionHeader(t);
+
+  /// The page's list, under a message with Retry while something is not saved.
+  Widget _withRetry({
+    required EdgeInsets padding,
+    required List<Widget> children,
+  }) => Column(
+    children: [
+      if (_unsaved.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.lg),
+          child: ErrorBanner(
+            message: 'Your last changes are not saved.',
+            style: ErrorBannerStyle.inline,
+            showRetry: true,
+            onRetry: () {
+              final areas = [..._unsaved.keys];
+              setState(() {
+                for (final area in areas) {
+                  _save(area, before: _kit, after: _kit);
+                }
+              });
+            },
+          ),
+        ),
+      Expanded(
+        child: ListView(padding: padding, children: children),
+      ),
+    ],
+  );
 
   /// Role cards (#54): band members + crew/guests, initials-avatar cards.
   ///
@@ -1609,6 +1668,27 @@ class _AddRiderSheetState extends State<_AddRiderSheet> {
     ),
   );
 }
+
+/// One area as text, to copy when it could not be saved.
+String _areaText(String area, EventKit kit) => switch (area) {
+  'stage' => [
+    for (final MapEntry(:key, :value) in kit.stage.entries)
+      if (value.isNotEmpty)
+        '${stageZoneLabel(key)}: ${value.map((p) => p.displayLabel).join(', ')}',
+  ],
+  'people' => [
+    for (final p in kit.people)
+      [
+        p.name,
+        EventRole.label(p.role),
+        ?p.notes,
+      ].where((part) => part.isNotEmpty).join(' · '),
+  ],
+  _ => [
+    for (final r in kit.rider)
+      '${r.done ? '[x]' : '[ ]'} ${r.label}${r.qty != null ? ' ×${r.qty}' : ''}',
+  ],
+}.join('\n');
 
 class _SuggestionCandidatesEditor extends ConsumerStatefulWidget {
   const _SuggestionCandidatesEditor({
