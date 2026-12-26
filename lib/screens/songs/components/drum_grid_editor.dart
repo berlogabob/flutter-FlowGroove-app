@@ -110,7 +110,8 @@ class _DrumGridEditorState extends ConsumerState<DrumGridEditor> {
     bars: _bars,
     beatsPerBar: 4,
     stepsPerBeat: 4,
-    hits: List.of(_hits)
+    // Hits past the chosen length stay in [_hits] until the editor closes.
+    hits: _hits.where((hit) => hit.step < _bars * 16).toList()
       ..sort((a, b) {
         final step = a.step.compareTo(b.step);
         return step != 0 ? step : a.note.compareTo(b.note);
@@ -268,9 +269,6 @@ class _DrumGridEditorState extends ConsumerState<DrumGridEditor> {
                                     setState(() {
                                       _bars = bars;
                                       _page = 0;
-                                      _hits.removeWhere(
-                                        (hit) => hit.step >= bars * 16,
-                                      );
                                       widget.dirty?.value = true;
                                     });
                                     unawaited(_practice.stop());
