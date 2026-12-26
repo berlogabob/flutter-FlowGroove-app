@@ -86,7 +86,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canManageMembers = ref.watch(canManageBandMembersProvider(_band.id));
+    final canManageMembers = ref.watch(isBandAdminProvider(_band.id));
     // Edit/Save write the band doc (name/description/tags), which Firestore
     // rules reserve for band ADMINS — gate on the admin arrays, not the
     // members[].role snapshot (drift-prone) and not the editor role.
@@ -569,7 +569,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
 
   Future<void> _changeMemberRole(int index, String newRole) async {
     final member = _band.members[index];
-    if (!ref.read(canManageBandMembersProvider(_band.id))) return;
+    if (!ref.read(isBandAdminProvider(_band.id))) return;
     if (_effectiveRole(member) == newRole) return;
 
     // Don't allow demoting the last admin (would lock out member management).
@@ -623,7 +623,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
   }
 
   Future<void> _removeMember(int index) async {
-    if (!ref.read(canManageBandMembersProvider(_band.id))) return;
+    if (!ref.read(isBandAdminProvider(_band.id))) return;
     final member = _band.members[index];
 
     if (_effectiveRole(member) == BandMember.roleAdmin && _adminCount <= 1) {

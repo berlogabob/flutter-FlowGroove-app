@@ -31,16 +31,6 @@ class AccessLevel {
   static const admin = 'admin';
   static const member = 'member';
   static const demo = 'demo';
-
-  /// Check if role A has at least the privileges of role B.
-  static bool hasAccess(String role, String minimum) {
-    final hierarchy = [owner, admin, member, demo];
-    final roleIndex = hierarchy.indexOf(role);
-    final minIndex = hierarchy.indexOf(minimum);
-    if (roleIndex == -1) return false;
-    if (minIndex == -1) return true;
-    return roleIndex <= minIndex;
-  }
 }
 
 // ============================================================
@@ -153,6 +143,8 @@ final eventPermissionsProvider = Provider.autoDispose
 ///
 /// Rules reserve band-doc updates, band-song deletes and avatar changes for
 /// admins — gate those affordances here, not on [canEditBandProvider].
+/// Managing members too: that takes the band-level admin role, never the
+/// app-level one.
 final isBandAdminProvider = Provider.autoDispose.family<bool, String>((
   ref,
   bandId,
@@ -164,7 +156,7 @@ final isBandAdminProvider = Provider.autoDispose.family<bool, String>((
     data: (user) {
       if (user == null || !_canEdit(user)) return false;
       return bandAsync.when(
-        data: (bands) => _canManageBandMembersIn(user.uid, bandId, bands),
+        data: (bands) => _isBandAdminIn(user.uid, bandId, bands),
         loading: () => false,
         error: (_, _) => false,
       );
@@ -173,15 +165,6 @@ final isBandAdminProvider = Provider.autoDispose.family<bool, String>((
     error: (_, _) => false,
   );
 });
-
-/// Can the current user manage members in this band?
-///
-/// Governed by the **band-level** admin role: any non-demo user who is an
-/// admin of this band can manage its members, regardless of their app-level
-/// access role. (App-level admin/owner is no longer required here.)
-final canManageBandMembersProvider = Provider.autoDispose.family<bool, String>(
-  (ref, bandId) => ref.watch(isBandAdminProvider(bandId)),
-);
 
 // ============================================================
 // INTERNAL HELPERS
@@ -197,7 +180,7 @@ bool _canEditBandIn(String uid, String bandId, List<Band> bands) {
   return band.adminUids.contains(uid) || band.editorUids.contains(uid);
 }
 
-bool _canManageBandMembersIn(String uid, String bandId, List<Band> bands) {
+bool _isBandAdminIn(String uid, String bandId, List<Band> bands) {
   final band = bands.where((b) => b.id == bandId).firstOrNull;
   if (band == null) return false;
   return band.adminUids.contains(uid);
