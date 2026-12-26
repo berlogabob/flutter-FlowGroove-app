@@ -23,6 +23,7 @@
 /// ```
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -80,6 +81,7 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
   final LayerLink _layerLink = LayerLink();
 
   OverlayEntry? _overlayEntry;
+  String _lastText = '';
 
   @override
   void initState() {
@@ -129,6 +131,9 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
   }
 
   void _onTextChanged() {
+    // The controller also reports cursor moves; only new text is a new search.
+    if (_controller.text == _lastText) return;
+    _lastText = _controller.text;
     ref
         .read(autocompleteSearchProvider.notifier)
         .updateQuery(_controller.text, debounceMs: widget.debounceMs);
@@ -160,7 +165,6 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
                       error: searchState.error,
                       selectedIndex: searchState.selectedIndex,
                       onSuggestionSelected: _selectSuggestion,
-                      onNavigate: _handleKeyboardNavigation,
                     ),
                   ),
                 ),
@@ -185,8 +189,29 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
     _hideOverlay();
   }
 
-  void _handleKeyboardNavigation(int direction) {
-    ref.read(autocompleteSearchProvider.notifier).navigate(direction);
+  /// Arrow keys move through the open list and Enter picks the marked song.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final state = ref.read(autocompleteSearchProvider);
+    if (event is KeyUpEvent ||
+        _overlayEntry == null ||
+        state.isLoading ||
+        state.suggestions.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    final notifier = ref.read(autocompleteSearchProvider.notifier);
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      notifier.navigate(1);
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      notifier.navigate(-1);
+    } else if ((key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) &&
+        state.selectedIndex >= 0) {
+      _selectSuggestion(state.suggestions[state.selectedIndex]);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
   }
 
   @override
@@ -210,30 +235,34 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
 
     return CompositedTransformTarget(
       link: _layerLink,
-      child: TextField(
-        controller: _controller,
-        focusNode: _focusNode,
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          prefixIcon: Icon(widget.icon),
-          suffixIcon: _buildSuffixIcon(searchState.isLoading),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(MonoPulseRadius.large),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        child: TextField(
+          controller: _controller,
+          focusNode: _focusNode,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            prefixIcon: Icon(widget.icon),
+            suffixIcon: _buildSuffixIcon(searchState.isLoading),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(MonoPulseRadius.large),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: MonoPulseSpacing.lg,
+              vertical: MonoPulseSpacing.md,
+            ),
           ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: MonoPulseSpacing.lg,
-            vertical: MonoPulseSpacing.md,
-          ),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) {
+            // The keyboard's search button picks the marked song.
+            final state = ref.read(autocompleteSearchProvider);
+            if (state.suggestions.isNotEmpty && state.selectedIndex >= 0) {
+              _selectSuggestion(state.suggestions[state.selectedIndex]);
+            }
+          },
         ),
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) {
-          if (searchState.suggestions.isNotEmpty &&
-              searchState.selectedIndex >= 0) {
-            _selectSuggestion(
-              searchState.suggestions[searchState.selectedIndex],
-            );
-          }
-        },
       ),
     );
   }
@@ -285,7 +314,6 @@ class _SuggestionDropdown extends StatelessWidget {
     required this.isLoading,
     required this.selectedIndex,
     required this.onSuggestionSelected,
-    required this.onNavigate,
     this.error,
   });
 
@@ -294,7 +322,6 @@ class _SuggestionDropdown extends StatelessWidget {
   final String? error;
   final int selectedIndex;
   final ValueChanged<SongSuggestion> onSuggestionSelected;
-  final ValueChanged<int> onNavigate;
 
   @override
   Widget build(BuildContext context) {
@@ -390,10 +417,22 @@ class _SuggestionDropdown extends StatelessWidget {
         final suggestion = suggestions[index];
         final isSelected = index == selectedIndex;
 
-        return SuggestionCard(
+        final card = SuggestionCard(
           suggestion: suggestion,
           isSelected: isSelected,
           onTap: () => onSuggestionSelected(suggestion),
+        );
+        if (!isSelected) return card;
+        return Builder(
+          builder: (context) {
+            // Keep the marked song in view while moving with the keyboard.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) {
+                Scrollable.ensureVisible(context, alignment: 0.5);
+              }
+            });
+            return card;
+          },
         );
       },
     );
