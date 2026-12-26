@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../models/api_error.dart';
 import '../../models/event_access.dart';
+import '../../models/setlist.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../services/analytics_service.dart';
@@ -153,6 +155,77 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     }
   }
 
+  Future<void> _openEventKit(EventView view) async {
+    var ownerUid = view.ownerUid ?? widget.ownerUid;
+    var bandId = view.bandId ?? widget.bandId;
+    final uid = ref.read(currentUserProvider).value?.uid;
+    final Setlist setlist;
+    try {
+      // The owner's own link is not an invitation: claiming it would put the
+      // owner in the guest's place on the roster.
+      if (widget.token != null && !_isOwner(uid, ownerUid, bandId)) {
+        final claimed = await ref
+            .read(eventShareServiceProvider)
+            .claimShare(widget.token!);
+        ownerUid = claimed['ownerUid'] as String? ?? ownerUid;
+        bandId = claimed['bandId'] as String? ?? bandId;
+      }
+      setlist = _isOwner(uid, ownerUid, bandId)
+          ? await _storedSetlist(view.setlistId)
+          : setlistFromEventView(view, bandId, ownerUid: ownerUid);
+    } catch (e, stack) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not open the event kit.',
+            stackTrace: stack,
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EventKitEditorScreen(
+          setlist: setlist,
+          bandId: bandId,
+          ownerUid: ownerUid,
+          access: view.access,
+          isMember: false,
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  static bool _isOwner(String? uid, String? ownerUid, String? bandId) =>
+      uid != null && bandId == null && uid == ownerUid;
+
+  /// The owner's own copy of the event.
+  ///
+  /// The editor gives an owner every area, so it must never open on what a
+  /// link shares: the areas left out of the link look empty there, and the
+  /// first change would save that emptiness over the real ones.
+  Future<Setlist> _storedSetlist(String setlistId) async {
+    // Listened to while waiting: nothing else on this page watches the list,
+    // and a provider without listeners is paused and would never answer.
+    final keepAlive = ref.listenManual(setlistsProvider, (_, _) {});
+    try {
+      final mine = await ref.read(setlistsProvider.future);
+      return mine.firstWhere(
+        (s) => s.id == setlistId,
+        orElse: () => throw ApiError.notFound(
+          message: 'This event is not in your setlists any more.',
+        ),
+      );
+    } finally {
+      keepAlive.close();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -207,48 +280,7 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
             IconButton(
               tooltip: 'Event kit',
               icon: const Icon(Icons.theater_comedy_outlined),
-              onPressed: () async {
-                var editorOwnerUid = ownerUid;
-                var editorBandId = bandId;
-                if (widget.token != null) {
-                  try {
-                    final claimed = await ref
-                        .read(eventShareServiceProvider)
-                        .claimShare(widget.token!);
-                    editorOwnerUid = claimed['ownerUid'] as String? ?? ownerUid;
-                    editorBandId = claimed['bandId'] as String? ?? bandId;
-                  } catch (e, stack) {
-                    if (context.mounted) {
-                      showAppSnackBar(
-                        context,
-                        userMessage(
-                          e,
-                          what: 'Could not open the event kit.',
-                          stackTrace: stack,
-                        ),
-                      );
-                    }
-                    return;
-                  }
-                }
-                if (!context.mounted) return;
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => EventKitEditorScreen(
-                      setlist: setlistFromEventView(
-                        view,
-                        editorBandId,
-                        ownerUid: editorOwnerUid,
-                      ),
-                      bandId: editorBandId,
-                      ownerUid: editorOwnerUid,
-                      access: view.access,
-                      isMember: false,
-                    ),
-                  ),
-                );
-                if (mounted) await _load();
-              },
+              onPressed: () => _openEventKit(view),
             ),
         ],
       ),
