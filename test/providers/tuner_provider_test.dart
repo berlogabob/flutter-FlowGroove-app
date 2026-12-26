@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/instrument.dart';
@@ -8,6 +9,7 @@ import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
 import 'package:flowgroove/repositories/tuner_preset_repository.dart';
+import 'package:flowgroove/services/audio/pitch_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -51,8 +53,120 @@ class _Presets extends TunerPresetRepository {
   }
 }
 
+class _Microphone implements AudioInput {
+  TunerPermissionState permission = TunerPermissionState.denied;
+  Completer<TunerPermissionState> question = Completer();
+  bool failStatus = false;
+  int startCount = 0;
+
+  @override
+  bool isRecording = false;
+  @override
+  int get sampleRate => 44100;
+  @override
+  Future<TunerPermissionState> permissionStatus() async {
+    if (failStatus) throw StateError('plugin');
+    return permission;
+  }
+
+  @override
+  Future<TunerPermissionState> requestPermission() async =>
+      permission = await question.future;
+  @override
+  Future<Stream<Uint8List>> start() async {
+    startCount++;
+    isRecording = true;
+    return const Stream.empty();
+  }
+
+  @override
+  Future<void> stop() async => isRecording = false;
+  @override
+  Future<void> dispose() => stop();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Microphone', () {
+    late _Microphone microphone;
+    late ProviderContainer container;
+    late TunerNotifier notifier;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      microphone = _Microphone();
+      container = ProviderContainer(
+        overrides: [
+          tunerProvider.overrideWith(
+            () => TunerNotifier(
+              pitchDetector: PitchDetector(audioInput: microphone),
+              presetRepository: _Presets(),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      notifier = container.read(tunerProvider.notifier);
+    });
+
+    for (final (name, leave) in [
+      ('leaving', (TunerNotifier tuner) => tuner.stopAll()),
+      (
+        'switching to Tone',
+        (TunerNotifier tuner) => tuner.setMode(TunerMode.generate),
+      ),
+    ]) {
+      test('$name during the permission question keeps it off', () async {
+        final start = notifier.startListening();
+        await pumpEventQueue();
+        expect(container.read(tunerProvider).isStarting, isTrue);
+
+        await leave(notifier);
+        expect(container.read(tunerProvider).isStarting, isFalse);
+        microphone.question.complete(TunerPermissionState.granted);
+        await start;
+
+        expect(microphone.startCount, 0);
+        expect(microphone.isRecording, isFalse);
+        expect(container.read(tunerProvider).isListening, isFalse);
+        expect(container.read(tunerProvider).isStarting, isFalse);
+      });
+    }
+
+    test('the question making the app inactive does not cancel it', () async {
+      final start = notifier.startListening();
+      await pumpEventQueue();
+      await notifier.stopUnlessStarting();
+      microphone.question.complete(TunerPermissionState.granted);
+      await start;
+      expect(microphone.isRecording, isTrue);
+      expect(container.read(tunerProvider).isListening, isTrue);
+
+      await notifier.stopUnlessStarting();
+      expect(microphone.isRecording, isFalse);
+      expect(container.read(tunerProvider).isListening, isFalse);
+    });
+
+    test('a failed permission check does not lock the tuner', () async {
+      microphone.failStatus = true;
+      await notifier.startListening();
+      expect(container.read(tunerProvider).isStarting, isFalse);
+      expect(container.read(tunerProvider).errorMessage, isNotNull);
+
+      microphone.failStatus = false;
+      final start = notifier.startListening();
+      await pumpEventQueue();
+      microphone.question.completeError(StateError('browser'));
+      await start;
+      expect(container.read(tunerProvider).isStarting, isFalse);
+
+      microphone.permission = TunerPermissionState.granted;
+      await notifier.startListening();
+      expect(container.read(tunerProvider).isListening, isTrue);
+      expect(container.read(tunerProvider).errorMessage, isNull);
+    });
+  });
 
   test(
     'synced account save rejects demo before repository transport',
@@ -586,7 +700,6 @@ void main() {
         final cents = container.read(tunerCentsProvider);
         expect(cents, 0);
       });
-
     });
 
     group('NoteData Class', () {
@@ -706,6 +819,5 @@ void main() {
         expect(notifier.calculateCents(523.25), inInclusiveRange(-50, 50));
       });
     });
-
   });
 }

@@ -256,6 +256,10 @@ class TunerNotifier extends Notifier<TunerState> {
   final TunerPresetRepository _presetRepository;
 
   Timer? _toneTimer;
+
+  /// Changes with every start and stop, so a start that waits for permission
+  /// sees that it was cancelled.
+  int _listenGeneration = 0;
   bool _instrumentsLoaded = false;
   double? _smoothedCents;
   String? _candidateNote;
@@ -454,7 +458,9 @@ class TunerNotifier extends Notifier<TunerState> {
     // isStarting: a Stop tapped while startTone is still awaiting (context
     // resume on web, engine init on native) must cancel the pending start —
     // the generators' operation guards make this stopTone call do that.
-    if (!state.isPlaying && !state.isStarting && !_toneGenerator.isPlaying) {
+    if (!state.isPlaying &&
+        !(state.isStarting && state.mode == TunerMode.generate) &&
+        !_toneGenerator.isPlaying) {
       return;
     }
     await _toneGenerator.stopTone();
@@ -471,36 +477,41 @@ class TunerNotifier extends Notifier<TunerState> {
         state.isStarting) {
       return;
     }
+    final generation = ++_listenGeneration;
+    bool cancelled() => !ref.mounted || generation != _listenGeneration;
     state = state.copyWith(isStarting: true, errorMessage: null);
-    var permission = await _pitchDetector.permissionStatus();
-    final requestedPermission = permission != TunerPermissionState.granted;
-    if (requestedPermission &&
-        permission != TunerPermissionState.permanentlyDenied &&
-        permission != TunerPermissionState.unavailable) {
-      unawaited(AnalyticsService.logTunerEvent('tuner_permission_prompted'));
-      permission = await _pitchDetector.requestPermission();
-    }
-    state = state.copyWith(permissionState: permission);
-    if (permission != TunerPermissionState.granted) {
-      state = state.copyWith(
-        isStarting: false,
-        errorMessage: _permissionError(permission),
-      );
-      unawaited(
-        AnalyticsService.logTunerEvent('tuner_permission_denied', {
-          'state': permission.name,
-        }),
-      );
-      return;
-    }
-
-    if (requestedPermission) {
-      unawaited(AnalyticsService.logTunerEvent('tuner_permission_granted'));
-    }
     try {
+      var permission = await _pitchDetector.permissionStatus();
+      if (cancelled()) return;
+      final requestedPermission = permission != TunerPermissionState.granted;
+      if (requestedPermission &&
+          permission != TunerPermissionState.permanentlyDenied &&
+          permission != TunerPermissionState.unavailable) {
+        unawaited(AnalyticsService.logTunerEvent('tuner_permission_prompted'));
+        permission = await _pitchDetector.requestPermission();
+        if (cancelled()) return;
+      }
+      state = state.copyWith(permissionState: permission);
+      if (permission != TunerPermissionState.granted) {
+        state = state.copyWith(
+          isStarting: false,
+          errorMessage: _permissionError(permission),
+        );
+        unawaited(
+          AnalyticsService.logTunerEvent('tuner_permission_denied', {
+            'state': permission.name,
+          }),
+        );
+        return;
+      }
+
+      if (requestedPermission) {
+        unawaited(AnalyticsService.logTunerEvent('tuner_permission_granted'));
+      }
       _resetStability();
       _applyDetectionRange();
       await _pitchDetector.startListening();
+      if (cancelled()) return;
       state = state.copyWith(
         isListening: true,
         isStarting: false,
@@ -509,6 +520,7 @@ class TunerNotifier extends Notifier<TunerState> {
       );
       unawaited(AnalyticsService.logTunerEvent('tuner_listen_started'));
     } catch (error) {
+      if (cancelled()) return;
       state = state.copyWith(
         isListening: false,
         isStarting: false,
@@ -624,9 +636,17 @@ class TunerNotifier extends Notifier<TunerState> {
     return _candidateNoteCount >= 2 ? detected : state.note;
   }
 
+  bool get _isStartingToListen =>
+      state.isStarting && state.mode == TunerMode.listen;
+
   Future<void> stopListening() async {
-    if (!state.isListening && !_pitchDetector.isListening) return;
+    final wasListening = state.isListening;
+    if (!wasListening && !_isStartingToListen && !_pitchDetector.isListening) {
+      return;
+    }
+    _listenGeneration++;
     await _pitchDetector.stopListening();
+    if (!ref.mounted) return;
     _resetStability();
     state = state.copyWith(
       isListening: false,
@@ -636,7 +656,9 @@ class TunerNotifier extends Notifier<TunerState> {
       confidence: 0,
       inputLevelDb: -120,
     );
-    unawaited(AnalyticsService.logTunerEvent('tuner_listen_stopped'));
+    if (wasListening) {
+      unawaited(AnalyticsService.logTunerEvent('tuner_listen_stopped'));
+    }
   }
 
   Future<void> toggleListening() =>
@@ -644,6 +666,12 @@ class TunerNotifier extends Notifier<TunerState> {
 
   Future<void> stopAll() async {
     await Future.wait<void>([stopPlaying(), stopListening()]);
+  }
+
+  /// The app went inactive. The system's microphone question does that too, so
+  /// a start that waits for the answer goes on.
+  Future<void> stopUnlessStarting() async {
+    if (!_isStartingToListen) await stopAll();
   }
 
   Future<void> openPermissionSettings() async {

@@ -210,6 +210,13 @@ class PitchDetector {
   Uint8List? _latestFrame;
   bool _analysisRunning = false;
   bool _isListening = false;
+
+  /// Changes with every start and stop: a start that is still opening the
+  /// microphone sees that it was cancelled and closes it again.
+  int _generation = 0;
+
+  /// Done when the last start has opened the microphone or closed it again.
+  Future<void> _opening = Future.value();
   bool _disposed = false;
   double _noiseFloorDb = -55;
   double _minFrequency = 35;
@@ -257,15 +264,26 @@ class PitchDetector {
     if (_disposed) throw StateError('PitchDetector has been disposed');
     if (_isListening) return;
 
-    final permission = await _input.permissionStatus();
+    final generation = ++_generation;
+    final input = _input;
+    final permission = await input.permissionStatus();
+    if (generation != _generation) return;
     if (permission != TunerPermissionState.granted) {
       throw StateError('Microphone permission is not granted');
     }
 
+    await _opening;
+    if (generation != _generation) return;
     _resetPipeline();
     _isListening = true;
+    final opened = Completer<void>();
+    _opening = opened.future;
     try {
-      final stream = await _input.start();
+      final stream = await input.start();
+      if (generation != _generation) {
+        await input.stop();
+        return;
+      }
       _subscription = stream.listen(
         _handleChunk,
         onError: (Object error, StackTrace stackTrace) {
@@ -283,8 +301,10 @@ class PitchDetector {
         cancelOnError: false,
       );
     } catch (_) {
-      _isListening = false;
+      if (generation == _generation) _isListening = false;
       rethrow;
+    } finally {
+      opened.complete();
     }
   }
 
@@ -411,6 +431,7 @@ class PitchDetector {
   }
 
   Future<void> stopListening() async {
+    _generation++;
     final input = _audioInput;
     if (!_isListening && (input == null || !input.isRecording)) return;
     _isListening = false;
@@ -431,6 +452,7 @@ class PitchDetector {
     if (_disposed) return;
     _disposed = true;
     await stopListening();
+    await _opening;
     await _audioInput?.dispose();
     _audioInput = null;
   }

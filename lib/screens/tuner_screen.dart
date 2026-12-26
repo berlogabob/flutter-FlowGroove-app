@@ -93,10 +93,10 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      ref.read(tunerProvider.notifier).stopAll();
+    if (state == AppLifecycleState.inactive) {
+      _notifier.stopUnlessStarting();
+    } else if (state != AppLifecycleState.resumed) {
+      _notifier.stopAll();
     }
   }
 
