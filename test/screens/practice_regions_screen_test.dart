@@ -2079,4 +2079,42 @@ void main() {
       ['Whole song', 'Verse 2', 'Chorus', 'Verse 2'],
     );
   });
+
+  Future<_FakeAudioPlayer> audition(WidgetTester tester) async {
+    await pump(tester, _entry());
+    await tapEdit(tester);
+    await tester.tap(find.byKey(const ValueKey('marker-handle-0')));
+    await settleAudio(tester);
+    await tester.ensureVisible(find.text('Audition'));
+    await tester.tap(find.text('Audition'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Done'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await settleAudio(tester);
+    final player = audio.players.values.single;
+    expect(player.playing, isTrue);
+    return player;
+  }
+
+  testWidgets('Play goes on after the end of an audition', (tester) async {
+    final player = await audition(tester);
+    await tester.tap(find.text('Pause'));
+    await settleAudio(tester);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    await tester.pump(const Duration(seconds: 2));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+  });
+
+  testWidgets('a pad goes on after the end of an audition', (tester) async {
+    final player = await audition(tester);
+    await tapEdit(tester); // leaves Edit
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+  });
 }

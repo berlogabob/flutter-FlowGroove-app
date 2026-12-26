@@ -811,6 +811,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   }
 
   void _selectRegions((int, int)? selection) {
+    _auditionTimer?.cancel();
     _flushSession();
     setState(() {
       _songMap?.overviewSelection = null;
@@ -1010,6 +1011,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   }
 
   Future<void> _setPlaying(bool playing) async {
+    _auditionTimer?.cancel();
     if (_sync) {
       if (playing) {
         _syncLaunch();
