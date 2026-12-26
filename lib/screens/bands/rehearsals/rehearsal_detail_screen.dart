@@ -9,12 +9,15 @@ import '../../../providers/auth/auth_provider.dart';
 import '../../../providers/data/data_providers.dart';
 import '../../../providers/permissions_provider.dart';
 import '../../../services/analytics_service.dart';
+import '../../../services/save_state.dart';
 import '../../../theme/mono_pulse_theme.dart';
+import '../../../utils/confirmed_write.dart';
 import '../../../utils/ics_export.dart';
 import '../../../utils/member_label.dart';
 import '../../../utils/rehearsal_scoring.dart';
 import '../../../utils/snackbar.dart';
 import '../../../utils/user_message.dart';
+import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/custom_button.dart';
 import '../../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../../widgets/live/live_now_card.dart';
@@ -85,7 +88,7 @@ class RehearsalDetailScreen extends ConsumerWidget {
   }
 }
 
-class _Body extends ConsumerWidget {
+class _Body extends ConsumerStatefulWidget {
   const _Body({
     required this.band,
     required this.rehearsal,
@@ -98,58 +101,25 @@ class _Body extends ConsumerWidget {
   final Map<String, RehearsalVote> votes;
   final bool canEdit;
 
-  Future<void> _vote(
-    WidgetRef ref,
-    String uid,
-    String slotId,
-    String answer,
-  ) async {
-    final existing = votes[uid];
-    final answers = {...?existing?.answers, slotId: answer};
-    await ref
-        .read(rehearsalRepositoryProvider)
-        .saveVote(
-          band.id,
-          rehearsal.id,
-          RehearsalVote(
-            uid: uid,
-            answers: answers,
-            comment: existing?.comment,
-            updatedAt: DateTime.now(),
-          ),
-        );
-  }
+  @override
+  ConsumerState<_Body> createState() => _BodyState();
+}
 
-  Future<void> _confirm(WidgetRef ref, String slotId) => _saveEdit(
-    ref,
-    rehearsal.copyWith(
-      status: Rehearsal.statusConfirmed,
-      confirmedSlotId: slotId,
-      updatedAt: DateTime.now(),
-    ),
-  );
+class _BodyState extends ConsumerState<_Body> {
+  Band get band => widget.band;
+  Rehearsal get rehearsal => widget.rehearsal;
+  Map<String, RehearsalVote> get votes => widget.votes;
+  bool get canEdit => widget.canEdit;
 
-  Future<void> _setStatus(WidgetRef ref, String status) => _saveEdit(
-    ref,
-    rehearsal.copyWith(status: status, updatedAt: DateTime.now()),
-  );
+  /// A new status is on its way; the buttons that change it wait.
+  bool _saving = false;
 
-  /// Only what the button changed is saved, never this screen's whole copy.
-  Future<void> _saveEdit(WidgetRef ref, Rehearsal edited) async {
-    final bothChanged = await ref
-        .read(rehearsalRepositoryProvider)
-        .saveRehearsalEdit(edited, original: rehearsal);
-    if (bothChanged.isNotEmpty) {
-      showGlobalSnackBar(bothChangedMessage(bothChanged));
-    }
-  }
-
-  Future<void> _suggestTime(
-    BuildContext context,
-    WidgetRef ref,
-    String uid,
-  ) async {
-    final controller = TextEditingController(text: votes[uid]?.comment ?? '');
+  Future<void> _suggestTime(BuildContext context, String uid) async {
+    // Read now: the page can be gone when the dialog closes.
+    final saves = ref.read(savesProvider.notifier);
+    final repository = ref.read(rehearsalRepositoryProvider);
+    final (bandId, id, existing) = (band.id, rehearsal.id, votes[uid]);
+    final controller = TextEditingController(text: existing?.comment ?? '');
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -172,28 +142,108 @@ class _Body extends ConsumerWidget {
       ),
     );
     if (text == null) return;
-    final existing = votes[uid];
-    await ref
-        .read(rehearsalRepositoryProvider)
-        .saveVote(
-          band.id,
-          rehearsal.id,
-          RehearsalVote(
-            uid: uid,
-            answers: existing?.answers ?? const {},
-            comment: text.isEmpty ? null : text,
-            updatedAt: DateTime.now(),
-          ),
-        );
+    Future<void> write() => repository.saveVote(
+      bandId,
+      id,
+      RehearsalVote(
+        uid: uid,
+        answers: existing?.answers ?? const {},
+        comment: text.isEmpty ? null : text,
+        updatedAt: DateTime.now(),
+      ),
+    );
+    // Taking a suggestion back leaves no text to keep.
+    if (text.isEmpty) return _send(write, what: 'Your change');
+    final result = await saves.save(
+      account: uid,
+      id: 'suggestion-$id',
+      what: 'Your suggestion',
+      text: text,
+      write: write,
+    );
+    if (result.state == SaveState.synced) return;
+    showGlobalSnackBar(
+      result.message,
+      error: result.state == SaveState.notSaved,
+    );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void didUpdateWidget(_Body oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Offline the new status shows long before the server answers.
+    if (oldWidget.rehearsal.status != rehearsal.status) _saving = false;
+  }
+
+  Future<void> _vote(String uid, String slotId, String answer) {
+    final repository = ref.read(rehearsalRepositoryProvider);
+    final existing = votes[uid];
+    final vote = RehearsalVote(
+      uid: uid,
+      answers: {...?existing?.answers, slotId: answer},
+      comment: existing?.comment,
+      updatedAt: DateTime.now(),
+    );
+    return _send(
+      () => repository.saveVote(band.id, rehearsal.id, vote),
+      what: 'Your vote',
+    );
+  }
+
+  Future<void> _confirm(String slotId) => _saveEdit(
+    rehearsal.copyWith(
+      status: Rehearsal.statusConfirmed,
+      confirmedSlotId: slotId,
+      updatedAt: DateTime.now(),
+    ),
+  );
+
+  /// Back to voting, or cancelled: either way no time is confirmed any more.
+  Future<void> _setStatus(String status) => _saveEdit(
+    rehearsal.copyWith(
+      status: status,
+      confirmedSlotId: null,
+      updatedAt: DateTime.now(),
+    ),
+  );
+
+  Future<void> _cancel() async {
+    final sure = await ConfirmationDialog.showDeleteDialog(
+      context,
+      title: 'Cancel this rehearsal?',
+      message: 'The band will see it as cancelled. You can reopen it later.',
+      confirmLabel: 'Cancel rehearsal',
+      cancelLabel: 'Keep it',
+    );
+    if (sure && mounted) await _setStatus(Rehearsal.statusCancelled);
+  }
+
+  /// Only what the button changed is saved, never this screen's whole copy.
+  Future<void> _saveEdit(Rehearsal edited) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final repository = ref.read(rehearsalRepositoryProvider);
+    final original = rehearsal;
+    await _send(() async {
+      final bothChanged = await repository.saveRehearsalEdit(
+        edited,
+        original: original,
+      );
+      if (bothChanged.isNotEmpty) {
+        showGlobalSnackBar(bothChangedMessage(bothChanged));
+      }
+    }, what: 'The rehearsal');
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDemo = ref.watch(isDemoUserProvider);
     final uid = isDemo ? null : ref.read(currentUserProvider).value?.uid;
     final scores = {for (final s in scoreSlots(rehearsal, votes)) s.slotId: s};
     final best = bestSlot(rehearsal, votes);
     final confirmed = rehearsal.status == Rehearsal.statusConfirmed;
+    final cancelled = rehearsal.status == Rehearsal.statusCancelled;
 
     return ListView(
       padding: const EdgeInsets.all(MonoPulseSpacing.lg),
@@ -209,7 +259,7 @@ class _Body extends ConsumerWidget {
             ],
           ),
         ],
-        if (!confirmed && rehearsal.responseDeadline != null) ...[
+        if (!confirmed && !cancelled && rehearsal.responseDeadline != null) ...[
           const SizedBox(height: MonoPulseSpacing.xs),
           Row(
             children: [
@@ -227,6 +277,8 @@ class _Body extends ConsumerWidget {
 
         if (confirmed)
           _ConfirmedCard(band: band, rehearsal: rehearsal, votes: votes)
+        else if (cancelled)
+          _CancelledCard(rehearsal: rehearsal)
         else ...[
           for (final slot in rehearsal.candidateSlots)
             _SlotCard(
@@ -236,6 +288,7 @@ class _Body extends ConsumerWidget {
               myAnswer: uid == null ? null : votes[uid]?.answers[slot.id],
               band: band,
               votes: votes,
+              saving: _saving,
               onVote: uid == null
                   ? null
                   : (answer) {
@@ -244,18 +297,18 @@ class _Body extends ConsumerWidget {
                         answer: answer,
                         bandId: band.id,
                       ).ignore();
-                      _vote(ref, uid, slot.id, answer);
+                      _vote(uid, slot.id, answer);
                     },
               onConfirm: canEdit
                   ? () {
                       AnalyticsService.logRehearsalConfirmed(bandId: band.id)
                           .ignore();
-                      _confirm(ref, slot.id);
+                      _confirm(slot.id);
                     }
                   : null,
             ),
           const SizedBox(height: MonoPulseSpacing.md),
-          _notVotedNotice(context, ref, uid, canEdit),
+          _notVotedNotice(context, uid, canEdit),
           _suggestionsSection(context),
           if (uid != null)
             Align(
@@ -263,25 +316,28 @@ class _Body extends ConsumerWidget {
               child: TextButton.icon(
                 icon: const Icon(Icons.add_comment_outlined),
                 label: const Text('None of these work — suggest a time'),
-                onPressed: () => _suggestTime(context, ref, uid),
+                onPressed: () => _suggestTime(context, uid),
               ),
             ),
         ],
 
         const SizedBox(height: MonoPulseSpacing.xxl),
         if (canEdit) ...[
-          if (confirmed)
+          if (confirmed || cancelled)
             CustomButton(
               icon: Icons.event_busy,
               label: 'Reopen voting',
-              onPressed: () => _setStatus(ref, Rehearsal.statusCollecting),
+              onPressed: _saving
+                  ? null
+                  : () => _setStatus(Rehearsal.statusCollecting),
               variant: ButtonVariant.outline,
-            )
-          else
+            ),
+          if (confirmed) const SizedBox(height: MonoPulseSpacing.sm),
+          if (!cancelled)
             CustomButton(
               icon: Icons.cancel_outlined,
               label: 'Cancel rehearsal',
-              onPressed: () => _setStatus(ref, Rehearsal.statusCancelled),
+              onPressed: _saving ? null : _cancel,
               variant: ButtonVariant.outline,
             ),
           TextButton.icon(
@@ -298,12 +354,7 @@ class _Body extends ConsumerWidget {
     );
   }
 
-  Widget _notVotedNotice(
-    BuildContext context,
-    WidgetRef ref,
-    String? uid,
-    bool canEdit,
-  ) {
+  Widget _notVotedNotice(BuildContext context, String? uid, bool canEdit) {
     final invited = {
       ...rehearsal.requiredMemberUids,
       ...rehearsal.optionalMemberUids,
@@ -413,6 +464,31 @@ class _Body extends ConsumerWidget {
   }
 }
 
+/// Sends a change made with one tap and says when it is not synced. The answer
+/// can come after the page is gone, so it is shown on whatever page is open.
+Future<void> _send(
+  Future<void> Function() write, {
+  required String what,
+}) async {
+  void refused(Object error, StackTrace? stack) => showGlobalSnackBar(
+    SaveResult(SaveState.notSaved, what, error, stack).message,
+    error: true,
+  );
+  try {
+    final ack = await awaitServerAck(
+      Future.sync(write),
+      onLate: (error, stack) {
+        if (error != null) refused(error, stack);
+      },
+    );
+    if (ack == WriteAck.queued) {
+      showGlobalSnackBar(SaveResult(SaveState.onThisPhone, what).message);
+    }
+  } catch (error, stack) {
+    refused(error, stack);
+  }
+}
+
 class _SlotCard extends StatelessWidget {
   const _SlotCard({
     required this.slot,
@@ -421,6 +497,7 @@ class _SlotCard extends StatelessWidget {
     required this.myAnswer,
     required this.band,
     required this.votes,
+    required this.saving,
     required this.onVote,
     required this.onConfirm,
   });
@@ -431,6 +508,7 @@ class _SlotCard extends StatelessWidget {
   final String? myAnswer;
   final Band band;
   final Map<String, RehearsalVote> votes;
+  final bool saving;
   final void Function(String answer)? onVote;
   final VoidCallback? onConfirm;
 
@@ -512,7 +590,7 @@ class _SlotCard extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: onConfirm,
+                  onPressed: saving ? null : onConfirm,
                   child: const Text('Confirm this time'),
                 ),
               ),
@@ -534,6 +612,39 @@ class _SlotCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The times stay readable, so it is clear what was cancelled.
+class _CancelledCard extends StatelessWidget {
+  const _CancelledCard({required this.rehearsal});
+
+  final Rehearsal rehearsal;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.event_busy),
+              SizedBox(width: MonoPulseSpacing.sm),
+              Expanded(
+                child: Text('Cancelled', style: MonoPulseTypography.labelLarge),
+              ),
+            ],
+          ),
+          for (final slot in rehearsal.candidateSlots)
+            Padding(
+              padding: const EdgeInsets.only(top: MonoPulseSpacing.sm),
+              child: Text(formatSlotRange(slot)),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ConfirmedCard extends ConsumerWidget {

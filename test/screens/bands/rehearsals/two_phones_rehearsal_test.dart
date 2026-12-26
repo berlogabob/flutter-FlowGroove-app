@@ -242,6 +242,9 @@ void main() {
     phone2((now) => now.copyWith(notes: 'Their notes'));
     await tester.tap(find.textContaining('Cancel').last);
     await tester.pumpAndSettle();
+    // It asks first.
+    await tester.tap(find.text('Cancel rehearsal').last);
+    await tester.pumpAndSettle();
 
     expect(stored().status, Rehearsal.statusCancelled);
     expect(stored().notes, 'Their notes');
