@@ -59,8 +59,15 @@ void main() {
   test('maxBars drops hits beyond the window', () {
     // second hit at tick 9600 = bar 6 (VLQ 0xCB 0x00); maxBars 4 drops it
     final t = [0, 0x99, 36, 100, 0xCB, 0x00, 0x99, 38, 100, 0, 0xFF, 0x2F, 0];
-    final p = parseDrumSmf(smf(t));
+    var cut = false;
+    final p = parseDrumSmf(smf(t), onCut: () => cut = true);
     expect(p.hits.length, 1);
     expect(p.bars, 1);
+    expect(cut, isTrue);
+  });
+  test('a file that fits is not reported as cut', () {
+    var cut = false;
+    parseDrumSmf(smf(track), onCut: () => cut = true);
+    expect(cut, isFalse);
   });
 }

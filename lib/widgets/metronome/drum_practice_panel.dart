@@ -191,6 +191,8 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
     }
   }
 
+  bool _cut = false;
+
   Future<void> _import() async {
     if (!_canImport) return;
     setState(() {
@@ -202,8 +204,7 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       // ignore: avoid_redundant_argument_values
       final file = await FilePicker.pickFile(type: FileType.any);
       if (file == null) return;
-      final bytes = await readPickedBytes(file);
-      final pattern = parseDrumSmf(bytes);
+      final (pattern, cut) = await _readDrums(file);
       if (!mounted) return;
       final now = DateTime.now();
       final entry = SongLabEntry(
@@ -219,6 +220,7 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       );
       setState(() {
         _preview = entry;
+        _cut = cut;
         _selectedId = entry.id;
       });
       await _practice.loadPattern(
@@ -228,8 +230,6 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       unawaited(
         AnalyticsService.logDrumPatternImported(hitCount: pattern.hits.length),
       );
-    } on FormatException catch (error) {
-      _showError(UserException(error.message));
     } catch (error) {
       _showError(error);
     } finally {
@@ -383,6 +383,8 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
               },
             ),
             if (_preview != null) Text('Preview: ${_preview!.title}'),
+            if (_preview != null && _cut)
+              const Text('Only the first 4 bars are used'),
             if (pattern != null) ...[
               FilledButton.icon(
                 onPressed: () {
@@ -466,6 +468,26 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       ),
     );
   }
+}
+
+/// The drum pattern in an imported file, and whether later bars were left out.
+Future<(MidiPattern, bool)> _readDrums(PlatformFile file) async {
+  final bytes = await readPickedBytes(file);
+  var cut = false;
+  final MidiPattern pattern;
+  try {
+    pattern = parseDrumSmf(bytes, onCut: () => cut = true);
+  } on FormatException {
+    throw const UserException('Not a valid MIDI file');
+  }
+  if (pattern.hits.isEmpty) {
+    throw UserException(
+      cut
+          ? 'No drum notes in the first 4 bars'
+          : 'No drum notes found in this file',
+    );
+  }
+  return (pattern, cut);
 }
 
 // Keep the editor's persistence guard separate from its local draft permissions.
