@@ -580,24 +580,20 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void applyPreset(MetronomePreset preset) {
-    stopTempoRamp();
     state = state.copyWith(
-      bpm: _clampBpm(preset.bpm),
-      bpmSource: BpmSource.preset,
-      timeSignature: preset.timeSignature,
-      accentBeats: preset.timeSignature.numerator,
-      regularBeats: preset.subdivisions,
       beatModes: preset.beatModes,
-      waveType: preset.waveType,
-      accentEnabled: preset.accentEnabled,
-      volume: preset.volume.clamp(0.0, 1.0),
-      countInBars: preset.countInBars.clamp(0, 8),
-      visualFlashEnabled: preset.visualFlashEnabled,
-      hapticsEnabled: preset.hapticsEnabled,
       activePresetId: preset.id,
       activePresetName: preset.name,
     );
-    _syncPlaybackConfig();
+    setBpm(preset.bpm, source: BpmSource.preset);
+    setTimeSignature(preset.timeSignature);
+    setRegularBeats(preset.subdivisions);
+    setWaveType(preset.waveType);
+    setAccentEnabled(preset.accentEnabled);
+    setVolume(preset.volume);
+    setCountInBars(preset.countInBars);
+    setVisualFlashEnabled(preset.visualFlashEnabled);
+    setHapticsEnabled(preset.hapticsEnabled);
   }
 
   void startTempoRamp(TempoRamp ramp) {

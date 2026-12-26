@@ -1,4 +1,5 @@
 import 'package:flowgroove/models/beat_mode.dart';
+import 'package:flowgroove/models/metronome_preset.dart';
 import 'package:flowgroove/models/metronome_runtime_state.dart';
 import 'package:flowgroove/models/metronome_state.dart';
 import 'package:flowgroove/models/setlist.dart';
@@ -6,6 +7,7 @@ import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/tempo_ramp.dart';
 import 'package:flowgroove/models/time_signature.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
+import 'package:flowgroove/providers/haptics_provider.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart';
 import 'package:flowgroove/services/metronome_preferences.dart';
 import 'package:flowgroove/utils/snackbar.dart';
@@ -346,5 +348,31 @@ void main() {
         expect(state().bpm, 120, reason: text);
       }
     });
+  });
+
+  test('a preset follows the same limits as the controls', () async {
+    metronome()
+      ..loadSongTempo(_song('a', accentBeats: 3))
+      ..applyPreset(
+        MetronomePreset(
+          id: 'p',
+          name: 'P',
+          bpm: 100,
+          timeSignature: const TimeSignature(numerator: 5, denominator: 4),
+          waveType: 'square',
+          accentEnabled: true,
+          countInBars: 8,
+          subdivisions: 40,
+          hapticsEnabled: false,
+          createdAt: DateTime(2026),
+        ),
+      );
+    expect(state().countInBars, 4);
+    expect(state().regularBeats, 12);
+    expect(state().accentPattern, [true, false, false, false, false]);
+    expect(container.read(hapticsEnabledProvider), isFalse);
+    expect(state().bpmSource, BpmSource.preset);
+    expect(state().activePresetName, 'P');
+    await pumpEventQueue();
   });
 }
