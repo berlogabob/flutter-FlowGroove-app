@@ -13,6 +13,7 @@ import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/repositories/firestore_lab_repository.dart';
 import 'package:flowgroove/repositories/rehearsal_repository.dart';
+import 'package:flowgroove/repositories/song_repository.dart';
 import 'package:flowgroove/screens/songs/components/collapsible_section.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +99,7 @@ class _FlowGroove extends WalkApp {
       bandSongsProvider('band1').overrideWith((ref) => Stream.value(band)),
       labRepositoryProvider.overrideWith((ref) => _Lab()),
       rehearsalRepositoryProvider.overrideWith((ref) => _Rehearsals()),
+      songRepositoryProvider.overrideWith((ref) => _Songs()),
     ];
     // The renders freeze the metronome and the backing track; here they run,
     // without sound.
@@ -192,6 +194,11 @@ class _Lab extends Fake implements FirestoreLabRepository {
   @override
   Future<void> saveVersion(SongVersion version, {String? bandId}) async {}
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
+class _Songs extends Fake implements SongRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }

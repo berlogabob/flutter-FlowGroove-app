@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../helpers/mocks.mocks.dart';
 import '../../helpers/field_finders.dart';
@@ -39,6 +40,10 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
     versions.add(version);
     afterVersionSave?.call();
   }
+
+  @override
+  Stream<List<SongVersion>> watchVersions(String songId, {String? bandId}) =>
+      Stream.value(List.of(versions));
 
   @override
   Future<void> setCurrentVersion(
@@ -102,6 +107,16 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
     if (failDelete) throw StateError('private backend detail');
     entries.removeWhere((e) => e.id == entryId);
     _emit();
+  }
+}
+
+class _FakeShare extends SharePlatform {
+  final shared = <ShareParams>[];
+
+  @override
+  Future<ShareResult> share(ShareParams params) async {
+    shared.add(params);
+    return const ShareResult('', ShareResultStatus.success);
   }
 }
 
@@ -171,6 +186,40 @@ void main() {
   }
 
   group('SongLabScreen (#67)', () {
+    // SharePlus keeps the platform it saw first, so both tests share one.
+    final share = _FakeShare();
+    setUpAll(() => SharePlatform.instance = share);
+    for (final tab in ['Entries', 'Tasks']) {
+      testWidgets('history export from the $tab tab has everything', (
+        tester,
+      ) async {
+        share.shared.clear();
+        final repo = await pump(tester, embedded: true);
+        await repo.saveEntry(
+          SongLabEntry(
+            id: 'e1',
+            songId: song.id,
+            type: LabEntryType.values.first,
+            title: 'Bridge idea',
+            authorId: 'u1',
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(tab));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Export history (Markdown)'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(share.shared, hasLength(1));
+        final text = await tester.runAsync(
+          () => share.shared.single.files!.single.readAsString(),
+        );
+        expect(text, contains('Bridge idea'));
+      });
+    }
+
     for (final type in LabEntryType.values) {
       testWidgets('${type.name} delete requires confirmation', (tester) async {
         final repo = await pump(tester);
