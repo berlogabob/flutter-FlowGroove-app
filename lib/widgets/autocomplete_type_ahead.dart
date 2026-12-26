@@ -145,32 +145,35 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
     _overlayEntry = OverlayEntry(
       builder: (context) {
         final searchState = ref.read(autocompleteSearchProvider);
-        return GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: _hideOverlay,
-          child: ColoredBox(
-            color: Colors.transparent,
-            child: SafeArea(
-              child: UnconstrainedBox(
-                child: SizedBox(
-                  width: MediaQuery.of(context).size.width - 32,
-                  child: CompositedTransformFollower(
-                    link: _layerLink,
-                    // Anchor below the field, not on top of it (#87).
-                    targetAnchor: Alignment.bottomLeft,
-                    offset: const Offset(0, 4),
-                    child: _SuggestionDropdown(
-                      suggestions: searchState.suggestions,
-                      isLoading: searchState.isLoading,
-                      error: searchState.error,
-                      selectedIndex: searchState.selectedIndex,
-                      onSuggestionSelected: _selectSuggestion,
-                    ),
+        // The stack covers the screen, so taps reach the list wherever it
+        // follows the field to.
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _hideOverlay,
+              ),
+            ),
+            CompositedTransformFollower(
+              link: _layerLink,
+              // Anchor below the field, not on top of it (#87).
+              targetAnchor: Alignment.bottomLeft,
+              offset: const Offset(0, 4),
+              child: SizedBox(
+                width: MediaQuery.of(context).size.width - 32,
+                child: TextFieldTapRegion(
+                  child: _SuggestionDropdown(
+                    suggestions: searchState.suggestions,
+                    isLoading: searchState.isLoading,
+                    error: searchState.error,
+                    selectedIndex: searchState.selectedIndex,
+                    onSuggestionSelected: _selectSuggestion,
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -222,9 +225,16 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
     // Show/hide overlay based on state
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // An outcome ("failed", "no songs") only counts for the text on screen.
+      final hasOutcome =
+          searchState.searched &&
+          searchState.query == _controller.text &&
+          _controller.text.length >= widget.minLength;
       final shouldShowOverlay =
           _focusNode.hasFocus &&
-          (searchState.suggestions.isNotEmpty || searchState.isLoading);
+          (searchState.suggestions.isNotEmpty ||
+              searchState.isLoading ||
+              hasOutcome);
       if (shouldShowOverlay) {
         _showOverlay();
         _overlayEntry?.markNeedsBuild();

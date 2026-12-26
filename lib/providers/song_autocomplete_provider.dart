@@ -22,6 +22,7 @@ class AutocompleteSearchState {
     this.isLoading = false,
     this.error,
     this.selectedIndex = -1,
+    this.searched = false,
   });
 
   const AutocompleteSearchState.initial()
@@ -29,12 +30,16 @@ class AutocompleteSearchState {
       suggestions = const [],
       isLoading = false,
       error = null,
-      selectedIndex = -1;
+      selectedIndex = -1,
+      searched = false;
   final String query;
   final List<SongSuggestion> suggestions;
   final bool isLoading;
   final String? error;
   final int selectedIndex;
+
+  /// The search for [query] has finished, with songs, none, or an [error].
+  final bool searched;
 
   AutocompleteSearchState copyWith({
     String? query,
@@ -42,6 +47,7 @@ class AutocompleteSearchState {
     bool? isLoading,
     String? error,
     int? selectedIndex,
+    bool? searched,
   }) {
     return AutocompleteSearchState(
       query: query ?? this.query,
@@ -49,6 +55,7 @@ class AutocompleteSearchState {
       isLoading: isLoading ?? this.isLoading,
       error: error,
       selectedIndex: selectedIndex ?? this.selectedIndex,
+      searched: searched ?? this.searched,
     );
   }
 }
@@ -92,7 +99,7 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Update search query with debouncing.
   void updateQuery(String query, {int debounceMs = 300}) {
-    state = state.copyWith(query: query, selectedIndex: -1);
+    state = state.copyWith(query: query, selectedIndex: -1, searched: false);
 
     _dropPendingSearch();
 
@@ -118,12 +125,17 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
       );
 
       if (!_isCurrent(request)) return;
-      state = state.copyWith(suggestions: suggestions, isLoading: false);
+      state = state.copyWith(
+        suggestions: suggestions,
+        isLoading: false,
+        searched: true,
+      );
     } catch (e, stack) {
       if (!_isCurrent(request)) return;
       state = state.copyWith(
         suggestions: [],
         isLoading: false,
+        searched: true,
         error: userMessage(e, what: 'Could not search.', stackTrace: stack),
       );
     }
@@ -136,6 +148,7 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
       query: suggestion.title,
       suggestions: [],
       isLoading: false,
+      searched: false,
     );
   }
 
