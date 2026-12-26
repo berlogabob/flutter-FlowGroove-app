@@ -134,7 +134,7 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
-      initialDate: _responseDeadline ?? now,
+      initialDate: _deadlineDay(now),
       firstDate: now.subtract(const Duration(days: 1)),
       lastDate: now.add(const Duration(days: 365)),
     );
@@ -156,6 +156,13 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
         time.minute,
       );
     });
+  }
+
+  /// The day the deadline picker opens on. One that has passed is not on offer
+  /// any more, and the picker fails when it is asked to open there.
+  DateTime _deadlineDay(DateTime now) {
+    final stored = _responseDeadline;
+    return stored != null && stored.isAfter(now) ? stored : now;
   }
 
   /// "Same as last time" (P1-7): members, setlist, venue, notes and title of
@@ -224,6 +231,12 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
 
     final repository = ref.read(rehearsalRepositoryProvider);
     var bothChanged = const <String>{};
+    // Without its confirmed time a rehearsal is not confirmed any more.
+    final confirmedTimeRemoved =
+        existing?.confirmedSlot != null &&
+        _slots.every((s) => s.id != existing!.confirmedSlotId);
+    final votingReopened =
+        confirmedTimeRemoved && existing!.status == Rehearsal.statusConfirmed;
     // Built here and only sent by [write], which can run again later.
     final Future<void> Function() write;
     if (existing == null) {
@@ -256,6 +269,8 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
         bandId: widget.band.id,
         title: _title.text == existing.title ? existing.title : title,
         candidateSlots: [..._slots],
+        status: votingReopened ? Rehearsal.statusCollecting : existing.status,
+        confirmedSlotId: confirmedTimeRemoved ? null : existing.confirmedSlotId,
         requiredMemberUids: requiredUids,
         optionalMemberUids: optionalUids,
         setlistId: _setlistId,
@@ -296,10 +311,17 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
       _snack(result.message);
       return;
     }
+    final stop = result.message.endsWith('.') ? '' : '.';
     _snack(
-      bothChanged.isEmpty
-          ? result.message
-          : '${result.message}. ${bothChangedMessage(bothChanged)}',
+      [
+        if (votingReopened || bothChanged.isNotEmpty)
+          '${result.message}$stop'
+        else
+          result.message,
+        if (votingReopened)
+          'Voting is open again because the confirmed time was removed.',
+        if (bothChanged.isNotEmpty) bothChangedMessage(bothChanged),
+      ].join(' '),
     );
     context.pop();
   }
@@ -415,6 +437,13 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
                 const DropdownMenuItem(child: Text('No setlist')),
                 for (final Setlist s in setlists)
                   DropdownMenuItem(value: s.id, child: Text(s.name)),
+                // Deleted since. The chosen value must be among the items.
+                if (_setlistId != null &&
+                    setlists.every((s) => s.id != _setlistId))
+                  DropdownMenuItem(
+                    value: _setlistId,
+                    child: const Text('Setlist not available'),
+                  ),
               ],
               onChanged: (v) => setState(() => _setlistId = v),
             ),
@@ -436,13 +465,6 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
                 selected: _venueType == Rehearsal.venueCustom,
                 onSelected: (_) =>
                     setState(() => _venueType = Rehearsal.venueCustom),
-              ),
-              Tooltip(
-                message: 'Coming soon',
-                child: ChoiceChip(
-                  label: const Text('Rehearsal studio'),
-                  selected: _venueType == Rehearsal.venueStudio,
-                ),
               ),
             ],
           ),
