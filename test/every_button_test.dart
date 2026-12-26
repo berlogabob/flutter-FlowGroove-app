@@ -191,6 +191,13 @@ class _Lab extends Fake implements FirestoreLabRepository {
   Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async {}
 
   @override
+  Future<void> saveChanges(
+    SongLabEntry before,
+    SongLabEntry after, {
+    String? bandId,
+  }) async {}
+
+  @override
   Future<void> saveTask(SongTask task, {String? bandId}) async {}
 
   @override

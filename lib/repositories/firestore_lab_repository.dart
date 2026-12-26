@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
+import '../models/api_error.dart';
 import '../models/song_lab.dart';
 import '../services/pending_storage_deletes.dart';
+import 'lab_entry_changes.dart';
 
 /// Firestore access for Song Lab subcollections (#66) under a song doc:
 /// `labEntries`, `tasks`, `versions` — for personal songs
@@ -114,8 +117,8 @@ class FirestoreLabRepository {
     return false;
   }
 
-  Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async {
-    // Every restore path must preserve the files before publishing the entry.
+  /// Every restore path must preserve the files before publishing the entry.
+  Future<void> _keepFiles(SongLabEntry entry) async {
     final urls = {
       ?entry.midiSong?.fileUrl,
       if (entry.type == LabEntryType.recording) ...entry.attachmentIds,
@@ -123,6 +126,110 @@ class FirestoreLabRepository {
     for (final url in urls) {
       await _pendingStorageDeletes.cancel(url);
     }
+  }
+
+  /// How long a merge may wait for the server before the save is queued.
+  static const _mergeTimeout = Duration(seconds: 4);
+
+  /// Merges run one after another, so a later edit builds on an earlier one.
+  Future<void> _merges = Future.value();
+
+  /// Saves an edit of a stored entry: only what differs between [before] and
+  /// [after], on top of the entry as it is stored now, so what someone else
+  /// changed meanwhile stays. New and restored entries use [saveEntry].
+  ///
+  /// Without a connection the save is queued like any other, merged with the
+  /// copy on this device.
+  Future<void> saveChanges(
+    SongLabEntry before,
+    SongLabEntry after, {
+    String? bandId,
+  }) async {
+    final update = labEntryUpdate(before, after);
+    if (update.isEmpty) return;
+    if (update.containsKey('attachmentIds')) await _keepFiles(after);
+    final doc = _songDoc(
+      after.songId,
+      bandId: bandId,
+    ).collection('labEntries').doc(after.id);
+    if (!labUpdateNeedsStored(update)) return doc.update(_fields(update));
+
+    final sent = _merges.then((_) => _mergeChanges(doc, before, after));
+    _merges = sent.then((_) {}, onError: (_) {});
+    await (await sent).ack;
+  }
+
+  /// Completes once the merged edit is committed or queued; `ack` is the
+  /// server's answer.
+  Future<({Future<void> ack})> _mergeChanges(
+    DocumentReference<Map<String, dynamic>> doc,
+    SongLabEntry before,
+    SongLabEntry after,
+  ) async {
+    final local = await _cached(doc);
+    // The server does not know this device's queued writes yet, and they would
+    // land on top of a merge made there: then this edit joins the queue.
+    if (local == null || !local.metadata.hasPendingWrites) {
+      try {
+        final found = await _firestore
+            .runTransaction((transaction) async {
+              final stored = await transaction.get(doc);
+              if (!stored.exists) return false;
+              final update = _merged(before, after, stored.data());
+              if (update.isNotEmpty) transaction.update(doc, update);
+              return true;
+            }, timeout: _mergeTimeout)
+            .timeout(_mergeTimeout + const Duration(seconds: 1));
+        if (!found) {
+          throw ApiError.notFound(message: 'This entry was deleted.');
+        }
+        return (ack: Future<void>.value());
+      } on TimeoutException {
+        // Too slow to wait for: queue it below.
+      } on FirebaseException catch (e) {
+        if (e.code != 'unavailable' && e.code != 'deadline-exceeded') rethrow;
+      }
+    }
+    final update = _merged(before, after, (await _cached(doc))?.data());
+    return (ack: update.isEmpty ? Future<void>.value() : doc.update(update));
+  }
+
+  static Map<String, dynamic> _merged(
+    SongLabEntry before,
+    SongLabEntry after,
+    Map<String, dynamic>? stored,
+  ) {
+    final update = labEntryUpdate(before, after, stored: stored);
+    if (stored == null) return _fields(update);
+    final files = SongLabEntry.fromJson(stored).attachmentIds;
+    if (!listEquals(files, before.attachmentIds) &&
+        !listEquals(files, after.attachmentIds)) {
+      // Trimmed or split elsewhere: this edit's times are for the old file.
+      const redrawn = {'peaks', 'peaksRms', 'updatedAt'};
+      if (update.keys.every(redrawn.contains)) return const {};
+      throw ApiError.validation(
+        message: 'The recording changed on another device. Open it again.',
+      );
+    }
+    return _fields(update);
+  }
+
+  static Map<String, dynamic> _fields(Map<String, Object?> update) =>
+      update.map((key, value) => MapEntry(key, value ?? FieldValue.delete()));
+
+  Future<DocumentSnapshot<Map<String, dynamic>>?> _cached(
+    DocumentReference<Map<String, dynamic>> doc,
+  ) async {
+    try {
+      final snapshot = await doc.get(const GetOptions(source: Source.cache));
+      return snapshot.exists ? snapshot : null;
+    } on FirebaseException {
+      return null; // Never loaded on this device.
+    }
+  }
+
+  Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async {
+    await _keepFiles(entry);
     await _songDoc(
       entry.songId,
       bandId: bandId,
@@ -225,5 +332,41 @@ class FirestoreLabRepository {
       });
     }
     await batch.commit();
+  }
+}
+
+/// The edits of one open editor: it remembers what it has already sent, so
+/// each save sends only what is new, a change taken back included.
+class LabEntryEdits {
+  LabEntryEdits(SongLabEntry entry) : _stored = entry, _sent = entry;
+
+  SongLabEntry _stored;
+  SongLabEntry _sent;
+
+  /// Sends what [entry] changed since the last save.
+  Future<void> save(
+    FirestoreLabRepository repository,
+    SongLabEntry entry, {
+    String? bandId,
+  }) async {
+    final before = _sent;
+    _sent = entry;
+    try {
+      await repository.saveChanges(before, entry, bandId: bandId);
+    } catch (_) {
+      // Not saved, so the next save has to carry it.
+      _sent = identical(_sent, entry)
+          ? before
+          : mergeLabEntry(entry, before, _sent);
+      rethrow;
+    }
+  }
+
+  /// [local], the editor's own copy, moved onto a newer [stored] entry.
+  SongLabEntry rebase(SongLabEntry local, SongLabEntry stored) {
+    final merged = mergeLabEntry(_stored, local, stored);
+    _sent = mergeLabEntry(_stored, _sent, stored);
+    _stored = stored;
+    return merged;
   }
 }

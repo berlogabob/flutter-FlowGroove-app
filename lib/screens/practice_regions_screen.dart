@@ -26,6 +26,7 @@ import '../providers/data/data_providers.dart';
 import '../providers/data/metronome_provider.dart';
 import '../providers/permissions_provider.dart';
 import '../providers/practice_stats_provider.dart';
+import '../repositories/firestore_lab_repository.dart';
 import '../repositories/metronome_session_repository.dart';
 import '../services/audio/audio_analysis.dart';
 import '../services/audio/audio_file_cache.dart';
@@ -194,7 +195,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   /// Title edits still pending at close (keyboard hidden with Back keeps the
   /// field focused, so focus loss never saved them). ref is gone by dispose.
-  late final Future<void> Function(SongLabEntry) _saveOnClose;
+  late final FirestoreLabRepository _lab;
+  late final LabEntryEdits _edits;
   late final bool _editableAtOpen;
   late final bool _logSessions;
   DateTime? _sessionStart;
@@ -270,7 +272,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   @override
   void initState() {
     super.initState();
-    _entry = widget.entry;
+    _edits = LabEntryEdits(_entry = widget.entry);
     _title = TextEditingController(text: _entry.title ?? '');
     _titleFocus.addListener(() {
       if (!_titleFocus.hasFocus && mounted) {
@@ -281,8 +283,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _snap = _entry.grid != null;
     _player = widget.player ?? AudioPlayer();
     _sessions = ref.read(metronomeSessionRepositoryProvider);
-    final labRepo = ref.read(labRepositoryProvider);
-    _saveOnClose = (e) => labRepo.saveEntry(e, bandId: widget.bandId);
+    _lab = ref.read(labRepositoryProvider);
     _editableAtOpen = _canEdit;
     _logSessions = !ref.read(isDemoUserProvider);
     _metronome = ref.read(metronomeProvider.notifier);
@@ -503,9 +504,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     unawaited(_player.dispose().catchError((Object _) {}));
     final title = _title.text.trim();
     if (_editableAtOpen && title != (_entry.title ?? '')) {
-      unawaited(
-        _saveOnClose(_entry.copyWith(title: title)).catchError((Object _) {}),
-      );
+      final named = _entry.copyWith(title: title);
+      final saved = _lab.saveChanges(_entry, named, bandId: widget.bandId);
+      unawaited(saved.catchError((Object _) {}));
     }
     _title.dispose();
     _titleFocus.dispose();
@@ -524,9 +525,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     }
     if (!requireSuccess) setState(() => _entry = updated);
     try {
-      await ref
-          .read(labRepositoryProvider)
-          .saveEntry(updated, bandId: widget.bandId);
+      // Only this edit: a band mate may have the same recording open.
+      await _edits.save(_lab, updated, bandId: widget.bandId);
       if (requireSuccess && mounted) {
         setState(() {
           if (_url != updated.attachmentIds.firstOrNull) _mapCandidate = null;

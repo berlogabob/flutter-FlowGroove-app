@@ -263,6 +263,13 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
   }
 
   @override
+  Future<void> saveChanges(
+    SongLabEntry before,
+    SongLabEntry after, {
+    String? bandId,
+  }) => saveEntry(after, bandId: bandId);
+
+  @override
   Future<void> deleteEntry(
     String songId,
     String entryId, {

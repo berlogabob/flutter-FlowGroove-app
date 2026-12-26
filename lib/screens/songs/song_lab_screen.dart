@@ -159,10 +159,9 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
 
     final repo = ref.read(labRepositoryProvider);
     if (existing != null) {
-      await repo.saveEntry(
-        existing.copyWith(title: result.title, body: result.body),
-        bandId: widget.bandId,
-      );
+      // Only the text: the entry may have changed while the sheet was open.
+      final edited = existing.copyWith(title: result.title, body: result.body);
+      await repo.saveChanges(existing, edited, bandId: widget.bandId);
       return;
     }
     final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? '';
@@ -228,7 +227,8 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
       }
       await ref
           .read(labRepositoryProvider)
-          .saveEntry(
+          .saveChanges(
+            entry,
             entry.copyWith(regions: result.regions),
             bandId: widget.bandId,
           );
@@ -331,9 +331,9 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
 
   Future<void> _setStatus(SongLabEntry entry, String status) async {
     if (!_canEditNow()) return;
-    await ref
-        .read(labRepositoryProvider)
-        .saveEntry(entry.copyWith(status: status), bandId: widget.bandId);
+    final repo = ref.read(labRepositoryProvider);
+    final updated = entry.copyWith(status: status);
+    await repo.saveChanges(entry, updated, bandId: widget.bandId);
   }
 
   // ---- Versions (#70) ----
