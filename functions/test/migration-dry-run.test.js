@@ -6,6 +6,7 @@ const admin = require("firebase-admin");
 const {
   parseArgs,
   runDryRun,
+  toCsv,
   writeReportFiles,
 } = require("../scripts/library-migration-dry-run");
 
@@ -223,6 +224,43 @@ describe("library migration dry run", function () {
     );
   });
 
+  it("matches active catalog songs only", async () => {
+    await seedCanonical("active", { musicBrainzId: "mb-1", title: "One" });
+    await seedCanonical("merged", { musicBrainzId: "mb-1", title: "One", status: "merged" });
+    await seedCanonical("hidden", {
+      title: "Two", artist: "Band", status: "hidden",
+      normalizedTitle: "two", normalizedArtist: "band",
+    });
+    await seedUserSong("user-1", "by-id", { title: "X", artist: "Y", musicbrainzId: "mb-1" });
+    await seedUserSong("user-1", "by-name", { title: "Two", artist: "Band" });
+
+    const report = await runDryRun({ db, sampleLimit: 10 });
+    assert.deepEqual(
+      report.exactExternalIdLinkedCandidates.map((item) => item.canonicalSongId),
+      ["active"],
+    );
+    assert.equal(report.normalizedReviewCandidates.length, 0);
+  });
+
+  it("finds songs written in any alphabet by name", async () => {
+    await seedCanonical("cyrillic", {
+      title: "День рождения", artist: "Ленинград",
+      normalizedTitle: "день рождения", normalizedArtist: "ленинград",
+    });
+    await seedUserSong("user-1", "s1", { title: "День рождения!", artist: "Ленинград" });
+
+    const report = await runDryRun({ db, sampleLimit: 10 });
+    assert.equal(report.normalizedReviewCandidates.length, 1);
+  });
+
+  it("writes CSV cells that a spreadsheet shows as text", () => {
+    assert.equal(
+      toCsv([{ a: "=1+1", b: "+1", c: "-1", d: "@x", e: "a=b" }], ["a", "b", "c", "d", "e"])
+        .trim().split("\n")[1],
+      "'=1+1,'+1,'-1,'@x,a=b",
+    );
+  });
+
   it("normalizes external IDs before matching canonical songs", async () => {
     await seedCanonical("canonical-mb", {
       musicBrainzId: "550e8400-e29b-41d4-a716-446655440000",
@@ -413,7 +451,7 @@ async function seedCanonical(id, values) {
     schemaVersion: 1,
     canonicalRevision: 1,
     source: "manual",
-    status: "active",
+    status: values.status || "active",
     musicBrainzId: values.musicBrainzId
       ? values.musicBrainzId.trim().toLowerCase()
       : null,
