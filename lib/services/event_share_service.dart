@@ -110,6 +110,7 @@ class EventView {
     this.description,
     this.items = const [],
     this.songs = const [],
+    this.songsTruncated = false,
     this.suggestionCandidates = const [],
     this.people = const [],
     this.stage,
@@ -151,6 +152,7 @@ class EventView {
       description: map['description'] as String?,
       items: _list(map['items']),
       songs: _list(map['songs']),
+      songsTruncated: map['songsTruncated'] == true,
       suggestionCandidates: _list(map['suggestionCandidates']),
       people: _list(map['people']),
       stage: map.containsKey('stage') ? _map(map['stage']) : null,
@@ -196,6 +198,9 @@ class EventView {
 
   /// Titles only, unless `songDetail` was granted — then key/BPM/sections too.
   final List<Map<String, dynamic>> songs;
+
+  /// The event has more songs than the server sends.
+  final bool songsTruncated;
   final List<Map<String, dynamic>> suggestionCandidates;
 
   /// Names and roles of everyone on the gig. Never uids or grants.

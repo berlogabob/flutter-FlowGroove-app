@@ -2,10 +2,14 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../models/api_error.dart';
 import '../../models/event_access.dart';
+import '../../models/event_kit.dart';
 import '../../models/setlist.dart';
+import '../../models/setlist_break_type.dart';
+import '../../models/song.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../services/analytics_service.dart';
@@ -18,6 +22,7 @@ import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_sheet.dart';
+import '../../widgets/chord_chart_view.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/error_banner.dart';
@@ -480,8 +485,12 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   ];
 
   List<Widget> _runningOrder(EventView view) {
-    final byId = {for (final s in view.songs) s['id'] as String? ?? '': s};
-    final detailed = view.canSee(EventArea.songDetail);
+    // A song played twice arrives twice, in playing order: each time has its
+    // own key and tempo.
+    final copies = <String, List<Map<String, dynamic>>>{};
+    for (final s in view.songs) {
+      (copies[s['id'] as String? ?? ''] ??= []).add(s);
+    }
     var n = 0;
     return [
       _title('Running order'),
@@ -490,41 +499,92 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.sm),
             child: Text(
-              '— ${(item['breakLabel'] as String? ?? 'Break').toUpperCase()} —',
+              '— ${_breakLabel(item).toUpperCase()} —',
               style: MonoPulseTypography.labelSmall.copyWith(
                 color: context.mp.textSecondary,
               ),
             ),
           )
-        else
-          Builder(
-            builder: (context) {
-              final song = byId[item['songId'] as String? ?? ''];
-              if (song == null) return const SizedBox.shrink();
-              n++;
-              // Key and BPM appear only when songDetail was granted — a client
-              // asked for their first dance, not a transposition.
-              final meta = detailed
-                  ? [
-                      if (song['ourKey'] != null) '${song['ourKey']}',
-                      if (song['ourBPM'] != null) '${song['ourBPM']} BPM',
-                    ].join(' · ')
-                  : '';
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Text('$n', style: MonoPulseTypography.bodySmall),
-                title: Text('${song['title']}'),
-                subtitle: Text(
-                  [
-                    song['artist'],
-                    if (meta.isNotEmpty) meta,
-                  ].where((s) => s != null && '$s'.isNotEmpty).join(' · '),
-                ),
-              );
-            },
+        else if (copies[item['songId'] as String? ?? ''] case final left?)
+          _songTile(
+            view,
+            '${item['id']}',
+            ++n,
+            left.length > 1 ? left.removeAt(0) : left.first,
           ),
+      if (view.songsTruncated)
+        Text(
+          'The list is cut. Ask the band for the rest of the songs.',
+          style: MonoPulseTypography.bodySmall.copyWith(
+            color: context.mp.textSecondary,
+          ),
+        ),
       const SizedBox(height: MonoPulseSpacing.lg),
+    ];
+  }
+
+  /// Key, BPM and the chart appear only when songDetail was granted: a client
+  /// asked for their first dance, not a transposition.
+  Widget _songTile(
+    EventView view,
+    String itemId,
+    int number,
+    Map<String, dynamic> map,
+  ) {
+    final detailed = view.canSee(EventArea.songDetail);
+    final leading = Text('$number', style: MonoPulseTypography.bodySmall);
+    final title = Text('${map['title']}');
+    final subtitle = Text(
+      [
+        map['artist'],
+        if (detailed) map['ourKey'],
+        if (detailed && map['ourBPM'] != null) '${map['ourBPM']} BPM',
+      ].where((s) => s != null && '$s'.isNotEmpty).join(' · '),
+    );
+    final chart = detailed ? _chart(songFromEventView(map)) : const <Widget>[];
+    if (chart.isEmpty) {
+      return ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: leading,
+        title: title,
+        subtitle: subtitle,
+      );
+    }
+    return ExpansionTile(
+      key: PageStorageKey('song-$itemId'),
+      initiallyExpanded: true,
+      dense: true,
+      tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      leading: leading,
+      title: title,
+      subtitle: subtitle,
+      children: chart,
+    );
+  }
+
+  List<Widget> _chart(Song song) {
+    final notes = song.notes?.trim() ?? '';
+    return [
+      if (notes.isNotEmpty) Text(notes, style: MonoPulseTypography.bodySmall),
+      for (final section in song.sections)
+        if ((section.chordChart?.trim() ?? '', section.notes.trim())
+            case (final chart, final words)
+            when chart.isNotEmpty || words.isNotEmpty) ...[
+          const SizedBox(height: MonoPulseSpacing.sm),
+          Text(section.name, style: MonoPulseTypography.labelMedium),
+          if (chart.isNotEmpty)
+            ChordChartView(
+              chart: chart,
+              lyricStyle: MonoPulseTypography.bodyMedium,
+              lineSpacing: MonoPulseSpacing.xs,
+            ),
+          if (words.isNotEmpty)
+            Text(words, style: MonoPulseTypography.bodyMedium),
+        ],
     ];
   }
 
@@ -534,8 +594,8 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
       if (entry.value is List && (entry.value as List).isNotEmpty)
         _row(
           Icons.grid_view_outlined,
-          '${entry.key}: '
-          '${(entry.value as List).map((p) => (p as Map)['label']).join(', ')}',
+          '${stageZoneLabel(entry.key)}: ${[for (final p in entry.value as List)
+            if (p is Map) StagePlacement.fromJson(Map<String, dynamic>.from(p)).displayLabel].join(', ')}',
         ),
     const SizedBox(height: MonoPulseSpacing.lg),
   ];
@@ -572,13 +632,18 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     ),
   );
 
+  /// A date picked without a time is stored as midnight.
   static String _formatDate(DateTime d) {
     final local = d.toLocal();
-    final time = local.startTimeText;
-    return '${local.day}/${local.month}/${local.year}'
-        '${time == null ? '' : ' at $time'}';
+    return DateFormat(local.hasStartTime ? 'd MMM yyyy, HH:mm' : 'd MMM yyyy')
+        .format(local);
   }
 }
+
+String _breakLabel(Map<String, dynamic> item) => SetlistBreakType.labelFor(
+  item['breakType'] as String?,
+  item['breakLabel'] as String?,
+);
 
 class _SuggestionDraft {
   const _SuggestionDraft(this.text, [this.proposal]);
@@ -715,7 +780,7 @@ class _SuggestSheetState extends State<_SuggestSheet> {
                         key: ValueKey(item['id']),
                         title: Text(
                           item['type'] == 'break'
-                              ? '— ${item['breakLabel'] as String? ?? 'Break'} —'
+                              ? '— ${_breakLabel(item)} —'
                               : _titleFor(item),
                         ),
                         leading: const Icon(Icons.drag_handle),

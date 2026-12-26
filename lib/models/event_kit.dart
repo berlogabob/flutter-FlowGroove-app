@@ -23,6 +23,11 @@ const stageZoneIds = [
   'front-right',
 ];
 
+/// A zone id as people read it: "back-left" becomes "Back left".
+String stageZoneLabel(String id) => id.isEmpty
+    ? id
+    : id[0].toUpperCase() + id.substring(1).replaceAll('-', ' ');
+
 class StagePlacement {
   const StagePlacement({
     required this.kind,

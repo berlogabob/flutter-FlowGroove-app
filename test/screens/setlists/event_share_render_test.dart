@@ -227,7 +227,7 @@ void main() {
       tester,
       _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
     );
-    expect(find.text('21/8/2026 at 20:00'), findsOneWidget);
+    expect(find.text('21 Aug 2026, 20:00'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await pump(
@@ -241,7 +241,7 @@ void main() {
         },
       }),
     );
-    expect(find.text('21/8/2026'), findsOneWidget);
+    expect(find.text('21 Aug 2026'), findsOneWidget);
     expect(find.textContaining('00:00'), findsNothing);
   });
 
@@ -303,6 +303,125 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.loads, 2);
     expect(find.text('Sputnik Bar, Lisbon'), findsNothing);
+  });
+
+  Map<String, dynamic> payload(Map<String, dynamic> more) => {
+    'setlistId': 'sl1',
+    'name': 'Gig',
+    'viewer': {
+      'access': {for (final area in EventArea.all) area: EventAccessLevel.view},
+    },
+    ...more,
+  };
+
+  testWidgets('song detail shows the chords, the words and the notes', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'items': [
+            {'id': 'i1', 'songId': 's1', 'type': 'song'},
+          ],
+          'songs': [
+            {
+              'id': 's1',
+              'title': 'visto',
+              'artist': 'Flor',
+              'notes': 'Capo on 2',
+              'sections': [
+                {'name': 'Verse 1', 'chordChart': '[Am]Ya no necesito'},
+                {'name': 'Bridge', 'notes': 'Drums only'},
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(find.text('Verse 1'), findsOneWidget);
+    expect(find.text('Am'), findsOneWidget);
+    expect(find.text('Ya no necesito'), findsOneWidget);
+    expect(find.text('Drums only'), findsOneWidget);
+    expect(find.text('Capo on 2'), findsOneWidget);
+  });
+
+  testWidgets('a song played twice shows the key of each time', (tester) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'items': [
+            {'id': 'i1', 'songId': 's1', 'type': 'song'},
+            {
+              'id': 'i2',
+              'songId': 's1',
+              'type': 'song',
+              'keyOverride': 'Dm',
+              'bpmOverride': 90,
+            },
+          ],
+          'songs': [
+            {'id': 's1', 'title': 'visto', 'ourKey': 'Bm', 'ourBPM': 96},
+            {'id': 's1', 'title': 'visto', 'ourKey': 'Dm', 'ourBPM': 90},
+          ],
+        }),
+      ),
+    );
+    expect(find.text('Bm · 96 BPM'), findsOneWidget);
+    expect(find.text('Dm · 90 BPM'), findsOneWidget);
+  });
+
+  testWidgets('dates, zones and breaks read as words', (tester) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'eventDateTime': '2027-06-12T00:00:00.000',
+          'items': [
+            {'id': 'b1', 'type': 'break', 'breakType': 'encore'},
+          ],
+          'stage': {
+            'back-left': [
+              {'label': 'Bass amp', 'brand': 'Ampeg'},
+            ],
+          },
+        }),
+      ),
+    );
+    expect(find.text('12 Jun 2027'), findsOneWidget);
+    expect(find.text('— ENCORE —'), findsOneWidget);
+    expect(find.text('Back left: Bass amp — Ampeg'), findsOneWidget);
+    expect(find.textContaining('The list is cut'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(
+      tester,
+      EventView.fromMap(payload({'eventDateTime': '2027-06-12T19:30:00.000'})),
+    );
+    expect(find.text('12 Jun 2027, 19:30'), findsOneWidget);
+  });
+
+  testWidgets('a list the server cut says so', (tester) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'songsTruncated': true,
+          'items': [
+            {'id': 'i1', 'songId': 's1', 'type': 'song'},
+            {'id': 'i2', 'songId': 's2', 'type': 'song'},
+          ],
+          'songs': [
+            {'id': 's1', 'title': 'visto'},
+          ],
+        }),
+      ),
+    );
+    expect(
+      find.text('The list is cut. Ask the band for the rest of the songs.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Join live appears only for a live event', (tester) async {
