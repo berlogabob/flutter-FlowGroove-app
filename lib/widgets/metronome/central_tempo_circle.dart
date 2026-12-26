@@ -125,6 +125,10 @@ class _CentralTempoCircleState extends ConsumerState<CentralTempoCircle> {
 
   final _dialKey = GlobalKey();
 
+  /// Where the drag is, as an angle from the start of the scale. It is not
+  /// wrapped at a full turn, so going on through the gap stays at that end.
+  double _dragAngle = 0;
+
   Offset? _toLocal(Offset global) {
     final box = _dialKey.currentContext?.findRenderObject() as RenderBox?;
     return box?.globalToLocal(global);
@@ -133,11 +137,10 @@ class _CentralTempoCircleState extends ConsumerState<CentralTempoCircle> {
   bool _onKnob(Offset global, Size dialSize) {
     final local = _toLocal(global);
     if (local == null) return false;
-    return TempoDialScale.isNearKnob(
-      local,
-      dialSize,
-      ref.read(metronomeProvider).bpm,
-    );
+    final bpm = ref.read(metronomeProvider).bpm;
+    if (!TempoDialScale.isNearKnob(local, dialSize, bpm)) return false;
+    _dragAngle = TempoDialScale.bpmToAngle(bpm) - TempoDialScale.startAngle;
+    return true;
   }
 
   void _updateTempoFromGlobal(Offset global, Size dialSize) {
@@ -146,8 +149,20 @@ class _CentralTempoCircleState extends ConsumerState<CentralTempoCircle> {
   }
 
   void _updateTempoFromPosition(Offset localPosition, Size dialSize) {
-    final newBpm = TempoDialScale.positionToBpm(localPosition, dialSize);
-    if (newBpm == null) return;
+    final delta = localPosition - dialSize.center(Offset.zero);
+    var turn =
+        (math.atan2(delta.dy, delta.dx) -
+            TempoDialScale.startAngle -
+            _dragAngle) %
+        (2 * math.pi);
+    if (turn > math.pi) turn -= 2 * math.pi;
+    _dragAngle += turn;
+
+    // Off the ring (centre, far outside, gap) the tempo does not move.
+    if (TempoDialScale.positionToBpm(localPosition, dialSize) == null) return;
+    final newBpm = MetronomeTempoRange.clamp(
+      MetronomeTempoRange.maximum * _dragAngle / TempoDialScale.sweepAngle,
+    );
 
     final oldBpm = ref.read(metronomeProvider).bpm;
     if (newBpm == oldBpm) return;
