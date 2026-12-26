@@ -70,60 +70,6 @@ class SongSuggestion extends Equatable {
     this.matchReasons = const [],
   });
 
-  /// Create a suggestion from user's personal song.
-  factory SongSuggestion.fromPersonalSong({
-    required String id,
-    required String title,
-    required String artist,
-    String? bpm,
-    String? key,
-    String? canonicalSongId,
-    String? musicBrainzId,
-  }) {
-    return SongSuggestion(
-      id: id,
-      title: title,
-      artist: artist,
-      source: SuggestionSource.personal,
-      type: SuggestionType.exact,
-      bpm: bpm != null ? int.tryParse(bpm) : null,
-      key: key,
-      canonicalSongId: canonicalSongId,
-      musicBrainzId: musicBrainzId,
-      matchReasons: const ['In your library'],
-    );
-  }
-
-  /// Create a suggestion from band/group song.
-  factory SongSuggestion.fromGroupSong({
-    required String id,
-    required String title,
-    required String artist,
-    required String bandId,
-    required String bandName,
-    String? bpm,
-    String? key,
-    String? canonicalSongId,
-    String? musicBrainzId,
-    bool isForkable = true,
-  }) {
-    return SongSuggestion(
-      id: id,
-      title: title,
-      artist: artist,
-      source: SuggestionSource.group,
-      type: SuggestionType.exact,
-      bandId: bandId,
-      bandName: bandName,
-      bpm: bpm != null ? int.tryParse(bpm) : null,
-      key: key,
-      canonicalSongId: canonicalSongId,
-      musicBrainzId: musicBrainzId,
-      isForkable: isForkable,
-      matchReasons: ['In $bandName'],
-    );
-  }
-
   /// Create a suggestion from MusicBrainz.
   factory SongSuggestion.fromMusicBrainz({
     required String id,
@@ -205,29 +151,6 @@ class SongSuggestion extends Equatable {
       album: album,
       durationMs: durationMs,
       matchReasons: const ['From Spotify'],
-    );
-  }
-
-  /// Create a suggestion from a Deezer track. BPM/lyrics are filled later, on
-  /// selection (Deezer search results carry no BPM).
-  factory SongSuggestion.fromDeezer({
-    required String id,
-    required String title,
-    required String artist,
-    String? album,
-    int? durationMs,
-    double matchScore = 0.9,
-  }) {
-    return SongSuggestion(
-      id: 'deezer_$id',
-      title: title,
-      artist: artist,
-      source: SuggestionSource.deezer,
-      type: matchScore >= 0.95 ? SuggestionType.exact : SuggestionType.similar,
-      matchScore: matchScore,
-      album: album,
-      durationMs: durationMs,
-      matchReasons: const ['From Deezer'],
     );
   }
 
@@ -347,71 +270,6 @@ class SongSuggestion extends Equatable {
     final seconds = total % 60;
     return '${total ~/ 60}:${seconds.toString().padLeft(2, '0')}';
   }
-
-  /// Get display subtitle with source info
-  String get displaySubtitle {
-    final parts = <String>[];
-
-    if (bandName != null) {
-      parts.add(bandName!);
-    }
-
-    if (album != null) {
-      parts.add(album!);
-    }
-
-    if (releaseYear != null) {
-      parts.add(releaseYear.toString());
-    }
-
-    if (variantInfo != null) {
-      parts.add(variantInfo!);
-    }
-
-    return parts.join(' • ');
-  }
-
-  /// Get icon data for source
-  String get sourceIconName {
-    switch (source) {
-      case SuggestionSource.personal:
-        return 'person';
-      case SuggestionSource.group:
-        return 'group';
-      case SuggestionSource.musicbrainz:
-        return 'cloud';
-      case SuggestionSource.spotify:
-        return 'music_note';
-      case SuggestionSource.deezer:
-        return 'music_note';
-      case SuggestionSource.canonical:
-        return 'library_music';
-    }
-  }
-
-  /// Get color name for source (use with MonoPulseColors)
-  String get sourceColorName {
-    switch (source) {
-      case SuggestionSource.personal:
-        return 'accentOrange';
-      case SuggestionSource.group:
-        return 'blue';
-      case SuggestionSource.musicbrainz:
-        return 'green';
-      case SuggestionSource.spotify:
-        return 'successGreen';
-      case SuggestionSource.deezer:
-        return 'purple';
-      case SuggestionSource.canonical:
-        return 'purple';
-    }
-  }
-
-  /// Check if this is a high-confidence match
-  bool get isHighConfidence => matchScore >= 0.9;
-
-  /// Check if this is a low-confidence match (needs review)
-  bool get isLowConfidence => matchScore < 0.7;
 
   @override
   List<Object?> get props => [
