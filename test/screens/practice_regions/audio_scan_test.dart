@@ -159,7 +159,7 @@ void main() {
     expect(tester.hasRunningAnimations, isTrue);
     scan.gate!.complete();
     await fixture.settleAudio(tester);
-    expect(find.text('We hear 120.0 BPM'), findsOneWidget);
+    expect(find.text('We hear 120 BPM'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await fixture.settleAudio(tester);
