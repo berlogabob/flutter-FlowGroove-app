@@ -518,8 +518,13 @@ async function addSongsToSetlist(db, uid, bandId, args) {
   const unknown = requested.filter((s) => !known.has(s));
 
   const cur = doc.data() || {};
-  const items = Array.isArray(cur.items) ? cur.items : [];
   const songIds = Array.isArray(cur.songIds) ? cur.songIds : [];
+  // An older setlist has only songIds. The app reads `items` whenever it is not
+  // empty, so the earlier songs must go in too, with the ids the app gives them
+  // (Setlist.effectiveItems in lib/models/setlist.dart).
+  const items = Array.isArray(cur.items) && cur.items.length
+    ? cur.items
+    : songIds.map((sid, i) => ({ id: `legacy-${i}-${sid}`, songId: sid }));
   await ref.set(
     {
       songIds: [...songIds, ...toAdd],
