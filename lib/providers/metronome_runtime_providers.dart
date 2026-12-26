@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart'
         VoidCallback,
         debugPrint,
         defaultTargetPlatform,
-        kIsWeb;
+        kIsWeb,
+        protected;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -430,6 +431,10 @@ class FlutterMetronomePlaybackClient implements MetronomePlaybackClient {
   int _countInTicks = 0;
   int _consecutiveErrors = 0;
 
+  /// What is playing, for a client built on this one.
+  @protected
+  MetronomePlaybackConfig? get playbackConfig => _config;
+
   @override
   Future<void> start(
     MetronomePlaybackConfig config, {
@@ -603,7 +608,7 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
 
   double get epochSeconds => _epochSeconds;
   double get tickIntervalSeconds => _tickIntervalSeconds;
-  int get ticksPerBar => _config?.totalTicks ?? 0;
+  int get ticksPerBar => playbackConfig?.totalTicks ?? 0;
 
   /// AudioContext time of the first tick of a transport bar, including count-in.
   double barTimeSeconds(int bar) => _anchored
@@ -701,7 +706,7 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
   }
 
   void _pump() {
-    final config = _config;
+    final config = playbackConfig;
     if (config == null || config.totalTicks <= 0) return;
     final engine = _webAudio.engine;
     final contextTime = _clock();
