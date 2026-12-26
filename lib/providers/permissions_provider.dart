@@ -49,6 +49,10 @@ final canEditProvider = Provider<bool>((ref) {
   );
 });
 
+/// The shared demo account. Its address is known at once after sign-in, before
+/// [isDemoUserProvider] has read the user document.
+const demoAccountEmail = 'demo@flowgroove.app';
+
 /// Is the current user in demo mode?
 final isDemoUserProvider = Provider<bool>((ref) {
   final userAsync = ref.watch(appUserProvider);

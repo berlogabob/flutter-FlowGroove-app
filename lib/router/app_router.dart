@@ -15,6 +15,7 @@ import '../models/song_lab.dart';
 import '../models/tuner_launch_context.dart';
 import '../providers/auth/auth_provider.dart';
 import '../providers/data/data_providers.dart';
+import '../providers/permissions_provider.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/bands/band_about_screen.dart';
@@ -195,9 +196,10 @@ GoRouter createAppRouter({
             // band; treat it like a logged-out visitor for the invite flow so
             // it lands on the Welcome screen (which signs it out before login).
             final isDemo =
-                resolvedAuthClient.currentUser?.email == 'demo@flowgroove.app';
+                resolvedAuthClient.currentUser?.email == demoAccountEmail;
             final isLoggingIn = state.matchedLocation == '/login';
             final isRegistering = state.matchedLocation == '/register';
+            final isResetting = state.matchedLocation == '/forgot-password';
             final isJoinWelcome = state.matchedLocation == '/join-welcome';
             final isLive = state.matchedLocation == '/live';
             final isOnMain = state.matchedLocation.startsWith('/main');
@@ -251,6 +253,7 @@ GoRouter createAppRouter({
             if (!isLoggedIn &&
                 !isLoggingIn &&
                 !isRegistering &&
+                !isResetting &&
                 !isJoinWelcome) {
               if (state.matchedLocation == '/main/join-band' &&
                   joinCode != null &&
@@ -780,9 +783,6 @@ List<RouteBase> _buildAppRoutes() {
 /// Provides convenient methods for navigating to named routes
 /// with proper type handling for path parameters and extra data.
 extension GoRouterExtension on BuildContext {
-  /// Navigate to home/dashboard.
-  void goHome() => goNamed('home');
-
   /// Navigate to songs list.
   void goSongs() => goNamed('songs');
 
@@ -805,101 +805,12 @@ extension GoRouterExtension on BuildContext {
     extra: {'song': song, 'bandId': ?bandId},
   );
 
-  /// Navigate to bands list.
-  void goBands() => goNamed('bands');
-
-  /// Navigate to create band screen.
-  void goCreateBand() => goNamed('create-band');
-
-  /// Navigate to edit band screen.
-  void goEditBand(Band band) =>
-      goNamed('edit-band', pathParameters: {'id': band.id}, extra: band);
-
-  /// Navigate to the band screen (band details page).
-  void goTheBand(Band band) =>
-      goNamed('the-band', pathParameters: {'id': band.id}, extra: band);
-
-  /// Navigate to join band screen. Pushed on the root navigator (see
-  /// [_buildAppRoutes]) so back returns to whatever screen is underneath
-  /// instead of exiting the app.
-  void goJoinBand() => pushNamed('join-band');
-
-  /// Navigate to band songs screen.
-  void goBandSongs(Band band) =>
-      goNamed('band-songs', pathParameters: {'id': band.id}, extra: band);
-
-  /// Navigate to band setlists screen.
-  void goBandSetlists(Band band) =>
-      goNamed('band-setlists', pathParameters: {'id': band.id}, extra: band);
-
-  /// Navigate to band about screen.
-  void goBandAbout(Band band) =>
-      goNamed('band-about', pathParameters: {'id': band.id}, extra: band);
-
-  /// Navigate to setlists list.
-  void goSetlists() => goNamed('setlists');
-
-  /// Navigate to create setlist screen.
-  void goCreateSetlist({
-    String? bandId,
-    SetlistStorageScope storageScope = SetlistStorageScope.personal,
-  }) {
-    final Map<String, dynamic> params = {};
-    if (bandId != null) params['bandId'] = bandId;
-    if (storageScope == SetlistStorageScope.band) {
-      params['scope'] = SetlistStorageScope.band.name;
-    }
-    goNamed('create-setlist', queryParameters: params);
-  }
-
-  /// Navigate to create shared band setlist screen.
-  void goCreateBandSetlist(Band band) {
-    goCreateSetlist(bandId: band.id, storageScope: SetlistStorageScope.band);
-  }
-
-  /// Navigate to edit setlist screen.
-  void goEditSetlist(Setlist setlist) => goNamed(
-    'edit-setlist',
-    pathParameters: {'id': setlist.id},
-    extra: setlist,
-  );
-
-  /// Navigate to profile screen.
-  void goProfile() => goNamed('profile');
-
-  /// Navigate to metronome screen. Pushed on the root navigator (see
-  /// [_buildAppRoutes]) so back returns to whatever screen is underneath
-  /// instead of exiting the app.
-  void goMetronome() => pushNamed('metronome');
-
-  /// Navigate to tuner screen. Pushed on the root navigator (see
-  /// [_buildAppRoutes]) so back returns to whatever screen is underneath
-  /// instead of exiting the app.
-  void goTuner({TunerLaunchContext? launchContext}) =>
-      pushNamed('tuner', extra: launchContext);
-
   /// Open a recording in the audio note editor (trim, waveform, notes, share).
   void goAudioNote(SongLabEntry entry, {String? bandId}) => pushNamed(
     'audio-note',
     pathParameters: {'id': entry.id},
     extra: {'entry': entry, 'bandId': bandId},
   );
-
-  /// Open named regions for looping a recording or a transition.
-  void goPracticeRegions(SongLabEntry entry, {String? bandId}) => pushNamed(
-    'practice-regions',
-    pathParameters: {'id': entry.id},
-    extra: {'entry': entry, 'bandId': bandId},
-  );
-
-  /// Navigate to login screen.
-  void goLogin() => goNamed('login');
-
-  /// Navigate to register screen.
-  void goRegister() => goNamed('register');
-
-  /// Navigate to forgot password screen.
-  void goForgotPassword() => goNamed('forgot-password');
 }
 
 /// Resolves the [Band] for band detail routes.

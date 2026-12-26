@@ -8,6 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/api_error.dart';
 import '../providers/auth/auth_provider.dart';
+import '../providers/permissions_provider.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -225,7 +226,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// Quick-login for demo account (read-only).
   Future<void> _loginDemo() async {
     // Demo credentials — update these when test accounts are created
-    const demoEmail = 'demo@flowgroove.app';
     const demoPassword = 'demo1234';
 
     setState(() {
@@ -236,7 +236,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final authNotifier = ref.read(appUserProvider.notifier);
       await authNotifier.signInWithEmailAndPassword(
-        email: demoEmail,
+        email: demoAccountEmail,
         password: demoPassword,
       );
 

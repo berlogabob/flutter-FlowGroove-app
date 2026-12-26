@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../models/api_error.dart';
 import '../../providers/auth/auth_provider.dart';
@@ -114,9 +115,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               const SizedBox(height: MonoPulseSpacing.md),
               Text(
                 "Enter your email address and we'll send you instructions to reset your password.",
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.mp.textSecondary,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: context.mp.textSecondary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: MonoPulseSpacing.xxxl),
@@ -207,9 +207,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               const SizedBox(height: MonoPulseSpacing.lg),
               if (_emailSent)
                 TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
+                  // Opened by its link there is no login page underneath.
+                  onPressed: () => Navigator.of(context).canPop()
+                      ? Navigator.of(context).pop()
+                      : context.go('/login'),
                   child: const Text('Back to Login'),
                 ),
             ],

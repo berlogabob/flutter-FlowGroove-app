@@ -77,7 +77,7 @@ class _JoinWelcomeScreenState extends ConsumerState<JoinWelcomeScreen> {
   Future<void> _loginAndJoin() async {
     final isDemo =
         ref.read(isDemoUserProvider) ||
-        FirebaseAuth.instance.currentUser?.email == 'demo@flowgroove.app';
+        FirebaseAuth.instance.currentUser?.email == demoAccountEmail;
     if (isDemo) {
       try {
         await ref.read(appUserProvider.notifier).signOut();
