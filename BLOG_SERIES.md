@@ -28,7 +28,7 @@ launch day: flip the drafts to `draft: false`, set `SERIES_LIVE = True` in
 **Reddit caveat:** the `reddit-bot` Devvit app crossposts only the **newest** `/blog/`
 item per deploy. Flipping the whole batch to `draft:false` and deploying once puts them
 all on the web + changelog but reaches Reddit with just the latest. To drip the series to
-Reddit (1/day), flip + deploy one episode at a time (the launchd job already does this).
+Reddit (1/day), flip + deploy one episode at a time (the nightly job that did this is disabled: see `ARCHITECTURE.md`).
 Telegram is per-post via `poster/poster.py` regardless.
 
 ---

@@ -4796,7 +4796,7 @@
         "Independent targeted tests/analyze and actual safe device/screen-reader recheck; source alone cannot close issue."
       ],
       "blockers": [
-        "Implementation not complete and fresh device/screen-reader evidence absent."
+        "Fresh device/screen-reader evidence absent."
       ]
     },
     {
