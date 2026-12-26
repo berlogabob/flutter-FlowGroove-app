@@ -127,7 +127,6 @@ flutter:
     - assets/sounds/
     - assets/sounds/drums/
     - assets/data/
-    - assets/logo_clean.png
     - assets/google_logo.png
     - site/content/wiki/
     # PDF exports (Apache 2.0, licence next to the files).
