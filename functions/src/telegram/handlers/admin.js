@@ -4,6 +4,7 @@
  * to be in ADMIN_IDS.
  */
 const { isAdmin, getSupportGroupId } = require("../config");
+const { escapeMarkdown } = require("../services/notifications");
 
 function register(bot) {
   bot.command("get_id", (ctx) => {
@@ -15,13 +16,13 @@ function register(bot) {
     let message = `📋 *Chat Info*\n\n`;
     message += `*ID:* \`${chatId}\`\n`;
     message += `*Type:* ${chatType}\n`;
-    message += `*Title:* ${chatTitle}\n\n`;
+    message += `*Title:* ${escapeMarkdown(chatTitle)}\n\n`;
 
     if (chatType === "group" || chatType === "supergroup") {
       message += `*For Config:*\nSUPPORT_GROUP_ID=\`${chatId}\``;
     }
 
-    ctx.reply(message, { parse_mode: "Markdown" });
+    return ctx.reply(message, { parse_mode: "Markdown" });
   });
 
   bot.command("reply", async (ctx) => {
@@ -40,14 +41,10 @@ function register(bot) {
     const message = args.slice(2).join(" ");
 
     try {
-      await ctx.telegram.sendMessage(userId, `📬 *Support*\n\n${message}`, {
-        parse_mode: "Markdown",
-      });
-      await ctx.reply(`✅ Отправлено пользователю \`${userId}\``, {
-        parse_mode: "Markdown",
-      });
+      await ctx.telegram.sendMessage(userId, `📬 Support\n\n${message}`);
+      await ctx.reply(`✅ Отправлено пользователю ${userId}`);
     } catch (error) {
-      await ctx.reply(`❌ Ошибка: ${error.message}`, { parse_mode: "Markdown" });
+      await ctx.reply(`❌ Ошибка: ${error.message}`);
     }
   });
 

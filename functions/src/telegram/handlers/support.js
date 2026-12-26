@@ -39,19 +39,21 @@ function register(bot) {
           username,
         );
 
-        const options = { parse_mode: "Markdown" };
+        // Plain text (no parse_mode): people write anything here.
+        const options = {};
         let message;
         if (threadId) {
           options.message_thread_id = threadId;
-          message = `📩 *${username}* (\`${userId}\`):\n${text}`;
+          message = `📩 ${username} (${userId}):\n${text}`;
         } else {
           // Fallback: flat forwarding when the group has no forum topics.
-          message = `📩 *Сообщение*\n*От:* ${username} (\`${userId}\`)\n*Текст:* ${text}`;
+          message = `📩 Сообщение\nОт: ${username} (${userId})\nТекст: ${text}`;
         }
 
         await ctx.telegram.sendMessage(groupId, message, options);
         await ctx.reply(t(lang, "support_sent"));
       } catch (error) {
+        console.error("support forwarding failed:", error.message);
         await ctx.reply(t(lang, "support_error"));
       }
       return;
@@ -66,11 +68,12 @@ function register(bot) {
       try {
         const targetUserId = await getUserByTopic(ctx.message.message_thread_id);
         if (!targetUserId) return; // not a tracked user topic
-        await ctx.telegram.sendMessage(targetUserId, `📬 *Support*\n\n${text}`, {
-          parse_mode: "Markdown",
-        });
+        await ctx.telegram.sendMessage(targetUserId, `📬 Support\n\n${text}`);
       } catch (error) {
         console.error("topic reply routing failed:", error.message);
+        await ctx.reply(`❌ Не доставлено: ${error.message}`, {
+          message_thread_id: ctx.message.message_thread_id,
+        });
       }
     }
   });
