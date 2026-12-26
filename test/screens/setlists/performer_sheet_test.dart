@@ -149,4 +149,69 @@ void main() {
       expect(captured!.allSongIds, {person.id});
     },
   );
+
+  group('someone who already plays every song', () {
+    Future<PerformerSheetResult> after(
+      WidgetTester tester,
+      Future<void> Function() change,
+    ) async {
+      PerformerSheetResult? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await showPerformerSheet(
+                    context: context,
+                    selected: const ['g1'],
+                    everySongIds: const {'g1'},
+                    kit: const EventKit(
+                      people: [
+                        EventPerson(id: 'g1', name: 'Lena', role: 'Violin'),
+                      ],
+                    ),
+                    members: const [],
+                    songNumber: 1,
+                    songTitle: 'Song One',
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('every song'), findsOneWidget);
+      await change();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      return result!;
+    }
+
+    testWidgets('can be kept on this song only', (tester) async {
+      final result = await after(tester, () async {
+        await tester.tap(find.byType(PopupMenuButton<String>));
+        await tester.pumpAndSettle();
+        expect(find.text('Plays every song'), findsNothing);
+        await tester.tap(find.text('Only this song'));
+        await tester.pumpAndSettle();
+      });
+      expect(result.performerIds, ['g1']);
+      expect(result.allSongIds, isEmpty);
+      expect(result.notAllSongIds, {'g1'});
+    });
+
+    testWidgets('can leave this song and stay on the others', (tester) async {
+      final result = await after(tester, () async {
+        await tester.tap(find.byType(Checkbox));
+        await tester.pumpAndSettle();
+      });
+      expect(result.performerIds, isEmpty);
+      expect(result.allSongIds, isEmpty);
+      expect(result.notAllSongIds, isEmpty);
+    });
+  });
 }
