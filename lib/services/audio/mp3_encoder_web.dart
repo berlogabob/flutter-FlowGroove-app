@@ -17,8 +17,8 @@ external JSObject? get _lamejs;
 @JS('lamejs.Mp3Encoder')
 extension type _Mp3Encoder._(JSObject _) implements JSObject {
   external _Mp3Encoder(int channels, int sampleRate, int kbps);
-  external JSInt16Array encodeBuffer(JSInt16Array samples);
-  external JSInt16Array flush();
+  external JSInt8Array encodeBuffer(JSInt16Array samples);
+  external JSInt8Array flush();
 }
 
 /// True when lamejs actually loaded — a blocked or missing script shouldn't
