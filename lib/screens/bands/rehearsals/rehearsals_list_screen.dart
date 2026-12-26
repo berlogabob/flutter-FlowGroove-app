@@ -38,7 +38,8 @@ class RehearsalsListScreen extends ConsumerWidget {
     final canEdit = _canEdit(ref);
 
     return StandardScreenScaffold(
-      title: '${band.name} Rehearsals',
+      // Without the band's name: the bar is narrow and cut the title off.
+      title: 'Rehearsals',
       floatingActionButton: canEdit
           ? SingleFab(
               icon: Icons.add,
@@ -95,7 +96,13 @@ class _RehearsalTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final confirmed = rehearsal.confirmedSlot;
+    final cancelled = rehearsal.status == Rehearsal.statusCancelled;
+    // The status decides: older apps reopened or cancelled a rehearsal and
+    // left its old confirmed time stored.
+    final confirmed =
+        cancelled || rehearsal.status == Rehearsal.statusCollecting
+        ? null
+        : rehearsal.confirmedSlot;
     final relevantSlots = confirmed == null
         ? rehearsal.candidateSlots
         : [confirmed];
@@ -116,7 +123,7 @@ class _RehearsalTile extends StatelessWidget {
           subtitle: Text(subtitle),
           trailing: Chip(
             label: Text(
-              isPast ? 'Past' : _statusLabel(rehearsal.status),
+              isPast && !cancelled ? 'Past' : _statusLabel(rehearsal.status),
               style: isPast ? TextStyle(color: context.mp.textSecondary) : null,
             ),
             backgroundColor: isPast ? context.mp.surfaceRaised : null,
