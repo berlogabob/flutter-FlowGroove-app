@@ -8,6 +8,34 @@ import './note_edit.dart';
 import 'midi_song_meta_builder.dart';
 import 'midi_track_renderer.dart';
 
+/// The stem name of each track, in order: a repeated name gets ' 2', ' 3'.
+/// A null name is a silent track: it has no stem.
+List<String?> stemNames(Iterable<String?> trackNames) {
+  final taken = <String>{};
+  return [
+    for (final trackName in trackNames)
+      if (trackName == null)
+        null
+      else
+        () {
+          var name = trackName;
+          for (var suffix = 2; !taken.add(name); suffix++) {
+            name = '$trackName $suffix';
+          }
+          return name;
+        }(),
+  ];
+}
+
+/// The stem name of each of [tracks] of [song], as a per-track build names it.
+List<String?> trackStemNames(MidiSongData song, List<MidiTrackMeta> tracks) =>
+    stemNames([
+      for (var i = 0; i < tracks.length; i++)
+        (tracks[i].editedNotes?.isNotEmpty ?? song.tracks[i].notes.isNotEmpty)
+            ? tracks[i].name
+            : null,
+    ]);
+
 /// Builds mono stems on a constant target-tempo grid (bars are zero-based).
 /// Source tempo changes are flattened so every song bar stays on that grid.
 /// Release tails are truncated at the final bar line.
@@ -73,6 +101,7 @@ Future<Map<String, Int16List>> buildBackingStems({
   final mixes = <String, Float64List>{};
   final stems = <String, Int16List>{};
   final pause = yieldHook ?? () => Future<void>.delayed(Duration.zero);
+  final trackNames = trackStemNames(song, settings.tracks);
 
   // Turns one finished mix into its Int16 stem and lets go of the Float64
   // buffer, which is four times the size of the stem.
@@ -106,20 +135,14 @@ Future<Map<String, Int16List>> buildBackingStems({
         : track.notes;
     if ((perTrack || !setting.mute) && notes.isNotEmpty && length > 0) {
       final role = setting.effectiveRole;
-      var name = perTrack
-          ? setting.name
+      final name = perTrack
+          ? trackNames[t]!
           : switch (role) {
               MidiRole.drums => 'Drums',
               MidiRole.bass => 'Bass',
               MidiRole.vocal || MidiRole.lead => 'Lead',
               _ => 'Harmony',
             };
-      if (perTrack) {
-        var suffix = 2;
-        while (mixes.containsKey(name) || stems.containsKey(name)) {
-          name = '${setting.name} ${suffix++}';
-        }
-      }
       final mix = mixes.putIfAbsent(name, () => Float64List(length));
       final gain = perTrack ? 1.0 : setting.volume;
       for (final note in notes) {

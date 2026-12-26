@@ -3,19 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/midi_song.dart';
 import '../../providers/data/backing_transport_provider.dart';
+import '../../services/audio/midi/backing_stem_builder.dart';
 import '../../services/audio/midi/gm_names.dart';
 import '../../theme/mono_pulse_theme.dart';
 
 /// Stem names exactly as the stem builder derives them (duplicates get ' 2').
 List<String> consoleStemNames(List<MidiTrackMeta> tracks) {
-  final seen = <String, int>{};
-  return [
+  final names = stemNames([
     for (final track in tracks)
-      () {
-        final count = seen.update(track.name, (n) => n + 1, ifAbsent: () => 1);
-        return count == 1 ? track.name : '${track.name} $count';
-      }(),
-  ];
+      // Every note removed: the builder makes no stem for it.
+      if (track.editedNotes?.isEmpty ?? false) null else track.name,
+  ]);
+  return [for (final (i, track) in tracks.indexed) names[i] ?? track.name];
 }
 
 /// Mixer console: one strip per MIDI track, live on the backing mixer.

@@ -17,6 +17,7 @@ import '../../services/audio/backing_engine.dart';
 import '../../services/audio/backing_engine_factory.dart';
 import '../../services/audio/midi/backing_stem_builder.dart';
 import '../../services/audio/midi/diagnostic_stem.dart';
+import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/drum_loop_renderer.dart';
 import '../../services/audio/midi/drum_samples.dart';
 import '../../services/audio/seq/sequencer_backing_engine.dart';
@@ -534,17 +535,19 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     // Seed once per song: later reloads (tempo) keep the live mute state.
     if (_seededEntryId != entry.id) {
       _seededEntryId = entry.id;
+      final tracks = buildMidiSongMeta(song, previous: entry.midiSong).tracks;
+      final names = trackStemNames(song, tracks);
       _muted
         ..clear()
         ..addAll([
-          for (final track in entry.midiSong!.tracks)
-            if (track.mute && _names.contains(track.name)) track.name,
+          for (var i = 0; i < tracks.length; i++)
+            if (tracks[i].mute) ?names[i],
         ]);
       _volume
         ..clear()
         ..addEntries([
-          for (final track in entry.midiSong!.tracks)
-            if (_names.contains(track.name)) MapEntry(track.name, track.volume),
+          for (var i = 0; i < tracks.length; i++)
+            if (names[i] case final name?) MapEntry(name, tracks[i].volume),
         ]);
     }
     try {

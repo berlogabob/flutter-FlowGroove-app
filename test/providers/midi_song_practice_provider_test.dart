@@ -39,7 +39,6 @@ class _Player implements MidiSongPlayer {
   bool failStart = false;
   bool failStop = false;
   Completer<void>? pendingLoad;
-
   @override
   Duration get position => Duration.zero;
 
@@ -187,7 +186,7 @@ void main() {
     });
   });
 
-  Future<void> useBacking() async {
+  Future<void> useBacking({MidiSongData? song}) async {
     container.dispose();
     await pumpEventQueue();
     metronome = _Metronome();
@@ -200,6 +199,8 @@ void main() {
           (ref, entry) => throw StateError('Legacy player must not be created'),
         ),
         midiSongBytesFetcherProvider.overrideWithValue((url) async => _smf()),
+        if (song != null)
+          midiSongProvider.overrideWith((ref, entry) async => song),
       ],
     )..listen(midiSongPracticeProvider(entry), (_, _) {});
     notifier = container.read(midiSongPracticeProvider(entry).notifier);
@@ -260,6 +261,54 @@ void main() {
     expect(engine.gains[1], 0);
     expect(current().tracks[1].mute, isFalse);
     expect(current().tracks[1].volume, 0.8);
+  });
+
+  test('the second of two tracks with one name has its own gain', () async {
+    const guitar = MidiTrackData(
+      index: 1,
+      name: 'Guitar',
+      channel: 0,
+      program: 25,
+      notes: [MidiNote(tick: 0, dur: 96, pitch: 60, vel: 100)],
+    );
+    const meta = MidiTrackMeta(
+      index: 1,
+      name: 'Guitar',
+      channel: 0,
+      program: 25,
+      detectedRole: MidiRole.keys,
+      noteCount: 1,
+      minPitch: 60,
+      maxPitch: 60,
+    );
+    entry = entry.copyWith(
+      midiSong: entry.midiSong!.copyWith(
+        tracks: [meta, meta.copyWith(index: 2, channel: 1, mute: true)],
+      ),
+    );
+    await useBacking(
+      song: MidiSongData(
+        ppq: 96,
+        tempos: [],
+        timeSigs: [],
+        tracks: [
+          guitar,
+          MidiTrackData(
+            index: 2,
+            name: 'Guitar',
+            channel: 1,
+            program: 25,
+            notes: guitar.notes,
+          ),
+        ],
+      ),
+    );
+    // The saved mute is applied to the second track only.
+    expect(engine.gains, {0: 1.0, 1: 0.0});
+    notifier
+      ..setMute(1, mute: false)
+      ..setVolume(1, 0.2);
+    expect(engine.gains, {0: 1.0, 1: 0.2});
   });
 
   test(

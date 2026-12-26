@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/midi_song.dart';
 import '../../models/section.dart';
 import '../../models/song_lab.dart';
+import '../../services/audio/midi/backing_stem_builder.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/midi_song_player.dart';
 import '../../services/audio/midi/midi_track_renderer.dart';
@@ -319,8 +320,14 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
       // Per-track stems: mute, solo and volume are live gains, no re-render.
       final transport = ref.read(backingTransportProvider.notifier);
       final gains = state.gains;
+      final names = trackStemNames(_song!, state.tracks);
       for (var i = 0; i < state.tracks.length; i++) {
-        transport.setStemVolume(state.tracks[i].name, gains[i]);
+        if (names[i] case final name?) {
+          // The gain already holds mute: lift the one seeded from the file.
+          transport
+            ..muteStem(name, mute: false)
+            ..setStemVolume(name, gains[i]);
+        }
       }
       return;
     }
