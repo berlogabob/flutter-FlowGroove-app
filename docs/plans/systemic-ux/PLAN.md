@@ -26,6 +26,10 @@
 
 ## Release hold — решение владельца
 
+Note: the script is narrower than the text below. `scripts/activity_plan.py gate`
+blocks only on items marked `release_blocker` (and open GitHub issues with the
+`release-blocker` label), not on every open task.
+
 **Нового релиза, bump, тега или публикации нет, пока остаётся хотя бы одна открытая проблема, незавершённая задача, обязательная повторная проверка или непроверенное исправление.** Никакого молчаливого deferred/waived ради зелёного gate.
 
 Проверка `scripts/activity_plan.py gate` подключена в оба Makefile ДО рецептов/зависимостей и в release workflow ДО build/sign/publish. Пока backlog открыт, ожидается BLOCKED/ненулевой exit. Debug/local tests/build для проверки не являются публикацией; release/deploy не запускать.

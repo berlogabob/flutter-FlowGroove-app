@@ -39,6 +39,6 @@ New problems go here and get a task in gen.py (or a reason they don't).
 ## Device test 2026-12-05 (P30 web host → Mac web follower)
 - I32 FIXED 88bda65b: follower started ~20 bars ahead (anchor = go-live time) and never wrapped. Re-anchor on play / first bar / non +1 jump.
 - I33 FIXED e784998f: metronome Backing tracks → Add MIDI file did nothing after picking (sheet popped before import). In released 0.37.1.
-- I34 OPEN: metronome keeps a stale copy of the loaded song; sections added in the editor didn't show on pads until reload. Live sessions snapshot that stale copy.
+- I34 FIXED in 0.38.0: metronome keeps a stale copy of the loaded song; sections added in the editor didn't show on pads until reload. Live sessions snapshot that stale copy.
 - I35 NOTE: Chrome Android served a cached main.dart.js after rebuild; clear cache when testing local web builds.
 - Verified: start bar, tempo, loop wrap, section strip, current/next chords, pad switch on bar boundary. Not verified: follower Click audio, blink skew (needs video), Android native host.

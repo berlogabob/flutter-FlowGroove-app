@@ -1,5 +1,7 @@
 # Audit round 3 remediation, pi/ornith only, sequential
 
+> **Snapshot of a finished run.** Statuses and screen details here are not current.
+
 ## Context
 The 2026-10-15 app audit (`audit/2026-10-15-1252-round3/findings.json`, F-001..F-023: 2 sev-3, 9 sev-2, 12 sev-1) found almost everything on the new drum-practice UI. Goal: fix them with small single-file tasks run unattended by the local pi agent (Studio, `ollama/ornith-1.5:35b`), one task at a time, fully traceable. Codex is not used. After plan approval Claude only (a) creates the helper files + worktree, (b) launches the runner, (c) reports when it ends. No Claude code edits during the run.
 

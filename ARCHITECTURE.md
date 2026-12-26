@@ -1,7 +1,7 @@
 # FlowGroove Architecture
 
 **Last Updated:** July 5, 2026  
-**Version:** 0.14.2+323
+**Version:** 0.42.0 (parts of this page are older; the code is the authority)
 
 ## Overview
 
@@ -194,6 +194,7 @@ mirror is **disabled** — it failed under macOS Full Disk Access (exit 126). De
 are manual; re-enable only after granting FDA to the launchd process.
 
 **Caveats:**
+- `reddit-bot/` is git-ignored: it is not in this repository.
 - `make deploy-hugo` uploads the site over FTP but does **not** refresh the Reddit
   feed — run `scripts/mirror-feed.sh` after it (the disabled nightly job used to chain
   the two; `scripts/deploy-hugo.sh` is the GitHub-Pages/dev path and mirrors on its own).
@@ -247,13 +248,13 @@ This context is operational documentation, not app runtime code.
 
 ### 6. AI-ready Song Workflow / MCP
 
-The **Song JSON** format (`docs/SONG_JSON_SCHEMA.md`, `services/json/song_json_codec.dart`)
+The **Song JSON** format (`SONG_JSON_SCHEMA.md`, `services/json/song_json_codec.dart`)
 is the stable contract for letting a user's own AI prepare songs. Three ways to use it, all
 sharing one set of tool functions (`src/mcp/tools.js`):
 
 - **Manual (built):** export a song as JSON / paste AI output into Import (auto-detects
   JSON vs CSV, validated + previewed before save). Ready-made prompts via
-  `services/json/song_ai_prompt.dart` + `docs/AI_PROMPTS.md`.
+  `services/json/song_ai_prompt.dart`.
 - **MCP API key (built + deployed, e2e-verified):** per-user **API key** (in-app: Profile →
   *AI access (MCP)*; token shown once, only its SHA-256 stored) → the authenticated
   `mcpGateway` (maps key→uid, read/write scope) → a user-run **Node MCP server** (`mcp/`,
@@ -261,7 +262,7 @@ sharing one set of tool functions (`src/mcp/tools.js`):
 - **Remote OAuth connector (spike; provider/deploy gated):** `mcpRemote`
   (`src/mcp/remote.js`) — a hosted MCP Streamable-HTTP server so Claude/ChatGPT add
   FlowGroove as a **one-click custom connector** (OAuth 2.1 via a managed provider + Google
-  login → Firebase uid). No key, no local server. Runbook: `docs/MCP_REMOTE_SETUP.md`.
+  login → Firebase uid). No key, no local server. Runbook: `mcp/REMOTE_SETUP.md`.
 
 Every path validates writes server-side (`src/mcp/song_schema.js`), scopes them to the
 caller's own uid, and does no canonical-song or destructive writes. Users bring their own AI,
@@ -394,7 +395,6 @@ Key provider groups:
 
 - `providers/auth/` - auth and error state
 - `providers/data/` - repositories, metronome, song BPM
-- `providers/sync/` - reconnect and write queue orchestration
 - feature providers:
   `tuner_provider.dart`
   `song_autocomplete_provider.dart`
@@ -426,9 +426,9 @@ Primary service areas:
   readable text layer — standard directives for key/tempo/time, `x_flowgroove_*`
   for song map & original key, and unknown directives preserved on round-trip.
   Rendered by `widgets/chord_chart_view.dart`; paste-to-import supported.
-  See `docs/CHORDPRO.md`.
+  See `lib/utils/chordpro.dart`.
 - Song JSON import/export — versioned, documented format
-  (`services/json/song_json_codec.dart`, schema in `docs/SONG_JSON_SCHEMA.md`); the
+  (`services/json/song_json_codec.dart`, schema in `SONG_JSON_SCHEMA.md`); the
   import dialog auto-detects JSON vs CSV. This is the contract the AI/MCP layer writes against.
 - Paste a list (`services/paste/pasted_song_parser.dart`, flow in
   `screens/songs/components/paste_list/paste_list_flow.dart`): turns pasted text into
@@ -454,7 +454,6 @@ Primary service areas:
 - regional instruments and tuning presets from `assets/data/tunings.json`
 - custom tuning editor
 - stage mode overlay
-- note scale ruler
 
 #### Performance Sheet (songs)
 
@@ -496,7 +495,7 @@ Primary service areas:
   deleted; the controller backs the sheet screen today and the planned
   "Edit as text" toggle next.
 - `widgets/song_card.dart` surfaces key + derived scale + section count
-- directive conventions: `docs/CHORDPRO.md`
+- directive conventions: `lib/utils/chordpro.dart`
 
 #### Rehearsal Planner (bands)
 
@@ -582,5 +581,3 @@ As of April 24, 2026:
 - repo-wide security audit fails
 - repo-wide analyzer output is dominated by lint backlog
 - the April 24 audit captured explicit hard analyzer errors from the pre-archive `backup/config-modernization-2026-04-02/` snapshot
-
-See `docs/project-audit-2026-04-24.md` for the full audit.

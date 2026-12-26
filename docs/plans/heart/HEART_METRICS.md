@@ -28,7 +28,7 @@ Goal: the app feels reliable enough that musicians recommend it to their bandmat
 | Asks for help | `support_contacted{channel: telegram\|whatsapp}` | Support contacts per 100 weekly active users (lower is better once the beta settles) |
 | Leaves analytics | `consent_changed{enabled:0}` | Opt-outs per week (a trust signal, and a check on how much data you are missing) |
 | Store rating | Play Console ▸ Ratings | Average rating and count of new ratings per release |
-| Stability | Play Console ▸ Android vitals (Crashlytics is not installed: audit P0-11) | User-perceived crash rate and ANR rate |
+| Stability | Firebase Crashlytics (sent by the app, `firebase_crashlytics`); Play Console ▸ Android vitals | User-perceived crash rate and ANR rate |
 
 Not built on purpose: an in-app satisfaction (CSAT) prompt. The July audit deferred it until the P0 fixes shipped;
 it is new UI and needs a design decision. When it is wanted, add one event `csat_answered{score}`.

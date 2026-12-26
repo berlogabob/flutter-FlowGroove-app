@@ -1,5 +1,7 @@
 # Practice regions — tracker
 
+> **Not current:** this tracker stops at 0.31.0. The open boxes were never ticked here.
+
 Registry: `docs/plans/systemic-ux/activity.json` issue `PRACTICE-REGIONS`.
 
 - [x] P1 regions, split/name/drag, loop + transition run, speed, pre-roll, tempo grid — `a2ac67a4`
