@@ -32,17 +32,3 @@ class SongImportAnalysis {
   int get validRowCount => rowsRead - errors.length;
   bool get hasWork => songsToCreate.isNotEmpty || updates.isNotEmpty;
 }
-
-class SongImportExecutionResult {
-  const SongImportExecutionResult({
-    required this.added,
-    required this.merged,
-    required this.failures,
-    required this.warnings,
-  });
-
-  final int added;
-  final int merged;
-  final List<String> failures;
-  final List<String> warnings;
-}
