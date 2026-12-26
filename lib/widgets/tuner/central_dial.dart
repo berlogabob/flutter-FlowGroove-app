@@ -115,16 +115,7 @@ class CentralDial extends ConsumerWidget {
                   isInTune: state.isInTune,
                   isListening: state.isListening,
                   isStarting: state.isStarting,
-                  signalLabel: switch (state.signalState.name) {
-                    // Below the noise floor but with audible input → ask for
-                    // a louder note rather than implying nothing is heard.
-                    'noSignal' =>
-                      state.inputLevelDb > -70
-                          ? 'Too quiet — play one note louder'
-                          : 'Play a note',
-                    'unstable' => 'Let the note ring',
-                    _ => 'Tap the microphone to start',
-                  },
+                  signalLabel: state.signalLabel,
                   targetNoteIndex: state.mode == TunerMode.listen
                       ? _noteNameToIndex(
                           state.note.replaceAll(RegExp(r'\d'), ''),
@@ -182,7 +173,10 @@ class CentralDial extends ConsumerWidget {
                             notifier.setTargetNoteByIndex(index);
                           },
                           behavior: HitTestBehavior.opaque,
-                          child: const SizedBox(width: MonoPulseSpacing.massive, height: MonoPulseSpacing.massive),
+                          child: const SizedBox(
+                            width: MonoPulseSpacing.massive,
+                            height: MonoPulseSpacing.massive,
+                          ),
                         ),
                       ),
                     ),

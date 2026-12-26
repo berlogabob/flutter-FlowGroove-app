@@ -1,9 +1,12 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../stable_slot_text.dart';
 
 /// Stage Mode Overlay - Full-screen overlay shown after inactivity.
 ///
@@ -99,6 +102,8 @@ class _StageModeContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(tunerProvider);
+    final listening = state.mode == TunerMode.listen;
+    final showsNote = !listening || state.hasValidPitch;
 
     return GestureDetector(
       onTap: onExit,
@@ -116,7 +121,7 @@ class _StageModeContent extends ConsumerWidget {
                 children: [
                   // Large note name
                   Text(
-                    state.note.split(RegExp(r'\d')).first,
+                    showsNote ? state.note.split(RegExp(r'\d')).first : '--',
                     style: TextStyle(
                       fontSize: 120,
                       fontWeight: MonoPulseTypography.bold,
@@ -127,8 +132,11 @@ class _StageModeContent extends ConsumerWidget {
                   ),
                   const SizedBox(height: MonoPulseSpacing.md),
                   // Octave + frequency
-                  Text(
-                    '${state.note} · ${state.frequency.round()} Hz',
+                  StableSlotText(
+                    showsNote
+                        ? '${state.note} · ${state.frequency.round()} Hz'
+                        : state.signalLabel,
+                    sample: 'Too quiet — play one note louder',
                     style: MonoPulseTypography.headlineMedium.copyWith(
                       color: context.mp.textTertiary,
                       fontWeight: MonoPulseTypography.medium,
@@ -136,8 +144,17 @@ class _StageModeContent extends ConsumerWidget {
                   ),
                   const SizedBox(height: MonoPulseSpacing.xl),
                   // Cents indicator (large)
-                  if (state.mode == TunerMode.listen && state.isListening)
-                    _LargeCentsIndicator(cents: state.cents),
+                  if (listening && state.isListening)
+                    Visibility(
+                      visible: state.hasValidPitch,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: _LargeCentsIndicator(
+                        cents: state.cents,
+                        isInTune: state.isInTune,
+                      ),
+                    ),
                   const SizedBox(height: MonoPulseSpacing.massive),
                   // Tuning name indicator
                   if (state.selectedTuning != null)
@@ -178,26 +195,15 @@ class _StageModeContent extends ConsumerWidget {
 
 /// Large cents display for stage mode.
 class _LargeCentsIndicator extends StatelessWidget {
-  const _LargeCentsIndicator({required this.cents});
+  const _LargeCentsIndicator({required this.cents, required this.isInTune});
 
   final int cents;
+  final bool isInTune;
 
   @override
   Widget build(BuildContext context) {
-    // Color based on how close to zero
-    Color centsColor;
-    if (cents == 0) {
-      centsColor = MonoPulseColors.accentOrange;
-    } else if (cents.abs() <= 5) {
-      centsColor = MonoPulseColors.successGreen;
-    } else if (cents.abs() <= 15) {
-      centsColor = context.mp.textSecondary;
-    } else {
-      centsColor = context.mp.textTertiary;
-    }
-
     final sign = cents > 0 ? '+' : '';
-    final displayText = cents == 0 ? '✓ In Tune' : '$sign$cents cents';
+    final displayText = isInTune ? '✓ In Tune' : '$sign$cents cents';
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
@@ -207,7 +213,9 @@ class _LargeCentsIndicator extends StatelessWidget {
         style: TextStyle(
           fontSize: 48,
           fontWeight: MonoPulseTypography.semibold,
-          color: centsColor,
+          color: isInTune
+              ? MonoPulseColors.accentOrange
+              : context.mp.textSecondary,
           letterSpacing: -1,
         ),
       ),

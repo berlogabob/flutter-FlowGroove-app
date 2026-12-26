@@ -49,6 +49,7 @@ import 'package:flowgroove/screens/songs/components/song_constructor/widgets/sec
 import 'package:flowgroove/screens/songs/components/song_form.dart';
 import 'package:flowgroove/screens/songs/models/song_form_data.dart';
 import 'package:flowgroove/screens/songs/song_editor_screen.dart';
+import 'package:flowgroove/services/audio/pitch_analysis.dart';
 import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/export/setlist_export_sheet.dart';
 import 'package:flowgroove/services/idea_recorder.dart';
@@ -1935,6 +1936,7 @@ class _StageTuner extends TunerNotifier {
     frequency: 262,
     cents: 4,
     isListening: true,
+    signalState: TunerSignalState.detected,
     stageModeActive: true,
     selectedInstrument: Instrument(
       id: 'guitar',

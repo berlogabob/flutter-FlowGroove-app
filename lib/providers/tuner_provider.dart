@@ -114,6 +114,16 @@ class TunerState {
       signalState == TunerSignalState.inTune;
   bool get isInTune => signalState == TunerSignalState.inTune;
 
+  /// What to tell the player while there is no valid pitch.
+  String get signalLabel => switch (signalState) {
+    // Below the noise floor but with audible input → ask for a louder note
+    // rather than implying nothing is heard.
+    TunerSignalState.noSignal =>
+      inputLevelDb > -70 ? 'Too quiet — play one note louder' : 'Play a note',
+    TunerSignalState.unstable => 'Let the note ring',
+    _ => 'Tap the microphone to start',
+  };
+
   TunerState copyWith({
     TunerMode? mode,
     double? frequency,
