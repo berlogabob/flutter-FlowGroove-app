@@ -17,6 +17,7 @@ import 'package:flowgroove/widgets/app_filter_chip.dart';
 import 'package:flowgroove/widgets/chord_chart_view.dart';
 import 'package:flowgroove/widgets/error_banner.dart';
 import 'package:flowgroove/widgets/pulse_dot.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -547,6 +548,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byType(ErrorBanner), findsNothing);
       expect(runtime.playback.isRunning, isTrue);
+      await close(tester);
+    });
+
+    testWidgets('an engine without a shared grid starts on the bar line', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await open(tester, _session(status: 'live', playing: true));
+      now += 500;
+      await tapClick(tester);
+      await tester.pump(const Duration(milliseconds: 1400));
+      expect(runtime.playback.startCalls, 0);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(runtime.playback.startCalls, 1);
+      debugDefaultTargetPlatformOverride = null;
       await close(tester);
     });
 

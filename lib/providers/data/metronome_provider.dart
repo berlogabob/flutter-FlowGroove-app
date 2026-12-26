@@ -184,7 +184,28 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   void shareBeat(SharedBeat? beat) {
     if (!state.isPlaying || _sharedBeat == beat) return;
     _sharedBeat = beat;
+    if (_following && !_joinsGrid) {
+      unawaited(_playbackClient.stop());
+      unawaited(_startPlaybackSafely(initialTick: -1));
+      return;
+    }
     unawaited(_updatePlaybackSafely());
+  }
+
+  // shortcut: the iPad and Mac engine cannot join a shared grid, so there the
+  // click starts on a bar line by timer, a frame or so off, and drifts until
+  // the next change; remove when that engine joins a grid.
+  static bool get _joinsGrid =>
+      kIsWeb || defaultTargetPlatform == TargetPlatform.android;
+
+  Duration _untilSharedBar() {
+    final beat = _sharedBeat;
+    final grid = beat?.grid;
+    if (beat == null || grid == null || _joinsGrid) return Duration.zero;
+    final barMs = beat.beatsPerBar * 60000 / beat.bpm;
+    return Duration(
+      milliseconds: ((grid.startMs - grid.nowMs()) % barMs).ceil(),
+    );
   }
 
   /// Stop the metronome
@@ -733,6 +754,11 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       await _ensureNotificationPermission();
       // Stopped, or started again, while the permission was being asked.
       if (run != _run || !ref.mounted || !state.isPlaying) return;
+      final wait = _untilSharedBar();
+      if (wait > Duration.zero) {
+        await Future<void>.delayed(wait);
+        if (run != _run || !ref.mounted || !state.isPlaying) return;
+      }
       await _playbackClient.start(
         playbackConfig,
         onTick: _handlePlaybackTick,
