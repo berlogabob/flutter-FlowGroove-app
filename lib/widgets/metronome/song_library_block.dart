@@ -236,7 +236,8 @@ class _LoadedSongCard extends ConsumerWidget {
 
 enum _LibraryTab { songs, setlists }
 
-class _SongLibrarySheet extends ConsumerStatefulWidget {
+class _SongLibrarySheet extends ConsumerStatefulWidget
+    implements SheetWithClose {
   const _SongLibrarySheet({
     required this.onLoadSong,
     required this.onLoadSetlist,

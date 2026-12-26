@@ -12,6 +12,7 @@ import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
 import '../app_dropdown_field.dart';
+import '../app_sheet.dart';
 import '../../widgets/field_label.dart';
 import '../custom_button.dart';
 
@@ -20,7 +21,8 @@ import '../custom_button.dart';
 /// Visual interface: One row per string with a note selector.
 /// User picks note name + octave for each string.
 /// Saves to in-memory custom tunings list.
-class CustomTuningEditor extends ConsumerStatefulWidget {
+class CustomTuningEditor extends ConsumerStatefulWidget
+    implements SheetWithClose {
   const CustomTuningEditor({super.key, this.bandId, this.songId});
 
   final String? bandId;

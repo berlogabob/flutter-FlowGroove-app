@@ -26,6 +26,7 @@ class TagInputDialog extends StatefulWidget {
   }) {
     return showAppSheet<List<String>>(
       context: context,
+      showClose: false, // The title row has one.
       builder: (context) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,

@@ -5,12 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/instrument.dart';
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../app_sheet.dart';
 
 /// Instrument Picker - Bottom sheet for selecting instrument and tuning.
 ///
 /// Shows a list of available instruments with their icon and origin.
 /// Tapping an instrument expands to show its available tunings.
-class InstrumentPicker extends ConsumerWidget {
+class InstrumentPicker extends ConsumerWidget implements SheetWithClose {
   const InstrumentPicker({super.key});
 
   @override
