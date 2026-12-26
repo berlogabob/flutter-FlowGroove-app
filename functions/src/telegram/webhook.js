@@ -2,17 +2,16 @@
  * HTTPS entry point for the Telegram bot webhook. Telegram POSTs updates here;
  * GET returns a health-check string.
  *
- * Security: when TELEGRAM_WEBHOOK_SECRET is configured, every POST must carry a
+ * Security: TELEGRAM_WEBHOOK_SECRET is required. Every POST must carry a
  * matching `X-Telegram-Bot-Api-Secret-Token` header (Telegram sends this when
- * the webhook is registered with `secret_token`). The check is a NO-OP when the
- * secret is not configured, so enabling it cannot lock out the live bot before
- * the webhook is re-registered with the secret.
+ * the webhook is registered with `secret_token`). The check fails closed: with
+ * no secret configured every POST gets 401 and the bot stays silent.
  */
 const functions = require("firebase-functions");
 const { defineString } = require("firebase-functions/params");
 
-// Default "" keeps the param optional: deploy never prompts for it, and the
-// secret check stays a no-op until a real value is configured.
+// Default "" only keeps deploy from prompting for it. The bot does not work
+// until a real value is configured (see above).
 const TELEGRAM_WEBHOOK_SECRET = defineString("TELEGRAM_WEBHOOK_SECRET", {
   default: "",
 });
