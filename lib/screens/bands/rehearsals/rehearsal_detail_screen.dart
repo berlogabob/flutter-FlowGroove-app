@@ -140,9 +140,9 @@ class _BodyState extends ConsumerState<_Body> {
 
   /// The member's own words; a refused text is kept by [Saves].
   Future<void> _suggestTime(BuildContext context, String uid) async {
-    // Read now: the page can be gone when the dialog closes.
-    final saves = ref.read(savesProvider.notifier);
-    final repository = ref.read(rehearsalRepositoryProvider);
+    // Taken now: the page, and its [ref] with it, can be gone when the dialog
+    // closes, and the text must still be saved.
+    final providers = ProviderScope.containerOf(context, listen: false);
     final (bandId, id, existing) = (band.id, rehearsal.id, votes[uid]);
     final controller = TextEditingController(text: existing?.comment ?? '');
     final text = await showDialog<String>(
@@ -167,6 +167,7 @@ class _BodyState extends ConsumerState<_Body> {
       ),
     );
     if (text == null) return;
+    final repository = providers.read(rehearsalRepositoryProvider);
     Future<void> write() => repository.saveVote(
       bandId,
       id,
@@ -179,13 +180,15 @@ class _BodyState extends ConsumerState<_Body> {
     );
     // Taking a suggestion back leaves no text to keep.
     if (text.isEmpty) return _send(write, what: 'Your change');
-    final result = await saves.save(
-      account: uid,
-      id: 'suggestion-$id',
-      what: 'Your suggestion',
-      text: text,
-      write: write,
-    );
+    final result = await providers
+        .read(savesProvider.notifier)
+        .save(
+          account: uid,
+          id: 'suggestion-$id',
+          what: 'Your suggestion',
+          text: text,
+          write: write,
+        );
     if (result.state == SaveState.synced) return;
     showGlobalSnackBar(
       result.message,

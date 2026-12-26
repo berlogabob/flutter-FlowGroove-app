@@ -218,6 +218,23 @@ void main() {
     });
   });
 
+  testWidgets('a suggestion is sent when the page is gone meanwhile', (
+    tester,
+  ) async {
+    final store = await open(tester, proposal);
+    await tester.tap(find.textContaining('suggest a time'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Sunday 18:00?');
+    // The rehearsal is shown as gone while the dialog is open.
+    store.rehearsal = null;
+    store._changed.add(null);
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(store.votes[member.uid]?.comment, 'Sunday 18:00?');
+  });
+
   testWidgets('without an answer the vote is saved on this phone, and a late '
       'refusal is still shown', (tester) async {
     final store = await open(tester, proposal);
