@@ -14,10 +14,8 @@ class Email {
   final String value;
   final bool isPure;
 
-  /// Regular expression for email validation.
-  static final _emailRegex = RegExp(
-    r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
-  );
+  /// One @ and a dot after it: only the server knows which addresses exist.
+  static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   /// User-friendly validation error, or null when valid.
   String? get errorMessage {

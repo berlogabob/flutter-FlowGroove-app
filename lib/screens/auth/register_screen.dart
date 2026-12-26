@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/auth/auth_provider.dart';
-import '../../providers/data/data_providers.dart';
 import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/user_message.dart';
@@ -36,41 +35,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  /// A newcomer who opened an event link, a live link or a band invite was
-  /// sent to login first and came here through "Sign Up": take them where the
-  /// link pointed, in login's order, instead of dropping it on the home screen.
-  Future<void> _goToPendingTarget() async {
-    final eventToken = await ref
-        .read(pendingEventTokenStoreProvider)
-        .getAndClearPendingEventToken();
-    if (!mounted) return;
-    if (eventToken != null) {
-      await claimPendingEvent(
-        context,
-        eventToken,
-        ref.read(eventShareServiceProvider),
-      );
-      return;
-    }
-    final liveSession = await ref
-        .read(pendingLiveSessionStoreProvider)
-        .getAndClearPendingLiveSession();
-    if (!mounted) return;
-    if (liveSession != null) {
-      context.go('/live?s=${Uri.encodeQueryComponent(liveSession)}');
-      return;
-    }
-    final joinCode = await ref
-        .read(pendingJoinCodeStoreProvider)
-        .getAndClearPendingJoinCode();
-    if (!mounted) return;
-    context.go(
-      joinCode == null
-          ? '/main/home'
-          : '/main/join-band?code=${Uri.encodeQueryComponent(joinCode)}',
-    );
-  }
-
   Future<void> _register() async {
     final formState = _formKey.currentState;
     if (formState == null || !formState.validate()) return;
@@ -88,7 +52,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             password: _passwordController.text,
           );
       unawaited(AnalyticsService.logSignup(signupMethod: 'email'));
-      await _goToPendingTarget();
+      // Not home: the link that brought a newcomer here through "Sign Up".
+      if (mounted) await goToPendingTarget(context, ref);
     } on FirebaseAuthException catch (e, stack) {
       String message;
       switch (e.code) {

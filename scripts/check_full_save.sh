@@ -18,7 +18,6 @@ folder="${1:-lib}"
 # Today's places, "count file". This list may only shrink: never add to it or
 # raise a number.
 baseline='
-1 lib/providers/auth/auth_provider.dart
 2 lib/providers/song_form_provider.dart
 2 lib/screens/metronome_screen.dart
 5 lib/services/firestore_service.dart
