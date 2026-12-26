@@ -1187,6 +1187,13 @@
     "spec": "design/figcraft/specs/bpm_input_overlay_sheet_l15.json"
   },
   {
+    "key": "delay_sheet.DelaySheet",
+    "kind": "sheet",
+    "source": "lib/widgets/metronome/delay_sheet.dart:17",
+    "widget": "DelaySheet",
+    "spec": null
+  },
+  {
     "key": "drum_practice_panel._openEditor",
     "kind": "dialog",
     "source": "lib/widgets/metronome/drum_practice_panel.dart:151",

@@ -1,6 +1,7 @@
 import 'package:flowgroove/providers/analytics_consent_provider.dart';
 import 'package:flowgroove/providers/haptics_provider.dart';
 import 'package:flowgroove/providers/keep_screen_on_provider.dart';
+import 'package:flowgroove/providers/output_delay_provider.dart';
 import 'package:flowgroove/providers/theme_mode_provider.dart';
 import 'package:flowgroove/screens/settings/app_settings_screen.dart';
 import 'package:flutter/services.dart';
@@ -74,6 +75,41 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Keep timing reliable'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  Future<void> toDelay(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text('Audio latency offset'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Audio latency offset'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the latency row sets the delay and opens its test', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    await toDelay(tester);
+    await tester.tap(find.byTooltip('Increase latency'));
+    await tester.pump();
+    expect(find.text('10 ms'), findsOneWidget);
+    expect(container.read(outputDelayProvider).delayMs, 10);
+
+    await tester.tap(find.text('Audio latency offset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start the test'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('no delay test where the engine has one offset for all', (
+    tester,
+  ) async {
+    await pump(tester);
+    await toDelay(tester);
+    await tester.tap(find.text('Audio latency offset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start the test'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   group('AppSettingsScreen (#129)', () {
