@@ -23,15 +23,13 @@ This repository also contains the Hugo marketing site, Firebase functions (inclu
 
 ### GitHub Pages Preview
 
-Publishes the Flutter app to the `docs/` root:
+Publishes the Flutter app to `docs/`:
 
 ```bash
 make deploy-pages
 ```
 
-- Flutter app: `https://berlogabob.github.io/flutter-FlowGroove-app/`
-
-To look at the Hugo site, run it locally: `make -f Makefile.hugo serve`. `make -f Makefile.hugo deploy-all` is not a working preview: it copies the app to `docs/app/`, which git ignores, so the pushed preview has no new app.
+URL: `https://berlogabob.github.io/flutter-FlowGroove-app/`
 
 ### Flutter-Only GitHub Pages Publish
 
@@ -147,8 +145,8 @@ Deploy target:
 | Command | Purpose | Notes |
 |---|---|---|
 | `make -f Makefile.hugo serve` | Run Hugo locally | Local landing-page development |
-| `make deploy-pages` | GitHub Pages preview of the Flutter app | Keeps the other files in `docs/` |
-| `make deploy-test` | Flutter-only GitHub Pages publish | Overwrites `docs/` root |
+| `make deploy-pages` | GitHub Pages publish | Flutter app copied over `docs/` |
+| `make deploy-test` | Same, with a confirmation | Copies over `docs/` |
 | `make deploy-stable` | Production deploy | Hugo to `flowgroove.app` via FTP; Flutter web to `app.flowgroove.app` via Firebase Hosting; FTP `/app/` is a redirect page |
 | `make build-android` | Build APK | Demo config by default |
 | `make release` | Build APK + AAB + release flow | Uses current git branch/tag |

@@ -22,8 +22,11 @@ echo ""
 echo "🔍 Checking production site..."
 sleep 5  # Wait for CDN propagation.
 
+# Bounded: a server that stops answering must not hold the deploy before a rollback.
+fetch() { curl -f -s --connect-timeout 10 --max-time 30 "$@"; }
+
 echo "📊 Checking Hugo landing page..."
-if curl -f -s https://flowgroove.app/ > /dev/null; then
+if fetch https://flowgroove.app/ > /dev/null; then
   echo "✅ Hugo landing page is accessible"
 else
   echo "❌ ERROR: Hugo landing page is not accessible!"
@@ -32,7 +35,7 @@ else
 fi
 
 echo "📊 Checking Flutter app..."
-if curl -f -s https://flowgroove.app/app/ > /dev/null; then
+if fetch https://flowgroove.app/app/ > /dev/null; then
   echo "✅ Flutter app is accessible"
 else
   echo "❌ ERROR: Flutter app is not accessible!"
@@ -42,16 +45,17 @@ fi
 
 echo "📊 Checking config.js..."
 # The app lives on app.flowgroove.app; flowgroove.app/app/ is only a redirect page.
-if curl -f -s https://app.flowgroove.app/config.js | grep -q "FIREBASE_API_KEY"; then
+if fetch https://app.flowgroove.app/config.js | grep -q "FIREBASE_API_KEY"; then
   echo "✅ config.js is present and valid"
 else
   echo "❌ ERROR: config.js missing or invalid!"
-  rollback
+  # The app is on Firebase Hosting; auto-rollback restores only the FTP site.
+  echo "🚨 The app was NOT rolled back. Do it by hand: Firebase console > Hosting > release history > Rollback."
   exit 1
 fi
 
 echo "📊 Checking sensitive files..."
-if curl -f -s https://flowgroove.app/.env > /dev/null; then
+if fetch https://flowgroove.app/.env > /dev/null; then
   echo "❌ ERROR: Sensitive .env is publicly accessible!"
   rollback
   exit 1

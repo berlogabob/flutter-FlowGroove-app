@@ -539,8 +539,7 @@ separate proposal-vs-event split.
 make deploy-pages
 ```
 
-Result: `docs/` root -> Flutter web app; hand-written files in `docs/` stay.
-`make -f Makefile.hugo deploy-all` is not a working preview: it copies the app to `docs/app/`, which git ignores, so the pushed preview has no new app.
+Result: the Flutter app is copied over `docs/`.
 
 ### Flutter-Only GitHub Pages Publish
 
