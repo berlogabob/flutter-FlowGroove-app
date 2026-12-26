@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -10,19 +8,14 @@ import '../../../../utils/snackbar.dart';
 import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/custom_button.dart';
 import 'widgets/edit_section_dialog.dart';
-import 'widgets/pill_view.dart';
 import 'widgets/section_card.dart';
 import 'widgets/section_picker.dart';
 
-/// Main widget for the Song Structure Constructor.
-/// Supports collapsed (pill visualization) and expanded (vertical list) states.
+/// The song's sections as a list to add to, edit and delete from.
+///
+/// The collapsible section around it gives the header and the preview.
 class SongConstructor extends StatefulWidget {
-  const SongConstructor({
-    super.key,
-    this.initialSections,
-    this.onChange,
-    this.embedded = false,
-  });
+  const SongConstructor({super.key, this.initialSections, this.onChange});
 
   /// Callback when the structure changes.
   final void Function(List<Section>)? onChange;
@@ -30,19 +23,13 @@ class SongConstructor extends StatefulWidget {
   /// Initial sections (optional).
   final List<Section>? initialSections;
 
-  /// When true, render only the editable section list (no own header/pill), for
-  /// embedding inside a [CollapsibleSection] that provides the header + preview.
-  final bool embedded;
-
   @override
   State<SongConstructor> createState() => _SongConstructorState();
 }
 
 class _SongConstructorState extends State<SongConstructor> {
   late List<Section> _sections;
-  bool _expanded = false;
   final _uuid = const Uuid();
-  final _random = math.Random();
 
   @override
   void initState() {
@@ -71,10 +58,23 @@ class _SongConstructorState extends State<SongConstructor> {
     widget.onChange?.call(_sections);
   }
 
-  void _toggleExpanded() {
+  /// Puts what the edit sheet returned into [section]. The list may have
+  /// changed while the sheet was open, so the section is found by its id; one
+  /// that is gone by then stays gone.
+  void _applyEdit(Section section, Map<String, dynamic> result) {
     setState(() {
-      _expanded = !_expanded;
+      // Use indexWhere with ID comparison for reliable lookup
+      final index = _sections.indexWhere((s) => s.id == section.id);
+      if (index != -1) {
+        _sections[index] = section.copyWith(
+          name: result['name'] as String?,
+          notes: result['notes'] as String?,
+          duration: result['duration'] as int?,
+          chordChart: result['chordChart'] as String?,
+        );
+      }
     });
+    _notifyChange();
   }
 
   void _showSectionPicker() {
@@ -107,21 +107,7 @@ class _SongConstructorState extends State<SongConstructor> {
       builder: (context) => EditSectionDialog(section: section),
     );
 
-    if (result != null && mounted) {
-      setState(() {
-        // Use indexWhere with ID comparison for reliable lookup
-        final index = _sections.indexWhere((s) => s.id == section.id);
-        if (index != -1) {
-          _sections[index] = section.copyWith(
-            name: result['name'] as String?,
-            notes: result['notes'] as String?,
-            duration: result['duration'] as int?,
-            chordChart: result['chordChart'] as String?,
-          );
-        }
-      });
-      _notifyChange();
-    }
+    if (result != null && mounted) _applyEdit(section, result);
   }
 
   void _deleteSection(Section section) {
@@ -153,135 +139,8 @@ class _SongConstructorState extends State<SongConstructor> {
     );
   }
 
-  void _autoGenerate() {
-    const templates = Section.templates;
-    final sectionCount = _random.nextInt(5) + 3; // 3-7 sections
-
-    setState(() {
-      _sections = List.generate(sectionCount, (index) {
-        final template = templates[_random.nextInt(templates.length)];
-        return Section(
-          id: _uuid.v4(),
-          name: template,
-          duration: _random.nextInt(4) + 1, // 1-4 phrases
-        );
-      });
-    });
-    _notifyChange();
-
-    // Export to console for debugging
-    debugPrint('Auto-generated structure:');
-    debugPrint(_sections.map((s) => s.toJson()).toString());
-  }
-
   @override
   Widget build(BuildContext context) {
-    // Embedded: no own header/pill — the host CollapsibleSection supplies those.
-    if (widget.embedded) return _buildExpandedState();
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.mp.surface,
-        borderRadius: BorderRadius.circular(MonoPulseRadius.large),
-        border: Border.all(color: context.mp.borderDefault),
-      ),
-      child: Column(
-        children: [
-          // Header
-          InkWell(
-            key: const Key('song_constructor_toggle'),
-            onTap: _toggleExpanded,
-            borderRadius: BorderRadius.circular(MonoPulseRadius.large),
-            child: Container(
-              padding: const EdgeInsets.all(MonoPulseSpacing.lg),
-              child: Row(
-                children: [
-                  // Expand/collapse icon
-                  AnimatedRotation(
-                    turns: _expanded ? 0 : -0.25,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.keyboard_arrow_down,
-                      color: context.mp.textSecondary,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: MonoPulseSpacing.sm),
-                  // Title
-                  Expanded(
-                    child: Text(
-                      'Song Structure',
-                      style: MonoPulseTypography.titleMedium.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: context.mp.textPrimary,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  // Auto-Generate button (always rendered, just hidden when collapsed)
-                  Padding(
-                    padding: const EdgeInsets.only(left: MonoPulseSpacing.sm),
-                    child: IgnorePointer(
-                      ignoring: !_expanded,
-                      child: AnimatedOpacity(
-                        opacity: _expanded ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: TextButton.icon(
-                          key: const Key('song_constructor_auto_generate'),
-                          onPressed: _autoGenerate,
-                          icon: const Icon(Icons.auto_awesome, size: 16),
-                          label: Text(
-                            'Auto',
-                            style: MonoPulseTypography.labelMedium.copyWith(
-                              fontWeight: MonoPulseTypography.semibold,
-                            ),
-                          ),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: MonoPulseSpacing.xs,
-                              vertical: MonoPulseSpacing.xs,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Content based on state
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            child: Visibility(
-              visible: _expanded,
-              maintainState: true,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: MonoPulseSpacing.lg,
-                  vertical: MonoPulseSpacing.sm,
-                ),
-                child: _buildExpandedState(),
-              ),
-            ),
-          ),
-          // Pill view when collapsed
-          if (!_expanded)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: MonoPulseSpacing.lg,
-                vertical: MonoPulseSpacing.sm,
-              ),
-              child: SizedBox(height: 36, child: PillView(sections: _sections)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildExpandedState() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -383,13 +242,4 @@ class _SongConstructorState extends State<SongConstructor> {
       ],
     );
   }
-
-  /// Export sections as JSON string
-  String exportToJson() {
-    final jsonList = _sections.map((s) => s.toJson()).toList();
-    return jsonList.toString();
-  }
-
-  /// Get current sections
-  List<Section> get sections => List.unmodifiable(_sections);
 }

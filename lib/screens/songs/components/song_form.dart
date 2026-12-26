@@ -248,7 +248,6 @@ class SongForm extends StatelessWidget {
             // the empty-state text fits inline like the other sections.
             inlinePreview: sections.isEmpty,
             child: SongConstructor(
-              embedded: true,
               initialSections: sections,
               onChange: onSectionsChanged,
             ),
