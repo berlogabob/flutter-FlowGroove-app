@@ -146,8 +146,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   /// Examples: 4/4 → 4 beats, 2/2 → 2 beats, 6/8 → 2 beats
   /// INDEPENDENT: Does NOT affect subdivisions count
   void setAccentBeats(int count) {
-    final clampedCount = count.clamp(1, 12);
-    state = state.copyWith(accentBeats: clampedCount);
+    state = state.copyWith(accentBeats: _clampBeats(count));
     _syncPlaybackConfig();
   }
 
@@ -156,8 +155,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   /// Where H = High pitch (1760 Hz), l = Low pitch (880 Hz)
   /// INDEPENDENT: Does NOT affect beats count
   void setRegularBeats(int count) {
-    final clampedCount = count.clamp(1, 12);
-    state = state.copyWith(regularBeats: clampedCount);
+    state = state.copyWith(regularBeats: _clampBeats(count));
     _syncPlaybackConfig();
   }
 
@@ -243,18 +241,18 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     }
 
     // Load metronome settings from song
+    final accentBeats = _clampBeats(song.accentBeats);
     state = state.copyWith(
-      accentBeats: song.accentBeats,
-      regularBeats: song.regularBeats,
-      beatModes: song.beatModes.isNotEmpty ? song.beatModes : state.beatModes,
+      accentBeats: accentBeats,
+      regularBeats: _clampBeats(song.regularBeats),
+      beatModes: song.beatModes,
+      // Update time signature to match loaded accentBeats
+      timeSignature: TimeSignature(
+        numerator: accentBeats,
+        denominator: state.timeSignature.denominator,
+      ),
     );
-
-    // Update time signature to match loaded accentBeats
-    final timeSignature = TimeSignature(
-      numerator: song.accentBeats,
-      denominator: state.timeSignature.denominator,
-    );
-    state = state.copyWith(timeSignature: timeSignature);
+    updateAccentPatternFromTimeSignature();
 
     if (resetPhase && state.isPlaying) {
       unawaited(
@@ -647,6 +645,9 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   int _clampBpm(int bpm) {
     return MetronomeTempoRange.clamp(bpm);
   }
+
+  /// Songs can hold any number; the metronome shows and plays 1 to 12.
+  int _clampBeats(int count) => count.clamp(1, 12);
 
   Future<void> _startPlaybackSafely({required int initialTick}) async {
     try {

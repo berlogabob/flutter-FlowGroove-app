@@ -144,4 +144,32 @@ void main() {
       await pumpEventQueue();
     });
   });
+
+  group('a loaded song', () {
+    test('without a pattern does not keep the previous one', () {
+      metronome()
+        ..loadSongTempo(
+          _song(
+            'a',
+            beatModes: const [
+              [BeatMode.silent],
+            ],
+          ),
+        )
+        ..loadSongTempo(_song('b'));
+      expect(state().beatModes, isEmpty);
+      expect(metronome().saveMetronomeToSong()!.beatModes, isEmpty);
+    });
+
+    test('never sets more or fewer beats than the screen can', () {
+      metronome().loadSongTempo(_song('a', accentBeats: 0, regularBeats: 99));
+      expect(state().accentBeats, 1);
+      expect(state().regularBeats, 12);
+      expect(state().timeSignature.numerator, 1);
+
+      metronome().loadSongTempo(_song('b', accentBeats: 99, regularBeats: -1));
+      expect(state().accentBeats, 12);
+      expect(state().regularBeats, 1);
+    });
+  });
 }
