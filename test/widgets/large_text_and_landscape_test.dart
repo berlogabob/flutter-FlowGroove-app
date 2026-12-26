@@ -210,6 +210,37 @@ void main() {
     }
   });
 
+  testWidgets('Home tile labels are whole at font scale 2', (tester) async {
+    const labels = ['Add song', 'Add band', 'Add setlist', 'Audio note'];
+    await pump(
+      tester,
+      Scaffold(
+        body: DashboardGrid(
+          statistics: const [],
+          quickActions: [
+            for (final label in labels)
+              QuickActionButton(icon: Icons.add, label: label, onTap: () {}),
+          ],
+          tools: const [],
+        ),
+      ),
+      size: _portrait,
+      scale: 2,
+    );
+    for (final label in labels) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      // The tile must hold all the lines, not clip them.
+      expect(
+        paragraph.size.height,
+        greaterThanOrEqualTo(
+          paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+        ),
+        reason: label,
+      );
+    }
+  });
+
   testWidgets('new setlist songs header fits at font scale 2', (tester) async {
     await pump(
       tester,
