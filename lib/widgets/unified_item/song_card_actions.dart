@@ -19,6 +19,7 @@ import '../../screens/songs/components/paste_list/paste_list_flow.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
 import '../app_sheet.dart';
+import '../confirmation_dialog.dart';
 import 'unified_item_model.dart';
 
 /// Which action is pinned on song cards ('practice' default). Persisted.
@@ -261,6 +262,8 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                       trailing: band.id == currentBandId
                           ? const Icon(Icons.check)
                           : null,
+                      // The songs on this screen are already in it.
+                      enabled: band.id != currentBandId,
                       onTap: () => Navigator.pop(context, band.id),
                     ),
                 ],
@@ -270,29 +273,83 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         ),
       ),
     );
-    if (bandId == null) return;
-    if (all == null) {
-      await _addToBand(song, bandId);
-      return;
-    }
-    var added = 0;
-    for (final each in all) {
-      if (await _addToBand(each, bandId, quiet: true)) added++;
-    }
-    if (!mounted) return;
-    showAppSnackBar(context, 'Added $added of ${all.length} songs to the band');
+    if (bandId == null || !mounted) return;
+    await _addAllToBand(all ?? [song], bandId, batch: all != null);
   }
 
-  Future<bool> _addToBand(
-    Song song,
+  /// The band's songs, or none when they cannot be loaded now.
+  Future<List<Song>> _songsIn(String bandId) async {
+    final subscription = ref.listenManual(bandSongsProvider(bandId), (_, _) {});
+    try {
+      return await ref
+          .read(bandSongsProvider(bandId).future)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return const [];
+    } finally {
+      subscription.close();
+    }
+  }
+
+  /// Asks before putting a song in a band that has it already.
+  Future<void> _addAllToBand(
+    List<Song> songs,
     String bandId, {
-    bool quiet = false,
+    required bool batch,
   }) async {
+    final inBand = {
+      for (final song in await _songsIn(bandId)) ...[
+        song.id,
+        ?song.originalSongId,
+      ],
+    };
+    if (!mounted) return;
+    var picked = songs;
+    final there = [
+      for (final song in songs)
+        if (inBand.contains(song.originalSongId ?? song.id)) song,
+    ];
+    if (there.isNotEmpty) {
+      final again = await ConfirmationDialog.showConfirmDialog(
+        context,
+        title: 'Already in the band',
+        message: batch
+            ? '${there.length} of ${songs.length} songs are already in the '
+                  'band. Add them again?'
+            : '"${there.single.title}" is already in the band. Add it again?',
+        confirmLabel: 'Add again',
+        cancelLabel: batch ? 'Skip' : 'Cancel',
+      );
+      if (!mounted || (!again && !batch)) return;
+      if (!again) {
+        picked = [
+          for (final song in songs)
+            if (!there.contains(song)) song,
+        ];
+      }
+    }
+    // All at once: without a connection each one waits by itself.
+    final acks = await Future.wait([
+      for (final song in picked) _addToBand(song, bandId),
+    ]);
+    final added = acks.nonNulls.length;
+    if (!mounted || (!batch && added == 0)) return;
+    final onPhone = acks.contains(WriteAck.queued) ? savedOnPhone : '';
+    showAppSnackBar(
+      context,
+      batch
+          ? 'Added $added of ${songs.length} songs to the band$onPhone'
+          : 'Added "${songs.single.title}" to band$onPhone',
+    );
+  }
+
+  /// Null when the song was not added; the reason has been shown.
+  Future<WriteAck?> _addToBand(Song song, String bandId) async {
     final user = ref.read(currentUserProvider).value;
-    if (user == null) return false;
+    if (user == null) return null;
 
     try {
-      await awaitServerAck(
+      return await awaitOneOfMany(
         ref
             .read(songRepositoryProvider)
             .addSongToBand(
@@ -301,29 +358,30 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               contributorId: user.uid,
               contributorName: user.displayName,
             ),
+        what: 'Could not add "${song.title}" to the band.',
       );
-
-      if (!mounted || quiet) return true;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Added "${song.title}" to band'),
-          backgroundColor: MonoPulseColors.success,
-        ),
-      );
-      return true;
     } on ApiError catch (e) {
       if (mounted) showAppSnackBar(context, e.message);
     } catch (e, stackTrace) {
       final error = ApiError.fromException(e, stackTrace: stackTrace);
       if (mounted) showAppSnackBar(context, error.message);
     }
-    return false;
+    return null;
   }
 
   Future<void> openSpotify(Song song) async {
-    final uri = Uri.parse(song.spotifyUrl!);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // No canLaunchUrl first: Android 11+ answers false for web links.
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(song.spotifyUrl!),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // A broken address, or nothing to open it with.
+    }
+    if (!opened && mounted) {
+      showAppSnackBar(context, "Couldn't open Spotify", error: true);
     }
   }
 

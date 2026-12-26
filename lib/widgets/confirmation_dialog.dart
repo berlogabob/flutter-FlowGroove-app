@@ -99,6 +99,7 @@ class ConfirmationDialog extends StatelessWidget {
     required String title,
     required String message,
     String confirmLabel = 'Confirm',
+    String cancelLabel = 'Cancel',
     IconData? icon,
   }) {
     return showDialog<bool>(
@@ -107,6 +108,7 @@ class ConfirmationDialog extends StatelessWidget {
         title: title,
         message: message,
         confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
         isDestructive: false,
         icon: icon,
       ),
