@@ -17,6 +17,9 @@ class TimeSignatureBlock extends ConsumerStatefulWidget {
 }
 
 class _TimeSignatureBlockState extends ConsumerState<TimeSignatureBlock> {
+  /// The beat whose subdivisions the bottom row shows and edits.
+  int _pickedBeat = 0;
+
   @override
   Widget build(BuildContext context) {
     final metronome = ref.watch(metronomeProvider.notifier);
@@ -26,6 +29,7 @@ class _TimeSignatureBlockState extends ConsumerState<TimeSignatureBlock> {
     final beats = state.accentBeats;
     final subdivisions = state.regularBeats;
     final beatModes = state.beatModes;
+    final pickedBeat = math.min(_pickedBeat, beats - 1);
 
     // Adaptive sizing based on screen width
     final screenWidth = MediaQuery.of(context).size.width;
@@ -60,6 +64,8 @@ class _TimeSignatureBlockState extends ConsumerState<TimeSignatureBlock> {
             subdivisions: subdivisions,
             beatModes: beatModes,
             isSmallScreen: isSmallScreen,
+            pickedBeat: pickedBeat,
+            onPick: (beatIndex) => setState(() => _pickedBeat = beatIndex),
             onToggleMode: (beatIndex, subdivisionIndex, mode) {
               HapticFeedback.lightImpact();
               // Cycle to next mode: normal → accent → silent → normal
@@ -89,7 +95,7 @@ class _TimeSignatureBlockState extends ConsumerState<TimeSignatureBlock> {
             gridCount: math.max(beats, subdivisions),
             isPlaying: isPlaying,
             currentBeat: isPlaying ? currentBeat : -1,
-            beats: beats,
+            beat: pickedBeat,
             beatModes: beatModes,
             isSmallScreen: isSmallScreen,
             onToggleMode: (beatIndex, subdivisionIndex, mode) {
@@ -258,6 +264,8 @@ class _BeatsRow extends StatelessWidget {
     required this.onToggleMode,
     required this.onIncrement,
     required this.onDecrement,
+    required this.pickedBeat,
+    required this.onPick,
     this.currentBeat = -1,
     this.isSmallScreen = false,
   });
@@ -267,6 +275,8 @@ class _BeatsRow extends StatelessWidget {
   /// this row's own [count]. See the note on [_StripMetrics].
   final int gridCount;
   final int currentBeat;
+  final int pickedBeat;
+  final ValueChanged<int> onPick;
   final int subdivisions;
   final List<List<BeatMode>> beatModes;
   final void Function(int, int, BeatMode) onToggleMode;
@@ -288,6 +298,7 @@ class _BeatsRow extends StatelessWidget {
       children: [
         _BeatButton(
           key: const Key('main-beats-decrement'),
+          semanticLabel: 'Remove beat',
           icon: Icons.remove,
           onTap: count > 1 ? onDecrement : null,
           isSmallScreen: isSmallScreen,
@@ -325,7 +336,12 @@ class _BeatsRow extends StatelessWidget {
                     isActive: isBeatActive,
                     mode: mode,
                     containerSize: metrics.containerSize,
-                    onTap: () => onToggleMode(beatIndex, 0, mode),
+                    isSelected: beatIndex == pickedBeat,
+                    onTap: () {
+                      onPick(beatIndex);
+                      onToggleMode(beatIndex, 0, mode);
+                    },
+                    onLongPress: () => onPick(beatIndex),
                     isSmallScreen: isSmallScreen,
                   );
                 }),
@@ -336,6 +352,8 @@ class _BeatsRow extends StatelessWidget {
         SizedBox(width: addBtnSpacing),
         _BeatButton(
           key: const Key('main-beats-increment'),
+          semanticLabel: 'Add beat',
+          semanticValue: '$count',
           icon: Icons.add,
           onTap: count < 12 ? onIncrement : null,
           badgeCount: count,
@@ -356,7 +374,7 @@ class _SubdivisionsRow extends StatelessWidget {
     required this.gridCount,
     required this.isPlaying,
     required this.currentBeat,
-    required this.beats,
+    required this.beat,
     required this.beatModes,
     required this.onToggleMode,
     required this.onIncrement,
@@ -369,7 +387,9 @@ class _SubdivisionsRow extends StatelessWidget {
   final int gridCount;
   final bool isPlaying;
   final int currentBeat;
-  final int beats;
+
+  /// The picked main beat, playing or not.
+  final int beat;
   final List<List<BeatMode>> beatModes;
   final void Function(int, int, BeatMode) onToggleMode;
   final VoidCallback onIncrement;
@@ -390,6 +410,7 @@ class _SubdivisionsRow extends StatelessWidget {
       children: [
         _BeatButton(
           key: const Key('subdivisions-decrement'),
+          semanticLabel: 'Remove subdivision',
           icon: Icons.remove,
           onTap: count > 1 ? onDecrement : null,
           isSmallScreen: isSmallScreen,
@@ -403,20 +424,16 @@ class _SubdivisionsRow extends StatelessWidget {
                 count: gridCount,
                 isSmallScreen: isSmallScreen,
               );
-              final currentBeatIndex = isPlaying && count > 0
-                  ? currentBeat ~/ count
-                  : -1;
               return _buildCircleStrip(
                 context: context,
                 metrics: metrics,
                 scrollKey: const Key('subdivision-strip-scroll'),
                 children: List.generate(count, (subdivisionIndex) {
-                  // Mode for this subdivision of the current beat.
+                  // Mode for this subdivision of the picked beat.
                   final mode =
-                      currentBeatIndex >= 0 &&
-                          currentBeatIndex < beatModes.length &&
-                          subdivisionIndex < beatModes[currentBeatIndex].length
-                      ? beatModes[currentBeatIndex][subdivisionIndex]
+                      beat < beatModes.length &&
+                          subdivisionIndex < beatModes[beat].length
+                      ? beatModes[beat][subdivisionIndex]
                       : BeatMode.normal;
 
                   final isSubdivisionActive =
@@ -430,13 +447,7 @@ class _SubdivisionsRow extends StatelessWidget {
                     isActive: isSubdivisionActive,
                     mode: mode,
                     containerSize: metrics.containerSize,
-                    onTap: currentBeatIndex >= 0
-                        ? () => onToggleMode(
-                            currentBeatIndex,
-                            subdivisionIndex,
-                            mode,
-                          )
-                        : null,
+                    onTap: () => onToggleMode(beat, subdivisionIndex, mode),
                     isSmallScreen: isSmallScreen,
                   );
                 }),
@@ -447,6 +458,8 @@ class _SubdivisionsRow extends StatelessWidget {
         SizedBox(width: addBtnSpacing),
         _BeatButton(
           key: const Key('subdivisions-increment'),
+          semanticLabel: 'Add subdivision',
+          semanticValue: '$count',
           icon: Icons.add,
           onTap: count < 12 ? onIncrement : null,
           badgeCount: count,
@@ -538,6 +551,8 @@ class _BeatModeCircle extends StatelessWidget {
     required this.semanticLabel,
     super.key,
     this.onTap,
+    this.onLongPress,
+    this.isSelected,
     this.isSmallScreen = false,
   });
 
@@ -546,6 +561,8 @@ class _BeatModeCircle extends StatelessWidget {
   final double containerSize;
   final String semanticLabel;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool? isSelected;
   final bool isSmallScreen;
 
   @override
@@ -558,9 +575,13 @@ class _BeatModeCircle extends StatelessWidget {
 
     return Semantics(
       label: semanticLabel,
+      value: mode.name.replaceRange(0, 1, mode.name[0].toUpperCase()),
       button: true,
+      enabled: onTap != null,
+      selected: isSelected,
       child: GestureDetector(
         onTap: onTap,
+        onLongPress: onLongPress,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
           width: containerSize,
@@ -629,6 +650,8 @@ class _BeatModeCircle extends StatelessWidget {
 class _BeatButton extends StatelessWidget {
   const _BeatButton({
     required this.icon,
+    required this.semanticLabel,
+    this.semanticValue,
     super.key,
     this.onTap,
     this.badgeCount = 0,
@@ -636,6 +659,8 @@ class _BeatButton extends StatelessWidget {
     this.buttonSize,
   });
   final IconData icon;
+  final String semanticLabel;
+  final String? semanticValue;
   final VoidCallback? onTap;
 
   /// Shown as a small badge on the button when greater than zero. Used so the
@@ -653,7 +678,7 @@ class _BeatButton extends StatelessWidget {
     final badgeFontSize = isSmallScreen ? 8.0 : 10.0;
     final showBadge = badgeCount > 0;
 
-    return GestureDetector(
+    final button = GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
@@ -721,6 +746,17 @@ class _BeatButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    return Semantics(
+      container: true,
+      label: semanticLabel,
+      value: semanticValue,
+      button: true,
+      enabled: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: button,
     );
   }
 }

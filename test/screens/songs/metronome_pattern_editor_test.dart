@@ -690,4 +690,39 @@ void main() {
       });
     });
   });
+
+  testWidgets('a screen reader hears beat, subdivision and mode', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetronomePatternEditor(
+            accentBeats: 2,
+            regularBeats: 2,
+            beatModes: const [
+              [BeatMode.accent, BeatMode.silent],
+            ],
+            onBeatModeChanged: (_, _, _) {},
+          ),
+        ),
+      ),
+    );
+
+    for (final (cell, label, value) in [
+      ('0-0', 'Beat 1, subdivision 1', 'Accent'),
+      ('0-1', 'Beat 1, subdivision 2', 'Silent'),
+      ('1-0', 'Beat 2, subdivision 1', 'Normal'),
+    ]) {
+      expect(
+        tester.getSemantics(find.byKey(ValueKey('beat-mode-$cell'))),
+        isSemantics(
+          label: label,
+          value: value,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+    }
+  });
 }
