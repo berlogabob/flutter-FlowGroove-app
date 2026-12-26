@@ -72,6 +72,76 @@ extension _RecordingNotes on _PracticeRegionsScreenState {
       _entry.copyWith(notes: kept, body: bodyWithoutMarkers(_entry.body)),
     );
   }
+
+  Widget _editableTitle() {
+    const key = ValueKey('recording-title');
+    final style = MonoPulseTypography.titleLarge.copyWith(
+      color: context.mp.textPrimary,
+    );
+    if (!_editingTitle) {
+      return InkWell(
+        key: key,
+        onTap: () => _update(() => _editingTitle = true),
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(
+            _title.text.isEmpty ? 'Practice regions' : _title.text,
+            style: style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+    return TextField(
+      key: key,
+      autofocus: true,
+      controller: _title,
+      focusNode: _titleFocus,
+      style: style,
+      decoration: const InputDecoration(
+        hintText: 'Practice regions',
+        border: InputBorder.none,
+        filled: false,
+        contentPadding: EdgeInsets.zero,
+      ),
+      onSubmitted: (_) => _saveTitle(),
+      onTapOutside: (_) => _titleFocus.unfocus(),
+    );
+  }
+
+  Widget _collapsedNotes(int count) => ListTile(
+    key: const ValueKey('recording-notes'),
+    minTileHeight: MonoPulseSpacing.massive,
+    title: Text('Notes · $count', style: MonoPulseTypography.titleMedium),
+    trailing: const Icon(Icons.expand_more),
+    onTap: () => _update(() => _notesExpanded = true),
+  );
+
+  Widget _emptyNotes(int positionMs, {required bool canEdit}) => Padding(
+    key: const ValueKey('recording-notes'),
+    padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.lg),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Text('Notes', style: MonoPulseTypography.titleMedium),
+        if (canEdit)
+          Tooltip(
+            message:
+                'No notes yet. Play the take and drop one where something '
+                'happens — tap it later to jump straight back.',
+            child: TextButton.icon(
+              onPressed: _addMarkerAtPlayhead,
+              icon: const Icon(Icons.add, size: 18),
+              label: _NoteTimeLabel(
+                positionMs: positionMs,
+                durationMs: _durationMs,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _NotesPanel extends StatelessWidget {
