@@ -114,8 +114,8 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
     return ToolScreenScaffold(
       title: 'Tuner',
       menuItems: _buildMenuItems(state),
-      mainWidget: StageModeOverlay(child: _buildMainContent(state)),
-      bottomWidget: const TransportBar(),
+      mainWidget: _buildStage(state),
+      bottomWidget: _buildTransport(),
     );
   }
 
@@ -186,112 +186,158 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
     );
   }
 
-  Widget _buildMainContent(TunerState state) {
+  /// The 280 dial with its note ring.
+  static const _landscapeDialBox = 352.0;
+
+  // Landscape has no height for the transport under the dial: it joins the
+  // controls in the right column, as on the metronome.
+  bool get _landscape =>
+      MediaQuery.orientationOf(context) == Orientation.landscape;
+
+  Widget _buildStage(TunerState state) =>
+      StageModeOverlay(child: _buildMainContent(state, landscape: _landscape));
+
+  Widget? _buildTransport() => _landscape ? null : const TransportBar();
+
+  Widget _buildMainContent(TunerState state, {required bool landscape}) {
     final notifier = ref.read(tunerProvider.notifier);
+    final reference = Padding(
+      padding: const EdgeInsets.only(bottom: MonoPulseSpacing.sm),
+      child: Text(
+        'A4 ${state.referenceA4.round()} Hz · ±${state.centsTolerance} cents',
+        style: MonoPulseTypography.labelSmall.copyWith(
+          color: context.mp.textTertiary,
+        ),
+      ),
+    );
+    final controls = <Widget>[
+      // Mode Switcher
+      ToolModeSwitcher<TunerMode>(
+        activeMode: state.mode,
+        options: const [
+          ToolModeOption(
+            mode: TunerMode.listen,
+            label: 'Listen mode',
+            icon: Icons.mic,
+          ),
+          ToolModeOption(
+            mode: TunerMode.generate,
+            label: 'Tone',
+            icon: Icons.graphic_eq,
+          ),
+        ],
+        onModeChanged: notifier.setMode,
+      ),
+
+      // Instrument/tuning indicator (full-width card)
+      if (state.selectedInstrument != null) ...[
+        const SizedBox(height: MonoPulseSpacing.lg),
+        _InstrumentCard(
+          instrumentName: state.selectedInstrument!.name,
+          tuningName: state.selectedTuning?.name ?? '',
+          onTap: _showInstrumentPicker,
+        ),
+      ],
+
+      if (widget.launchContext != null) ...[
+        const SizedBox(height: MonoPulseSpacing.md),
+        _SongContextCard(
+          songTitle: widget.launchContext!.song.title,
+          isSetlistItem: widget.launchContext!.setlistItemId != null,
+          canSave:
+              !ref.watch(isDemoUserProvider) &&
+              (widget.launchContext!.effectiveBandId == null ||
+                  ref.watch(
+                    canEditBandProvider(widget.launchContext!.effectiveBandId!),
+                  )) &&
+              (widget.launchContext!.setlistItemId != null
+                  ? widget.launchContext!.saveSetlist != null
+                  : widget.launchContext!.saveSong != null),
+          onLink: _linkCurrentPreset,
+        ),
+      ],
+
+      // Detection mode toggle (only in Listen mode)
+      if (state.mode == TunerMode.listen) ...[
+        const SizedBox(height: MonoPulseSpacing.lg),
+        // Minimum 44 logical px per segment for touch targets (WCAG 2.5.5).
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: const DetectionModeToggle(),
+        ),
+        // Landscape has them under the dial, so that nothing scrolls.
+        if (!landscape) const ManualStringPicker(),
+        // Mic-privacy copy lives in Settings only (Mono Pulse: "main window
+        // stays clean") — it was duplicated here.
+        if (state.errorMessage != null) ...[
+          const SizedBox(height: MonoPulseSpacing.md),
+          _ErrorCard(
+            message: state.errorMessage!,
+            showSettings: state.permissionState.name == 'permanentlyDenied',
+            onSettings: notifier.openPermissionSettings,
+          ),
+        ],
+      ] else ...[
+        const SizedBox(height: MonoPulseSpacing.lg),
+        _ToneControls(
+          note: state.note.replaceAll(RegExp(r'-?\d+$'), ''),
+          octave:
+              int.tryParse(
+                RegExp(r'-?\d+$').firstMatch(state.note)?.group(0) ?? '4',
+              ) ??
+              4,
+          notes: _toneNotes,
+          droneEnabled: state.droneEnabled,
+          onNoteChanged: notifier.setToneNote,
+          onDroneChanged: notifier.toggleDrone,
+        ),
+      ],
+    ];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.xxxl),
-      child: Column(
-        children: [
-          const SizedBox(height: MonoPulseSpacing.xl),
-
-          // Mode Switcher
-          ToolModeSwitcher<TunerMode>(
-            activeMode: state.mode,
-            options: const [
-              ToolModeOption(
-                mode: TunerMode.listen,
-                label: 'Listen mode',
-                icon: Icons.mic,
-              ),
-              ToolModeOption(
-                mode: TunerMode.generate,
-                label: 'Tone',
-                icon: Icons.graphic_eq,
-              ),
-            ],
-            onModeChanged: notifier.setMode,
-          ),
-
-          // Instrument/tuning indicator (full-width card)
-          if (state.selectedInstrument != null) ...[
-            const SizedBox(height: MonoPulseSpacing.lg),
-            _InstrumentCard(
-              instrumentName: state.selectedInstrument!.name,
-              tuningName: state.selectedTuning?.name ?? '',
-              onTap: _showInstrumentPicker,
-            ),
-          ],
-
-          if (widget.launchContext != null) ...[
-            const SizedBox(height: MonoPulseSpacing.md),
-            _SongContextCard(
-              songTitle: widget.launchContext!.song.title,
-              isSetlistItem: widget.launchContext!.setlistItemId != null,
-              canSave:
-                  !ref.watch(isDemoUserProvider) &&
-                  (widget.launchContext!.effectiveBandId == null ||
-                      ref.watch(
-                        canEditBandProvider(
-                          widget.launchContext!.effectiveBandId!,
+      child: landscape
+          ? Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      const Expanded(
+                        // The dial draws at a fixed size: shrink it whole.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox.square(
+                            dimension: _landscapeDialBox,
+                            child: CentralDial(),
+                          ),
                         ),
-                      )) &&
-                  (widget.launchContext!.setlistItemId != null
-                      ? widget.launchContext!.saveSetlist != null
-                      : widget.launchContext!.saveSong != null),
-              onLink: _linkCurrentPreset,
+                      ),
+                      if (state.mode == TunerMode.listen)
+                        const ManualStringPicker(),
+                      reference,
+                    ],
+                  ),
+                ),
+                const SizedBox(width: MonoPulseSpacing.xl),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [...controls, const TransportBar()],
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              children: [
+                const SizedBox(height: MonoPulseSpacing.xl),
+                ...controls,
+                // Central dial
+                const SizedBox(height: MonoPulseSpacing.xl),
+                const Expanded(child: CentralDial()),
+                reference,
+              ],
             ),
-          ],
-
-          // Detection mode toggle (only in Listen mode)
-          if (state.mode == TunerMode.listen) ...[
-            const SizedBox(height: MonoPulseSpacing.lg),
-            // Minimum 44 logical px per segment for touch targets (WCAG 2.5.5).
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: const DetectionModeToggle(),
-            ),
-            const ManualStringPicker(),
-            // Mic-privacy copy lives in Settings only (Mono Pulse: "main window
-            // stays clean") — it was duplicated here.
-            if (state.errorMessage != null) ...[
-              const SizedBox(height: MonoPulseSpacing.md),
-              _ErrorCard(
-                message: state.errorMessage!,
-                showSettings: state.permissionState.name == 'permanentlyDenied',
-                onSettings: notifier.openPermissionSettings,
-              ),
-            ],
-          ] else ...[
-            const SizedBox(height: MonoPulseSpacing.lg),
-            _ToneControls(
-              note: state.note.replaceAll(RegExp(r'-?\d+$'), ''),
-              octave:
-                  int.tryParse(
-                    RegExp(r'-?\d+$').firstMatch(state.note)?.group(0) ?? '4',
-                  ) ??
-                  4,
-              notes: _toneNotes,
-              droneEnabled: state.droneEnabled,
-              onNoteChanged: notifier.setToneNote,
-              onDroneChanged: notifier.toggleDrone,
-            ),
-          ],
-
-          // Central dial
-          const SizedBox(height: MonoPulseSpacing.xl),
-          const Expanded(child: CentralDial()),
-          Padding(
-            padding: const EdgeInsets.only(bottom: MonoPulseSpacing.sm),
-            child: Text(
-              'A4 ${state.referenceA4.round()} Hz · ±${state.centsTolerance} cents',
-              style: MonoPulseTypography.labelSmall.copyWith(
-                color: context.mp.textTertiary,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
