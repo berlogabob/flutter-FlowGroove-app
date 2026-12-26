@@ -7,8 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // On a Mac the system's decoder is asked too, so its channel can stand in
-  // for Android's here. Elsewhere there is no decoder to ask.
   test(
     'samples the decoder wrote to a file are the song, and the files go',
     () async {
@@ -37,6 +35,5 @@ void main() {
       ]);
       expect(temp.listSync(), isEmpty);
     },
-    skip: Platform.isMacOS ? false : 'needs a Mac',
   );
 }

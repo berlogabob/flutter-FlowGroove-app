@@ -27,13 +27,14 @@ bool _isAdts(Uint8List bytes) =>
 String? _systemType(Uint8List bytes) {
   final type = audioTypeOf(bytes);
   // Android's MediaExtractor path resamples every format it can open (#231).
-  return type == 'aac' ||
-          Platform.isAndroid ||
-          Platform.isMacOS ||
-          Platform.isIOS
-      ? type
-      : null;
+  return type == 'aac' || _hasSystemDecoder ? type : null;
 }
+
+/// Asked of Flutter, not of the computer, so a test answers alike everywhere.
+bool get _hasSystemDecoder => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.macOS => true,
+  _ => false,
+};
 
 /// [bytes], a file of [type], through the system's decoder: resampled to
 /// [sampleRate], mono or the first two channels. Null on failure.
@@ -43,7 +44,7 @@ Future<Int16List?> _platformPcm(
   required String type,
   int channels = 1,
 }) async {
-  if (!Platform.isAndroid && !Platform.isMacOS && !Platform.isIOS) return null;
+  if (!_hasSystemDecoder) return null;
   File? file;
   File? out;
   try {
