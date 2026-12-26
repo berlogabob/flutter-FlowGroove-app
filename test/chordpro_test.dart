@@ -130,6 +130,34 @@ void main() {
       const chart = '[Am]Twinkle [F]little [C/G]star';
       expect(transposeChordChart(chart, 12), chart);
     });
+
+    test('labels stay as written', () {
+      expect(transposeChordChart('[Break] [Am]', 2), '[Break] [Bm]');
+      const labels =
+          '[Drums] [Bridge] [Ending] [Fill x2] [Guitar solo] [A capella] '
+          '[E guitar] [D.S.] [Emma] [* E]';
+      expect(transposeChordChart(labels, 2), labels);
+    });
+
+    test('every common way to write a chord is still transposed', () {
+      const chords = {
+        'C6/9': 'D6/9',
+        'CMaj7': 'DMaj7',
+        'Cma7': 'Dma7',
+        'Cmi7': 'Dmi7',
+        'C7alt': 'D7alt',
+        'C△7': 'D△7',
+        'C7(b9,#11)': 'D7(b9,#11)',
+        'C*': 'D*',
+        'Cm7b5/G': 'Dm7b5/A',
+        'Am x2': 'Bm x2',
+        'Am (x2)': 'Bm (x2)',
+        'Am - G': 'Bm - A',
+      };
+      chords.forEach((from, to) {
+        expect(transposeChordChart('[$from]', 2), '[$to]', reason: from);
+      });
+    });
   });
 
   group('keyToScale', () {

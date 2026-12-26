@@ -190,13 +190,28 @@ List<({String name, String chart})> parseSongSections(String text) {
   return (chords: chords.toString().trimRight(), lyrics: lyrics.toString());
 }
 
-/// Transposes every `[chord]` in a chart by [semitones] (lyrics untouched).
+/// Transposes every `[chord]` in a chart by [semitones]. Lyrics and bracketed
+/// labels (`[Break]`, `[Guitar solo]`) are untouched.
 String transposeChordChart(String chart, int semitones) {
   if (semitones == 0) return chart;
-  return chart.replaceAllMapped(
-    _chordToken,
-    (m) => '[${transposeChord(m.group(1)!, semitones)}]',
-  );
+  return chart.replaceAllMapped(_chordToken, (m) {
+    final token = m.group(1)!;
+    if (!_isChordToken(token)) return m.group(0)!;
+    return '[${token.replaceAllMapped(_word, (w) => transposeChord(w.group(0)!, semitones))}]';
+  });
+}
+
+final _word = RegExp(r'\S+');
+
+/// Repeats and separators written next to a chord: `x2`, `(x2)`, `-`, `|`.
+final _chordExtra = RegExp(r'^[-–|/.,:%*()x×\d]+$');
+
+/// Whether a bracketed token holds chords (`Am`, `Am x2`, `Am - G`), not a label.
+bool _isChordToken(String token) {
+  final words = _word.allMatches(token).map((m) => m.group(0)!).toList();
+  return words.isNotEmpty &&
+      _chordLike.hasMatch(words.first) &&
+      words.every((w) => _chordLike.hasMatch(w) || _chordExtra.hasMatch(w));
 }
 
 /// Transposes a single chord symbol, preserving its quality/suffix and any
@@ -506,9 +521,8 @@ ChordProParse chordProToSong(String text, {required Song base}) {
       if (name != null) {
         final body = extra.group(1)!;
         final bars = RegExp(r'bars\s*=\s*(\d+)').firstMatch(body);
-        final color = RegExp(
-          r'color\s*=\s*#?([0-9a-fA-F]{6})',
-        ).firstMatch(body);
+        final color = RegExp(r'color\s*=\s*#?([0-9a-fA-F]{6})')
+            .firstMatch(body);
         if (bars != null) curBars = int.tryParse(bars.group(1)!);
         if (color != null) {
           curColor = 0xFF000000 | int.parse(color.group(1)!, radix: 16);
@@ -627,10 +641,12 @@ List<Section> reconcileSections(List<Section> existing, List<Section> parsed) {
 
 /// Loose chord shape: root, optional quality/extensions, optional slash bass.
 /// Used to keep bracketed section labels (`[Verse]`, `[Bridge]`) out of an
-/// extracted progression — parseChordProLine accepts ANY `[...]` token.
+/// extracted progression and out of transposing — parseChordProLine accepts ANY
+/// `[...]` token.
 final _chordLike = RegExp(
-  r'^[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|no|[0-9()#b+°ø\-])*'
-  r'(?:/[A-G][#b]?)?$',
+  r'^[A-G][#b♯♭]?(?:[Mm]aj|[Mm]in|[Mm][ai])?'
+  r'(?:maj|min|dim|aug|sus|add|alt|dom|omit|m|M|no|[0-9()#b♯♭+°ºøØΔ△,*\-])*'
+  r'(?:/[0-9]+)?(?:/[A-G][#b♯♭]?)?$',
 );
 
 /// The ordered chord progression of a ChordPro [chart]: chord tokens only
