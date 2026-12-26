@@ -113,6 +113,11 @@ class PracticeRegionsScreen extends ConsumerStatefulWidget {
   })
   decodePcm = decodeSongPcm;
 
+  /// Cuts a loop to a WAV file. Null where the platform cannot.
+  @visibleForTesting
+  static Future<String?> Function(String path, int startMs, int endMs) cutLoop =
+      loopWav;
+
   /// Allows widget tests to supply a player without native audio.
   final AudioPlayer? player;
 
@@ -171,6 +176,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   // The cached song file, and whether the player is on a loop WAV cut from it.
   String? _songPath;
   bool _onLoopWav = false;
+
+  /// The last switch failed part way: the player may hold anything, so the
+  /// next pad, or Play, loads the loop again.
+  bool _loopBroken = false;
   // A loop waiting for the current pass to end (see _queueLoop).
   (int, int)? _pendingLoop;
   Future<void> _loopUpdate = Future<void>.value();
@@ -605,10 +614,12 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   /// otherwise a clip of the song file.
   Future<void> _loopSource(int start, int end) async {
     final path = _songPath;
-    final wav = path == null ? null : await loopWav(path, start, end);
+    final wav = path == null
+        ? null
+        : await PracticeRegionsScreen.cutLoop(path, start, end);
     if (wav != null) {
-      await _player.setFilePath(wav);
       _onLoopWav = true;
+      await _player.setFilePath(wav);
       return;
     }
     if (_onLoopWav) await _wholeSongSource();
@@ -623,13 +634,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       await _setClip();
       return;
     }
-    _onLoopWav = false;
     final path = _songPath;
     if (path == null) {
       await _player.setUrl(_entry.attachmentIds.first);
     } else {
       await _player.setFilePath(path);
     }
+    _onLoopWav = false;
   }
 
   /// While a loop plays, a new one waits for the end of the current pass,
@@ -637,25 +648,38 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   /// current one stops repeating, so the switch is gapless and in time.
   /// False when it can't be queued (the caller switches straight away).
   Future<bool> _queueLoop((int, int) span) async {
-    final path = _songPath;
-    final wav = path == null ? null : await loopWav(path, span.$1, span.$2);
-    if (wav == null || !mounted) return false;
-    // A newer tap replaces the one waiting.
-    while (_player.sequence.length > 1) {
-      await _player.removeAudioSourceAt(_player.sequence.length - 1);
+    try {
+      final path = _songPath;
+      final wav = path == null
+          ? null
+          : await PracticeRegionsScreen.cutLoop(path, span.$1, span.$2);
+      if (wav == null || !mounted) return false;
+      // A newer tap replaces the one waiting.
+      while (_player.sequence.length > 1) {
+        await _player.removeAudioSourceAt(_player.sequence.length - 1);
+      }
+      await _player.addAudioSource(AudioSource.file(wav));
+      await _player.setLoopMode(LoopMode.off);
+      if (mounted) setState(() => _pendingLoop = span);
+      return true;
+    } catch (_) {
+      return false;
     }
-    await _player.addAudioSource(AudioSource.file(wav));
-    await _player.setLoopMode(LoopMode.off);
-    if (mounted) setState(() => _pendingLoop = span);
-    return true;
   }
 
-  Future<void> _cancelQueuedLoop() async {
-    while (_player.sequence.length > 1) {
-      await _player.removeAudioSourceAt(_player.sequence.length - 1);
+  /// False when the waiting loop can't be taken back (the caller loads the
+  /// playing one again).
+  Future<bool> _cancelQueuedLoop() async {
+    try {
+      while (_player.sequence.length > 1) {
+        await _player.removeAudioSourceAt(_player.sequence.length - 1);
+      }
+      await _player.setLoopMode(_audioLoopMode);
+      if (mounted) setState(() => _pendingLoop = null);
+      return true;
+    } catch (_) {
+      return false;
     }
-    await _player.setLoopMode(_audioLoopMode);
-    if (mounted) setState(() => _pendingLoop = null);
   }
 
   /// The queued loop took over: it repeats now, and the old one leaves the
@@ -670,34 +694,71 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       _lastPosMs = 0;
       _position = Duration.zero;
     });
-    _loopUpdate = _loopUpdate.then((_) async {
-      await _player.setLoopMode(_audioLoopMode);
-      await _player.removeAudioSourceAt(0);
-    });
+    unawaited(
+      _inOrder(() async {
+        try {
+          await _player.setLoopMode(_audioLoopMode);
+          await _player.removeAudioSourceAt(0);
+        } catch (_) {
+          await _reloadLoop(pending);
+        }
+      }),
+    );
+  }
+
+  /// Runs [step] after the steps before it. A step that fails says so and
+  /// lets the next ones run: a failed [_loopUpdate] would stop every control.
+  Future<void> _inOrder(Future<void> Function() step) =>
+      _loopUpdate = _loopUpdate.then((_) async {
+        try {
+          await step();
+        } catch (e, stack) {
+          _loopFailed(e, stack);
+        }
+      });
+
+  void _loopFailed(Object error, StackTrace stack) {
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      userMessage(error, what: "Couldn't set the loop.", stackTrace: stack),
+      error: true,
+    );
   }
 
   /// Serialise clip reloads so fast taps cannot leave an older loop active.
-  Future<void> _applyLoop() => _loopUpdate = _loopUpdate.then((_) async {
+  Future<void> _applyLoop() => _inOrder(_switchLoop);
+
+  Future<void> _switchLoop() async {
     if (!mounted || !_loaded) return;
     final selection = _selection;
-    if (selection == null && _clipEnd == null) return;
+    if (selection == null && _clipEnd == null && !_loopBroken) return;
     final span = selection == null
         ? null
         : loopSpan(_entry.regions, selection, preRollMs: _preRollMs);
     // Renames and edits outside the loop must not restart playback mid-pass.
-    if (span != null && span.$1 == _clipStart && span.$2 == _clipEnd) {
+    if (_loopBroken) {
+      // Nothing to keep: load it again.
+    } else if (span != null && span.$1 == _clipStart && span.$2 == _clipEnd) {
       // Back to the playing loop before the switch: keep it.
-      if (_pendingLoop != null) await _cancelQueuedLoop();
+      if (_pendingLoop == null || await _cancelQueuedLoop()) return;
+    } else if (span != null &&
+        _player.playing &&
+        _onLoopWav &&
+        await _queueLoop(span)) {
       return;
     }
+    await _reloadLoop(span);
+  }
+
+  /// Switches to [span] (null: the whole song) straight away.
+  Future<void> _reloadLoop((int, int)? span) async {
+    if (!mounted) return;
     final wasPlaying = _player.playing;
-    if (span != null && wasPlaying && _onLoopWav && await _queueLoop(span)) {
-      return;
-    }
     if (_pendingLoop != null) setState(() => _pendingLoop = null);
     // Leaving a loop keeps playing from where the loop was, not the top.
     final resume = Duration(milliseconds: _positionMs);
-    _changingClip = true;
+    _changingClip = _loopBroken = true;
     try {
       if (wasPlaying) await _player.pause();
       if (!mounted) return;
@@ -717,20 +778,15 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _clipEnd = span?.$2;
         _position = target;
         _lastPosMs = target.inMilliseconds;
+        _loopBroken = false;
       });
       if (wasPlaying) unawaited(_player.play());
     } catch (e, stack) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(e, what: "Couldn't set the loop.", stackTrace: stack),
-          error: true,
-        );
-      }
+      _loopFailed(e, stack);
     } finally {
       if (mounted) setState(() => _changingClip = false);
     }
-  });
+  }
 
   Future<void> _seekTo(int ms) => _pseek(
     Duration(
@@ -773,11 +829,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     if (_sync) {
       ref.read(backingTransportProvider.notifier).setMode(_syncLoopMode);
     }
-    _loopUpdate = _loopUpdate.then((_) async {
-      if (mounted && _pendingLoop == null) {
-        await _player.setLoopMode(_audioLoopMode);
-      }
-    });
+    unawaited(
+      _inOrder(() async {
+        if (mounted && _pendingLoop == null) {
+          await _player.setLoopMode(_audioLoopMode);
+        }
+      }),
+    );
   }
 
   void _setPreRoll(int value) {
@@ -957,7 +1015,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       return;
     }
     // A resume must reach the platform after the previous pause and reload.
-    await (_loopUpdate = _loopUpdate.then((_) async {
+    await _inOrder(() async {
       if (!mounted || _sync) return;
       final isPlaying =
           _player.playing &&
@@ -968,6 +1026,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           await _player.pause();
           return;
         }
+        if (_loopBroken) await _switchLoop();
+        if (_loopBroken) return; // and it said why
         if (_loopEnabled != null &&
             _pendingLoop == null &&
             _player.loopMode != _audioLoopMode) {
@@ -986,7 +1046,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           error: true,
         );
       }
-    }));
+    });
   }
 
   Future<void> _addMarker() async {
@@ -1142,9 +1202,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     if (!mounted) return;
     _flushSession();
     setState(() => _selection = null);
-    await (_loopUpdate = _loopUpdate.then((_) async {
+    await _inOrder(() async {
       if (!mounted || !_loaded) return;
-      _changingClip = true;
+      _changingClip = _loopBroken = true;
       try {
         await _player.pause();
         await _loopSource(startMs, endMs);
@@ -1161,6 +1221,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           _position = target;
           _lastPosMs = target.inMilliseconds;
           _seam = seam;
+          _loopBroken = false;
         });
         unawaited(_player.play());
       } catch (_) {
@@ -1168,7 +1229,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       } finally {
         if (mounted) setState(() => _changingClip = false);
       }
-    }));
+    });
   }
 
   /// [loop] is the slice run whose join matters (default: the selection when

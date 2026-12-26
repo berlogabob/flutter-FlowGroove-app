@@ -58,6 +58,14 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
   bool playing = false;
   final calls = <String>[];
 
+  /// Calls the phone's player refuses, by name.
+  final refused = <String>{};
+  int currentIndex = 0;
+
+  void _answer(String call) {
+    if (refused.contains(call)) throw StateError('player refused $call');
+  }
+
   static const duration = Duration(seconds: 20);
 
   void emit({
@@ -71,7 +79,7 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
       bufferedPosition: loadedDuration,
       duration: reportedDuration ?? loadedDuration,
       icyMetadata: null,
-      currentIndex: 0,
+      currentIndex: currentIndex,
       androidAudioSessionId: null,
     ),
   );
@@ -82,6 +90,7 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
   @override
   Future<LoadResponse> load(LoadRequest request) async {
     loadCalls++;
+    _answer('load');
     if (loadGate case final gate?) await gate;
     var source = request.audioSourceMessage;
     if (source is ConcatenatingAudioSourceMessage) {
@@ -89,6 +98,7 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
     }
     clip = source is ClippingAudioSourceMessage ? source : null;
     calls.add(clip == null ? 'load' : 'setClip');
+    currentIndex = 0;
     final uriSource = clip?.child ?? source;
     loadedUri = uriSource is UriAudioSourceMessage ? uriSource.uri : null;
     loadedDuration = clip == null
@@ -142,7 +152,24 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
   ) async => SetSkipSilenceResponse();
 
   @override
+  Future<ConcatenatingInsertAllResponse> concatenatingInsertAll(
+    ConcatenatingInsertAllRequest request,
+  ) async {
+    _answer('queue');
+    return ConcatenatingInsertAllResponse();
+  }
+
+  @override
+  Future<ConcatenatingRemoveRangeResponse> concatenatingRemoveRange(
+    ConcatenatingRemoveRangeRequest request,
+  ) async {
+    _answer('unqueue');
+    return ConcatenatingRemoveRangeResponse();
+  }
+
+  @override
   Future<SetLoopModeResponse> setLoopMode(SetLoopModeRequest request) async {
+    _answer('loopMode');
     loopMode = request.loopMode;
     return SetLoopModeResponse();
   }
@@ -287,6 +314,7 @@ class PracticeRegionsScreenFixture {
       _fetched = [];
       _sessions = _SessionLog();
       _engine = FakeBackingEngine();
+      _offline = false;
     });
   }
 
@@ -295,6 +323,9 @@ class PracticeRegionsScreenFixture {
   late List<String> _fetched;
   late _SessionLog _sessions;
   late FakeBackingEngine _engine;
+
+  /// Every download of the recording fails while this is true.
+  bool _offline = false;
 
   // ignore: unreachable_from_main, used by song_map_keys_test.dart.
   List<SongLabEntry> get savedEntries => _repo.saved;
@@ -388,6 +419,7 @@ class PracticeRegionsScreenFixture {
           ...overrides,
           audioBytesFetcherProvider.overrideWithValue((url) async {
             _fetched.add(url);
+            if (_offline) throw const SocketException('offline');
             return bytes ?? Uint8List(0);
           }),
         ],
@@ -1909,5 +1941,111 @@ void main() {
     final launch = engine.commands.single;
     expect(launch.kind, BackingKind.launch);
     expect((launch.fromBar, launch.bars, launch.loop), (5, 5, true));
+  });
+
+  testWidgets('Play works after the Loop switch failed', (tester) async {
+    await pump(tester, _entry());
+    final player = audio.players.values.single..refused.add('loopMode');
+    await tester.tap(find.byKey(const ValueKey('loop')));
+    await settleAudio(tester);
+    expect(find.textContaining("Couldn't set the loop"), findsOneWidget);
+    player.refused.clear();
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+  });
+
+  Future<_FakeAudioPlayer> playWavLoop(WidgetTester tester) async {
+    PracticeRegionsScreen.cutLoop = (_, start, end) async =>
+        '/loops/${start}_$end.wav';
+    addTearDown(() => PracticeRegionsScreen.cutLoop = loopWav);
+    audioFileCache = (_, _) async => File('/loops/take.wav');
+    await pump(tester, _entry());
+    await tester.tap(find.byKey(const ValueKey('region-pad-verse')));
+    await settleAudio(tester);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    final player = audio.players.values.single;
+    expect(player.loadedUri, 'file:///loops/0_10000.wav');
+    expect(player.playing, isTrue);
+    return player;
+  }
+
+  testWidgets('a pad works when its loop cannot wait its turn', (tester) async {
+    final player = await playWavLoop(tester);
+    player.refused.add('queue');
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/10000_20000.wav');
+    expect(player.playing, isTrue);
+    await tester.tap(find.text('Pause'));
+    await settleAudio(tester);
+    expect(player.playing, isFalse);
+  });
+
+  testWidgets('Play loads the loop again after a switch that failed', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    player.refused.addAll(['queue', 'load']);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(find.textContaining("Couldn't set the loop"), findsOneWidget);
+    player.refused.clear();
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/10000_20000.wav');
+    expect(player.loopMode, LoopModeMessage.one);
+    expect(player.playing, isTrue);
+  });
+
+  testWidgets('a pad tapped back works when the waiting loop stays', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(find.text('Next: Chorus'), findsOneWidget);
+    player.refused.add('unqueue');
+    await tester.tap(find.byKey(const ValueKey('region-pad-verse')));
+    await settleAudio(tester);
+    expect(find.text('Looping Verse 2'), findsOneWidget);
+    expect(player.loadedUri, 'file:///loops/0_10000.wav');
+    await tester.tap(find.text('Pause'));
+    await settleAudio(tester);
+    expect(player.playing, isFalse);
+  });
+
+  testWidgets('the next loop repeats when the last one stays in the list', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    player
+      ..refused.add('unqueue')
+      ..currentIndex = 1
+      ..emit();
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/10000_20000.wav');
+    expect(player.loopMode, LoopModeMessage.one);
+    expect(player.playing, isTrue);
+    await tester.tap(find.byKey(const ValueKey('region-pad-verse')));
+    await settleAudio(tester);
+    expect(find.text('Next: Verse 2'), findsOneWidget);
+  });
+
+  testWidgets('the whole song comes back after a loop that did not load', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    player.refused.addAll(['queue', 'load']);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    player.refused.clear();
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/take.wav');
+    expect(player.loopMode, LoopModeMessage.off);
   });
 }

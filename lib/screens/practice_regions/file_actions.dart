@@ -82,6 +82,7 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
       } else {
         await _player.setFilePath(file.path);
       }
+      _loopBroken = false;
       if (!mounted) return;
       await _player.seek(Duration.zero);
       if (mounted) {
