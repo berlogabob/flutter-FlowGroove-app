@@ -682,18 +682,18 @@ final kOpeners = <String, Opener>{
   ),
   'import_lyrics_dialog': Opener((context, tester, _) {
     const lyrics =
-        '{title: Back to Black}\n'
-        '{artist: Amy Winehouse}\n'
+        '{title: Porch Light}\n'
+        '{artist: The Glass Birds}\n'
         '{key: Dm}\n'
         '{tempo: 123}\n\n'
         '{start_of_verse: Verse 1}\n'
-        '[Dm]He left no time to [Gm]regret\n'
+        '[Dm]We left the porch light [Gm]on\n'
         '{end_of_verse}\n'
         '{start_of_chorus}\n'
-        '[C]For love is [G]the thing that [Am]keeps me breathing\n'
+        '[C]The night is [G]the hour when [Am]the harbour sleeps\n'
         '{end_of_chorus}\n'
         '{start_of_verse: Verse 2}\n'
-        '[Dm]No [Am]room for an[n]y other\n'
+        '[Dm]No [Am]boat for an[n]y sailor\n'
         '{end_of_verse}';
     showAppSheet<void>(
       context: context,

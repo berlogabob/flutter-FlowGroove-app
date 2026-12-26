@@ -2,14 +2,14 @@ import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/utils/chordpro.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A real-world ChordPro chart (as a musician would paste it): plain `: Label`
+/// A ChordPro chart as a musician would paste it (made-up lyrics): plain `: Label`
 /// section headers, a `{comment: Intro}` header with chords before the first
 /// block, repeated choruses, and a slash-named final section. Guards that
 /// [chordProToSong] syncs the header metadata AND the full section/song-map
 /// structure — not just FlowGroove's own `songToChordPro` output.
-const _backToBlack = '''
-{title: Back to Black}
-{artist: Amy Winehouse}
+const _porchLight = '''
+{title: Porch Light}
+{artist: The Glass Birds}
 {key: Dm}
 {time: 4/4}
 {tempo: 123}
@@ -19,43 +19,43 @@ const _backToBlack = '''
 [Dm] [Gm] [Bb] [A7]
 
 {start_of_verse: Verse 1}
-[Dm]He left no time to [Gm]regret,
-[Bb]Kept his dick wet, with his same old safe [A7]bet.
+[Dm]We left the porch light [Gm]on,
+[Bb]Counted every passing car until the [A7]dawn.
 {end_of_verse}
 
 {start_of_verse: Verse 2}
-[Dm]You went back to what you [Gm]knew,
-[Bb]So far removed from all that we went [A7]through.
+[Dm]You took the morning [Gm]train,
+[Bb]So far beyond the river and the [A7]rain.
 {end_of_verse}
 
 {start_of_chorus: Chorus}
-[Dm]We only said goodbye with [Gm]words,
-[Bb]I died a hundred [A7]times.
+[Dm]We only waved across the [Gm]yard,
+[Bb]I read the letter [A7]twice.
 {end_of_chorus}
 
 {start_of_verse: Verse 3}
-[Dm]I love you [Gm]much, it's not enough,
+[Dm]The kettle [Gm]sings, the room is cold,
 {end_of_verse}
 
 {start_of_chorus: Chorus}
-[Dm]We only said goodbye with [Gm]words,
+[Dm]We only waved across the [Gm]yard,
 {end_of_chorus}
 
 {start_of_chorus: Chorus}
-[Dm]We only said goodbye with [Gm]words,
+[Dm]We only waved across the [Gm]yard,
 {end_of_chorus}
 
 {start_of_bridge: Bridge}
-[Dm]Black... [Bb]black,
+[Dm]Light... [Bb]light,
 {end_of_bridge}
 
 {start_of_chorus: Chorus}
-[Dm]We only said goodbye with [Gm]words,
+[Dm]We only waved across the [Gm]yard,
 {end_of_chorus}
 
 {start_of_chorus: Final Chorus / Outro}
-[Dm]We only said goodbye with [Gm]words,
-[Dm]black
+[Dm]We only waved across the [Gm]yard,
+[Dm]light
 {end_of_chorus}
 ''';
 
@@ -69,11 +69,11 @@ void main() {
   );
 
   group('chordProToSong on real-world ChordPro', () {
-    final p = chordProToSong(_backToBlack, base: blank());
+    final p = chordProToSong(_porchLight, base: blank());
 
     test('syncs header metadata', () {
-      expect(p.song.title, 'Back to Black');
-      expect(p.song.artist, 'Amy Winehouse');
+      expect(p.song.title, 'Porch Light');
+      expect(p.song.artist, 'The Glass Birds');
       expect(p.song.ourKey, 'Dm');
       expect(p.song.ourBPM, 123);
       expect(p.song.accentBeats, 4); // time 4/4
