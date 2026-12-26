@@ -30,6 +30,11 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
   // Bumped by start and stop: an answer that comes after one of them is old.
   int _session = 0;
 
+  Timer? _gridTimer;
+
+  /// How far the shared clock was ahead of the wall clock when it was last sent.
+  int _sentAhead = 0;
+
   bool get _canUseNative =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -46,6 +51,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     _onStopped = onStopped;
     _lastTickIndex = initialTick;
     _isRunning = true;
+    _gridTimer?.cancel();
 
     if (!_canUseNative) {
       _usingFallback = true;
@@ -58,10 +64,14 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
       _usingFallback = false;
       unawaited(_fallback.stop());
     }
+    _gridTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _checkGrid(),
+    );
     try {
       final protected = await _channel.invokeMethod<bool>(
         'start',
-        config.toPlatformMap(initialTick: initialTick),
+        _arguments(config, initialTick: initialTick),
       );
       if (protected == false && session == _session && _isRunning) {
         showGlobalSnackBar('The click may stop when the screen is off.');
@@ -82,7 +92,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     try {
       await _channel.invokeMethod<void>(
         'update',
-        config.toPlatformMap(initialTick: _lastTickIndex),
+        _arguments(config, initialTick: _lastTickIndex),
       );
     } catch (error) {
       debugPrint('[MetronomePlayback] Native update failed: $error');
@@ -102,7 +112,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
       await _channel.invokeMethod<void>(
         'update',
         // Without the flag the engine keeps the bar phase, as on a tempo change.
-        {...config.toPlatformMap(initialTick: -1), 'resetPhase': true},
+        {..._arguments(config, initialTick: -1), 'resetPhase': true},
       );
     } catch (error) {
       debugPrint('[MetronomePlayback] Native phase reset failed: $error');
@@ -116,6 +126,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     _session++;
     final wasRunning = _isRunning;
     _isRunning = false;
+    _gridTimer?.cancel();
     _onTick = null;
     _onStopped = null;
     await _fallback.stop();
@@ -127,6 +138,38 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     _channel.setMethodCallHandler(null);
     unawaited(stop());
     _fallback.dispose();
+  }
+
+  Map<String, Object?> _arguments(
+    MetronomePlaybackConfig config, {
+    required int initialTick,
+  }) {
+    final grid = config.grid;
+    final wallMs = DateTime.now().millisecondsSinceEpoch;
+    final sharedMs = grid?.nowMs() ?? wallMs;
+    _sentAhead = sharedMs - wallMs;
+    return {
+      ...config.toPlatformMap(initialTick: initialTick),
+      'countInBars': config.countInBars,
+      if (grid != null)
+        'grid': {
+          'startMs': grid.startMs,
+          // Both clocks in one moment: the phone cannot read the shared one.
+          'sharedMs': sharedMs,
+          'wallMs': wallMs,
+          'intervalMicros': config.exactIntervalMicros,
+        },
+    };
+  }
+
+  /// The phone counts on by itself; it has to hear of it when the shared clock
+  /// is measured again.
+  void _checkGrid() {
+    final config = _config!;
+    final grid = config.grid;
+    if (grid == null) return;
+    final ahead = grid.nowMs() - DateTime.now().millisecondsSinceEpoch;
+    if ((ahead - _sentAhead).abs() > 2) unawaited(update(config));
   }
 
   Future<void> _stopNative() async {
@@ -142,6 +185,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
   Future<void> _fallBack(int session, int initialTick) async {
     if (session != _session || !_isRunning || _usingFallback) return;
     _usingFallback = true;
+    _gridTimer?.cancel();
     await _stopNative();
     if (session != _session) return;
     await _startFallback(initialTick);
@@ -162,6 +206,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
   void _stopped([ClickStopReason? reason]) {
     if (!_isRunning) return;
     _isRunning = false;
+    _gridTimer?.cancel();
     _onStopped?.call(reason);
   }
 
@@ -175,7 +220,12 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
           final onTick = _onTick;
           if (index != null && config != null && onTick != null) {
             _lastTickIndex = index;
-            onTick(config.tickForIndex(index));
+            onTick(
+              config.tickForIndex(
+                index,
+                isCountIn: arguments['countIn'] == true,
+              ),
+            );
           }
         }
         return null;

@@ -52,7 +52,10 @@ internal data class NativeMetronomeConfig(
     val ticksPerBar: Int = 4,
     val latencyOffsetFrames: Long = 0L,
     /** Dart's resetPhase: start a new bar instead of keeping the bar phase. */
-    val resetPhase: Boolean = false
+    val resetPhase: Boolean = false,
+    val countInBars: Int = 0,
+    /** The beat to follow, or null for one's own. */
+    val grid: SharedGrid? = null
 ) {
     companion object {
         fun from(args: Map<*, *>): NativeMetronomeConfig {
@@ -87,7 +90,9 @@ internal data class NativeMetronomeConfig(
                 ticksPerBar = ((args["ticksPerBar"] as? Number)?.toInt() ?: ticks.size)
                     .also { require(it > 0) { "Invalid ticksPerBar" } },
                 latencyOffsetFrames = (args["latencyOffsetFrames"] as? Number)?.toLong() ?: 0L,
-                resetPhase = args["resetPhase"] as? Boolean ?: false
+                resetPhase = args["resetPhase"] as? Boolean ?: false,
+                countInBars = (args["countInBars"] as? Number)?.toInt() ?: 0,
+                grid = (args["grid"] as? Map<*, *>)?.let { SharedGrid.from(it) }
             )
         }
     }
@@ -219,7 +224,7 @@ internal class ClickRenderer(private val sampleRate: Int) {
  */
 internal class AndroidMetronomeEngine(
     private val context: Context,
-    private val onTick: (Int) -> Unit,
+    private val onTick: (index: Int, isCountIn: Boolean) -> Unit,
     /** Null when it was asked to stop, else the name of Dart's ClickStopReason. */
     private val onStopped: (reason: String?) -> Unit
 ) {
@@ -229,7 +234,6 @@ internal class AndroidMetronomeEngine(
     private val hapticHandler = Handler(hapticThread.looper)
     private val backing = backingFor(context)
     private val sampleRate = backing.sampleRate
-    private val renderer = ClickRenderer(sampleRate)
     private val burstFrames = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
         .getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)
         ?.toIntOrNull()
@@ -426,27 +430,10 @@ internal class AndroidMetronomeEngine(
         val backingLeft = DoubleArray(chunkFrames)
         val backingRight = DoubleArray(chunkFrames)
         val pcm = ShortArray(chunkFrames * channelCount)
-        // (audibleFrame, tickIndex, shouldVibrate) for ticks awaiting UI dispatch.
-        val uiQueue = ArrayDeque<Triple<Long, Int, Boolean>>()
-        val barQueue = ArrayDeque<Pair<Long, Int>>()
-
-        var active = initial
-        var intervalFrames = active.intervalMicros * sampleRate / 1_000_000.0
         var framesWritten = 0L
-        var epochFrame = -active.latencyOffsetFrames
-        var nextBar = 0
-        // First tick of the current grid; earlier ticks belong to a grid that was replaced.
-        var gridStartTick = 0L
-        // The replaced grid, until the tails of its last ticks have rung out.
-        var tailConfig: NativeMetronomeConfig? = null
-        var tailEpochFrame = 0L
-        var tailStartTick = 0L
-        var tailEndTick = 0L
-        // The song bars the click follows while the loaded stems play ([BackingMixer.clickBars]).
-        fun barsFor(config: NativeMetronomeConfig): SongBars? =
+        val timeline = ClickTimeline(initial, sampleRate) { config ->
             synchronized(backing) { backing.clickBars(config.bpm, config.intervalMicros.toDouble()) }
-        var activeBars = barsFor(active)
-        var tailBars: SongBars? = null
+        }
 
         try {
             // Default-priority threads get starved by aggressive vendor CPU
@@ -460,94 +447,30 @@ internal class AndroidMetronomeEngine(
             track.play()
             val playbackStartedNanos = System.nanoTime()
             var nextTimestampNanos = playbackStartedNanos + 1_000_000_000L
+            // A new track needs a moment before it knows when it is heard. An output that
+            // never tells is timed by the playback head, which leaves out its own delay.
+            var headClockFrom = nextTimestampNanos
             val timestamp = AudioTimestamp()
             var tsValid = false
             var nextLeadLogNanos = playbackStartedNanos + 3_000_000_000L
             while (running.get()) {
-                pendingConfig.take()?.let { pend ->
-                if (active.sameGrid(pend)) {
-                    // Haptics/volume/wave only: keep the grid and its accent phase.
-                    active = pend.copy(initialTick = active.initialTick)
-                } else {
-                    val pendBars = barsFor(pend)
-                    val anchor = rebaseGrid(
-                        active, epochFrame, gridStartTick, pend, framesWritten, nextBar, sampleRate,
-                        activeBars, pendBars
-                    )
-                    tailConfig = active
-                    tailBars = activeBars
-                    activeBars = pendBars
-                    tailEpochFrame = epochFrame
-                    tailStartTick = gridStartTick
-                    tailEndTick = anchor.oldGridEndTick
-                    active = anchor.config
-                    intervalFrames = active.intervalMicros * sampleRate / 1_000_000.0
-                    gridStartTick = anchor.gridStartTick
-                    epochFrame = anchor.epochFrame
-                }
-            }
-
-            // Stems loaded or cleared while the click runs: follow the bars they bring.
-            val loadedBars = barsFor(active)
-            if (loadedBars !== activeBars) {
-                val anchor = rebaseGrid(
-                    active, epochFrame, gridStartTick, active.copy(resetPhase = false), framesWritten,
-                    nextBar, sampleRate, activeBars, loadedBars
-                )
-                epochFrame = anchor.epochFrame
-                gridStartTick = anchor.gridStartTick
-                activeBars = loadedBars
-            }
+            pendingConfig.take()?.let { timeline.change(it, framesWritten) }
+            timeline.followSongBars(framesWritten)
+            val moved = timeline.correct(framesWritten)
 
             java.util.Arrays.fill(scratch, 0.0)
             java.util.Arrays.fill(backingLeft, 0.0)
             java.util.Arrays.fill(backingRight, 0.0)
-            val chunkStart = framesWritten
-            val chunkEnd = framesWritten + chunkFrames
-
-            tailConfig?.let { tail ->
-                val tailEnd = absoluteTickFrame(
-                    tailEndTick - 1, tail.intervalMicros.toDouble(), sampleRate, tailEpochFrame,
-                    tailBars, tail.ticksPerBar
-                ) + renderer.voiceLen
-                if (tailEnd <= chunkStart) {
-                    tailConfig = null
-                } else {
-                    mixTicks(
-                        scratch, tail, tailEpochFrame, tailStartTick, tailEndTick - 1,
-                        chunkStart, chunkEnd, null, tailBars
+            timeline.mix(scratch, framesWritten)
+            if (!timeline.waiting) {
+                val active = timeline.config
+                synchronized(backing) {
+                    if (moved != 0L) backing.moveEpoch(moved)
+                    backing.mix(
+                        backingLeft, framesWritten, active.bpm, timeline.epochFrame,
+                        active.ticksPerBar, active.intervalMicros.toDouble(), backingRight
                     )
                 }
-            }
-            if (active.ticks.isNotEmpty() && intervalFrames > 0) {
-                mixTicks(
-                    scratch, active, epochFrame, gridStartTick,
-                    if (activeBars == null) {
-                        floor((chunkEnd - epochFrame) / intervalFrames).toLong()
-                    } else {
-                        firstTickAtOrAfter(
-                            chunkEnd, gridStartTick, active.intervalMicros.toDouble(), sampleRate,
-                            epochFrame, activeBars, active.ticksPerBar
-                        )
-                    },
-                    chunkStart, chunkEnd, uiQueue, activeBars
-                )
-            }
-
-            synchronized(backing) {
-                backing.mix(
-                    backingLeft, chunkStart, active.bpm, epochFrame,
-                    active.ticksPerBar, active.intervalMicros.toDouble(), backingRight
-                )
-            }
-            while (true) {
-                val barFrame = barStartFrame(
-                    nextBar, active.ticksPerBar, active.intervalMicros.toDouble(),
-                    sampleRate, epochFrame, activeBars
-                )
-                if (barFrame >= chunkEnd) break
-                if (barFrame >= chunkStart) barQueue.addLast(barFrame to nextBar)
-                nextBar++
             }
 
             for (i in 0 until chunkFrames) {
@@ -586,6 +509,7 @@ internal class AndroidMetronomeEngine(
                         track = replacement
                         headBase = framesWritten + from / channelCount
                         tsValid = false
+                        headClockFrom = System.nanoTime() + 1_000_000_000L
                         track.play()
                         true
                     } else {
@@ -597,8 +521,9 @@ internal class AndroidMetronomeEngine(
             framesWritten += offset / channelCount
 
                 val now = System.nanoTime()
-                if (now >= nextTimestampNanos) {
-                    tsValid = track.getTimestamp(timestamp)
+                val timestampDue = now >= nextTimestampNanos || timeline.waiting
+                if (timestampDue) {
+                    tsValid = track.getTimestamp(timestamp) && timestamp.framePosition > 0
                     latency.millis = if (tsValid) {
                         // Project the timestamp's presentation frame to now.
                         val queuedMillis = (framesWritten - (headBase + timestamp.framePosition)) * 1000.0 / sampleRate -
@@ -625,18 +550,28 @@ internal class AndroidMetronomeEngine(
                 } else {
                     rawHead
                 }
+                if (timestampDue && (tsValid || now >= headClockFrom)) {
+                    timeline.read(
+                        if (tsValid) {
+                            FrameClock(headBase + timestamp.framePosition, timestamp.nanoTime)
+                        } else {
+                            FrameClock(rawHead, System.nanoTime())
+                        },
+                        framesWritten
+                    )
+                }
                 if (now >= nextLeadLogNanos) {
                     Log.i(TAG, "ui lead behind head: ${(rawHead - head) * 1000 / sampleRate} ms (timestamp=$tsValid)")
                     nextLeadLogNanos = now + 5_000_000_000L
                 }
-                while (barQueue.isNotEmpty() && barQueue.first().first <= head) {
-                    val (_, index) = barQueue.removeFirst()
+                while (timeline.bars.isNotEmpty() && timeline.bars.first().first <= head) {
+                    val (_, index) = timeline.bars.removeFirst()
                     mainHandler.post { onBar?.invoke(index) }
                 }
-                while (uiQueue.isNotEmpty() && uiQueue.first().first <= head) {
-                    val (_, index, vibrate) = uiQueue.removeFirst()
-                    mainHandler.post { onTick(index) }
-                    if (vibrate) hapticHandler.post { vibrate() }
+                while (timeline.ticks.isNotEmpty() && timeline.ticks.first().frame <= head) {
+                    val tick = timeline.ticks.removeFirst()
+                    mainHandler.post { onTick(tick.index, tick.isCountIn) }
+                    if (tick.vibrate) hapticHandler.post { vibrate() }
                 }
             }
         } catch (e: Exception) {
@@ -658,57 +593,6 @@ internal class AndroidMetronomeEngine(
                 }
             }
             releaseTrack(track)
-        }
-    }
-
-    /**
-     * Mixes the ticks [fromTick]..[toTick] of one grid that sound in this chunk,
-     * tails of earlier onsets included. Onsets are queued for the UI when [uiQueue] is set.
-     */
-    private fun mixTicks(
-        out: DoubleArray,
-        config: NativeMetronomeConfig,
-        epochFrame: Long,
-        fromTick: Long,
-        toTick: Long,
-        chunkStart: Long,
-        chunkEnd: Long,
-        uiQueue: ArrayDeque<Triple<Long, Int, Boolean>>?,
-        bars: SongBars? = null
-    ) {
-        if (config.ticks.isEmpty()) return
-        val interval = config.intervalMicros.toDouble()
-        val intervalFrames = interval * sampleRate / 1_000_000.0
-        val size = config.ticks.size
-        var j = if (bars == null) {
-            floor((chunkStart - epochFrame - renderer.voiceLen) / intervalFrames)
-                .toLong().coerceAtLeast(fromTick)
-        } else {
-            firstTickAtOrAfter(
-                chunkStart - renderer.voiceLen, fromTick, interval, sampleRate, epochFrame,
-                bars, config.ticksPerBar
-            )
-        }
-        while (j <= toTick) {
-            val tickFrame = absoluteTickFrame(j, interval, sampleRate, epochFrame, bars, config.ticksPerBar)
-            if (tickFrame + renderer.voiceLen > chunkStart && tickFrame < chunkEnd) {
-                val listIndex = ((config.initialTick + 1 + j).mod(size.toLong())).toInt()
-                val tick = config.ticks[listIndex]
-                if (tick.shouldPlay) {
-                    renderer.mixVoice(
-                        out,
-                        (tickFrame - chunkStart).toInt(),
-                        tick.frequency,
-                        (config.volume.toDouble() * tick.gain).coerceIn(0.0, 1.0),
-                        config.waveType
-                    )
-                    // Enqueue UI/haptic dispatch only for the onset chunk.
-                    if (uiQueue != null && tickFrame >= chunkStart) {
-                        uiQueue.addLast(Triple(tickFrame, tick.index, config.hapticsEnabled))
-                    }
-                }
-            }
-            j++
         }
     }
 

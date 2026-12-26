@@ -33,8 +33,8 @@ class MainActivity : FlutterActivity() {
     private val stoppedListener: (String?) -> Unit = { reason ->
         channel?.invokeMethod("stopped", mapOf("reason" to reason))
     }
-    private val tickListener: (Int) -> Unit = { index ->
-        runOnUiThread { channel?.invokeMethod("tick", mapOf("index" to index)) }
+    private val tickListener: (Int, Boolean) -> Unit = { index, isCountIn ->
+        runOnUiThread { channel?.invokeMethod("tick", mapOf("index" to index, "countIn" to isCountIn)) }
     }
 
     private val connection = object : android.content.ServiceConnection {

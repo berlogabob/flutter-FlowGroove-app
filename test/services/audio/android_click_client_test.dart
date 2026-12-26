@@ -10,6 +10,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/metronome_test_runtime.dart';
 
+extension on MetronomePlaybackConfig {
+  MetronomePlaybackConfig onGrid(ClickGrid grid) => MetronomePlaybackConfig(
+    bpm: bpm,
+    accentBeats: accentBeats,
+    regularBeats: regularBeats,
+    beatModes: beatModes,
+    waveType: waveType,
+    volume: volume,
+    accentEnabled: accentEnabled,
+    accentFrequency: accentFrequency,
+    beatFrequency: beatFrequency,
+    accentBeatFrequency: accentBeatFrequency,
+    hapticsEnabled: hapticsEnabled,
+    grid: grid,
+  );
+}
+
 /// What the app does when the Android engine cannot play, or stops by itself.
 void main() {
   const channel = MethodChannel('test/android_click');
@@ -155,6 +172,44 @@ void main() {
       null,
       null,
     ]);
+    await end(tester);
+  });
+
+  testWidgets('a shared clock that was set again reaches the phone', (
+    tester,
+  ) async {
+    final sent = <Map<Object?, Object?>>[];
+    native = (call) {
+      if (call.arguments case {'grid': final Map<Object?, Object?> grid}) {
+        sent.add(grid);
+      }
+      return null;
+    };
+    var ahead = 0;
+    await client.start(
+      config.onGrid((
+        startMs: 1000,
+        nowMs: () => DateTime.now().millisecondsSinceEpoch + ahead,
+      )),
+      onTick: (_) {},
+    );
+    expect(sent.single['startMs'], 1000);
+    expect(sent.single['intervalMicros'], 500000.0);
+    // Nothing new to say.
+    await tester.pump(const Duration(seconds: 10));
+    expect(sent, hasLength(1));
+    ahead = 40;
+    await tester.pump(const Duration(seconds: 3));
+    expect(sent, hasLength(2));
+    final [first, last] = [
+      for (final grid in sent)
+        (grid['sharedMs']! as int) - (grid['wallMs']! as int),
+    ];
+    expect(last - first, closeTo(40, 2));
+    await client.stop();
+    ahead = 90;
+    await tester.pump(const Duration(seconds: 10));
+    expect(sent, hasLength(2));
     await end(tester);
   });
 

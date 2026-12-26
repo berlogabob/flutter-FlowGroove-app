@@ -28,7 +28,7 @@ class MetronomeForegroundService : Service() {
     private var ended = false
 
     /** Set by the bound Activity to forward ticks to the Flutter channel. */
-    var tickListener: ((Int) -> Unit)? = null
+    var tickListener: ((index: Int, isCountIn: Boolean) -> Unit)? = null
 
     inner class MetronomeBinder : Binder() {
         fun getService(): MetronomeForegroundService = this@MetronomeForegroundService
@@ -40,7 +40,7 @@ class MetronomeForegroundService : Service() {
         super.onCreate()
         engine = AndroidMetronomeEngine(
             context = applicationContext,
-            onTick = { index -> tickListener?.invoke(index) },
+            onTick = { index, isCountIn -> tickListener?.invoke(index, isCountIn) },
             onStopped = { reason ->
                 mediaSession?.release()
                 mediaSession = null

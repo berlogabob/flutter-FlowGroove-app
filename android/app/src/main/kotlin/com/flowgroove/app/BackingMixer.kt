@@ -139,6 +139,11 @@ class BackingMixer(val sampleRate: Int) {
         nextFrame = null
     }
 
+    /** The engine moved its bars a little to stay on a shared beat; the pads go on. */
+    fun moveEpoch(frames: Long) {
+        epoch = epoch?.plus(frames)
+    }
+
     fun setGain(stem: String, gain: Double) {
         val envelope = requireNotNull(gains[stem]) { "Unknown stem: $stem" }
         require(gain.isFinite()) { "Invalid gain" }

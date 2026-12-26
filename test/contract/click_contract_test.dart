@@ -46,12 +46,7 @@ const _grid = 'joins a shared grid at the next tick';
 const _known = <String, Map<String, String>>{
   'fallback': {_delay: 'C9'},
   'web': {_delay: 'C9'},
-  'android': {
-    'the count-in is heard': 'C6',
-    _silentReported: 'C6',
-    _grid: 'C6',
-    _delay: 'C9',
-  },
+  'android': {_delay: 'C9'},
   'ios': {
     'a tempo with decimals': 'C13',
     'the count-in is heard': 'C13',
@@ -207,8 +202,8 @@ class _WebRig extends _Rig {
 }
 
 /// The Dart side of the Android engine is real. The Kotlin side is a stand-in
-/// that does with the arguments what MetronomeEngine.kt does today; the Kotlin
-/// engine itself has to read the same examples in its own tests.
+/// that does with the arguments what the Kotlin engine does; that one plays the
+/// same examples in ClickContractTest.kt.
 class _AndroidRig extends _Rig {
   _AndroidRig(super.micros, {required super.broken}) {
     _messenger.setMockMethodCallHandler(_channel, _onCall);
@@ -239,6 +234,7 @@ class _AndroidRig extends _Rig {
   Timer? _timer;
   int _next = 0;
   double _nextAt = 0;
+  int _countInTicks = 0;
 
   @override
   final heard = <_Click>[];
@@ -266,6 +262,15 @@ class _AndroidRig extends _Rig {
     if (call.method == 'start' || _args['resetPhase'] == true) {
       _next = (_args['initialTick']! as int) + 1;
       _nextAt = ms;
+      _countInTicks = call.method == 'start'
+          ? (_args['countInBars'] as int? ?? 0) * (_args['ticksPerBar']! as int)
+          : 0;
+      if (_args['grid'] case final Map<Object?, Object?> grid) {
+        final interval = (grid['intervalMicros']! as double) / 1000;
+        final age = (grid['sharedMs']! as int) - (grid['startMs']! as int);
+        _next = (age / interval).ceil();
+        _nextAt += _next * interval - age;
+      }
       _arm();
     }
     return null;
@@ -281,6 +286,7 @@ class _AndroidRig extends _Rig {
 
   void _tick() {
     final ticks = _args['ticks']! as List<Object?>;
+    final isCountIn = _next < _countInTicks;
     final index = _next++ % ticks.length;
     final tick = ticks[index]! as Map<Object?, Object?>;
     if (tick['shouldPlay']! as bool) {
@@ -290,14 +296,16 @@ class _AndroidRig extends _Rig {
         volume: ((_args['volume']! as double) * (tick['gain']! as double))
             .clamp(0, 1),
       ));
-      unawaited(
-        _messenger.handlePlatformMessage(
-          _channel.name,
-          _channel.codec.encodeMethodCall(MethodCall('tick', {'index': index})),
-          (_) {},
-        ),
-      );
     }
+    unawaited(
+      _messenger.handlePlatformMessage(
+        _channel.name,
+        _channel.codec.encodeMethodCall(
+          MethodCall('tick', {'index': index, 'countIn': isCountIn}),
+        ),
+        (_) {},
+      ),
+    );
     _nextAt += min(_args['intervalMicros']! as int, _longestMicros) / 1000;
     _arm();
   }
