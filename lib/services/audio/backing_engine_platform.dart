@@ -17,6 +17,7 @@ class PlatformBackingEngine implements BackingEngine {
   final _states = StreamController<BackingState>.broadcast();
   final _bars = StreamController<int>.broadcast();
   final _directories = <Directory>[];
+  bool _swept = false;
 
   @override
   Stream<BackingState> get states => _states.stream;
@@ -31,6 +32,10 @@ class PlatformBackingEngine implements BackingEngine {
   @override
   Future<void> load(BackingStems stems) async {
     final cache = cacheDirectory ?? await getApplicationCacheDirectory();
+    if (!_swept) {
+      _swept = true;
+      await _sweep(cache);
+    }
     final directory = await cache.createTemp('backing_');
     _directories.add(directory);
     try {
@@ -69,6 +74,23 @@ class PlatformBackingEngine implements BackingEngine {
         await previous.delete(recursive: true);
         _directories.remove(previous);
       }
+    }
+  }
+
+  /// Deletes the stems an earlier run left when it was killed.
+  Future<void> _sweep(Directory cache) async {
+    try {
+      await for (final old in cache.list()) {
+        if (old is Directory &&
+            old.path
+                .split(Platform.pathSeparator)
+                .last
+                .startsWith('backing_')) {
+          await old.delete(recursive: true);
+        }
+      }
+    } on FileSystemException {
+      // Only space is lost: the song still plays.
     }
   }
 
