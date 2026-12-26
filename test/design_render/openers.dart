@@ -1752,10 +1752,7 @@ final kOpeners = <String, Opener>{
     route: '/main/tuner',
   ),
   'lab_recording_sheet': Opener(
-    (context, _, _) => showAppSheet<void>(
-      context: context,
-      builder: (_) => const LabRecordingSheet(),
-    ),
+    (context, _, _) => showLabRecordingSheet(context),
   ),
   'app_menu_sheet_sheet_l53': Opener(
     // The root menu: the 'More' tab of the shell's bottom bar. Songs is the

@@ -21,6 +21,8 @@ import '../../../services/audio/take_splitter.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../utils/picked_file.dart';
 import '../../../utils/snackbar.dart';
+import '../../../widgets/app_sheet.dart';
+import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/custom_button.dart';
 import '../../../widgets/custom_text_field.dart';
 
@@ -63,6 +65,42 @@ class LabRecordingResult {
 
   /// Empty for a single recording; otherwise upload each selected part.
   final List<LabRecordingResult> parts;
+}
+
+/// Opens [LabRecordingSheet]. The sheet draws its own drag handle, so that a
+/// swipe on the handle can be held back like a swipe anywhere else.
+Future<LabRecordingResult?> showLabRecordingSheet(
+  BuildContext context, {
+  bool autoStart = false,
+}) => showAppSheet<LabRecordingResult>(
+  context: context,
+  showDragHandle: false,
+  builder: (_) => LabRecordingSheet(autoStart: autoStart),
+);
+
+/// The sheet's drag handle, drawn as the theme draws the framework's.
+class _DragHandle extends StatelessWidget {
+  const _DragHandle();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    button: true,
+    onTap: () => Navigator.maybePop(context),
+    child: SizedBox(
+      height: kMinInteractiveDimension,
+      child: Center(
+        child: Container(
+          width: MonoPulseSpacing.xxxl,
+          height: MonoPulseSpacing.xs,
+          decoration: BoxDecoration(
+            color: Theme.of(context).bottomSheetTheme.dragHandleColor,
+            borderRadius: BorderRadius.circular(MonoPulseRadius.xsmall),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Capture-or-attach sheet for Song Lab audio ideas (#69). Capture, don't
@@ -549,7 +587,7 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
           spacing: MonoPulseSpacing.sm,
           children: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.maybePop(context),
               child: const Text('Cancel'),
             ),
             CustomButton(
@@ -569,8 +607,46 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
     );
   }
 
+  /// Closing now would lose a take: one still running, or one not saved.
+  bool get _holdsTake => _recording || _bytes != null;
+
+  Future<void> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (_) => const ConfirmationDialog(
+        title: 'Discard recording?',
+        message: 'This recording is not saved yet.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep',
+      ),
+    );
+    if (discard == true && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
+    // A tap outside, Back and Cancel all ask the route first. A swipe down
+    // does not, so the sheet takes the drag itself while it holds a take.
+    return PopScope(
+      canPop: !_holdsTake,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmDiscard());
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: _holdsTake ? (_) {} : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _DragHandle(),
+            Flexible(child: _content(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final canSave =
         _bytes != null &&
         !_recording &&
@@ -651,7 +727,7 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Navigator.maybePop(context),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: MonoPulseSpacing.sm),
