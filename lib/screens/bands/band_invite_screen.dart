@@ -86,6 +86,17 @@ class BandInviteScreen extends StatelessWidget {
                           letterSpacing: 2,
                         ),
                       ),
+                      const SizedBox(height: MonoPulseSpacing.md),
+                      // The rule is in functions/src/bands.js.
+                      Text(
+                        'Anyone with this code can join and edit songs and '
+                        'setlists. It works for up to 7 days, then the band '
+                        'gets a new one. Removing a member also changes it.',
+                        style: MonoPulseTypography.bodySmall.copyWith(
+                          color: context.mp.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: MonoPulseSpacing.xl),
                       Row(
                         children: [

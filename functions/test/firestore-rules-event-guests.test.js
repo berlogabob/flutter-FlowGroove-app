@@ -72,6 +72,8 @@ describe("Event guest Firestore rules", function () {
         soundEng: { eventInfo: "view", stage: "edit" },
         video: { eventInfo: "view", rider: "edit" },
         manager: { eventInfo: "view", runningOrder: "edit" },
+        venue: { eventInfo: "edit", runningOrder: "view" },
+        host: { eventInfo: "edit", runningOrder: "edit" },
       };
       for (const [uid, access] of Object.entries(grants)) {
         await setlistRef(db).collection("grants").doc(uid).set({
@@ -287,16 +289,52 @@ describe("Event guest Firestore rules", function () {
   });
 
   describe("escalated manager (eventEditorUids)", () => {
-    it("can change the event's own fields", async () => {
+    const eventInfo = {
+      name: "Sputnik Bar — second set",
+      description: "Doors at eight",
+      eventDateTime: "2026-08-21T20:00:00.000Z",
+      eventLocation: "Sputnik Bar, Lisbon (back room)",
+    };
+    const runningOrder = {
+      items: [{ id: "i2", songId: "song-1" }],
+      songIds: ["song-1", "song-1"],
+      totalDuration: 300,
+      assignments: { "song-1": {} },
+    };
+    const updatedAt = "2026-08-21T10:00:00.000Z";
+
+    it("running order: edit changes the running order", async () => {
       await assertSucceeds(
-        setlistRef(as("manager")).update({
-          name: "Sputnik Bar — second set",
-          eventLocation: "Sputnik Bar, Lisbon (back room)",
-          items: [{ id: "i1", songId: "song-1" }],
-          songIds: ["song-1"],
-          updatedAt: "2026-08-21T10:00:00.000Z",
-        }),
+        setlistRef(as("manager")).update({ ...runningOrder, updatedAt }),
       );
+    });
+
+    it("running order: edit leaves the event info alone", async () => {
+      for (const [field, value] of Object.entries(eventInfo)) {
+        await assertFails(setlistRef(as("manager")).update({ [field]: value }));
+      }
+    });
+
+    it("event info: edit changes the name, date and place", async () => {
+      await assertSucceeds(
+        setlistRef(as("venue")).update({ ...eventInfo, updatedAt }),
+      );
+    });
+
+    it("event info: edit leaves the running order alone", async () => {
+      for (const [field, value] of Object.entries(runningOrder)) {
+        await assertFails(setlistRef(as("venue")).update({ [field]: value }));
+      }
+      await assertFails(
+        setlistRef(as("venue")).update({ ...eventInfo, items: [] }),
+      );
+    });
+
+    it("both areas can be saved together by someone who has both", async () => {
+      await assertSucceeds(
+        setlistRef(as("host")).update({ ...eventInfo, ...runningOrder, updatedAt }),
+      );
+      await assertFails(setlistRef(as("host")).update({ "eventKit.stage": {} }));
     });
 
     it("cannot promote anyone, including themselves", async () => {
@@ -413,10 +451,11 @@ describe("Event guest Firestore rules", function () {
           uid: "demo", accessRole: "demo",
         });
         await personalRef(db).set({ ...setlistDoc(), id: "private-1", bandId: "" });
-        for (const uid of ["guest", "soundEng", "demo", "manager", "video"]) {
+        for (const uid of ["guest", "soundEng", "demo", "manager", "venue", "video"]) {
           await grantRef(db, uid).set({
             uid, canSuggest: uid !== "soundEng",
             access: uid === "manager" ? { runningOrder: "edit" }
+              : uid === "venue" ? { eventInfo: "edit" }
               : uid === "video" ? { rider: "edit" } : { stage: "edit" },
           });
         }
@@ -439,8 +478,55 @@ describe("Event guest Firestore rules", function () {
 
     it("allows rider and event managers in their granted areas", async () => {
       await assertSucceeds(personalRef(as("video")).update({ "eventKit.rider": [] }));
-      await assertSucceeds(personalRef(as("manager")).update({ items: [], name: "Managed" }));
+      await assertSucceeds(personalRef(as("manager")).update({ items: [], songIds: [] }));
+      await assertFails(personalRef(as("manager")).update({ name: "Managed" }));
       await assertFails(personalRef(as("manager")).update({ "eventKit.people": [{ uid: "manager" }] }));
+    });
+
+    it("event info: edit changes the place and leaves the running order alone", async () => {
+      await assertSucceeds(personalRef(as("venue")).update({ eventLocation: "Back room" }));
+      await assertFails(personalRef(as("venue")).update({ items: [] }));
+      await assertFails(personalRef(as("venue")).update({ eventLocation: "Hall", songIds: [] }));
+    });
+
+    it("an older full save keeps the event kit another person changed", async () => {
+      const loaded = { ...setlistDoc(), id: "private-1", bandId: "" };
+      await assertSucceeds(personalRef(as("video")).update({
+        "eventKit.rider": [{ label: "Camera rig", done: false }],
+      }));
+      await assertFails(personalRef(as("member")).set({ ...loaded, name: "Renamed" }));
+      const { eventKit, ...withoutKit } = loaded;
+      assert.ok(eventKit);
+      await assertFails(personalRef(as("member")).set({ ...withoutKit, name: "Renamed" }));
+      const after = (await personalRef(as("member")).get()).data();
+      assert.equal(after.eventKit.rider[0].label, "Camera rig");
+    });
+
+    it("the owner still saves, edits the event kit and deletes", async () => {
+      const owner = personalRef(as("member"));
+      const loaded = { ...setlistDoc(), id: "private-1", bandId: "" };
+      await assertSucceeds(owner.set({ ...loaded, name: "Renamed" }));
+      await assertSucceeds(owner.set({ name: "Merged", songIds: [] }, { merge: true }));
+      await assertSucceeds(owner.update({ "eventKit.rider": [], updatedAt: "now" }));
+      await assertSucceeds(owner.delete());
+      await assertSucceeds(owner.set(loaded));
+    });
+
+    it("an older full save works when the event kit is empty or has empty areas", async () => {
+      const owner = personalRef(as("member"));
+      const { eventKit, ...plain } = { ...setlistDoc(), id: "private-1", bandId: "" };
+      const { stage } = eventKit;
+      const store = (data) => testEnv.withSecurityRulesDisabled((context) =>
+        personalRef(context.firestore()).set(data));
+      // How older app versions write a setlist without an event kit.
+      await store(plain);
+      await assertSucceeds(owner.set({ ...plain, name: "Renamed", eventKit: null }));
+      await assertSucceeds(owner.set({ ...plain, name: "Again" }));
+      // They also write out the areas that are not stored yet.
+      await store({ ...plain, eventKit: { stage } });
+      await assertSucceeds(owner.set({
+        ...plain, name: "Renamed", eventKit: { stage, people: [], rider: [] },
+      }));
     });
 
     it("denies strangers and demos area edits, while the owner can write", async () => {

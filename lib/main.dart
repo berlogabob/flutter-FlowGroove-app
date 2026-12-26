@@ -32,6 +32,7 @@ import 'providers/theme_mode_provider.dart';
 import 'repositories/metronome_session_repository.dart';
 import 'router/app_router.dart';
 import 'screens/songs/components/song_constructor/core/theme/section_color_manager.dart';
+import 'screens/update_required_screen.dart';
 import 'services/analytics_service.dart';
 import 'services/crash_reporting.dart';
 import 'services/metronome_preferences.dart';
@@ -377,7 +378,7 @@ class FlowGrooveApp extends ConsumerWidget {
             return _withDesktopWiki(child ?? const SizedBox.shrink());
           },
         );
-        return AdaptiveTextScale(child: app);
+        return AdaptiveTextScale(child: UpdateGate(child: app));
       },
     );
   }

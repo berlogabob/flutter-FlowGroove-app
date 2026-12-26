@@ -16,6 +16,10 @@ const functionsTest = functionsTestFactory({ projectId });
 const events = require("../src/events");
 const db = admin.firestore();
 
+// The delete trigger waits out the app's Undo; tests must not.
+const PURGE_DELAY_MS = events.setlistPurge.delayMs;
+events.setlistPurge.delayMs = 0;
+
 const req = (data, uid) => (uid ? { data, auth: { uid } } : { data });
 const call = (fn) => functionsTest.wrap(fn);
 
@@ -441,7 +445,7 @@ describe("event sharing callables", function () {
       assert.deepEqual(collected[2].access, { stage: "edit" });
       assert.equal(collected[51].state, "unavailable");
       assert.deepEqual(collected[51].access, {});
-      assert.deepEqual(Object.keys(collected[2]).sort(), ["access", "createdAt", "expiresAt", "name", "participantId", "role", "state", "tokenId"]);
+      assert.deepEqual(Object.keys(collected[2]).sort(), ["access", "createdAt", "createdByLeft", "createdByName", "expiresAt", "lastOpenedAt", "name", "openCount", "participantId", "role", "state", "tokenId"]);
       assert.ok(!JSON.stringify(collected).includes("PRIVATE"));
       assert.equal(page.nextCursor, null);
       assert.equal((await col.get()).size, before.size);
@@ -459,6 +463,39 @@ describe("event sharing callables", function () {
       assert.deepEqual(result.shares.map((s) => s.tokenId), ["personal-listed"]);
       assert.equal(result.shares[0].name, "Ana & Rui");
     });
+    it("says who made each link, also after they left the band", async () => {
+      await db.doc(`bands/${BAND}`).update({
+        memberUids: ["member", "helper"], editorUids: ["member", "helper"],
+        members: [{ uid: "member", role: "admin", displayName: "Bandleader" }],
+      });
+      await db.doc("users/helper").set({ displayName: "Helper" });
+      const make = (uid) => call(events.createEventShare)(req({ bandId: BAND, setlistId: SETLIST, participantId: "p-couple" }, uid));
+      const mine = await make("member");
+      const theirs = await make("helper");
+      await db.doc(`bands/${BAND}`).update({ memberUids: ["member"], editorUids: ["member"] });
+      const { shares } = await call(events.listEventShares)(req({ bandId: BAND, setlistId: SETLIST }, "member"));
+      const of = (made) => shares.find((s) => s.tokenId === made.tokenId);
+      assert.equal(of(mine).createdByName, "Bandleader");
+      assert.equal(of(mine).createdByLeft, false);
+      assert.equal(of(theirs).createdByName, "Helper");
+      assert.equal(of(theirs).createdByLeft, true);
+      await db.doc("users/helper").delete();
+    });
+
+    it("counts a guest's opens and not the band's own", async () => {
+      const token = await shareFor("p-couple");
+      const listed = async () => (await call(events.listEventShares)(
+        req({ bandId: BAND, setlistId: SETLIST }, "member"))).shares[0];
+      assert.equal((await listed()).openCount, 0);
+      assert.equal((await listed()).lastOpenedAt, null);
+      const before = new Date().toISOString();
+      await call(events.getEventView)(req({ token }));
+      await call(events.getEventView)(req({ token }, "somebody"));
+      await call(events.getEventView)(req({ token }, "member"));
+      assert.equal((await listed()).openCount, 2);
+      assert.ok((await listed()).lastOpenedAt >= before);
+    });
+
     it("revoking one listed link leaves another live and reports only its state change", async () => {
       const first = await call(events.createEventShare)(req({ bandId: BAND, setlistId: SETLIST, participantId: "p-couple" }, "member"));
       const second = await call(events.createEventShare)(req({ bandId: BAND, setlistId: SETLIST, participantId: "p-eng" }, "member"));
@@ -603,6 +640,38 @@ describe("event sharing callables", function () {
       assert.equal((await db.collection("eventShares").get()).size, 1);
     });
 
+    it("keeps everything when Undo comes after the delete trigger has started", async () => {
+      const sl = `bands/${BAND}/setlists/${SETLIST}`;
+      const token = await shareFor("p-couple");
+      await db.doc(`${sl}/suggestions/s1`).set({ status: "open" });
+      const before = await db.doc(sl).get();
+      await db.doc(sl).delete();
+      const after = await db.doc(sl).get();
+
+      events.setlistPurge.delayMs = 1500;
+      try {
+        const cleanup = call(events.onBandSetlistWritten)(
+          { before, after }, { params: { bandId: BAND, setlistId: SETLIST } },
+        );
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await db.doc(sl).set(before.data());
+        await cleanup;
+      } finally {
+        events.setlistPurge.delayMs = 0;
+      }
+
+      assert.deepEqual(await grantIds(), ["roume"]);
+      assert.equal((await db.collection(`${sl}/suggestions`).get()).size, 1);
+      assert.equal((await call(events.getEventView)(req({ token }))).name, "Sputnik Bar");
+    });
+
+    it("waits far longer than the app offers Undo, within the function's time limit", () => {
+      assert.ok(PURGE_DELAY_MS >= 30000);
+      for (const fn of [events.onBandSetlistWritten, events.onUserSetlistWritten]) {
+        assert.ok(fn.__endpoint.timeoutSeconds * 1000 >= PURGE_DELAY_MS + 60000);
+      }
+    });
+
     it("is a no-op for an event nobody is a guest on", async () => {
       const out = await events.syncEventGrants({ bandId: BAND }, "no-such-setlist", {
         before: null,
@@ -715,6 +784,22 @@ describe("event sharing callables", function () {
       assert.equal(grant.exists, false);
       const invite = await db.doc(`users/roume/eventInvites/${SETLIST}`).get();
       assert.equal(invite.exists, false);
+    });
+
+    it("releases 300 invites of one person", async () => {
+      const uid = "busy";
+      const ids = Array.from({ length: 300 }, (_, i) => `gig-${i}`);
+      const writer = db.bulkWriter();
+      for (const setlistId of ids) {
+        writer.set(db.doc(`users/${uid}/eventInvites/${setlistId}`), { bandId: BAND, setlistId });
+        writer.set(db.doc(`bands/${BAND}/setlists/${setlistId}/grants/${uid}`), { uid });
+      }
+      await writer.close();
+      assert.equal(await events.purgeUserGrants(uid), 300);
+      assert.equal((await db.collection(`users/${uid}/eventInvites`).get()).size, 0);
+      const grants = await db.getAll(...ids.map((id) =>
+        db.doc(`bands/${BAND}/setlists/${id}/grants/${uid}`)));
+      assert.ok(grants.every((g) => !g.exists));
     });
 
     it("is a no-op for someone holding no grants", async () => {
@@ -891,6 +976,22 @@ describe("event sharing callables", function () {
       assert.equal(view.songs[0].sections.length, 1);
       // …but still not the stage plot, which is not their business.
       assert.ok(!("stage" in view));
+    });
+
+    it("gives this gig's key and tempo to whoever sees song details, and to nobody else", async () => {
+      await db.doc(`bands/${BAND}/setlists/${SETLIST}`).update({ items: [
+        { id: "i1", songId: "gone", type: "song", keyOverride: "F" },
+        { id: "i2", songId: "song-1", type: "song", keyOverride: "Em", bpmOverride: 104 },
+        { id: "i3", songId: "song-1", type: "song" },
+      ] });
+      const guest = await call(events.getEventView)(
+        req({ bandId: BAND, setlistId: SETLIST }, "roume"));
+      assert.deepEqual(guest.songs.map((s) => [s.ourKey, s.ourBPM]), [["Em", 104], ["Bm", 96]]);
+      assert.equal(guest.items[1].keyOverride, "Em");
+      assert.equal(guest.items[1].bpmOverride, 104);
+      const client = await call(events.getEventView)(req({ token: await shareFor("p-couple") }));
+      assert.equal(client.songs[0].title, "visto");
+      assert.ok(!/Em|104|Override|ourKey/.test(JSON.stringify([client.songs, client.items, client.runningOrder])));
     });
 
     it("gives a sound engineer the stage and rider but no lyrics", async () => {
@@ -1190,6 +1291,33 @@ describe("event sharing callables", function () {
       assert.deepEqual(all.docs.map((d) => d.id).sort(), ["eng", "roume"]);
     });
 
+    it("binds nothing when a member of the band tries the link", async () => {
+      await db.doc(`bands/${BAND}`).update({ memberUids: ["member", "reader"] });
+      const token = await shareFor("p-eng");
+      for (const uid of ["member", "reader"]) {
+        const out = await call(events.claimEventShare)(req({ token }, uid));
+        assert.equal(out.bandId, BAND);
+        assert.equal(out.setlistId, SETLIST);
+        assert.equal((await db.doc(`bands/${BAND}/setlists/${SETLIST}/grants/${uid}`).get()).exists, false);
+        assert.equal((await db.doc(`users/${uid}/eventInvites/${SETLIST}`).get()).exists, false);
+      }
+      await call(events.claimEventShare)(req({ token }, "eng"));
+      const event = (await db.doc(`bands/${BAND}/setlists/${SETLIST}`).get()).data();
+      assert.equal(event.eventKit.people.find((p) => p.id === "p-eng").uid, "eng");
+    });
+
+    it("binds nothing when the owner tries a personal link", async () => {
+      const ownerUid = "claim-owner";
+      const ref = db.doc(`users/${ownerUid}/setlists/own`);
+      await ref.set({ name: "Mine", eventKit: { people: [PEOPLE[0]] } });
+      const { token } = await call(events.createEventShare)(
+        req({ ownerUid, setlistId: "own", participantId: "p-couple" }, ownerUid));
+      const out = await call(events.claimEventShare)(req({ token }, ownerUid));
+      assert.equal(out.ownerUid, ownerUid);
+      assert.equal((await ref.get()).data().eventKit.people[0].uid, undefined);
+      await db.recursiveDelete(db.doc(`users/${ownerUid}`));
+    });
+
     it("refuses a second person claiming the same link", async () => {
       const token = await shareFor("p-eng");
       await call(events.claimEventShare)(req({ token }, "eng"));
@@ -1238,6 +1366,78 @@ describe("event sharing callables", function () {
         release();
         db.runTransaction = runTransaction;
       }
+    });
+
+    describe("revoking a claimed link", () => {
+      const sl = `bands/${BAND}/setlists/${SETLIST}`;
+      const people = async () => (await db.doc(sl).get()).data().eventKit.people;
+      const engineer = async () => (await people()).find((p) => p.id === "p-eng");
+      const hasGrant = async (uid) => (await db.doc(`${sl}/grants/${uid}`).get()).exists;
+      const hasInvite = async (uid) =>
+        (await db.doc(`users/${uid}/eventInvites/${SETLIST}`).get()).exists;
+      const revoke = (token) =>
+        call(events.revokeEventShare)(req({ tokenId: token.split(".")[0] }, "member"));
+      const claimed = async () => {
+        const token = await shareFor("p-eng");
+        await call(events.claimEventShare)(req({ token }, "eng"));
+        return token;
+      };
+
+      it("ends the guest's access and leaves everyone else's", async () => {
+        const token = await claimed();
+        await revoke(token);
+
+        assert.equal((await engineer()).uid, undefined);
+        assert.equal((await engineer()).name, "Sputnik sound");
+        assert.equal(await hasGrant("eng"), false);
+        assert.equal(await hasInvite("eng"), false);
+        await assert.rejects(
+          call(events.getEventView)(req({ bandId: BAND, setlistId: SETLIST }, "eng")),
+          (e) => e.code === "permission-denied",
+        );
+        assert.equal(await hasGrant("roume"), true);
+        assert.equal(await hasInvite("roume"), true);
+      });
+
+      it("stays ended when an open editor saves its older guest list", async () => {
+        const token = await claimed();
+        const stale = await people();
+        await revoke(token);
+        const before = await db.doc(sl).get();
+        await db.doc(sl).update({ "eventKit.people": stale });
+        const after = await db.doc(sl).get();
+        await call(events.onBandSetlistWritten)(
+          { before, after }, { params: { bandId: BAND, setlistId: SETLIST } },
+        );
+        assert.equal(await hasGrant("eng"), false);
+        assert.equal(await hasGrant("roume"), true);
+
+        // The place on the event is free again for whoever gets the new link.
+        const next = await shareFor("p-eng");
+        await call(events.claimEventShare)(req({ token: next }, "eng2"));
+        assert.equal((await engineer()).uid, "eng2");
+        assert.equal(await hasGrant("eng2"), true);
+        assert.equal(await hasGrant("eng"), false);
+      });
+
+      it("lets the same guest back in with a new link", async () => {
+        await revoke(await claimed());
+        const token = await shareFor("p-eng");
+        await call(events.claimEventShare)(req({ token }, "eng"));
+        assert.equal(await hasGrant("eng"), true);
+        const setlist = (await db.doc(sl).get()).data();
+        await events.syncEventGrants({ bandId: BAND }, SETLIST, {
+          before: { ...setlist, eventKit: { people: [] } }, after: setlist,
+        });
+        assert.equal(await hasGrant("eng"), true);
+        assert.equal(await hasInvite("eng"), true);
+      });
+
+      it("still works when the event itself is gone", async () => {
+        const token = await claimed();
+        await db.doc(sl).delete();
+        assert.deepEqual(await revoke(token), { revoked: true });
+      });
     });
 
     it("is idempotent for the same person", async () => {

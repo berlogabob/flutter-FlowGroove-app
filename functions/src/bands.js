@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const functions = require("firebase-functions");
+const functionsV1 = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 
 if (!admin.apps.length) {
@@ -23,6 +24,157 @@ const CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 function newInviteCode() {
   return Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(36)]).join("");
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const INVITE_TTL_MS = 7 * DAY_MS;
+// The daily run replaces a code that would end before the next run, so the
+// code on the band, which every app version shows, always works.
+const INVITE_RENEW_MS = DAY_MS + 60 * 60 * 1000;
+
+const MAX_WRONG_CODES = 5;
+const WRONG_CODE_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * { code, expiresAt }: the code the band has now and when it ends. Kept beside
+ * the band document, not on it: apps write that one, and an old copy of a code
+ * saved back there must not make it work again.
+ */
+function inviteStateRef(bandRef) {
+  return bandRef.collection("serverState").doc("invite");
+}
+
+/** What a former member may be when they come back. Only viewers have one. */
+function formerBandRef(uid, bandId) {
+  return db.collection("users").doc(uid).collection("formerBands").doc(bandId);
+}
+
+/** The band this code opens now. Unknown, replaced and ended codes look alike. */
+async function findInvitedBand(database, code) {
+  const snapshot = await database
+    .collection("bands")
+    .where("inviteCode", "==", code)
+    .limit(1)
+    .get();
+  if (!snapshot.empty) {
+    const doc = snapshot.docs[0];
+    const state = await inviteStateRef(doc.ref).get();
+    // No state yet: the next daily run starts this code's week.
+    if (!state.exists || (state.data().code === code &&
+        state.data().expiresAt > Date.now())) return doc;
+  }
+  throw new functions.https.HttpsError("not-found", "Invalid invite code.");
+}
+
+/**
+ * The caller's address, or "" when unknown. The last entry is the one the
+ * platform added; the ones before it are whatever the caller sent. An IPv6
+ * customer has a whole /64, so that counts as one caller.
+ */
+function callerNetwork(rawRequest) {
+  const forwarded = cleanString(
+    ((rawRequest && rawRequest.headers) || {})["x-forwarded-for"]);
+  const ip = (forwarded.split(",").pop().trim() ||
+    cleanString(rawRequest && rawRequest.ip)).replace(/^::ffff:(?=\d+\.)/i, "");
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::").map((part) => part.split(":").filter(Boolean));
+  const zeros = tail ? Array(Math.max(0, 8 - head.length - tail.length)).fill("0") : [];
+  return [...head, ...zeros, ...(tail || [])].slice(0, 4).join(":");
+}
+
+/** Where wrong codes are counted; `key` is `uid:<uid>` or `net:<network>`. */
+function joinAttemptRef(key) {
+  return db.collection("joinAttempts")
+    .doc(crypto.createHash("sha256").update(key).digest("hex"));
+}
+
+/**
+ * Runs `lookup` and counts a not-found as a wrong code, per account and per
+ * network. After MAX_WRONG_CODES in the window nothing is looked up at all.
+ */
+async function withWrongCodeLimit(request, lookup) {
+  const network = callerNetwork(request.rawRequest);
+  const keys = [
+    ...(request.auth ? [`uid:${request.auth.uid}`] : []),
+    ...(network ? [`net:${network}`] : []),
+  ];
+  const refs = (keys.length ? keys : ["unknown"]).map(joinAttemptRef);
+  const { found, miss } = await db.runTransaction(async (transaction) => {
+    const now = Date.now();
+    const attempts = (await transaction.getAll(...refs)).map((doc) =>
+      doc.exists && doc.data().resetAt > now ?
+        doc.data() : { count: 0, resetAt: now + WRONG_CODE_WINDOW_MS });
+    if (attempts.some((a) => a.count >= MAX_WRONG_CODES)) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many wrong codes. Wait 15 minutes and try again.",
+      );
+    }
+    const result = {};
+    try {
+      result.found = await lookup();
+    } catch (e) {
+      if (e.code !== "not-found") throw e;
+      result.miss = e;
+    }
+    // Written for a right code too: tries sent at the same moment then run one
+    // after another, and none of them slips past the count.
+    refs.forEach((ref, i) => transaction.set(ref, {
+      count: attempts[i].count + (result.miss ? 1 : 0),
+      resetAt: attempts[i].resetAt,
+    }));
+    return result;
+  }, { maxAttempts: 10 });
+  if (miss) throw miss;
+  return found;
+}
+
+/**
+ * Daily: starts the week of codes that have none yet, replaces the ones about
+ * to end, and clears old wrong-code counts. Reads every band.
+ */
+async function renewInviteCodes(now = Date.now()) {
+  const bands = await db.collection("bands").select("inviteCode").get();
+  for (const { ref: bandRef } of bands.docs) {
+    try {
+      await db.runTransaction(async (transaction) => {
+        const stateRef = inviteStateRef(bandRef);
+        const [bandDoc, stateDoc] = await transaction.getAll(bandRef, stateRef);
+        const current = bandDoc.exists && bandDoc.data().inviteCode;
+        if (!current) return;
+        const endsSoon = (time) => time - now <= INVITE_RENEW_MS;
+        let state = stateDoc.data();
+        if (!state) {
+          // A new band's week began with the band. Codes from before this rule
+          // get a full week from now.
+          const fromStart = bandDoc.createTime.toMillis() + INVITE_TTL_MS;
+          state = {
+            code: current,
+            expiresAt: endsSoon(fromStart) ?
+              now + INVITE_TTL_MS : Math.min(fromStart, now + INVITE_TTL_MS),
+          };
+        } else if (endsSoon(state.expiresAt)) {
+          state = { code: newInviteCode(), expiresAt: now + INVITE_TTL_MS };
+        }
+        transaction.set(stateRef, state);
+        if (state.code !== current) {
+          transaction.update(bandRef, { inviteCode: state.code });
+        }
+      });
+    } catch (e) {
+      console.error(`renewInviteCodes ${bandRef.id}: ${e.message}`);
+    }
+  }
+  const old = await db.collection("joinAttempts").where("resetAt", "<=", now).get();
+  await Promise.all(old.docs.map((doc) => doc.ref.delete()));
+}
+
+// Exported for tests.
+exports.callerNetwork = callerNetwork;
+exports.joinAttemptRef = joinAttemptRef;
+exports.renewInviteCodes = renewInviteCodes;
+exports.renewBandInvites = functionsV1.runWith({ timeoutSeconds: 540 }).pubsub
+  .schedule("every 24 hours")
+  .onRun(() => renewInviteCodes());
 
 /**
  * Supplies legacy defaults only when a permission array is missing or invalid.
@@ -67,15 +219,7 @@ async function bandInviteInfo(database, rawCode) {
       "An invite code is required.",
     );
   }
-  const snapshot = await database
-    .collection("bands")
-    .where("inviteCode", "==", code)
-    .limit(1)
-    .get();
-  if (snapshot.empty) {
-    throw new functions.https.HttpsError("not-found", "Invalid invite code.");
-  }
-  const doc = snapshot.docs[0];
+  const doc = await findInvitedBand(database, code);
   const band = doc.data() || {};
   const members = Array.isArray(band.members) ? band.members : [];
   // Best-effort "invited by": the code is band-wide, so we can't know the actual
@@ -92,7 +236,7 @@ async function bandInviteInfo(database, rawCode) {
 
 exports.bandInviteInfo = bandInviteInfo;
 exports.getBandInviteInfo = functions.https.onCall((request) =>
-  bandInviteInfo(db, (request.data || {}).code),
+  withWrongCodeLimit(request, () => bandInviteInfo(db, (request.data || {}).code)),
 );
 
 /**
@@ -101,8 +245,8 @@ exports.getBandInviteInfo = functions.https.onCall((request) =>
  * Input: { code } (invite code) or { bandId }.
  * - Validates the invite code / band id.
  * - If the caller is already a member, returns { alreadyMember: true } (no error).
- * - Otherwise atomically appends the caller as an `editor` member and adds
- *   their UID to the permission arrays, then registers the band
+ * - Otherwise atomically appends the caller as an `editor` member, or as a
+ *   `viewer` when that is what they were when they left, and adds their UID to the permission arrays, then registers the band
  *   under users/{uid}/bands/{bandId}.
  * - Demo users are rejected.
  */
@@ -138,18 +282,8 @@ exports.joinBand = functions.https.onCall(async (request) => {
     );
   }
 
-  const snapshot = await db
-    .collection("bands")
-    .where("inviteCode", "==", code)
-    .limit(1)
-    .get();
-  if (snapshot.empty) {
-    throw new functions.https.HttpsError(
-      "not-found",
-      "Invalid invite code.",
-    );
-  }
-  const bandRef = snapshot.docs[0].ref;
+  const { ref: bandRef } = await withWrongCodeLimit(request, () =>
+    findInvitedBand(db, code));
   if (bandId && bandId !== bandRef.id) {
     throw new functions.https.HttpsError(
       "invalid-argument",
@@ -160,9 +294,10 @@ exports.joinBand = functions.https.onCall(async (request) => {
   const token = context.auth.token || {};
   const userRef = db.collection("users").doc(uid).collection("bands")
     .doc(bandRef.id);
+  const formerRef = formerBandRef(uid, bandRef.id);
 
   const result = await db.runTransaction(async (transaction) => {
-    const bandDoc = await transaction.get(bandRef);
+    const [bandDoc, former] = await transaction.getAll(bandRef, formerRef);
     if (!bandDoc.exists) {
       throw new functions.https.HttpsError("not-found", "Band not found.");
     }
@@ -177,7 +312,8 @@ exports.joinBand = functions.https.onCall(async (request) => {
 
     const arrays = effectiveUidArrays(band, members);
     const existingMember = members.find((m) => m && m.uid === uid);
-    const joinRole = existingMember ? existingMember.role : "editor";
+    const joinRole = existingMember ? existingMember.role :
+      former.exists ? "viewer" : "editor";
     if (!arrays.memberUids.includes(uid)) arrays.memberUids.push(uid);
     if (joinRole === "admin" && !arrays.adminUids.includes(uid)) {
       arrays.adminUids.push(uid);
@@ -197,7 +333,7 @@ exports.joinBand = functions.https.onCall(async (request) => {
 
     const newMember = {
       uid,
-      role: "editor",
+      role: joinRole,
       displayName: token.name || null,
       email: token.email || null,
       musicRoles: [],
@@ -209,6 +345,7 @@ exports.joinBand = functions.https.onCall(async (request) => {
       { members: newMembers, ...arrays },
       { merge: true },
     );
+    transaction.delete(formerRef);
     transaction.set(
       userRef,
       { bandId: bandRef.id, joinedAt: admin.firestore.FieldValue.serverTimestamp() },
@@ -343,6 +480,9 @@ exports.updateBandMember = functions.https.onCall(async (request) => {
         );
       }
       members.splice(targetIndex, 1);
+      if (!targetIsAdmin && !arrays.editorUids.includes(targetUid)) {
+        transaction.set(formerBandRef(targetUid, bandId), { role: "viewer" });
+      }
       for (const field of ["memberUids", "adminUids", "editorUids"]) {
         arrays[field] = arrays[field].filter((uid) => uid !== targetUid);
       }
@@ -369,14 +509,18 @@ exports.updateBandMember = functions.https.onCall(async (request) => {
       members[targetIndex] = target;
     }
 
+    const newCode = action === "remove" && !isSelfRemoval ? newInviteCode() : null;
+    if (newCode) {
+      transaction.set(inviteStateRef(bandRef), {
+        code: newCode, expiresAt: Date.now() + INVITE_TTL_MS,
+      });
+    }
     transaction.set(
       bandRef,
       {
         members,
         ...arrays,
-        ...(action === "remove" && !isSelfRemoval
-          ? { inviteCode: newInviteCode() }
-          : {}),
+        ...(newCode ? { inviteCode: newCode } : {}),
       },
       { merge: true },
     );

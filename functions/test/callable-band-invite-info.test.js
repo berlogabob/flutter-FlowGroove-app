@@ -15,7 +15,9 @@ function fakeDb(bands) {
         where(field, _op, value) {
           if (field === "inviteCode") {
             const doc = bands.find((b) => b.inviteCode === value);
-            match = doc ? { id: doc.id, data: () => doc } : null;
+            const noState = { get: async () => ({ exists: false }) };
+            const ref = { collection: () => ({ doc: () => noState }) };
+            match = doc ? { id: doc.id, ref, data: () => doc } : null;
           }
           return api;
         },

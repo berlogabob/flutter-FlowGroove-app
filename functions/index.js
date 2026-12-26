@@ -37,6 +37,7 @@ const bands = require("./src/bands");
 exports.joinBand = bands.joinBand;
 exports.updateBandMember = bands.updateBandMember;
 exports.getBandInviteInfo = bands.getBandInviteInfo;
+exports.renewBandInvites = bands.renewBandInvites;
 
 // Event participants: scoped access to ONE event for people who are not in the
 // band (guest musicians, sound engineers, a venue, a client).

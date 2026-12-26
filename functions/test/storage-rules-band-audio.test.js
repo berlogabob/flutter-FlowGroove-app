@@ -13,17 +13,74 @@ describe("Storage rules: band lab audio", function () {
       storage: { rules: fs.readFileSync(path.resolve(__dirname, "../../storage.rules"), "utf8") },
     });
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await ctx.firestore().doc("bands/b1").set({ memberUids: ["member"] });
+      await ctx.firestore().doc("bands/b1").set({
+        memberUids: ["member", "editor", "admin", "demo"],
+        editorUids: ["editor", "demo"],
+        adminUids: ["admin"],
+      });
+      // A band document with no role lists at all.
+      await ctx.firestore().doc("bands/old").set({ memberUids: ["member"] });
     });
   });
   after(async () => env && env.cleanup());
 
-  const ref = (uid) => env.authenticatedContext(uid).storage().ref("lab_audio/band/b1/s1/a.m4a");
+  const ref = (uid, token) =>
+    env.authenticatedContext(uid, token).storage().ref("lab_audio/band/b1/s1/a.m4a");
   const bytes = new Uint8Array([1, 2, 3]);
+  const seed = (path) => env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.storage().ref(path).put(bytes);
+  });
 
-  it("member can write and delete", async () => {
-    await assertSucceeds(ref("member").put(bytes));
-    await assertSucceeds(ref("member").delete());
+  for (const uid of ["editor", "admin"]) {
+    it(`${uid} can write, overwrite and delete`, async () => {
+      await assertSucceeds(ref(uid).put(bytes));
+      await assertSucceeds(ref(uid).put(bytes));
+      await assertSucceeds(ref(uid).delete());
+    });
+  }
+  it("a member who is not an editor can read but not write, overwrite or delete", async () => {
+    await assertFails(ref("member").parent.child("new.m4a").put(bytes));
+    await seed("lab_audio/band/b1/s1/a.m4a");
+    await assertSucceeds(ref("member").getMetadata());
+    await assertFails(ref("member").put(bytes));
+    await assertFails(ref("member").delete());
+  });
+  it("a band without role lists lets members read only", async () => {
+    await seed("lab_audio/band/old/s1/a.m4a");
+    const old = env.authenticatedContext("member").storage().ref("lab_audio/band/old/s1/a.m4a");
+    await assertSucceeds(old.getMetadata());
+    await assertFails(old.put(bytes));
+  });
+
+  describe("the demo account", () => {
+    const tokens = {
+      "demo email": { email: "demo@flowgroove.app" },
+      "demo claim": { demo: true },
+    };
+    for (const [label, token] of Object.entries(tokens)) {
+      it(`cannot write or delete anywhere (${label})`, async () => {
+        const storage = env.authenticatedContext("demo", token).storage();
+        const jpeg = { contentType: "image/jpeg" };
+        for (const [path, meta] of [
+          ["lab_audio/band/b1/s1/demo.m4a"],
+          ["lab_audio/user/demo/s1/a.m4a"],
+          ["profile_pictures/demo.jpg", jpeg],
+        ]) {
+          await assertFails(storage.ref(path).put(bytes, meta));
+          await seed(path);
+          await assertFails(storage.ref(path).delete());
+        }
+        await assertSucceeds(storage.ref("lab_audio/band/b1/s1/demo.m4a").getMetadata());
+      });
+    }
+    it("does not affect other accounts, with or without an email", async () => {
+      for (const token of [{ email: "someone@example.com" }, {}]) {
+        const own = env.authenticatedContext("solo", token).storage()
+          .ref("lab_audio/user/solo/s1/a.m4a");
+        await assertSucceeds(own.put(bytes));
+        await assertSucceeds(own.delete());
+      }
+    });
   });
   describe("profile pictures", () => {
     const avatar = (uid, file) =>
