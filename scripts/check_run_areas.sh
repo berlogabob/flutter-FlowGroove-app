@@ -19,3 +19,4 @@ for path in sorted(glob.glob(f"build/check/parts/{sys.argv[1]}-*.json")):
 json.dump(list(rows.values()), open(f"build/check/{sys.argv[1]}.json", "w"), indent=1)
 print(f"merged {len(rows)} checks")
 PY
+scripts/check_failed.sh "build/check/$PLATFORM.json"

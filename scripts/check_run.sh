@@ -106,3 +106,4 @@ CHECK_PLATFORM="$PLATFORM" flutter drive \
   ${DEFINES[@]+"${DEFINES[@]}"} </dev/null
 
 test -f "build/check/$PLATFORM.json" && echo "wrote build/check/$PLATFORM.json"
+scripts/check_failed.sh "build/check/$PLATFORM.json"
