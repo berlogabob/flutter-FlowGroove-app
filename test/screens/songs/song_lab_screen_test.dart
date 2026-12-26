@@ -9,6 +9,8 @@ import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/repositories/firestore_lab_repository.dart';
+import 'package:flowgroove/repositories/song_repository.dart';
+import 'package:flowgroove/screens/songs/components/lab_recording_sheet.dart';
 import 'package:flowgroove/screens/songs/song_lab_screen.dart';
 import 'package:flowgroove/services/audio/audio_file_cache.dart';
 import 'package:flowgroove/services/pending_storage_deletes.dart';
@@ -34,11 +36,27 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
   bool failDelete = false;
   bool failSave = false;
   int deleteAttempts = 0;
+  final imported = <String>{};
+
+  /// Stands for no connection: the delete is never answered.
+  Completer<void>? deletePending;
+  Completer<void>? versionPending;
+
+  @override
+  Future<bool> notesImported(String songId, {String? bandId}) async =>
+      imported.contains(songId);
+
+  @override
+  Future<void> markNotesImported(String songId, {String? bandId}) async {
+    imported.add(songId);
+  }
 
   @override
   Future<void> saveVersion(SongVersion version, {String? bandId}) async {
+    if (failSave) throw StateError('private backend detail');
     versions.add(version);
     afterVersionSave?.call();
+    await versionPending?.future;
   }
 
   @override
@@ -74,6 +92,7 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
 
   @override
   Future<void> saveTask(SongTask task, {String? bandId}) async {
+    if (failSave) throw StateError('private backend detail');
     tasks.removeWhere((t) => t.id == task.id);
     tasks.insert(0, task);
     _emitTasks();
@@ -87,6 +106,7 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
   }) async {
     tasks.removeWhere((t) => t.id == taskId);
     _emitTasks();
+    await deletePending?.future;
   }
 
   @override
@@ -114,7 +134,19 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
     if (failDelete) throw StateError('private backend detail');
     entries.removeWhere((e) => e.id == entryId);
     _emit();
+    await deletePending?.future;
   }
+}
+
+/// No connection: the song write is never answered.
+class _OfflineSongs extends Fake implements SongRepository {
+  @override
+  Future<void> saveSongEdit(
+    Song edited, {
+    required Song original,
+    String? uid,
+    String? bandId,
+  }) => Completer<void>().future;
 }
 
 class _FakeShare extends SharePlatform {
@@ -148,6 +180,7 @@ void main() {
     bool embedded = false,
     _AuthorizedUserNotifier? identity,
     PendingStorageDeletes? pending,
+    SongRepository? songs,
   }) async {
     final repo = _InMemoryLabRepo();
     final auth = MockFirebaseAuth();
@@ -158,6 +191,7 @@ void main() {
       ProviderScope(
         overrides: [
           labRepositoryProvider.overrideWithValue(repo),
+          if (songs != null) songRepositoryProvider.overrideWithValue(songs),
           firebaseAuthProvider.overrideWith((ref) => auth),
           appUserProvider.overrideWith(
             () => identity ?? _AuthorizedUserNotifier(),
@@ -873,6 +907,246 @@ void main() {
       expect(repo.entries, hasLength(1));
       expect(repo.entries.single.title, 'Imported notes');
       expect(repo.entries.single.body, 'capo on 2');
+    });
+
+    final annotated = Song(
+      id: 's2',
+      title: 'Old Song',
+      artist: 'X',
+      notes: 'capo on 2',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    Future<void> deleteTheOnlyEntry(WidgetTester tester) async {
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a deleted imported note does not come back', (tester) async {
+      final repo = await pump(tester, withSong: annotated);
+      await tester.pumpAndSettle();
+      await deleteTheOnlyEntry(tester);
+      expect(repo.entries, isEmpty);
+
+      // Open the Lab again.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            labRepositoryProvider.overrideWithValue(repo),
+            appUserProvider.overrideWith(_AuthorizedUserNotifier.new),
+            firebaseAuthProvider.overrideWith((ref) {
+              final auth = MockFirebaseAuth();
+              when(auth.currentUser).thenReturn(null);
+              return auth;
+            }),
+          ],
+          child: MaterialApp(home: SongLabScreen(song: annotated)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.entries, isEmpty);
+    });
+
+    testWidgets('a failed save keeps the text and offers Retry', (
+      tester,
+    ) async {
+      final repo = await pump(tester);
+      repo.failSave = true;
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        fieldLabelled(TextField, 'What happened?'),
+        'Keep me',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keep me'), findsOneWidget);
+      expect(find.textContaining('private backend detail'), findsNothing);
+
+      repo.failSave = false;
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Retry').last);
+      await tester.pumpAndSettle();
+      expect(repo.entries.single.body, 'Keep me');
+      expect(find.text('New note'), findsNothing);
+    });
+
+    for (final (menu, name, button) in [
+      ('task', 'What needs to be prepared?', 'Add'),
+      ('version', 'Name (e.g. v0.3, Live, Acoustic)', 'Save'),
+    ]) {
+      testWidgets('a failed $menu save keeps the text', (tester) async {
+        final repo = await pump(tester, embedded: true);
+        repo.failSave = true;
+        if (menu == 'task') {
+          await tester.tap(find.text('Tasks'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Add task'));
+        } else {
+          await tester.tap(find.byTooltip('Save version'));
+        }
+        await tester.pumpAndSettle();
+        await tester.enterText(fieldLabelled(TextField, name), 'Keep me');
+        await tester.tap(find.widgetWithText(ElevatedButton, button));
+        await tester.pumpAndSettle();
+        expect(find.text('Keep me'), findsOneWidget);
+        expect(find.widgetWithText(ElevatedButton, 'Retry'), findsWidgets);
+      });
+    }
+
+    testWidgets('a cleared title and text stay empty', (tester) async {
+      final repo = await pump(tester);
+      await repo.saveEntry(
+        SongLabEntry(
+          id: 'e1',
+          songId: song.id,
+          type: LabEntryType.note,
+          title: 'Old title',
+          body: 'Old text',
+          authorId: 'u1',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldLabelled(TextField, 'Title (optional)'), '');
+      await tester.enterText(fieldLabelled(TextField, 'What happened?'), '');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(repo.entries.single.title, isNull);
+      expect(repo.entries.single.body, isNull);
+    });
+
+    testWidgets('delete offers Undo before the server answers', (tester) async {
+      final repo = await pump(tester, withSong: annotated);
+      await tester.pumpAndSettle();
+      repo.deletePending = Completer<void>();
+      await deleteTheOnlyEntry(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsOneWidget);
+    });
+
+    testWidgets('a task has a delete button and Undo at once', (tester) async {
+      final repo = await pump(tester);
+      await repo.saveTask(
+        SongTask(
+          id: 't1',
+          songId: song.id,
+          title: 'Learn solo',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ),
+      );
+      await tester.tap(find.text('Tasks'));
+      await tester.pumpAndSettle();
+      repo.deletePending = Completer<void>();
+      await tester.tap(find.byTooltip('Delete task'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(repo.tasks, isEmpty);
+      expect(find.text('Undo'), findsOneWidget);
+    });
+
+    testWidgets('a version keeps the original tempo and key', (tester) async {
+      final repo = await pump(
+        tester,
+        embedded: true,
+        withSong: song.copyWith(originalBPM: 90, originalKey: 'Em'),
+      );
+      await tester.tap(find.byTooltip('Save version'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        fieldLabelled(TextField, 'Name (e.g. v0.3, Live, Acoustic)'),
+        'Live',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect((repo.versions.single.bpm, repo.versions.single.key), (90, 'Em'));
+    });
+
+    testWidgets('offline a version, its mark and its history are all sent', (
+      tester,
+    ) async {
+      final repo = await pump(tester, embedded: true);
+      repo.versionPending = Completer<void>();
+      await tester.tap(find.byTooltip('Save version'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        fieldLabelled(TextField, 'Name (e.g. v0.3, Live, Acoustic)'),
+        'Live',
+      );
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+      await tester.pump();
+      expect(repo.currentVersionWrites, 1);
+      expect(repo.entries.single.type, LabEntryType.versionChange);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('saved on this phone'), findsOneWidget);
+    });
+
+    testWidgets('offline the song map links its regions too', (tester) async {
+      final repo = await pump(
+        tester,
+        withSong: song.copyWith(sections: []),
+        songs: _OfflineSongs(),
+      );
+      await repo.saveEntry(
+        SongLabEntry(
+          id: 'audio',
+          songId: song.id,
+          type: LabEntryType.recording,
+          authorId: 'u1',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+          regions: const [
+            AudioRegion(id: 'r1', name: 'Verse', startMs: 0, endMs: 4000),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use as song map'));
+      await tester.pump();
+      expect(repo.entries.single.regions.single.sectionId, isNotNull);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('saved on this phone'), findsOneWidget);
+    });
+
+    testWidgets('each recording has its own player', (tester) async {
+      final repo = await pump(tester);
+      for (final id in ['a', 'b']) {
+        await repo.saveEntry(
+          SongLabEntry(
+            id: id,
+            songId: song.id,
+            type: LabEntryType.recording,
+            attachmentIds: ['https://example.test/$id.m4a'],
+            authorId: 'u1',
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      for (final player in tester.widgetList<LabAudioPlayer>(
+        find.byType(LabAudioPlayer),
+      )) {
+        expect(player.key, ValueKey(player.url));
+      }
     });
   });
 }

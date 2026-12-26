@@ -231,6 +231,35 @@ class FirestoreLabRepository {
         }
       });
 
+  // ---- The song's notes, imported once ----
+
+  /// The id is fixed, so two devices importing at once write one entry.
+  static const importedNotesId = 'imported-notes';
+
+  /// Has no `createdAt`, so no version of the app lists it as an entry.
+  DocumentReference<Map<String, dynamic>> _importMarker(
+    String songId,
+    String? bandId,
+  ) => _songDoc(
+    songId,
+    bandId: bandId,
+  ).collection('labEntries').doc('notes-imported');
+
+  /// Whether the notes were imported before, even if that entry is gone.
+  /// Throws when this device cannot tell.
+  Future<bool> notesImported(String songId, {String? bandId}) async =>
+      (await _importMarker(songId, bandId).get()).exists;
+
+  Future<void> markNotesImported(String songId, {String? bandId}) =>
+      withFirestoreTimeout(
+        'markNotesImported',
+        () => _importMarker(songId, bandId).set({
+          'id': 'notes-imported',
+          'songId': songId,
+          'importedNotes': true,
+        }),
+      );
+
   // ---- Tasks ----
 
   Stream<List<SongTask>> watchTasks(String songId, {String? bandId}) =>
