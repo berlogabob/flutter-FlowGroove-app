@@ -94,6 +94,15 @@ class SongLibraryMergeService {
     },
   );
 
+  Future<void> _addHistory(String uid, Map<String, dynamic> entry) =>
+      awaitServerAck(
+        _firestore
+            .collection('users')
+            .doc(uid)
+            .collection('song_merges')
+            .add(entry),
+      );
+
   /// Every step can be run again, so a merge that stopped halfway is finished
   /// by merging the songs that are left.
   Future<String?> _replaceSongs({
@@ -130,15 +139,13 @@ class SongLibraryMergeService {
     // Before the deletes: the history holds the only copy of what they remove.
     String? warning;
     try {
-      await awaitServerAck(
-        _firestore.collection('users').doc(uid).collection('song_merges').add({
-          ...history,
-          'keeperId': keeperId,
-          'mergedSong': merged.toJson(),
-          'rewrittenSetlistIds': changed,
-          'createdAt': FieldValue.serverTimestamp(),
-        }),
-      );
+      await _addHistory(uid, {
+        ...history,
+        'keeperId': keeperId,
+        'mergedSong': merged.toJson(),
+        'rewrittenSetlistIds': changed,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     } catch (error, stack) {
       warning = userMessage(
         error,
