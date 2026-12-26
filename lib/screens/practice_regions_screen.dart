@@ -65,6 +65,7 @@ part 'practice_regions/click_sync.dart';
 part 'practice_regions/file_actions.dart';
 part 'practice_regions/fine_tune_sheet.dart';
 part 'practice_regions/loop_playback.dart';
+part 'practice_regions/manual_setup.dart';
 part 'practice_regions/map_candidate.dart';
 part 'practice_regions/notes_panel.dart';
 part 'practice_regions/pads.dart';
@@ -347,90 +348,6 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   String _time(int ms) => formatTimestamp(ms, padMinutes: false);
   String _preciseTime(int ms) =>
       '${formatTimestamp(ms)}.${(ms % 1000).toString().padLeft(3, '0')}';
-
-  // Recover embedded markers or mark by ear if analysis couldn't make a map.
-  Future<void> _manualSetup() async {
-    if (!_canEdit || !_loaded || _durationMs <= 0 || _setupOpen) return;
-    _setupOpen = true;
-    try {
-      if (_entry.regions.isNotEmpty) {
-        final replace = await showDialog<bool>(
-          context: context,
-          builder: (context) => ConfirmationDialog(
-            title: 'Replace ${_entry.regions.length} sections?',
-            message:
-                'Your current sections will be replaced when you finish setup.',
-            confirmLabel: 'Replace',
-          ),
-        );
-        if (replace != true || !mounted || !_canEdit) return;
-      }
-      final songs = _entry.songId.isEmpty || _entry.songId == '_inbox'
-          ? null
-          : ref
-                .read(
-                  widget.bandId == null
-                      ? songsProvider
-                      : bandSongsProvider(widget.bandId!),
-                )
-                .value;
-      final song = songs?.where((song) => song.id == _entry.songId).firstOrNull;
-      final result = await showPracticeSetupWizard(
-        context,
-        durationMs: _durationMs,
-        detectGrid: () async {
-          final pcm = await _ensurePcm();
-          return pcm == null || pcm.isEmpty
-              ? null
-              : estimateGrid(pcm, 22050, hintBpm: _songBpm());
-        },
-        fileMarkers: () async {
-          try {
-            final bytes = await _readAudioBytes();
-            return readAudioMarkers(bytes);
-          } catch (_) {
-            return <FileMarker>[];
-          }
-        },
-        previewGrid: (grid) =>
-            _audition(grid.offsetMs, preRollMs: 0, windowMs: 4000),
-        findSections: (grid) async {
-          final pcm = await _ensurePcm();
-          return pcm == null || pcm.isEmpty
-              ? const []
-              : sectionCuts(pcm, 22050, grid: grid);
-        },
-        findStructure: (grid) async {
-          final pcm = await _ensurePcm();
-          return pcm == null || pcm.isEmpty
-              ? null
-              : compute(analyseStructureRequest, (pcm, grid));
-        },
-        songSectionNames: [
-          for (final section in song?.sections ?? <Section>[]) section.name,
-        ],
-        newId: () => '${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}',
-      );
-      _auditionTimer?.cancel();
-      if (!mounted || !_canEdit) return;
-      await _player.pause();
-      if (!mounted || result == null) return;
-      await _setGrid(result.grid);
-      if (!mounted) return;
-      if (result.regions != null) await _changeRegions(result.regions!);
-      if (!mounted) return;
-      if (result.markByEar) {
-        await _changeRegions(const []);
-        if (mounted) {
-          setState(() {
-            _editing = true;
-          });
-        }
-      }
-    } finally {
-      _setupOpen = false;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
