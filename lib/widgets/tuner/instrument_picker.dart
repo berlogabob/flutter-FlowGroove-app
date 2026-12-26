@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/instrument.dart';
 import '../../models/tuner_preset.dart';
+import '../../providers/permissions_provider.dart';
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
@@ -81,7 +82,17 @@ class InstrumentPicker extends ConsumerWidget implements SheetWithClose {
                     isSelected: isSelected,
                     isExpanded: isSelected,
                     selectedTuningId: state.selectedTuning?.id,
-                    customIds: {for (final t in state.customTunings) t.id},
+                    // A member who may only view gets no delete on band ones.
+                    deletableIds: {
+                      for (final t in state.customTunings)
+                        if (switch (notifier.presetBandId(t.id)) {
+                          final bandId? => ref.watch(
+                            canEditBandProvider(bandId),
+                          ),
+                          null => true,
+                        })
+                          t.id,
+                    },
                     onDelete: (tuning) => _delete(
                       context,
                       notifier,
@@ -141,7 +152,7 @@ class _InstrumentTile extends StatelessWidget {
     required this.onTap,
     required this.onTuningSelected,
     required this.selectedTuningId,
-    required this.customIds,
+    required this.deletableIds,
     required this.onDelete,
   });
   final Instrument instrument;
@@ -151,7 +162,7 @@ class _InstrumentTile extends StatelessWidget {
   final VoidCallback onTap;
   final void Function(Tuning) onTuningSelected;
   final String? selectedTuningId;
-  final Set<String> customIds;
+  final Set<String> deletableIds;
   final void Function(Tuning) onDelete;
 
   @override
@@ -230,7 +241,7 @@ class _InstrumentTile extends StatelessWidget {
                               onTap: () => onTuningSelected(tuning),
                             ),
                           ),
-                          if (customIds.contains(tuning.id))
+                          if (deletableIds.contains(tuning.id))
                             IconButton(
                               tooltip: 'Delete ${tuning.name}',
                               icon: const Icon(Icons.delete_outline),

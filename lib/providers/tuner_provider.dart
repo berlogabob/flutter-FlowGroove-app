@@ -1068,6 +1068,9 @@ class TunerNotifier extends Notifier<TunerState> {
     return TunerNoteMath.frequencyForNote(noteName, state.referenceA4);
   }
 
+  /// The band a loaded preset belongs to; null for a personal one.
+  String? presetBandId(String presetId) => _customPresetsById[presetId]?.bandId;
+
   String _syncedPresetUid() {
     final user = ref.read(appUserProvider);
     if (!user.isLoading && !user.hasError) {
