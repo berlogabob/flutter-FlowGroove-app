@@ -177,7 +177,8 @@ check-clean-tree:
 test-firebase-emulator:
 	@command -v firebase >/dev/null || (echo "❌ Firebase CLI not found. Install firebase-tools first."; exit 1)
 	@java -version >/dev/null 2>&1 || (echo "❌ Java runtime not found. Install Java to run Firebase emulators."; exit 1)
-	@firebase emulators:exec --project repsync-app-8685c --only auth,firestore "flutter test -d $${FIREBASE_EMULATOR_TEST_DEVICE:-emulator-5554} --tags firebase-emulator $(FIREBASE_EMULATOR_TEST_FILES)"
+	@# One run per file: started one after another in one run, the third app often lost its Dart Development Service.
+	@firebase emulators:exec --project repsync-app-8685c --only auth,firestore "for f in $(FIREBASE_EMULATOR_TEST_FILES); do flutter test -d $${FIREBASE_EMULATOR_TEST_DEVICE:-emulator-5554} --tags firebase-emulator \$$f || exit 1; done"
 
 check-env:
 	@echo "Validating configuration..."
