@@ -80,6 +80,13 @@ class ChordProSyncController extends ChangeNotifier {
 
   String _render() => songToChordPro(_base());
 
+  /// Changes the map on top of the text typed so far. [change] gets the
+  /// sections as that text has them; find them by id, their order may be new.
+  void editMap(List<Section> Function(List<Section> sections) change) {
+    flushPending();
+    updateFromMap(change(sections));
+  }
+
   /// A structural edit from the visual map (reorder/rename/add/delete/edit) —
   /// regenerate the text immediately.
   void updateFromMap(List<Section> newSections) {
@@ -145,6 +152,7 @@ class ChordProSyncController extends ChangeNotifier {
     ImportMode mode, {
     ChordProSyncMeta? meta,
   }) {
+    flushPending();
     _sections = mode == ImportMode.replace
         ? List.of(incoming)
         : [..._sections, ...incoming];

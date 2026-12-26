@@ -111,19 +111,19 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
       builder: (_) => EditSectionDialog(section: s),
     );
     if (result == null || !mounted) return;
-    final updated = _sync.sections
-        .map(
-          (x) => x.id == s.id
-              ? x.copyWith(
+    _sync.editMap(
+      (sections) => [
+        for (final x in sections)
+          x.id != s.id
+              ? x
+              : x.copyWith(
                   name: result['name'] as String?,
                   notes: result['notes'] as String?,
                   duration: result['duration'] as int?,
                   chordChart: result['chordChart'] as String?,
-                )
-              : x,
-        )
-        .toList();
-    _sync.updateFromMap(updated);
+                ),
+      ],
+    );
   }
 
   void _addSection() {
@@ -135,10 +135,10 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
           child: SectionPicker(
             onSectionSelected: (name) {
               Navigator.pop(dctx);
-              _sync.updateFromMap([
-                ..._sync.sections,
-                Section(id: _uuid.v4(), name: name, duration: 2),
-              ]);
+              // Not from the sections on screen: text typed just now is not
+              // in them yet.
+              final added = Section(id: _uuid.v4(), name: name, duration: 2);
+              _sync.editMap((sections) => [...sections, added]);
             },
           ),
         ),
@@ -198,6 +198,48 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
     );
   }
 
+  /// Opens [s] with the text typed so far.
+  Future<void> _openSection(Section s) async {
+    _sync.flushPending();
+    for (final x in _sync.sections) {
+      if (x.id == s.id) return _editSection(x);
+    }
+  }
+
+  /// Undo works in here only, so its message leaves with the editor.
+  bool _undoOffered = false;
+
+  void _leave() {
+    if (_undoOffered) ScaffoldMessenger.of(context).clearSnackBars();
+    _close();
+  }
+
+  void _deleteSection(Section s) {
+    var index = -1;
+    var deleted = s;
+    _sync.editMap((sections) {
+      index = sections.indexWhere((x) => x.id == s.id);
+      if (index == -1) return sections;
+      deleted = sections[index];
+      return [...sections]..removeAt(index);
+    });
+    if (index == -1) return;
+    _undoOffered = true;
+    showAppSnackBar(
+      context,
+      'Section "${deleted.name}" deleted',
+      actionLabel: 'Undo',
+      analyticsAction: 'section_delete',
+      onAction: () {
+        if (!mounted) return;
+        _sync.editMap(
+          (sections) =>
+              [...sections]..insert(index.clamp(0, sections.length), deleted),
+        );
+      },
+    );
+  }
+
   // The editor does not show these; they go back to the song with the map.
   final _tags = <String>{};
   String? _notes;
@@ -244,7 +286,7 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        _close();
+        _leave();
       },
       child: Scaffold(
         // Pushed imperatively (Navigator.push), so it lives outside go_router
@@ -281,7 +323,7 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
           ),
         ),
         bottomNavigationBar: AppBottomBar.actions(
-          onBack: _close,
+          onBack: _leave,
           title: (m.title?.isNotEmpty ?? false) ? m.title! : 'Song editor',
           onMenu: () => showAppMenuSheet(
             context,
@@ -442,10 +484,14 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
       padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.sm),
       itemCount: sections.length,
       onReorderItem: (oldIndex, newIndex) {
-        final list = [..._sync.sections];
-        final item = list.removeAt(oldIndex);
-        list.insert(newIndex, item);
-        _sync.updateFromMap(list);
+        final id = sections[oldIndex].id;
+        _sync.editMap((current) {
+          final from = current.indexWhere((x) => x.id == id);
+          if (from == -1) return current;
+          final list = [...current];
+          final item = list.removeAt(from);
+          return list..insert(newIndex.clamp(0, list.length), item);
+        });
       },
       itemBuilder: (context, i) {
         final s = sections[i];
@@ -458,14 +504,12 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
             color: MonoPulseColors.error,
             child: Icon(Icons.delete, color: context.mp.textPrimary),
           ),
-          onDismissed: (_) => _sync.updateFromMap(
-            _sync.sections.where((x) => x.id != s.id).toList(),
-          ),
+          onDismissed: (_) => _deleteSection(s),
           child: SectionCard(
             section: s,
             enableDrag: true,
             dragIndex: i,
-            onTap: () => _editSection(s),
+            onTap: () => _openSection(s),
           ),
         );
       },
