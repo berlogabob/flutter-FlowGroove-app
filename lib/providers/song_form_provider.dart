@@ -60,6 +60,21 @@ class SongFormState {
   // Autocomplete fields
   final SongSuggestion? selectedSuggestion;
 
+  /// The picked match while the form is still about that song. Typing another
+  /// title or artist lets go of it; correcting a slip brings it back.
+  SongSuggestion? get activeSuggestion {
+    final picked = selectedSuggestion;
+    return picked != null && isAbout(picked) ? picked : null;
+  }
+
+  /// Whether the form names [song]: the same title and artist, whatever the
+  /// capitals and the spaces around them.
+  bool isAbout(SongSuggestion song) {
+    String plain(String text) => text.trim().toLowerCase();
+    return plain(song.title) == plain(formData.title) &&
+        plain(song.artist) == plain(formData.artist);
+  }
+
   SongFormState copyWith({
     SongFormData? formData,
     ApiError? error,
@@ -310,10 +325,10 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       final changed = _changedFields(form);
       final song = _keepOthersEdits(form, existingSong);
 
+      final suggestion = state.activeSuggestion;
       final canonicalSongId =
-          await _canonicalSongIdForSelectedSuggestion() ??
+          await _canonicalSongIdFor(suggestion) ??
           existingSong?.canonicalSongId;
-      final suggestion = state.selectedSuggestion;
 
       final songWithMetadata = _preserveExistingMetadata(
         song.copyWith(
@@ -480,13 +495,16 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     );
   }
 
-  /// Apply suggestion data to form fields.
+  /// Fill in the title and artist only: a new song, linked to nothing, also
+  /// when a match was picked before.
   void applySuggestionToForm(SongSuggestion suggestion) {
-    state = state.copyWith(
+    state = SongFormState(
       formData: state.formData.copyWith(
         title: suggestion.title,
         artist: suggestion.artist,
       ),
+      isAutoSaving: state.isAutoSaving,
+      isSaving: state.isSaving,
     );
     markAsChanged();
   }
@@ -503,24 +521,6 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       ),
     );
     markAsChanged();
-  }
-
-  Future<String?> _canonicalSongIdForSelectedSuggestion() async {
-    final suggestion = state.selectedSuggestion;
-    if (suggestion == null) return null;
-
-    final canonicalSongId = suggestion.canonicalSongId;
-    if (canonicalSongId != null && canonicalSongId.isNotEmpty) {
-      return canonicalSongId;
-    }
-
-    if (suggestion.source == SuggestionSource.musicbrainz) {
-      final service = ref.read(canonicalSongFunctionServiceProvider);
-      final result = await service.ensureFromSuggestion(suggestion);
-      return result.canonicalSongId;
-    }
-
-    return null;
   }
 
   Song _preserveExistingMetadata(Song song, Song? existingSong) {
@@ -597,9 +597,9 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     for (final song in songsToCheck) {
       // The auto-save may have stored this very song already.
       if (song.id == _draftId) continue;
+
       // Skip if this is the same song (editing)
-      if (state.selectedSuggestion != null &&
-          state.selectedSuggestion!.id == song.id) {
+      if (state.activeSuggestion?.id == song.id) {
         continue;
       }
 
@@ -710,6 +710,23 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     );
 
     return result ?? false;
+  }
+
+  Future<String?> _canonicalSongIdFor(SongSuggestion? suggestion) async {
+    if (suggestion == null) return null;
+
+    final canonicalSongId = suggestion.canonicalSongId;
+    if (canonicalSongId != null && canonicalSongId.isNotEmpty) {
+      return canonicalSongId;
+    }
+
+    if (suggestion.source == SuggestionSource.musicbrainz) {
+      final service = ref.read(canonicalSongFunctionServiceProvider);
+      final result = await service.ensureFromSuggestion(suggestion);
+      return result.canonicalSongId;
+    }
+
+    return null;
   }
 
   /// Whether [song] is linked to the catalog.
