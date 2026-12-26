@@ -40,6 +40,8 @@ class _WebDrumPlayer implements DrumPlayer {
     _buffers.clear();
     _pattern = null;
     await preloadDrumSamples();
+    // Stop, or a newer load, may have come in meanwhile.
+    if (operationId != _operationId) return;
     final context = _context ??= web.AudioContext();
     for (final lane in DrumLane.values) {
       if (!p.hits.any((hit) => laneForNote(hit.note) == lane)) continue;
