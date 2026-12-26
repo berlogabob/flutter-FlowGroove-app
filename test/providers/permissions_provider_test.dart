@@ -146,9 +146,7 @@ void main() {
       // a second later; a wrong "yes" is the shared demo account joining
       // someone's real band.
       final c = loading();
-      final blocked =
-          c.read(appUserProvider).isLoading || c.read(isDemoUserProvider);
-      expect(blocked, isTrue);
+      expect(c.read(joinBandBlockedProvider), isTrue);
     });
 
     test('a loaded real user is not blocked by that gate', () {
@@ -158,9 +156,7 @@ void main() {
         ],
       );
       addTearDown(c.dispose);
-      final blocked =
-          c.read(appUserProvider).isLoading || c.read(isDemoUserProvider);
-      expect(blocked, isFalse);
+      expect(c.read(joinBandBlockedProvider), isFalse);
     });
 
     test('a loaded demo user is blocked', () {
@@ -173,6 +169,7 @@ void main() {
       );
       addTearDown(c.dispose);
       expect(c.read(isDemoUserProvider), isTrue);
+      expect(c.read(joinBandBlockedProvider), isTrue);
     });
   });
 }

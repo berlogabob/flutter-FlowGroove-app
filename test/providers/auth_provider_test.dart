@@ -293,6 +293,7 @@ void main() {
             email: 'nonexistent@example.com',
             password: 'password123',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).message, contains('No account found'));
@@ -323,6 +324,7 @@ void main() {
             email: 'test@example.com',
             password: 'wrongpassword',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).message, contains('Incorrect password'));
@@ -353,6 +355,7 @@ void main() {
             email: 'test@example.com',
             password: 'password123',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).isNetwork, isTrue);
@@ -383,6 +386,7 @@ void main() {
             email: 'test@example.com',
             password: 'password123',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).message, contains('disabled'));
@@ -451,6 +455,7 @@ void main() {
               email: 'existing@example.com',
               password: 'password123',
             );
+            fail('nothing was thrown');
           } catch (e) {
             expect(e, isA<ApiError>());
             expect((e as ApiError).isValidation, isTrue);
@@ -483,6 +488,7 @@ void main() {
             email: 'newuser@example.com',
             password: '123',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).isValidation, isTrue);
@@ -514,6 +520,7 @@ void main() {
             email: 'invalid-email',
             password: 'password123',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).isValidation, isTrue);
@@ -550,9 +557,13 @@ void main() {
         final notifier = container.read(appUserProvider.notifier);
         await notifier.signOut();
 
-        // Verify cache was cleared
-        verify(mockCacheService.clearAllUserCache('test-user-id')).called(1);
-        verify(mockFirebaseAuth.signOut()).called(1);
+        // Once each, the cache first: after sign-out the user id is gone.
+        verifyInOrder([
+          mockCacheService.clearAllUserCache('test-user-id'),
+          mockFirebaseAuth.signOut(),
+        ]);
+        verifyNever(mockCacheService.clearAllUserCache(any));
+        verifyNever(mockFirebaseAuth.signOut());
       });
 
       test('signOut handles error gracefully', () async {
@@ -571,6 +582,7 @@ void main() {
 
         try {
           await notifier.signOut();
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
         }
@@ -588,7 +600,7 @@ void main() {
 
         final notifier = container.read(appUserProvider.notifier);
 
-        expect(notifier.signOut, returnsNormally);
+        await expectLater(notifier.signOut(), completes);
       });
     });
 
@@ -600,9 +612,9 @@ void main() {
 
         final notifier = container.read(appUserProvider.notifier);
 
-        expect(
-          () => notifier.sendPasswordResetEmail('test@example.com'),
-          returnsNormally,
+        await expectLater(
+          notifier.sendPasswordResetEmail('test@example.com'),
+          completes,
         );
         verify(
           mockFirebaseAuth.sendPasswordResetEmail(email: 'test@example.com'),
@@ -623,6 +635,7 @@ void main() {
 
         try {
           await notifier.sendPasswordResetEmail('invalid-email');
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).isValidation, isTrue);
@@ -664,6 +677,7 @@ void main() {
 
         try {
           await notifier.sendPasswordResetEmail('test@example.com');
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           expect((e as ApiError).isAuth, isTrue);
@@ -696,6 +710,7 @@ void main() {
             email: 'test@example.com',
             password: 'password',
           );
+          fail('nothing was thrown');
         } catch (e) {
           final apiError = e as ApiError;
           expect(apiError.type, ErrorType.auth);
@@ -727,6 +742,7 @@ void main() {
             email: 'test@example.com',
             password: 'wrong',
           );
+          fail('nothing was thrown');
         } catch (e) {
           final apiError = e as ApiError;
           expect(apiError.type, ErrorType.auth);
@@ -758,6 +774,7 @@ void main() {
             email: 'test@example.com',
             password: 'password',
           );
+          fail('nothing was thrown');
         } catch (e) {
           final apiError = e as ApiError;
           expect(apiError.type, ErrorType.network);
@@ -937,6 +954,7 @@ void main() {
             email: '',
             password: 'password',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
         }
@@ -966,6 +984,7 @@ void main() {
             email: 'test@example.com',
             password: '',
           );
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
         }
@@ -997,6 +1016,7 @@ void main() {
               email: 'test@example.com',
               password: 'password',
             );
+            fail('nothing was thrown');
           } catch (e) {
             expect(e, isA<ApiError>());
             expect((e as ApiError).isAuth, isTrue);
@@ -1020,6 +1040,7 @@ void main() {
 
         try {
           await notifier.signOut();
+          fail('nothing was thrown');
         } catch (e) {
           expect(e, isA<ApiError>());
           // Error is caught and wrapped in ApiError
