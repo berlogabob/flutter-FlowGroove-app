@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:typed_data';
+
 import '../../../models/beat_mode.dart';
 import 'render_config.dart';
 
@@ -15,9 +16,12 @@ class PcmClickRenderer {
   /// sounds quiet). Short clicks tolerate the mild saturation this introduces.
   static const double _outputGain = 2.2;
 
+  /// Not rounded: a rounded gap adds its error at every tick.
+  double _framesPerTick(RenderConfig c) =>
+      60.0 / c.bpm.clamp(1, 600) / c.safeSubdivisions * sampleRate;
+
   int frameForTick(RenderConfig c, int tickIndex) =>
-      (tickIndex * 60.0 / c.bpm.clamp(1, 600) / c.safeSubdivisions * sampleRate)
-          .round();
+      (tickIndex * _framesPerTick(c)).round();
 
   /// Oscillator sample at [phase] radians for the given [waveType].
   double _oscillator(String waveType, double phase) {
@@ -86,8 +90,7 @@ class PcmClickRenderer {
     final out = Float32List(frameCount);
     final total = config.totalTicks;
     if (total <= 0) return out;
-    final tickFrames = frameForTick(config, 1); // interval in frames
-    if (tickFrames <= 0) return out;
+    final tickFrames = _framesPerTick(config);
 
     // Range of absolute tick indices whose mix position can land in this chunk.
     final firstTick =
