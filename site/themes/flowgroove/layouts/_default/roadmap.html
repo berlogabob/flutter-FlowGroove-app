@@ -7,8 +7,11 @@
   {{- if $rm }}
   <p class="roadmap-snapshot">Snapshot of our <a href="https://github.com/users/berlogabob/projects/8" target="_blank" rel="noopener">GitHub project board</a> — updates on each site deploy.</p>
   <div class="roadmap-board">
+    {{- /* A closed issue is done, whatever board column it was left in. */}}
+    {{- $finished := slice "CLOSED" "MERGED" }}
     {{- range $col := $rm.order }}
-    {{- $items := where $rm.items "status" $col }}
+    {{- $items := where (where $rm.items "status" $col) "state" "not in" $finished }}
+    {{- if eq $col "Done" }}{{ $items = $items | append (where $rm.items "state" "in" $finished) }}{{ end }}
     {{- if $items }}
     <div class="roadmap-col">
       <h3>{{ $col }} <span class="cnt">{{ len $items }}</span></h3>
