@@ -109,6 +109,8 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
     if (confirmed != true || !mounted || !_canEdit || _busy) return;
 
     _update(() => _busy = true);
+    final pending = ref.read(pendingStorageDeletesProvider);
+    final unused = <String>[];
     try {
       await _pauseForFileEdit();
       final startMs = _trimStartMs;
@@ -140,6 +142,7 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
             ext: ext,
             contentType: _mimeOf(ext),
           );
+      unused.add(newUrl);
       final newDurationMs = audioDurationMs(trimmed) ?? (endMs - startMs);
       // The audio now starts where the cut fell, not where it was asked for.
       final cutMs = cutStartMs(bytes, startMs);
@@ -165,12 +168,14 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         ),
         requireSuccess: true,
       );
+      unused.clear();
       await _deleteReplacedAudio(url);
       if (!mounted) return;
       await _reloadEditedAudio(newUrl, newDurationMs);
       if (!mounted) return;
       showAppSnackBar(context, 'Trimmed');
     } catch (e, stack) {
+      await _queueUnused(pending.enqueue, unused);
       if (mounted) {
         showAppSnackBar(
           context,
@@ -211,6 +216,11 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
     );
     if (confirmed != true || !mounted || !_canEdit || _busy) return;
     _update(() => _busy = true);
+    final lab = ref.read(labRepositoryProvider);
+    final pending = ref.read(pendingStorageDeletesProvider);
+    final songId = _entry.songId;
+    final unused = <String>[];
+    String? newEntryId;
     try {
       await _pauseForFileEdit();
       final bytes = await _readAudioBytes();
@@ -238,44 +248,44 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         ext: ext,
         contentType: _mimeOf(ext),
       );
+      unused.add(restUrl);
       final restMs = audioDurationMs(rest) ?? total - at;
       // The rest starts where the cut fell, not at the playhead.
       final cutMs = cutStartMs(bytes, at);
       final split = at / total;
       final now = DateTime.now();
-      await ref
-          .read(labRepositoryProvider)
-          .saveEntry(
-            SongLabEntry(
-              id: restId,
-              songId: _entry.songId,
-              bandId: _entry.bandId,
-              type: _entry.type,
-              title: '${_entry.title ?? 'Audio note'} (2)',
-              notes: shiftMarkers(
-                _markers,
-                startMs: at,
-                durationMs: restMs,
-                zeroMs: cutMs,
-              ),
-              body: bodyWithoutMarkers(_entry.body),
-              authorId: _entry.authorId,
-              visibility: _entry.visibility,
-              createdAt: now,
-              updatedAt: now,
-              attachmentIds: [restUrl],
-              peaks: trimPeaks(_entry.peaks, split, 1),
-              peaksRms: _entry.peaksRms,
-              regions: cropRegions(
-                _entry.regions,
-                startMs: at,
-                endMs: total,
-                zeroMs: cutMs,
-              ),
-              grid: _entry.grid == null ? null : cropGrid(_entry.grid!, cutMs),
-            ),
-            bandId: widget.bandId,
-          );
+      newEntryId = restId;
+      await lab.saveEntry(
+        SongLabEntry(
+          id: restId,
+          songId: _entry.songId,
+          bandId: _entry.bandId,
+          type: _entry.type,
+          title: '${_entry.title ?? 'Audio note'} (2)',
+          notes: shiftMarkers(
+            _markers,
+            startMs: at,
+            durationMs: restMs,
+            zeroMs: cutMs,
+          ),
+          body: bodyWithoutMarkers(_entry.body),
+          authorId: _entry.authorId,
+          visibility: _entry.visibility,
+          createdAt: now,
+          updatedAt: now,
+          attachmentIds: [restUrl],
+          peaks: trimPeaks(_entry.peaks, split, 1),
+          peaksRms: _entry.peaksRms,
+          regions: cropRegions(
+            _entry.regions,
+            startMs: at,
+            endMs: total,
+            zeroMs: cutMs,
+          ),
+          grid: _entry.grid == null ? null : cropGrid(_entry.grid!, cutMs),
+        ),
+        bandId: widget.bandId,
+      );
       final firstUrl = await storage.uploadLabAudio(
         first,
         bandId: widget.bandId,
@@ -285,6 +295,7 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         ext: ext,
         contentType: _mimeOf(ext),
       );
+      unused.add(firstUrl);
       final firstMs = audioDurationMs(first) ?? at;
       await _save(
         _entry.copyWith(
@@ -301,12 +312,23 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         ),
         requireSuccess: true,
       );
+      unused.clear();
+      newEntryId = null;
       await _deleteReplacedAudio(url);
       if (!mounted) return;
       await _reloadEditedAudio(firstUrl, firstMs);
       if (!mounted) return;
       showAppSnackBar(context, 'Split — the rest is a new recording');
     } catch (e, stack) {
+      if (newEntryId != null) {
+        // Not awaited: without a connection the delete is queued.
+        unawaited(
+          lab
+              .deleteEntry(songId, newEntryId, bandId: widget.bandId)
+              .catchError((Object _) {}),
+        );
+      }
+      await _queueUnused(pending.enqueue, unused);
       if (mounted) {
         showAppSnackBar(
           context,
@@ -392,12 +414,30 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
     }
   }
 
+  /// Files of an edit that was not saved. The sweep at the next start deletes
+  /// them, after the server confirms that no recording uses them.
+  Future<void> _queueUnused(
+    Future<void> Function(String url) enqueue,
+    List<String> urls,
+  ) async {
+    for (final url in urls) {
+      try {
+        await enqueue(url);
+      } catch (_) {
+        // The failed edit itself is what the user has to hear about.
+      }
+    }
+  }
+
   String _extOf(String? url) => audioExtensionOf(url);
 
   String _mimeOf(String ext) => audioMimeOf(ext);
 
   String _safeName(String s) {
-    final cleaned = s.replaceAll(RegExp(r'[^\w\s-]'), '').trim();
+    // Only what a file name cannot hold; letters of any script stay.
+    final cleaned = s
+        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f\x7f]|^[\s.]+'), '')
+        .trim();
     return cleaned.isEmpty ? 'audio note' : cleaned;
   }
 
