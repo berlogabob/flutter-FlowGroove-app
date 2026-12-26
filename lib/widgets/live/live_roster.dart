@@ -64,12 +64,15 @@ class _LiveRosterState extends ConsumerState<LiveRoster> {
     if (remember) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(jamRolePrefKey, role);
+      // Left meanwhile: a part published now would stay on the roster.
+      if (!mounted) return;
     }
     if (widget.host) {
       await ref.read(liveHostControllerProvider.notifier).setRole(role);
       return;
     }
     await _publish();
+    if (!mounted) return;
     _refresh ??= Timer.periodic(LiveSession.heartbeatInterval, (_) {
       unawaited(_publish());
     });

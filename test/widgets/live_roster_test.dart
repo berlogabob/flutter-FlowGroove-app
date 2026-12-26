@@ -24,6 +24,10 @@ const _now = 1000000;
 class _FakeRepository extends Fake implements LiveSessionRepository {
   final parts = <String, String>{};
   final removed = <String>[];
+  int writes = 0;
+
+  /// Set to let a write wait for the server.
+  Completer<void>? answer;
 
   @override
   Future<void> setPlayer(
@@ -33,6 +37,8 @@ class _FakeRepository extends Fake implements LiveSessionRepository {
     required String role,
   }) async {
     parts[uid] = role;
+    writes++;
+    await answer?.future;
   }
 
   @override
@@ -196,5 +202,44 @@ void main() {
     expect(repository.parts, {'newcomer': 'Bass'});
     await tester.pumpWidget(const SizedBox());
     expect(repository.removed, ['newcomer']);
+  });
+
+  testWidgets('who leaves while the part is being sent stays away', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({jamRolePrefKey: 'Bass'});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('newcomer');
+    final answer = Completer<void>();
+    final repository = _FakeRepository()..answer = answer;
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        liveSessionProvider('s1').overrideWith((ref) => Stream.value(_jam())),
+        livePlayersProvider('s1')
+            .overrideWith((ref) => Stream.value(const <LivePlayer>[])),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const Scaffold(body: LiveRoster(sessionId: 's1')),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(repository.writes, 1);
+    await tester.pumpWidget(const SizedBox());
+    answer.complete();
+    await tester.pump(LiveSession.heartbeatInterval * 2);
+    expect(tester.takeException(), isNull);
+    // A timer that still ran would fail the test here.
+    expect(repository.writes, 1);
   });
 }
