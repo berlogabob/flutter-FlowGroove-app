@@ -84,6 +84,12 @@ class _Collection extends Fake implements CollectionReference<_Json> {
   }) => this;
 
   @override
+  Stream<QuerySnapshot<_Json>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => Stream.fromFuture(get());
+
+  @override
   Future<QuerySnapshot<_Json>> get([GetOptions? options]) async => _Query([
     for (final key in db.docs.keys)
       if (key.startsWith('$path/') &&

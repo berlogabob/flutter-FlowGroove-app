@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/api_error.dart';
 import '../models/band.dart';
@@ -109,9 +110,11 @@ class FirestoreBandRepository implements BandRepository {
           .map((snapshot) {
             final bands = <Band>[];
             for (final doc in snapshot.docs) {
-              final data = doc.data();
-              data['id'] = doc.id;
-              bands.add(Band.fromJson(data));
+              try {
+                bands.add(Band.fromJson({...doc.data(), 'id': doc.id}));
+              } catch (e) {
+                debugPrint('❌ Failed to parse band ${doc.id}: $e');
+              }
             }
             return bands;
           })
