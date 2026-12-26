@@ -45,19 +45,26 @@ Future<Int16List?> _platformPcm(
 }) async {
   if (!Platform.isAndroid && !Platform.isMacOS && !Platform.isIOS) return null;
   File? file;
+  File? out;
   try {
     // Inside the try: a unit test on a Mac has no temporary directory.
     file = File(
       '${(await getTemporaryDirectory()).path}/'
       'decode_${DateTime.now().microsecondsSinceEpoch}.$type',
     );
+    out = File('${file.path}.pcm');
     await file.writeAsBytes(bytes);
-    final pcm = await _audio.invokeMethod<Uint8List>('decodePcm', {
-      'in': file.path,
-      'sampleRate': sampleRate,
-      'channels': channels,
-    });
-    if (pcm == null || pcm.isEmpty) return null;
+    // Apple's decoder answers with the samples; Android's writes them to a
+    // file, as a long song does not fit in its memory.
+    final pcm =
+        await _audio.invokeMethod<Uint8List>('decodePcm', {
+          'in': file.path,
+          'out': out.path,
+          'sampleRate': sampleRate,
+          'channels': channels,
+        }) ??
+        await out.readAsBytes();
+    if (pcm.isEmpty) return null;
     return Int16List.view(Uint8List.fromList(pcm).buffer, 0, pcm.length ~/ 2);
   } catch (e) {
     // ignore: avoid_print
@@ -65,6 +72,7 @@ Future<Int16List?> _platformPcm(
     return null;
   } finally {
     if (file != null && file.existsSync()) file.deleteSync();
+    if (out != null && out.existsSync()) out.deleteSync();
   }
 }
 

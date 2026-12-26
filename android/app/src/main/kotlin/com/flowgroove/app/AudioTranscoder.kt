@@ -7,9 +7,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.Log
 import java.io.BufferedOutputStream
-import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -171,9 +171,14 @@ object AudioTranscoder {
         )
     }
 
-    /** Whole file as mono 16-bit little-endian PCM at [sampleRate]. */
-    fun decodePcm(inPath: String, sampleRate: Int): ByteArray {
-        val mono = ByteArrayOutputStream()
+    /**
+     * Whole file as mono 16-bit little-endian PCM at [sampleRate], streamed to
+     * [outPath]: an hour of it would not fit in memory.
+     */
+    fun decodePcm(inPath: String, outPath: String, sampleRate: Int) =
+        BufferedOutputStream(FileOutputStream(outPath)).use { decodePcm(inPath, it, sampleRate) }
+
+    private fun decodePcm(inPath: String, mono: OutputStream, sampleRate: Int) {
         var rate = 0
         var position = 0.0 // next output sample, in source frames
         var sourceFrame = 0L
@@ -197,7 +202,6 @@ object AudioTranscoder {
                 sourceFrame++
             }
         }
-        return mono.toByteArray()
     }
 
     /**

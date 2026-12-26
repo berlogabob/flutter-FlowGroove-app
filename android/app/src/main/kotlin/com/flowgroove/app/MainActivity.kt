@@ -17,13 +17,16 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var audioRouteEmitter: AudioRouteEmitter? = null
     private var channel: MethodChannel? = null
     private var service: MetronomeForegroundService? = null
+    private val backingWorker = Executors.newSingleThreadExecutor()
     // True from the moment bindService is requested until unbind, so we never
     // double-bind (which would require matched double-unbind).
     private var bound = false
@@ -86,8 +89,8 @@ class MainActivity : FlutterActivity() {
             val mainHandler = Handler(mainLooper)
             // Minutes of audio: never on the platform thread.
             Thread {
-                try {
-                    val value: Any = when (call.method) {
+                val outcome = audioJob {
+                    when (call.method) {
                         "toAac" -> AudioTranscoder.toAac(
                             call.argument<String>("in")!!,
                             call.argument<String>("out")!!,
@@ -99,19 +102,21 @@ class MainActivity : FlutterActivity() {
                             call.argument<String>("in")!!,
                             call.argument<String>("out")!!
                         )
-                        "decodePcm" -> AudioTranscoder.decodePcm(
-                            call.argument<String>("in")!!,
-                            call.argument<Int>("sampleRate")!!
-                        )
+                        "decodePcm" -> {
+                            AudioTranscoder.decodePcm(
+                                call.argument<String>("in")!!,
+                                call.argument<String>("out")!!,
+                                call.argument<Int>("sampleRate")!!
+                            )
+                            null
+                        }
                         else -> {
                             mainHandler.post { result.notImplemented() }
                             return@Thread
                         }
                     }
-                    mainHandler.post { result.success(value) }
-                } catch (error: Exception) {
-                    mainHandler.post { result.error("audio_error", error.message, null) }
                 }
+                mainHandler.post { answer(result, "audio_error", outcome) }
             }.start()
         }
 
@@ -148,30 +153,8 @@ class MainActivity : FlutterActivity() {
                     result.success(file.absolutePath)
                 }
                 "engineLatencyMs" -> result.success(AndroidMetronomeEngine.engineLatencyMs())
-                "backingLoad" -> handleMetronomeCall(call, result) { args ->
-                    val sampleRate = (args["sampleRate"] as? Number)?.toInt()
-                    require(sampleRate == backing.sampleRate) { "Backing sampleRate must match engine rate" }
-                    val paths = requireNotNull(args["paths"] as? List<*>) { "Expected paths list" }
-                    val stems = paths.mapIndexed { index, path ->
-                        val bytes = File(requireNotNull(path as? String) { "Invalid backing path" }).readBytes()
-                        require(bytes.size % 2 == 0) { "Expected raw Int16 PCM" }
-                        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                        index.toString() to ShortArray(buffer.remaining()).also { buffer.get(it) }
-                    }.toMap()
-                    val channels = requireNotNull(args["channels"] as? List<*>) { "Missing channels" }
-                    require(channels.size == stems.size) { "Channel count mismatch" }
-                    val stemChannels = channels.mapIndexed { index, value -> index.toString() to (value as Number).toInt() }.toMap()
-                    val renderBpm = requireNotNull(args["renderBpm"] as? Number) { "Missing renderBpm" }.toDouble()
-                    val ticksPerBar = requireNotNull(args["ticksPerBar"] as? Number) { "Missing ticksPerBar" }.toInt()
-                    val intervalMicros = requireNotNull(args["intervalMicros"] as? Number) { "Missing intervalMicros" }.toDouble()
-                    // A song that holds no one tempo: its bars, in seconds from bar 0.
-                    val barStarts = (args["barStarts"] as? List<*>)
-                        ?.map { requireNotNull(it as? Number) { "Invalid barStarts" }.toDouble() }
-                        ?.toDoubleArray()
-                    synchronized(backing) {
-                        backing.load(stems, renderBpm, ticksPerBar, intervalMicros, stemChannels, barStarts)
-                    }
-                }
+                // Minutes of samples: never read on the platform thread.
+                "backingLoad" -> onBackingWorker(result) { loadBacking(backing, call) }
                 "backingCommand" -> handleMetronomeCall(call, result) { args ->
                     val token = requireNotNull(args["token"]) { "Missing token" }
                     require(token is String || token is Int || token is Long) { "Invalid token" }
@@ -196,9 +179,9 @@ class MainActivity : FlutterActivity() {
                     val gain = requireNotNull(args["gain"] as? Number) { "Missing gain" }.toDouble()
                     synchronized(backing) { backing.setGain(stem, gain) }
                 }
-                "backingClear" -> {
+                // On the same thread, so that it cannot overtake a load.
+                "backingClear" -> onBackingWorker(result) {
                     synchronized(backing) { backing.load(emptyMap(), 120.0, 4, 500_000.0) }
-                    result.success(null)
                 }
                 "start" -> {
                     dropPendingStart()
@@ -326,7 +309,45 @@ class MainActivity : FlutterActivity() {
         }
         channel = null
         super.onDestroy()
+        // After Flutter has let go; what was asked before still runs.
+        backingWorker.shutdown()
     }
+
+    private fun loadBacking(backing: BackingMixer, call: MethodCall) {
+        val args = requireNotNull(call.arguments as? Map<*, *>) { "Expected backing map" }
+        val sampleRate = (args["sampleRate"] as? Number)?.toInt()
+        require(sampleRate == backing.sampleRate) { "Backing sampleRate must match engine rate" }
+        val paths = requireNotNull(args["paths"] as? List<*>) { "Expected paths list" }
+        val stems = paths.mapIndexed { index, path ->
+            index.toString() to readPcm16(File(requireNotNull(path as? String) { "Invalid backing path" }))
+        }.toMap()
+        val channels = requireNotNull(args["channels"] as? List<*>) { "Missing channels" }
+        require(channels.size == stems.size) { "Channel count mismatch" }
+        val stemChannels = channels.mapIndexed { index, value -> index.toString() to (value as Number).toInt() }.toMap()
+        val renderBpm = requireNotNull(args["renderBpm"] as? Number) { "Missing renderBpm" }.toDouble()
+        val ticksPerBar = requireNotNull(args["ticksPerBar"] as? Number) { "Missing ticksPerBar" }.toInt()
+        val intervalMicros = requireNotNull(args["intervalMicros"] as? Number) { "Missing intervalMicros" }.toDouble()
+        // A song that holds no one tempo: its bars, in seconds from bar 0.
+        val barStarts = (args["barStarts"] as? List<*>)
+            ?.map { requireNotNull(it as? Number) { "Invalid barStarts" }.toDouble() }
+            ?.toDoubleArray()
+        // Held only to swap the stems in: the sound thread waits for the same lock.
+        synchronized(backing) {
+            backing.load(stems, renderBpm, ticksPerBar, intervalMicros, stemChannels, barStarts)
+        }
+    }
+
+    /** Runs [job] on the one backing thread, in the order asked, and answers when it is done. */
+    private fun onBackingWorker(result: MethodChannel.Result, job: () -> Unit) {
+        val mainHandler = Handler(mainLooper)
+        backingWorker.execute {
+            val outcome = audioJob { job(); null }
+            mainHandler.post { answer(result, "metronome_error", outcome) }
+        }
+    }
+
+    private fun answer(result: MethodChannel.Result, code: String, outcome: Result<Any?>) =
+        outcome.fold({ result.success(it) }, { result.error(code, it.message, null) })
 
     private fun handleMetronomeCall(
         call: MethodCall,
@@ -346,6 +367,39 @@ class MainActivity : FlutterActivity() {
             result.error("metronome_error", error.message, null)
         }
     }
+}
+
+/**
+ * What [job] gives, or why it failed. A song too big for the memory is a failure
+ * to tell the user about, not a crash.
+ */
+internal inline fun audioJob(job: () -> Any?): Result<Any?> = try {
+    Result.success(job())
+} catch (error: Exception) {
+    Result.failure(error)
+} catch (error: OutOfMemoryError) {
+    Result.failure(IOException("This song is too long for the memory of this phone", error))
+}
+
+/** The raw little-endian 16-bit samples in [file], read in pieces so memory holds them once. */
+internal fun readPcm16(file: File): ShortArray {
+    val length = file.length()
+    require(length % 2 == 0L) { "Expected raw Int16 PCM" }
+    val samples = ShortArray((length / 2).toInt())
+    val piece = ByteBuffer.allocate(65536).order(ByteOrder.LITTLE_ENDIAN)
+    file.inputStream().channel.use { input ->
+        var at = 0
+        while (at < samples.size) {
+            piece.clear()
+            while (piece.hasRemaining() && input.read(piece) >= 0) { /* fill the piece */ }
+            piece.flip()
+            val count = minOf(piece.remaining() / 2, samples.size - at)
+            if (count == 0) throw IOException("The backing file ended early")
+            piece.asShortBuffer().get(samples, at, count)
+            at += count
+        }
+    }
+    return samples
 }
 
 /**
