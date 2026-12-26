@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../models/song.dart';
 import '../../models/song_lab.dart';
+import '../../utils/safe_file_name.dart';
 import '../audio/audio_note_edit.dart' show formatMarkers;
 
 /// Markdown export of a song's Lab history (#70): active decisions, open
@@ -85,8 +86,7 @@ String _d(DateTime t) =>
 /// Shares the Lab history as a `.md` file (same share path as ChordPro/CSV).
 Future<bool> shareLabMarkdown(String markdown, String songTitle) async {
   try {
-    final safe = songTitle.trim().replaceAll(RegExp(r'[^\w\s-]'), '').trim();
-    final fileName = '${safe.isEmpty ? 'song' : safe}_lab.md';
+    final fileName = '${safeFileStem(songTitle, fallback: 'song')}_lab.md';
     await SharePlus.instance.share(
       ShareParams(
         files: [
