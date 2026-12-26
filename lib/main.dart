@@ -183,6 +183,15 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
     return;
   }
 
+  // Before anything starts analytics: a signed-out visitor who came by an event
+  // link is not tracked. The router keeps this up to date afterwards.
+  await AnalyticsService.onLocation(
+    Uri.tryParse(WidgetsBinding.instance.platformDispatcher.defaultRouteName)
+            ?.path ??
+        '',
+    signedIn: FirebaseAuth.instance.currentUser != null,
+  );
+
   // Crashlytics on Android/iOS; collection follows the analytics consent
   // switch (applied by analyticsConsentProvider) and is off in debug builds.
   CrashReporting.install();

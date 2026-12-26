@@ -150,7 +150,14 @@ final GoRouter appRouter = createAppRouter();
 List<NavigatorObserver> _analyticsObservers() {
   try {
     if (Firebase.apps.isEmpty) return const [];
-    return [FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance)];
+    return [
+      FirebaseAnalyticsObserver(
+        analytics: FirebaseAnalytics.instance,
+        // A screen view is an SDK call of its own, outside AnalyticsService.
+        routeFilter: (route) =>
+            route is PageRoute && !AnalyticsService.isGuestVisit,
+      ),
+    ];
   } catch (_) {
     return const [];
   }
@@ -178,6 +185,12 @@ GoRouter createAppRouter({
     redirect: enableAuthRedirect
         ? (context, state) {
             final isLoggedIn = resolvedAuthClient.currentUser != null;
+            unawaited(
+              AnalyticsService.onLocation(
+                state.matchedLocation,
+                signedIn: isLoggedIn,
+              ),
+            );
             // The shared demo account is read-only and must never join a real
             // band; treat it like a logged-out visitor for the invite flow so
             // it lands on the Welcome screen (which signs it out before login).
@@ -549,10 +562,8 @@ List<RouteBase> _buildAppRoutes() {
                       bandId: band.id,
                       rehearsalId: state.pathParameters['rid']!,
                       extra: _extraAs<Rehearsal>(state),
-                      builder: (rehearsal) => RehearsalEditScreen(
-                        band: band,
-                        rehearsal: rehearsal,
-                      ),
+                      builder: (rehearsal) =>
+                          RehearsalEditScreen(band: band, rehearsal: rehearsal),
                     ),
                   ),
                 ),
