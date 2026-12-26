@@ -108,6 +108,9 @@ class _Doc extends Fake implements DocumentReference<_Json> {
   final String path;
 
   @override
+  FirebaseFirestore get firestore => db;
+
+  @override
   String get id => path.split('/').last;
 
   @override
@@ -191,6 +194,14 @@ class _Snapshot extends Fake implements QueryDocumentSnapshot<_Json> {
 
   @override
   _Json data() => _data!;
+
+  @override
+  SnapshotMetadata get metadata => _Metadata();
+}
+
+class _Metadata extends Fake implements SnapshotMetadata {
+  @override
+  bool get hasPendingWrites => false;
 }
 
 class _Batch extends Fake implements WriteBatch {
@@ -251,6 +262,9 @@ Object? _resolve(Object? old, Object? value) {
   if (value is! FieldValue) return _copy(value);
   final delegate =
       FieldValuePlatform.getDelegate(value) as MethodChannelFieldValue;
+  if (delegate.type == FieldValueType.incrementInteger) {
+    return (old as int? ?? 0) + (delegate.value as int);
+  }
   if (delegate.type != FieldValueType.arrayUnion) {
     throw UnimplementedError('${delegate.type}');
   }

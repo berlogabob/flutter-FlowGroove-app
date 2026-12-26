@@ -169,17 +169,14 @@ class FirestoreService {
     await _bandRepository.saveBandToGlobal(band);
   }
 
-  /// Updates only `description` and `tags` on the shared `bands/{id}` doc.
-  Future<void> updateBandDetails(
-    String bandId, {
-    required String? description,
-    required List<String> tags,
+  /// Saves what [edited] changed since [original], see
+  /// [BandRepository.saveBandEdit].
+  Future<void> saveBandEdit(
+    Band edited, {
+    required Band original,
+    String? uid,
   }) async {
-    await _bandRepository.updateBandDetails(
-      bandId,
-      description: description,
-      tags: tags,
-    );
+    await _bandRepository.saveBandEdit(edited, original: original, uid: uid);
   }
 
   /// Writes a band to BOTH the global `bands/{id}` collection and the user's

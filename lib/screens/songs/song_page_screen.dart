@@ -172,22 +172,18 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
           ),
         );
     if (result == null || !mounted) return;
-    // A bandmate may have saved while the editor was open.
-    final songs = widget.bandId == null
-        ? ref.read(songsProvider).value
-        : ref.read(bandSongsProvider(widget.bandId!)).value;
-    final latest = songs?.where((s) => s.id == song.id).firstOrNull ?? song;
-    final updated = applyEditorResult(result, opened: song, latest: latest);
+    // A bandmate may have saved while the editor was open: only what was
+    // changed in it is saved.
+    final updated = applyEditorResult(result, opened: song, latest: song);
     try {
-      final repo = ref.read(songRepositoryProvider);
-      if (widget.bandId case final b?) {
-        await repo.updateBandSong(updated, b);
-      } else {
-        await repo.updateSong(
-          updated,
-          uid: ref.read(currentUserProvider).value?.uid,
-        );
-      }
+      await ref
+          .read(songRepositoryProvider)
+          .saveSongEdit(
+            updated,
+            original: song,
+            uid: ref.read(currentUserProvider).value?.uid,
+            bandId: widget.bandId,
+          );
       if (mounted) setState(() => _editEpoch++);
     } catch (e, stack) {
       if (!mounted) return;

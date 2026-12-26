@@ -51,7 +51,7 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
   void initState() {
     super.initState();
     if (_isEditing) {
-      _nameController.text = widget.band!.name;
+      _nameController.text = (_opened = widget.band!).name;
       _descriptionController.text = widget.band!.description ?? '';
     }
   }
@@ -94,7 +94,7 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
       final description = _descriptionController.text.trim().isNotEmpty
           ? _descriptionController.text.trim()
           : null;
-      final existing = widget.band;
+      final existing = _opened;
       final band = existing != null
           // copyWith, not a fresh Band: a rebuilt one has no tags and no
           // picture, and saving it cleared both for every member.
@@ -120,9 +120,9 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
               createdAt: DateTime.now(),
             );
 
-      // One atomic batch write to both the global collection and the user's
-      // reference (was two sequential `set` calls).
-      await service.saveBandBatch(band, uid: user.uid);
+      await (existing == null
+          ? service.saveBandBatch(band, uid: user.uid)
+          : service.saveBandEdit(band, original: existing, uid: user.uid));
 
       // Analytics is non-blocking — don't make the user wait on it.
       unawaited(AnalyticsService.logBandCreatedFromBand(band));
@@ -239,6 +239,9 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
       ),
     );
   }
+
+  /// The band being edited as it was when this form opened.
+  Band? _opened;
 
   @override
   Widget build(BuildContext context) {

@@ -53,7 +53,12 @@ void main() {
       opened.copyWith(description: 'Notes'),
       original: opened,
     );
-    expect(phone.writes.single.keys, {'description', 'updatedAt'});
+    expect(phone.writes.single.keys, {
+      'description',
+      'updatedAt',
+      'rev',
+      'revOf',
+    });
   });
 
   test('a field this version does not know stays', () async {
@@ -108,7 +113,12 @@ void main() {
       ),
     );
     await pumpEventQueue();
-    expect(phone.writes.single.keys, {'description', 'updatedAt'});
+    expect(phone.writes.single.keys, {
+      'description',
+      'updatedAt',
+      'rev',
+      'revOf',
+    });
     phone.reconnect();
     expect(stored().description, 'Notes');
   });

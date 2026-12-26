@@ -2478,6 +2478,17 @@ class MockFirestoreService extends _i1.Mock implements _i14.FirestoreService {
           as _i5.Future<void>);
 
   @override
+  _i5.Future<void> restoreSetlist(
+    _i17.Setlist? setlist, {
+    String? bandId,
+    String? uid,
+  }) => (super.noSuchMethod(
+    Invocation.method(#restoreSetlist, [setlist], {#bandId: bandId, #uid: uid}),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
+
+  @override
   _i5.Future<void> deleteBandSetlist(String? bandId, String? setlistId) =>
       (super.noSuchMethod(
             Invocation.method(#deleteBandSetlist, [bandId, setlistId]),
@@ -2494,6 +2505,21 @@ class MockFirestoreService extends _i1.Mock implements _i14.FirestoreService {
             returnValueForMissingStub: _i5.Future<void>.value(),
           )
           as _i5.Future<void>);
+
+  @override
+  _i5.Future<void> saveBandEdit(
+    _i16.Band? edited, {
+    required _i16.Band? original,
+    String? uid,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #saveBandEdit,
+      [edited],
+      {#original: original, #uid: uid},
+    ),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> saveBandBatch(_i16.Band? band, {String? uid}) =>

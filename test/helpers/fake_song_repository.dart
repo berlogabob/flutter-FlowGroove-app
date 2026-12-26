@@ -39,6 +39,13 @@ class FakeSongRepository extends Fake implements SongRepository {
   @override
   Future<void> updateBandSong(Song song, String bandId) => _write(song);
   @override
+  Future<void> saveSongEdit(
+    Song edited, {
+    required Song original,
+    String? uid,
+    String? bandId,
+  }) => _write(edited);
+  @override
   Future<List<Song>> getSongs(String uid) => _read();
   @override
   Future<List<Song>> getBandSongs(String bandId) => _read();

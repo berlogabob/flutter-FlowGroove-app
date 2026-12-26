@@ -16,8 +16,21 @@ abstract class SongRepository {
   /// Deletes a song from the user's personal collection.
   Future<void> deleteSong(String songId, {String? uid});
 
-  /// Updates a song in the user's personal collection.
+  /// Updates a song in the user's personal collection. Writes every field: for
+  /// an edit use [saveSongEdit].
   Future<void> updateSong(Song song, {String? uid});
+
+  /// Saves what [edited] changed since [original], and nothing else, on top of
+  /// the newest stored copy. When someone else changed the same text or value
+  /// meanwhile nothing is written and an `EditClash` is thrown.
+  ///
+  /// The song is in the band [bandId], or in the library of [uid].
+  Future<void> saveSongEdit(
+    Song edited, {
+    required Song original,
+    String? uid,
+    String? bandId,
+  });
 
   /// Changes only [fields] (names in `SongDeltaField`, values as in
   /// [Song.toJson]) of a stored song and adds [addTags] to its tags. The rest

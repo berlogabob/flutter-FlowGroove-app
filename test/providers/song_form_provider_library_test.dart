@@ -92,6 +92,31 @@ void main() {
       },
     );
 
+    test('a second save is not refused while the library still shows the copy '
+        'from before the first one', () async {
+      Song stored() => Song(
+        id: 'song-1',
+        title: 'First title',
+        artist: 'Artist',
+        createdAt: DateTime(2026, 5),
+        updatedAt: DateTime(2026, 5, 2),
+      );
+      final notifier = container.read(songFormStateProvider.notifier)
+        ..initFromSong(stored());
+      for (final title in ['Second title', 'Third title']) {
+        notifier.updateTitle(title);
+        final success = await notifier.saveSong(
+          songRepo: repository,
+          uid: 'user-1',
+          isEditing: true,
+          // Another song changed: the library sent every song again.
+          existingSong: stored(),
+        );
+        expect(success, isTrue, reason: title);
+        expect(repository.updatedSong?.title, title);
+      }
+    });
+
     test('updates existing linked songs without losing v2 metadata', () async {
       final existing = Song(
         id: 'song-1',
@@ -524,6 +549,14 @@ class _ThrowingSongRepository extends _RecordingSongRepository {
 
   @override
   Future<void> updateSong(Song song, {String? uid}) async => throw error;
+
+  @override
+  Future<void> saveSongEdit(
+    Song edited, {
+    required Song original,
+    String? uid,
+    String? bandId,
+  }) async => throw error;
 }
 
 class _FakeCanonicalSongFunctionService
@@ -616,6 +649,20 @@ class _RecordingSongRepository implements SongRepository {
   @override
   Future<void> updateSong(Song song, {String? uid}) async {
     updatedSong = song;
+  }
+
+  @override
+  Future<void> saveSongEdit(
+    Song edited, {
+    required Song original,
+    String? uid,
+    String? bandId,
+  }) async {
+    if (bandId != null) {
+      updatedBandSong = edited;
+    } else {
+      updatedSong = edited;
+    }
   }
 
   @override

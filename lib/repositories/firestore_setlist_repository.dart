@@ -10,8 +10,8 @@ import '../models/event_kit_merge.dart';
 import '../models/event_suggestion.dart';
 import '../models/setlist.dart';
 import '../services/analytics_service.dart';
+import 'doc_patch.dart';
 import 'firestore_timeout.dart';
-import 'setlist_rehearsal_edit.dart';
 import 'setlist_repository.dart';
 
 class FirestoreSetlistRepository implements SetlistRepository {
@@ -222,10 +222,14 @@ class FirestoreSetlistRepository implements SetlistRepository {
       _requireAuth();
       await withFirestoreTimeout(
         'saveSetlistEdit ${edited.id}',
-        () => applyEdit(
-          firestore: _firestore,
+        () => savePatch(
           doc: _setlistDoc(edited.id, bandId: bandId, uid: uid),
           changes: changes,
+          ask: AskAboutTexts(
+            Setlist.textWords,
+            before: original.toJsonForSave(),
+            after: edited.toJsonForSave(),
+          ),
           restore: edited.toJsonForSave(),
         ),
       );
@@ -363,10 +367,11 @@ class FirestoreSetlistRepository implements SetlistRepository {
       _requireAuth();
       await withFirestoreTimeout(
         'editEventKitArea $area on $setlistId',
-        () => applyEdit(
-          firestore: _firestore,
+        () => savePatch(
           doc: _setlistDoc(setlistId, bandId: bandId, uid: uid),
           changes: changes,
+          // The rules let a change of the event kit touch nothing else.
+          numbered: false,
         ),
       );
       return result;

@@ -468,13 +468,13 @@ class _InviteMemberDialogState extends ConsumerState<_InviteMemberDialog> {
 
       final updatedBand = widget.band.copyWith(inviteCode: newCode);
 
-      final bandRepo = ref.read(bandRepositoryProvider);
-
-      // Save to global collection
-      await bandRepo.saveBandToGlobal(updatedBand);
-
-      // Save to user's collection
-      await bandRepo.saveBand(updatedBand, uid: widget.currentUserId);
+      await ref
+          .read(bandRepositoryProvider)
+          .saveBandEdit(
+            updatedBand,
+            original: widget.band,
+            uid: widget.currentUserId,
+          );
 
       setState(() {
         _inviteCode = newCode;

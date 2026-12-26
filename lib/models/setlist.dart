@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import '../repositories/doc_patch.dart';
 import 'band.dart';
 import 'event_kit.dart';
 import 'setlist_assignment.dart';
@@ -285,14 +286,9 @@ class Setlist {
   ///
   /// See also [rebasedOn].
   Map<String, dynamic> changedFieldsSince(Setlist original) {
-    final before = original.toJsonForSave();
     final after = toJsonForSave();
-    final changed = <String, dynamic>{
-      for (final entry in after.entries)
-        if (!jsonEquals(entry.value, before[entry.key])) entry.key: entry.value,
-    };
-    changed['updatedAt'] = after['updatedAt'];
-    return changed;
+    return changedFields(original.toJsonForSave(), after)
+      ..['updatedAt'] = after['updatedAt'];
   }
 
   /// This edit (everything that differs from [original]) applied on top of
@@ -333,67 +329,26 @@ class Setlist {
     required List<SetlistItem> base,
     required List<SetlistItem> ours,
     required List<SetlistItem> theirs,
-  }) {
-    final baseById = {for (final i in base) i.id: i};
-    final oursById = {for (final i in ours) i.id: i};
-    final theirsById = {for (final i in theirs) i.id: i};
+  }) => _itemsFromJson(
+    mergeList(
+      base: _itemsToJson(base),
+      ours: _itemsToJson(ours),
+      theirs: _itemsToJson(theirs),
+      idOf: (item) => '${item['id']}',
+      sameAs: (item) {
+        final song = SetlistItem.fromJson(item);
+        return song.isBreak || song.songId.isEmpty ? null : song.songId;
+      },
+    ),
+  );
 
-    bool removed(String id) =>
-        baseById.containsKey(id) &&
-        (!oursById.containsKey(id) || !theirsById.containsKey(id));
-
-    SetlistItem pick(String id) {
-      final mine = oursById[id];
-      final other = theirsById[id];
-      final was = baseById[id];
-      if (mine == null) return other!;
-      if (other == null) return mine;
-      if (was == null) return mine;
-      return SetlistItem.fromJson(
-        mergeFields(
-          base: was.toJson(),
-          ours: mine.toJson(),
-          theirs: other.toJson(),
-        ),
-      );
-    }
-
-    List<String> sharedOrder(List<SetlistItem> list) => [
-      for (final i in list)
-        if (baseById.containsKey(i.id) && !removed(i.id)) i.id,
-    ];
-    final weReordered = !listEquals(sharedOrder(ours), sharedOrder(base));
-    final primary = weReordered ? ours : theirs;
-    final secondary = weReordered ? theirs : ours;
-
-    final result = <String>[
-      for (final i in primary)
-        if (!removed(i.id)) i.id,
-    ];
-    final addedSongs = {
-      for (final i in primary)
-        if (!baseById.containsKey(i.id) && !i.isBreak && i.songId.isNotEmpty)
-          i.songId,
-    };
-    String? anchor;
-    for (final item in secondary) {
-      final isNew = !baseById.containsKey(item.id);
-      if (isNew && !result.contains(item.id)) {
-        final duplicateSong =
-            !item.isBreak &&
-            item.songId.isNotEmpty &&
-            addedSongs.contains(item.songId);
-        if (!duplicateSong) {
-          final at = anchor == null ? 0 : result.indexOf(anchor) + 1;
-          result.insert(at, item.id);
-          anchor = item.id;
-        }
-        continue;
-      }
-      if (result.contains(item.id)) anchor = item.id;
-    }
-    return [for (final id in result) pick(id)];
-  }
+  /// The texts to ask about when someone else changed them too, see
+  /// [AskAboutTexts].
+  static const textWords = {
+    'name': 'name',
+    'description': 'description',
+    'eventLocation': 'venue',
+  };
 
   /// What this edit and [latest] BOTH changed since [original], to different
   /// values, in words for the user ("venue", "tempo"). [rebasedOn] keeps this
@@ -411,10 +366,7 @@ class Setlist {
       Map<String, dynamic> ours,
       Map<String, dynamic> theirs,
       String key,
-    ) =>
-        !jsonEquals(ours[key], base[key]) &&
-        !jsonEquals(theirs[key], base[key]) &&
-        !jsonEquals(ours[key], theirs[key]);
+    ) => bothChanged(base[key], ours[key], theirs[key]);
 
     final shared = [
       for (final i in original.effectiveItems)
@@ -447,10 +399,8 @@ class Setlist {
   }
 
   static const _fieldWords = {
-    'name': 'name',
-    'description': 'description',
+    ...textWords,
     'eventDateTime': 'date',
-    'eventLocation': 'venue',
     'totalDuration': 'duration',
     'assignments': 'assignments',
   };
@@ -638,42 +588,3 @@ EventKit? _eventKitFromJson(dynamic value) =>
     value is Map ? EventKit.fromJson(Map<String, dynamic>.from(value)) : null;
 
 Map<String, dynamic>? _eventKitToJson(EventKit? kit) => kit?.toJson();
-
-/// Three-way merge of one JSON object: [theirs] with only the fields that
-/// [ours] changed since [base] put on top. A field cleared in [ours] is
-/// removed. Fields this build does not know stay as they are in [theirs].
-Map<String, dynamic> mergeFields({
-  required Map<String, dynamic> base,
-  required Map<String, dynamic> ours,
-  required Map<String, dynamic> theirs,
-}) {
-  final merged = {...theirs};
-  for (final key in {...base.keys, ...ours.keys}) {
-    if (jsonEquals(ours[key], base[key])) continue;
-    if (ours.containsKey(key)) {
-      merged[key] = ours[key];
-    } else {
-      merged.remove(key);
-    }
-  }
-  return merged;
-}
-
-/// Deep equality of two decoded JSON values.
-bool jsonEquals(Object? a, Object? b) {
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final key in a.keys) {
-      if (!b.containsKey(key) || !jsonEquals(a[key], b[key])) return false;
-    }
-    return true;
-  }
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!jsonEquals(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  return a == b;
-}

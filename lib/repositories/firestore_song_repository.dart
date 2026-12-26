@@ -12,6 +12,7 @@ import '../models/song.dart';
 import '../models/song_commit.dart';
 import '../models/song_delta.dart';
 import '../services/analytics_service.dart';
+import 'doc_patch.dart';
 import 'song_repository.dart';
 
 /// Timeout duration for Firestore operations (10 seconds).
@@ -187,6 +188,134 @@ class FirestoreSongRepository implements SongRepository {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }
   }
+
+  @override
+  Future<void> saveSongEdit(
+    Song edited, {
+    required Song original,
+    String? uid,
+    String? bandId,
+  }) async {
+    try {
+      if (bandId != null) _requireAuth();
+      final userId = bandId != null ? _currentUserId : uid ?? _currentUserId;
+      final docRef = bandId != null
+          ? _bandSongDoc(bandId, edited.id)
+          : _userSongDoc(userId, edited.id);
+      if ((edited.canonicalSongId ?? '').isNotEmpty) {
+        await _updateLinkedSong(
+          song: edited,
+          original: original,
+          docRef: docRef,
+          ownerType: bandId != null ? 'band' : 'user',
+          ownerId: bandId ?? userId,
+          authorId: userId,
+        );
+        return;
+      }
+
+      final after = edited.copyWith(bandId: bandId ?? edited.bandId).toJson();
+      await savePatch(
+        doc: docRef,
+        changes: (current) =>
+            _songChanges(docRef, original.toJson(), after, current),
+      ).timeout(_firestoreTimeout);
+    } on TimeoutException catch (e, stackTrace) {
+      throw ApiError.network(
+        message:
+            'Request timed out. Please check your connection and try again.',
+        exception: e,
+        stackTrace: stackTrace,
+      );
+    } on FirebaseException catch (e, stackTrace) {
+      if (e.code == 'permission-denied') {
+        throw ApiError.permission(
+          message: 'You do not have permission to update this song.',
+          exception: e,
+          stackTrace: stackTrace,
+        );
+      }
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    } catch (e, stackTrace) {
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    }
+  }
+
+  /// The fields that differ between [before] and [after], with lists joined
+  /// with those in [current]. Refuses a text both sides changed: a song is also
+  /// saved without a tap on Save, so nobody could be asked.
+  static Json _songChanges(
+    DocumentReference<Json> doc,
+    Json before,
+    Json after,
+    Json? current,
+  ) {
+    final fields = changedFields(before, after)
+      // Set by the save itself, for the copy it writes on.
+      ..remove('latestCommitId')
+      ..remove('libraryBaseRevision');
+    if (current == null) return fields;
+    // As the app reads it: old lists have entries without an id.
+    final now = Song.fromJson(current).toJson();
+    final clashes = <String>{
+      for (final MapEntry(:key, value: word) in _songWords.entries)
+        if (bothChanged(before[key], after[key], now[key]) &&
+            !savedHere(doc, key, now[key]))
+          word,
+    };
+    void listClash(String field) {
+      if (!savedHere(doc, field, now[field])) clashes.add(field);
+    }
+
+    List<Json> join(String field, String Function(Json entry) idOf) =>
+        mergeList(
+          base: jsonList(before[field]),
+          ours: jsonList(after[field]),
+          theirs: jsonList(now[field]),
+          idOf: idOf,
+          onBothChanged: (_) => listClash(field),
+        );
+    if (fields.containsKey('sections')) {
+      Map<Object?, Json> byId(Json song) => {
+        for (final section in jsonList(song['sections']))
+          section['id']: section,
+      };
+      final ours = byId(after);
+      final theirs = byId(now);
+      for (final MapEntry(key: id, value: was) in byId(before).entries) {
+        // Words one side wrote in a section the other one took away.
+        final left = ours[id] ?? theirs[id];
+        final oneTookItAway = (ours[id] == null) != (theirs[id] == null);
+        if (oneTookItAway && !jsonEquals(left, was)) listClash('sections');
+      }
+      fields['sections'] = join('sections', (s) => '${s['id']}');
+    }
+    if (fields.containsKey('links')) {
+      fields['links'] = join('links', (l) => '${l['url']}');
+    }
+    if (fields.containsKey('tags')) {
+      List<String> tags(Json song) => List<String>.from(song['tags'] as List);
+      fields['tags'] = mergeNames(tags(before), tags(after), tags(now));
+    }
+    if (clashes.isNotEmpty) throw EditClash(clashes);
+    // As this user left them, not as joined with someone else's.
+    rememberSaved(doc, {for (final field in fields.keys) field: after[field]});
+    return fields;
+  }
+
+  static const _songWords = {
+    'title': 'title',
+    'artist': 'artist',
+    'notes': 'notes',
+    'originalKey': 'original key',
+    'originalBPM': 'original tempo',
+    'ourKey': 'key',
+    'ourBPM': 'tempo',
+    'spotifyUrl': 'Spotify link',
+    'accentBeats': 'beat',
+    'regularBeats': 'beat',
+    'beatModes': 'beat',
+  };
 
   @override
   Future<bool> updateSongFields(
@@ -949,10 +1078,13 @@ class FirestoreSongRepository implements SongRepository {
     }
   }
 
-  /// Saves [song] over the stored copy, unless that one is newer. With [isSave]
+  /// Saves [song] over the stored copy, unless that one is newer. With
+  /// [original], the copy the user started from, a newer one is no obstacle:
+  /// only what differs from [original] is put on top of it. With [isSave]
   /// (a [saveSong], not an update) a deleted song is brought back.
   Future<void> _updateLinkedSong({
     required Song song,
+    Song? original,
     required DocumentReference<Map<String, dynamic>> docRef,
     required String ownerType,
     required String ownerId,
@@ -977,7 +1109,26 @@ class FirestoreSongRepository implements SongRepository {
             existing = LibrarySong.fromJson(data);
           }
 
-          if (existing != null && !(isSave && existing.isDeleted)) {
+          var edited = song;
+          if (original != null) {
+            if (data == null || (existing?.isDeleted ?? false)) {
+              throw ApiError.notFound(message: 'This song was not found.');
+            }
+            final stored = existing == null
+                ? Song.fromJson({...data, 'id': song.id})
+                : _songFromLibrarySong(
+                    docId: song.id,
+                    librarySong: existing,
+                    canonical: existing.canonicalSongId == canonical.id
+                        ? canonical
+                        : null,
+                  );
+            final now = stored.toJson();
+            edited = Song.fromJson({
+              ...now,
+              ..._songChanges(docRef, original.toJson(), song.toJson(), now),
+            });
+          } else if (existing != null && !(isSave && existing.isDeleted)) {
             if (song.latestCommitId != null &&
                 existing.latestCommitId != song.latestCommitId) {
               throw ApiError.validation(
@@ -992,10 +1143,10 @@ class FirestoreSongRepository implements SongRepository {
             }
           }
 
-          final delta = SongDelta.compute(canonical: canonical, song: song);
+          final delta = SongDelta.compute(canonical: canonical, song: edited);
           final commitId = docRef.collection('commits').doc().id;
           final now = DateTime.now();
-          final materialized = song.copyWith(updatedAt: now);
+          final materialized = edited.copyWith(updatedAt: now);
           final librarySong = LibrarySong(
             id: song.id,
             canonicalSongId: canonical.id,

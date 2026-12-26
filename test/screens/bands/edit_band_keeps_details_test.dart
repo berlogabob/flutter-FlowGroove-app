@@ -35,8 +35,6 @@ void main() {
     final user = MockUser();
     when(user.uid).thenReturn('u1');
     final firestore = MockFirestoreService();
-    when(firestore.saveBandBatch(any, uid: anyNamed('uid')))
-        .thenAnswer((_) async {});
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -53,7 +51,7 @@ void main() {
     await tester.pump();
     tester.widget<PrimaryActionBar>(find.byType(PrimaryActionBar)).onPressed!();
     await tester.pumpAndSettle();
-    return verify(firestore.saveBandBatch(captureAny, uid: 'u1'))
+    return verify(firestore.saveBandEdit(captureAny, original: band, uid: 'u1'))
             .captured
             .single
         as Band;

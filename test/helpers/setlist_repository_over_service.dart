@@ -7,9 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// Forwards edits to a (mock) FirestoreService, so screen tests can check
 /// every setlist save in one place, whichever way the screen sends it.
 class SetlistRepositoryOverService extends Fake implements SetlistRepository {
-  SetlistRepositoryOverService(this.service);
+  SetlistRepositoryOverService(this.service, {this.stored});
 
   final FirestoreService service;
+
+  /// What a bandmate saved meanwhile. An edit is put on top of it, as the real
+  /// repository does with the server's copy.
+  Setlist? stored;
 
   @override
   Future<SetlistEditResult> saveSetlistEdit(
@@ -17,12 +21,17 @@ class SetlistRepositoryOverService extends Fake implements SetlistRepository {
     required Setlist original,
     String? uid,
   }) async {
+    final current = stored ?? original;
+    final saved = edited.rebasedOn(current, original: original);
     if (edited.bandId.isEmpty) {
-      await service.saveSetlist(edited, uid: uid);
+      await service.saveSetlist(saved, uid: uid);
     } else {
-      await service.saveBandSetlist(edited, edited.bandId);
+      await service.saveBandSetlist(saved, edited.bandId);
     }
-    return (saved: edited, bothChanged: const <String>{});
+    return (
+      saved: saved,
+      bothChanged: edited.conflictsWith(current, original: original),
+    );
   }
 
   @override

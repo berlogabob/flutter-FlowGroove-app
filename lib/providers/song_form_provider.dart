@@ -840,9 +840,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     final _SongSave(:session, :form, :existing) = save;
     final base = session.base;
     if (base == null || existing == null) return form;
-    final latest = identical(existing, session.lastExisting)
-        ? session.written ?? existing
-        : existing;
+    final latest = session.latest(existing);
     final ours = _encodeFields(form);
     final theirs = _encodeFields(_throughForm(latest));
     final latestJson = latest.toJson();
@@ -861,20 +859,23 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
   /// True when the server did not answer and the write waits in the queue.
   Future<bool> _write(_SongSave save, Song song) async {
-    final _SongSave(:repo, :uid, :bandId, :isEditing) = save;
+    final _SongSave(:repo, :uid, :bandId, :isEditing, :existing) = save;
     try {
-      if (bandId != null) {
-        if (isEditing) {
-          await repo.updateBandSong(song, bandId);
-        } else {
-          await repo.saveBandSong(song, bandId);
-        }
+      if (isEditing && existing != null) {
+        await repo.saveSongEdit(
+          song,
+          original: save.session.latest(existing),
+          uid: uid,
+          bandId: bandId,
+        );
+      } else if (bandId != null) {
+        await (isEditing
+            ? repo.updateBandSong(song, bandId)
+            : repo.saveBandSong(song, bandId));
       } else {
-        if (isEditing) {
-          await repo.updateSong(song, uid: uid);
-        } else {
-          await repo.saveSong(song, uid: uid);
-        }
+        await (isEditing
+            ? repo.updateSong(song, uid: uid)
+            : repo.saveSong(song, uid: uid));
       }
       return false;
     } catch (e, stackTrace) {
@@ -905,6 +906,17 @@ class _FormSession {
   /// the library stream emits a newer copy, [written] is the newest one.
   Song? lastExisting;
   Song? written;
+
+  /// The newest stored copy known, given the one the library shows: that one
+  /// can still be from before the last save here.
+  Song latest(Song existing) {
+    final written = this.written;
+    if (written == null) return existing;
+    return identical(existing, lastExisting) ||
+            existing.updatedAt.isBefore(written.updatedAt)
+        ? written
+        : existing;
+  }
 
   /// How many saves were started, the newest one that is written, whether that
   /// write waits in the offline queue, and the end of the last write.

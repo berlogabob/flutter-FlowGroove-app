@@ -170,7 +170,9 @@ void main() {
     expect(stored().notes, 'Bring cables');
   });
 
-  testWidgets('both changed the notes: the user is told', (tester) async {
+  testWidgets('both changed the notes: the user is asked first', (
+    tester,
+  ) async {
     await openForm(tester);
     phone2((now) => now.copyWith(notes: 'Their notes'));
     await tester.enterText(
@@ -179,11 +181,15 @@ void main() {
     );
     await save(tester);
 
-    expect(stored().notes, 'Bring cables');
+    expect(stored().notes, 'Their notes');
     expect(
-      find.textContaining('Someone else also changed the notes'),
+      find.textContaining('Someone else changed the notes too'),
       findsWidgets,
     );
+    expect(find.text('Bring cables'), findsOneWidget);
+
+    await save(tester);
+    expect(stored().notes, 'Bring cables');
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 

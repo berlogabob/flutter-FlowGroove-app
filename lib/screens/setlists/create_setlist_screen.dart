@@ -12,6 +12,7 @@ import '../../models/setlist_break_type.dart';
 import '../../models/song.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
+import '../../repositories/doc_patch.dart' show jsonEquals;
 import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../services/save_state.dart';
@@ -487,9 +488,8 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       return;
     }
 
-    // Whatever the user left alone is passed on exactly as stored. A tidied-up
-    // copy (trimmed text, refreshed song titles) would count as a change and
-    // be saved over a bandmate's.
+    // What the user left alone is passed on exactly as stored: a tidied-up copy
+    // would count as a change and be saved over a bandmate's.
     final storedItems = widget.setlist?.effectiveItems ?? const [];
     final itemsUntouched = jsonEquals(
       [for (final item in _selectedItems) item.toJson()],
@@ -609,10 +609,9 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         widget.setlist;
   }
 
-  /// Writes the form. An edit is applied on top of the newest stored copy:
-  /// saving the copy this form opened with used to put back the running
-  /// order, venue and notes as they were then, erasing whatever a bandmate
-  /// saved in the meantime.
+  /// Writes the form. Of an edit only what differs from the copy this form
+  /// opened with, on top of the newest stored one: whatever a bandmate saved in
+  /// the meantime stays, and a text both changed is asked about.
   ///
   /// Both writes are started before either is awaited so that, offline, they
   /// enter Firestore's queue together and in order.
@@ -620,22 +619,14 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   /// Everything is read from the form here; the returned write can also run
   /// again after the form is closed.
   Future<void> Function() _setlistWrite(
-    Setlist edited, {
+    Setlist setlist, {
     required String? bandId,
     required String uid,
   }) {
     final service = ref.read(firestoreProvider);
     final original = widget.setlist;
     final latest = _latestStored(bandId);
-    final setlist = original != null && latest != null
-        ? edited.rebasedOn(latest, original: original)
-        : edited;
-    final bothChanged = original != null && latest != null
-        ? edited.conflictsWith(latest, original: original)
-        : const <String>{};
-    _mergeNote = bothChanged.isEmpty
-        ? _noteFor(original, latest, bandId)
-        : '. ${bothChangedMessage(bothChanged)}';
+    _mergeNote = _noteFor(original, latest, bandId);
     // Only an edit of a setlist that is still there is saved by field; a new
     // or deleted one has nothing to be put on top of.
     final repository = ref.read(setlistRepositoryProvider);
@@ -647,10 +638,10 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       final Future<void> body;
       if (isStored) {
         body = repository
-            .saveSetlistEdit(setlist, original: latest, uid: uid)
+            .saveSetlistEdit(setlist, original: original, uid: uid)
             .then((result) {
-              final all = {...bothChanged, ...result.bothChanged};
-              if (all.isNotEmpty) _mergeNote = '. ${bothChangedMessage(all)}';
+              final both = result.bothChanged;
+              if (both.isNotEmpty) _mergeNote = '. ${bothChangedMessage(both)}';
             });
       } else {
         body = bandId != null

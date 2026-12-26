@@ -691,34 +691,38 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
   void _toggleEdit() {
     setState(() {
       _isEditing = !_isEditing;
-      if (!_isEditing) {
+      if (_isEditing) {
+        _opened = _band;
+      } else {
         _descriptionController.text = _band.description ?? '';
         _tags = List<String>.from(_band.tags);
       }
     });
   }
 
+  /// The band as it was when editing started.
+  late Band _opened;
+
   Future<void> _saveChanges() async {
     final userAsync = ref.read(currentUserProvider);
     final user = userAsync.value;
     if (user == null) return;
 
-    final updatedBand = _band.copyWith(
-      description: _descriptionController.text,
-      tags: _tags,
-    );
+    final text = _descriptionController.text;
+    final description = text == (_opened.description ?? '')
+        ? _opened.description
+        : text;
+    final updatedBand = _band.copyWith(description: description, tags: _tags);
 
     try {
-      // The About fields live on the shared `bands/{id}` document (the one
-      // every member watches). This used to write the whole band into the
-      // caller's personal `users/{uid}/bands` reference, so nobody, not even
-      // the admin after a reload, ever saw the change.
+      // Only what was changed here, on the shared `bands/{id}` document (the
+      // one every member watches).
       await ref
           .read(firestoreProvider)
-          .updateBandDetails(
-            updatedBand.id,
-            description: updatedBand.description,
-            tags: updatedBand.tags,
+          .saveBandEdit(
+            _opened.copyWith(description: description, tags: _tags),
+            original: _opened,
+            uid: user.uid,
           );
       if (mounted) {
         setState(() {

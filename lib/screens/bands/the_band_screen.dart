@@ -310,7 +310,7 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
 
   /// Show dialog to edit band name
   Future<void> _showEditNameDialog() async {
-    _nameController.text = widget.band.name;
+    _nameController.text = (_opened = widget.band).name;
 
     await showDialog<void>(
       context: context,
@@ -344,7 +344,7 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
   /// Save band name
   Future<void> _saveBandName(BuildContext dialogContext) async {
     final newName = _nameController.text.trim();
-    if (newName.isEmpty || newName == widget.band.name) {
+    if (newName.isEmpty || newName == _opened.name) {
       Navigator.pop(dialogContext);
       return;
     }
@@ -356,9 +356,9 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
       final user = userAsync.value;
       if (user == null) return;
 
-      final updatedBand = widget.band.copyWith(name: newName);
-      await ref.read(firestoreProvider).saveBandToGlobal(updatedBand);
-      await ref.read(firestoreProvider).saveBand(updatedBand, uid: user.uid);
+      final edited = _opened.copyWith(name: newName);
+      final service = ref.read(firestoreProvider);
+      await service.saveBandEdit(edited, original: _opened, uid: user.uid);
 
       if (mounted) {
         Navigator.pop(dialogContext);
@@ -384,7 +384,7 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
 
   /// Show dialog to edit description
   Future<void> _showEditDescriptionDialog() async {
-    _descriptionController.text = widget.band.description ?? '';
+    _descriptionController.text = (_opened = widget.band).description ?? '';
 
     await showDialog<void>(
       context: context,
@@ -420,7 +420,7 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
   /// Save description
   Future<void> _saveDescription(BuildContext dialogContext) async {
     final newDescription = _descriptionController.text.trim();
-    if (newDescription == widget.band.description) {
+    if (newDescription == _opened.description) {
       Navigator.pop(dialogContext);
       return;
     }
@@ -432,11 +432,11 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
       final user = userAsync.value;
       if (user == null) return;
 
-      final updatedBand = widget.band.copyWith(
+      final edited = _opened.copyWith(
         description: newDescription.isEmpty ? null : newDescription,
       );
-      await ref.read(firestoreProvider).saveBandToGlobal(updatedBand);
-      await ref.read(firestoreProvider).saveBand(updatedBand, uid: user.uid);
+      final service = ref.read(firestoreProvider);
+      await service.saveBandEdit(edited, original: _opened, uid: user.uid);
 
       if (mounted) {
         Navigator.pop(dialogContext);
@@ -459,6 +459,10 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
       }
     }
   }
+
+  /// The band as it was when the open dialog was opened: what the user typed
+  /// is compared with this, not with what a bandmate saved meanwhile.
+  late Band _opened;
 
   /// Handle add song - navigate to add song screen with bandId.
   /// Pushed, not go'd: a `go` switches the shell to the Songs branch and the
