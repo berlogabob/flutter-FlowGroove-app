@@ -839,6 +839,38 @@ void main() {
   });
 
   group('ToolModeSwitcher Accessibility', () {
+    testWidgets('a screen reader hears two buttons and which is selected', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ToolModeSwitcher<TestMode>(
+            activeMode: TestMode.mode1,
+            options: const [
+              ToolModeOption(mode: TestMode.mode1, label: 'Mode 1'),
+              ToolModeOption(mode: TestMode.mode2, label: 'Mode 2'),
+            ],
+            onModeChanged: (_) {},
+          ),
+        ),
+      );
+
+      for (final (label, selected) in [('Mode 1', true), ('Mode 2', false)]) {
+        expect(
+          tester.getSemantics(find.text(label)),
+          matchesSemantics(
+            label: label,
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: selected,
+            hasTapAction: true,
+          ),
+        );
+      }
+      semantics.dispose();
+    });
+
     testWidgets('pills have adequate touch target size', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
