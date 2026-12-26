@@ -8,12 +8,14 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/api_error.dart';
+import 'waiting_edits.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -221,7 +223,9 @@ class AskAboutTexts {
   /// Per database: what each document's user was told the others wrote.
   static final _told = Expando<Map<String, Json>>();
 
-  void _check(DocumentReference<Json> doc, Json current) {
+  /// With [again] nobody tapped Save: the edit is only made once more, so that
+  /// is no "yes" to an earlier question.
+  void _check(DocumentReference<Json> doc, Json current, {bool again = false}) {
     final told = _told[doc.firestore] ??= {};
     final clash = {
       for (final field in words.keys)
@@ -234,7 +238,7 @@ class AskAboutTexts {
             !savedHere(doc, field, current[field]))
           field: current[field],
     };
-    if (clash.isNotEmpty && !jsonEquals(clash, told[doc.path])) {
+    if (clash.isNotEmpty && (again || !jsonEquals(clash, told[doc.path]))) {
       told[doc.path] = clash;
       throw EditClash(clash.keys.map((f) => words[f]!), canInsist: true);
     }
@@ -250,8 +254,11 @@ class AskAboutTexts {
 
 // ---- Saving ----
 
-/// Counts the edits of a document. None (an older document) means "unknown",
-/// never "changed". App versions that save whole documents leave it as it is,
+/// Goes up with every edit of a document: by one, or by a random step when the
+/// edit is queued. So an edit queued on top of another one is out of date when
+/// that one is refused, whatever number the document has by then.
+///
+/// None (an older document) means "unknown", never "changed". App versions that save whole documents leave it as it is,
 /// so an equal number does not prove that nothing changed: what clashes is
 /// always found by comparing the contents.
 const revisionField = 'rev';
@@ -272,9 +279,11 @@ const _readDeadline = Duration(seconds: 5);
 /// to write, in one transaction, so nothing saved meanwhile is overwritten.
 /// Offline (or when this user may write but not read the document) it gets
 /// this phone's copy, or null when there is none, and the fields are queued
-/// as a plain update: they never carry an older copy of anything else. What
-/// it cannot see is a list or text someone else changes before the queue is
-/// sent: of those the queued version stays.
+/// as a plain update: they never carry an older copy of anything else. A list
+/// or text someone else changes before the queue is sent is seen by a server
+/// that checks [editedRevisionField]: it refuses the edit, which is then made
+/// again on the newest copy. For when the app is closed by then, the edit is
+/// also kept for [account], the signed-in user: see [resendWaitingEdits].
 ///
 /// [changes] can run more than once; when it returns nothing, nothing is
 /// written. A document that is gone is written again from [restore]; without
@@ -287,16 +296,26 @@ const _readDeadline = Duration(seconds: 5);
 Future<void> savePatch({
   required DocumentReference<Json> doc,
   required Map<String, Object?> Function(Json? current) changes,
+  required String? account,
   AskAboutTexts? ask,
   Json? restore,
   Map<DocumentReference<Json>, Json> Function()? alongside,
   bool numbered = true,
-}) => _Patch(doc, changes, ask, restore, alongside, numbered).save();
+}) => _Patch(doc, changes, account, ask, restore, alongside, numbered).save();
+
+/// [savePatch] on the server's copy or not at all: nothing is queued. False
+/// when that copy cannot be had now.
+Future<bool> patchOnServer({
+  required DocumentReference<Json> doc,
+  required Map<String, Object?> Function(Json? current) changes,
+  required Map<DocumentReference<Json>, Json> Function() alongside,
+}) => _Patch(doc, changes, null, null, null, alongside, true)._store();
 
 class _Patch {
   _Patch(
     this.doc,
     this.changes,
+    this.account,
     this.ask,
     this.restore,
     this.alongside,
@@ -305,30 +324,39 @@ class _Patch {
 
   final DocumentReference<Json> doc;
   final Map<String, Object?> Function(Json? current) changes;
+  final String? account;
   final AskAboutTexts? ask;
   final Json? restore;
   final Map<DocumentReference<Json>, Json> Function()? alongside;
   bool numbered;
+
+  /// The server refused this edit as out of date; it is being made again.
+  bool _again = false;
+
+  static final _random = Random();
 
   /// Per database: the last edit of each document that is on its way.
   static final _turns = Expando<Map<String, Future<void>>>();
 
   /// Edits of one document go one at a time: each must see the one before it,
   /// or two quick changes to one list would lose a change.
-  Future<void> save() async {
+  Future<T> _inTurn<T>(Future<T> Function() run) async {
     final turns = _turns[doc.firestore] ??= {};
     final path = doc.path;
     final before = turns[path];
     final turn = Completer<void>();
     turns[path] = turn.future;
     if (before != null) await before;
-    final ({Future<void> ack}) sent;
     try {
-      sent = await _send();
+      return await run();
     } finally {
       if (identical(turns[path], turn.future)) turns.remove(path);
       turn.complete();
     }
+  }
+
+  Future<void> save() async {
+    final sent = await _inTurn(_send);
     await sent.ack;
     ask?._saved(doc);
   }
@@ -344,14 +372,30 @@ class _Patch {
     final current = (await _cached())?.data();
     final fields = _fields(current, queued: true);
     if (fields.isEmpty) return (ack: Future<void>.value());
+    final added = alongside?.call() ?? const {};
     // Not awaited in here: offline it completes only after reconnecting.
-    return (ack: _answer(_queue(fields), current));
+    final write = _queue(fields, added);
+    write.ignore();
+    // Without a number it cannot be refused as out of date.
+    if (current == null || !numbered) return (ack: write);
+    final kept = WaitingEdit.keep(
+      account: account,
+      doc: doc,
+      fields: fields.keys,
+      before: current,
+      after: (await _cached())?.data(),
+      alongside: added,
+    );
+    return (ack: _answer(write, kept));
   }
 
-  Future<void> _queue(Map<String, Object?> fields) {
-    if (alongside == null) return doc.update(fields);
+  Future<void> _queue(
+    Map<String, Object?> fields,
+    Map<DocumentReference<Json>, Json> added,
+  ) {
+    if (added.isEmpty) return doc.update(fields);
     final batch = doc.firestore.batch()..update(doc, fields);
-    alongside!().forEach(batch.set);
+    added.forEach(batch.set);
     return batch.commit();
   }
 
@@ -360,11 +404,13 @@ class _Patch {
   Future<bool> _store() async {
     var read = false;
     var givenUp = false;
+    Object? revision;
     final transaction = doc.firestore.runTransaction<void>((tx) async {
       final current = (await tx.get(doc)).data();
       // Too late: the edit has been queued instead.
       if (givenUp) throw TimeoutException('Edit already queued');
       read = true;
+      revision = current?[revisionField];
       if (current != null) {
         final fields = _fields(current);
         if (fields.isNotEmpty) {
@@ -392,7 +438,10 @@ class _Patch {
       return false;
     } on FirebaseException catch (e) {
       final offline = e.code == 'unavailable' || e.code == 'deadline-exceeded';
-      final mayNotRead = !read && e.code == 'permission-denied';
+      final denied = e.code == 'permission-denied';
+      final mayNotRead = !read && denied;
+      // Someone else saved in between, so the number was out of date.
+      if (read && denied && numbered && await _isNot(revision)) return _store();
       if (!offline && !mayNotRead) rethrow;
       // Whoever may not read the document may not write the number either.
       if (mayNotRead) numbered = false;
@@ -400,27 +449,46 @@ class _Patch {
     }
   }
 
+  Future<bool> _isNot(Object? revision) async {
+    try {
+      final now = await doc.get(const GetOptions(source: Source.server));
+      return now.exists && now.data()?[revisionField] != revision;
+    } on FirebaseException {
+      return false;
+    }
+  }
+
   /// The answer to a queued edit. A server that checks [editedRevisionField]
   /// refuses one that is out of date; it is then made again on the newest
   /// copy, where lists are joined and the same text is asked about.
-  Future<void> _answer(Future<void> write, Json? current) async {
+  Future<void> _answer(Future<void> write, WaitingEdit? kept) async {
+    var answered = true;
     try {
       await write;
     } on FirebaseException catch (e) {
-      final checked = numbered && current != null;
-      if (!checked || e.code != 'permission-denied' || !await _store()) rethrow;
+      if (e.code != 'permission-denied') rethrow;
+      _again = true;
+      // In turn: several refused edits are made again in their order.
+      if (await _inTurn(_store)) return;
+      // The connection is gone again: the next start of the app tries it.
+      answered = !numbered;
+      rethrow;
+    } finally {
+      if (answered) unawaited(kept?.forget());
     }
   }
 
   Map<String, Object?> _fields(Json? current, {bool queued = false}) {
-    if (current != null) ask?._check(doc, current);
+    if (current != null) ask?._check(doc, current, again: _again);
     final fields = changes(current);
     // Without a copy the revision is unknown.
     if (fields.isEmpty || current == null || !numbered) return fields;
     final revision = (current[revisionField] as num?)?.toInt();
     return {
       ...fields,
-      revisionField: queued ? FieldValue.increment(1) : (revision ?? 0) + 1,
+      revisionField: queued
+          ? FieldValue.increment(2 + _random.nextInt(1 << 20))
+          : (revision ?? 0) + 1,
       editedRevisionField: revision,
     };
   }

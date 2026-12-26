@@ -174,6 +174,7 @@ class FirestoreBandRepository implements BandRepository {
       await withFirestoreTimeout('saveBandEdit ${edited.id}', () async {
         await savePatch(
           doc: _firestore.collection('bands').doc(edited.id),
+          account: _currentUserId,
           changes: (current) => {
             ...changed,
             if (current != null && changed.containsKey('tags'))

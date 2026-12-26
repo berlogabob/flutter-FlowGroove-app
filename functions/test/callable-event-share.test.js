@@ -1570,6 +1570,8 @@ describe("event sharing callables", function () {
       saved = (await db.doc(path).get()).data();
       assert.deepEqual(saved.items.map((item) => item.id), ordered);
       assert.equal(saved.items.find((item) => item.id === "first").extra, "kept");
+      // Twice accepted: an edit that waits offline is out of date now.
+      assert.equal(saved.rev, 2);
     });
 
     it("fails closed on stale, malformed, legacy, replayed, and unauthorized resolutions", async () => {

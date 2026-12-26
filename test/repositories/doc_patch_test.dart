@@ -125,6 +125,7 @@ void main() {
       FakePhone? on,
     }) => savePatch(
       doc: (on ?? phone).collection('things').doc('t1'),
+      account: 'u1',
       changes: (_) => {'text': text},
       ask: AskAboutTexts(
         const {'text': 'text'},
@@ -180,6 +181,47 @@ void main() {
       phone.reconnect();
       await late;
       expect(server.docs[path]!['text'], 'theirs');
+    });
+    test(
+      'two late edits: the second is not taken for a "yes, replace"',
+      () async {
+        server
+          ..checksRevision = true
+          ..docs[path]!['rev'] = 1;
+        phone
+          ..sync()
+          ..online = false;
+        final late = [
+          expectLater(save('first'), throwsA(isA<EditClash>())),
+          expectLater(save('second'), throwsA(isA<EditClash>())),
+        ];
+        await pumpEventQueue();
+        // One edit, so the number is what the first late one would have made it
+        // if it only went up by one.
+        await save('theirs', on: FakePhone(server));
+        phone.reconnect();
+        await Future.wait(late);
+        expect(server.docs[path]!['text'], 'theirs');
+      },
+    );
+    test('two late edits are made again in their order', () async {
+      server
+        ..checksRevision = true
+        ..docs[path]!['rev'] = 1;
+      phone
+        ..sync()
+        ..online = false;
+      final late = [save('first'), save('second')];
+      await pumpEventQueue();
+      await savePatch(
+        doc: FakePhone(server).collection('things').doc('t1'),
+        account: 'u2',
+        changes: (_) => {'place': 'there'},
+      );
+      phone.reconnect();
+      await Future.wait(late);
+      expect(server.docs[path], containsPair('text', 'second'));
+      expect(server.docs[path], containsPair('place', 'there'));
     });
   });
 }

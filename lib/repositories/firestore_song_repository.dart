@@ -195,6 +195,7 @@ class FirestoreSongRepository implements SongRepository {
         'saveSongEdit ${edited.id}',
         () => savePatch(
           doc: docRef,
+          account: _auth.currentUser?.uid,
           changes: (current) =>
               _songChanges(docRef, original.toJson(), after, current),
         ),
@@ -1085,7 +1086,12 @@ class FirestoreSongRepository implements SongRepository {
 
     await withFirestoreTimeout(
       'updateLinkedSong ${song.id}',
-      () => savePatch(doc: docRef, changes: changes, alongside: () => history),
+      () => savePatch(
+        doc: docRef,
+        account: _auth.currentUser?.uid,
+        changes: changes,
+        alongside: () => history,
+      ),
     );
   }
 
@@ -1154,6 +1160,7 @@ class FirestoreSongRepository implements SongRepository {
     late Map<DocumentReference<_Json>, _Json> history;
     await savePatch(
       doc: docRef,
+      account: _auth.currentUser?.uid,
       alongside: () => history,
       changes: (data) {
         final existing = _requireLinked(docRef, data);
@@ -1217,6 +1224,7 @@ class FirestoreSongRepository implements SongRepository {
       'delete ${docRef.id}',
       () => savePatch(
         doc: docRef,
+        account: _auth.currentUser?.uid,
         alongside: () => history,
         changes: (data) {
           final existing = _requireLinked(docRef, data);

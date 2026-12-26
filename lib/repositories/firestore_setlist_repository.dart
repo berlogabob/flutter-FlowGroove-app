@@ -224,6 +224,7 @@ class FirestoreSetlistRepository implements SetlistRepository {
         'saveSetlistEdit ${edited.id}',
         () => savePatch(
           doc: _setlistDoc(edited.id, bandId: bandId, uid: uid),
+          account: _currentUserId,
           changes: changes,
           ask: AskAboutTexts(
             Setlist.textWords,
@@ -369,6 +370,7 @@ class FirestoreSetlistRepository implements SetlistRepository {
         'editEventKitArea $area on $setlistId',
         () => savePatch(
           doc: _setlistDoc(setlistId, bandId: bandId, uid: uid),
+          account: _currentUserId,
           changes: changes,
           // The rules let a change of the event kit touch nothing else.
           numbered: false,
