@@ -12,6 +12,7 @@ import '../providers/permissions_provider.dart';
 import '../screens/songs/components/lab_recording_sheet.dart';
 import '../services/analytics_service.dart';
 import '../services/audio/audio_note_edit.dart';
+import '../services/audio/unsent_takes.dart';
 import '../utils/snackbar.dart';
 
 /// The virtual song id holding unlinked audio ideas (#145). The parent doc
@@ -65,6 +66,9 @@ bool _hasAuthority(WidgetRef ref, String? uid, String? bandId) {
 /// One capture path for everywhere a mic button lives (#69/#145): opens the
 /// recording sheet, uploads, and saves a `recording` Lab entry — under a song
 /// when [songId] is given, else into the ideas inbox to be linked later.
+///
+/// A finished take is kept on the device before anything else happens to it,
+/// and stays in [unsentTakesProvider] until its entry is saved.
 Future<void> captureIdea(
   BuildContext context,
   WidgetRef ref, {
@@ -73,156 +77,229 @@ Future<void> captureIdea(
   bool autoStart = false,
 }) async {
   final uid = ref.read(appUserProvider).asData?.value?.uid;
-  final targetSongId = songId ?? ideaInboxSongId;
-  final targetBandId = bandId;
-  bool authorized() {
-    if (!context.mounted) return false;
-    if (_hasAuthority(ref, uid, targetBandId)) return true;
+  // Read now: [ref] may be gone by the time the sheet closes.
+  final store = ref.read(unsentTakesProvider);
+  if (!context.mounted) return;
+  if (!_hasAuthority(ref, uid, bandId)) {
     showAppSnackBar(context, _accessChanged);
-    return false;
+    return;
   }
-
-  if (!authorized()) return;
   final result = await showLabRecordingSheet(context, autoStart: autoStart);
-  if (result == null || !authorized()) return;
+  if (result == null) return;
   final parts = result.parts.isEmpty ? [result] : result.parts;
-  final multiple = result.parts.isNotEmpty;
+  final takes = [
+    for (final part in parts)
+      UnsentTake(
+        id: _uuid.v4(),
+        uid: uid!,
+        songId: songId ?? ideaInboxSongId,
+        bandId: bandId,
+        ext: part.ext,
+        createdAt: DateTime.now(),
+        title: part.title,
+        notes: part.notes,
+        peaks: part.peaks,
+        peaksRms: part.peaksRms,
+        regions: _regionsFromMarkers(part),
+      ),
+  ];
+  final ids = [for (final take in takes) take.id];
+  // Claimed before it is listed, so the Recorder page cannot send it as well.
+  store.claim(ids);
+  try {
+    // Every part first: a failure on one must not lose the ones after it.
+    for (var i = 0; i < takes.length; i++) {
+      await store.keep(takes[i], parts[i].bytes);
+    }
+    if (!context.mounted) return;
+    await _send(context, ref, store, takes, multiple: result.parts.isNotEmpty);
+  } finally {
+    store.release(ids);
+  }
+}
+
+/// Sends a take the Recorder page offers again.
+Future<void> retryUnsentTake(
+  BuildContext context,
+  WidgetRef ref,
+  UnsentTake take,
+) async {
+  final store = ref.read(unsentTakesProvider);
+  if (!store.claim([take.id])) return;
+  try {
+    await _send(context, ref, store, [take], multiple: false);
+  } finally {
+    store.release([take.id]);
+  }
+}
+
+/// Uploads and saves [takes] in order, stopping at the first that does not get
+/// through. The caller has claimed them.
+Future<void> _send(
+  BuildContext context,
+  WidgetRef ref,
+  UnsentTakes store,
+  List<UnsentTake> takes, {
+  required bool multiple,
+}) async {
+  // Offline Firestore writes can stay pending indefinitely.
+  const confirmationTimeout = Duration(seconds: 10);
 
   Future<void> uploadPart(int index) async {
-    if (!authorized()) return;
-    final result = parts[index];
-    final partLabel = 'part ${index + 1} of ${parts.length}';
-    if (multiple) showAppSnackBar(context, 'Uploading $partLabel…');
-    final entryId = _uuid.v4();
-    final String url;
-    try {
-      url = await ref
-          .read(storageServiceProvider)
-          .uploadLabAudio(
-            result.bytes,
-            bandId: targetBandId,
-            songId: targetSongId,
-            entryId: entryId,
-            ext: result.ext,
-            contentType: switch (result.ext) {
-              'aac' => 'audio/aac',
-              'wav' => 'audio/wav',
-              'mp3' => 'audio/mpeg',
-              'ogg' => 'audio/ogg',
-              _ => 'audio/mp4',
-            },
-          );
-    } catch (e) {
-      if (context.mounted && authorized()) {
-        showAppSnackBar(
-          context,
-          multiple
-              ? "Couldn't upload $partLabel (${result.title ?? 'Part ${index + 1}'}). Earlier saved parts are kept."
-              : e.toString().contains('larger than')
-              ? 'File is too big (100MB max)'
-              : "Couldn't upload the recording",
-        );
+    var take = takes[index];
+    bool authorized() {
+      if (!context.mounted) return false;
+      if (_hasAuthority(ref, take.uid, take.bandId)) return true;
+      showAppSnackBar(context, _accessChanged);
+      return false;
+    }
+
+    // A Retry on a snackbar, which may outlive the take or race the list.
+    Future<void> again(Future<void> Function() run) async {
+      final ids = [for (final later in takes.skip(index)) later.id];
+      if (!store.claim(ids)) return;
+      try {
+        if ((await store.of(take.uid)).any((t) => t.id == take.id)) {
+          await run();
+        }
+      } finally {
+        store.release(ids);
       }
-      return;
+    }
+
+    if (!authorized()) return;
+    final partLabel = 'part ${index + 1} of ${takes.length}';
+    // Uploaded on an earlier try, so the entry may already be saved too.
+    final uploadedBefore = take.url != null;
+    var url = take.url;
+    if (url == null) {
+      if (multiple) showAppSnackBar(context, 'Uploading $partLabel…');
+      try {
+        final bytes = await store.bytesOf(take);
+        if (bytes == null) throw StateError('The kept audio is unreadable');
+        if (!authorized()) return;
+        url = await ref
+            .read(storageServiceProvider)
+            .uploadLabAudio(
+              bytes,
+              bandId: take.bandId,
+              songId: take.songId,
+              entryId: take.id,
+              ext: take.ext,
+              contentType: switch (take.ext) {
+                'aac' => 'audio/aac',
+                'wav' => 'audio/wav',
+                'mp3' => 'audio/mpeg',
+                'ogg' => 'audio/ogg',
+                _ => 'audio/mp4',
+              },
+            );
+      } catch (e) {
+        if (context.mounted && authorized()) {
+          showAppSnackBar(
+            context,
+            multiple
+                ? "Couldn't upload $partLabel (${take.title ?? 'Part ${index + 1}'}). Earlier saved parts are kept."
+                : e.toString().contains('larger than')
+                ? 'File is too big (100MB max)'
+                : "Couldn't upload the recording",
+            actionLabel: 'Retry',
+            onAction: () => unawaited(again(() => uploadPart(index))),
+          );
+        }
+        return;
+      }
+      take = takes[index] = take.uploadedTo(url);
+      await store.update(take);
     }
     if (!authorized()) return;
-    final now = DateTime.now();
-    final entry = SongLabEntry(
-      id: entryId,
-      songId: targetSongId,
-      bandId: targetBandId,
-      type: LabEntryType.recording,
-      title: result.title,
-      body: result.notes,
-      authorId: uid!,
-      createdAt: now,
-      updatedAt: now,
-      attachmentIds: [url],
-      peaks: result.peaks,
-      peaksRms: result.peaksRms,
-      regions: _regionsFromMarkers(result),
-    );
-    // Offline Firestore writes can stay pending indefinitely.
-    const confirmationTimeout = Duration(seconds: 10);
-    var busy = false;
+    final entry = take.entry(url);
 
     Future<void> saved() async {
       unawaited(
         AnalyticsService.logLabEntryAdded(type: LabEntryType.recording.name),
       );
-      if (!multiple && songId == null) {
+      if (!multiple && take.songId == ideaInboxSongId && context.mounted) {
         showAppSnackBar(
           context,
           'Saved — link it to a song from the Recorder list',
         );
       }
-      if (index + 1 < parts.length) {
+      if (index + 1 < takes.length) {
         await uploadPart(index + 1);
       }
-      if (index + 1 >= parts.length && multiple && context.mounted) {
-        showAppSnackBar(context, 'Saved ${parts.length} parts');
+      if (index + 1 >= takes.length && multiple && context.mounted) {
+        showAppSnackBar(context, 'Saved ${takes.length} parts');
+      }
+    }
+
+    /// Whether the server has the entry. Null when it cannot be asked.
+    Future<bool?> onServer() async {
+      try {
+        final found = await ref
+            .read(labRepositoryProvider)
+            .readEntryFromServer(take.songId, take.id, bandId: take.bandId)
+            .timeout(confirmationTimeout);
+        return found != null;
+      } catch (_) {
+        return null;
       }
     }
 
     Future<void> attempt({bool reconcileOnly = false}) async {
-      if (busy || !authorized()) return;
-      busy = true;
-      try {
-        if (!reconcileOnly) {
-          var written = false;
-          try {
-            await ref
-                .read(labRepositoryProvider)
-                .saveEntry(entry, bandId: targetBandId)
-                .timeout(confirmationTimeout);
-            written = true;
-          } catch (_) {
-            if (!authorized()) return;
-          }
-          if (!authorized()) return;
-          if (written) {
-            await saved();
-            return;
-          }
-        }
-        // A thrown/timed-out write may still have committed. Keep its audio and
-        // identity, and never infer absence from cache or a failed server read.
-        final SongLabEntry? confirmed;
+      if (!authorized()) return;
+      if (!reconcileOnly) {
+        var written = false;
         try {
-          confirmed = await ref
+          await ref
               .read(labRepositoryProvider)
-              .readEntryFromServer(targetSongId, entryId, bandId: targetBandId)
+              .saveEntry(entry, bandId: take.bandId)
               .timeout(confirmationTimeout);
+          written = true;
         } catch (_) {
-          if (!context.mounted || !authorized()) return;
-          showAppSnackBar(
-            context,
-            multiple
-                ? '$partLabel not confirmed — check connection. Earlier saved parts are kept.'
-                : 'Not confirmed — check connection',
-            actionLabel: 'Retry',
-            onAction: () => unawaited(attempt(reconcileOnly: true)),
-          );
+          if (!authorized()) return;
+        }
+        // The local copy goes once, and only once, the entry is saved.
+        if (written) await store.remove(take.id);
+        if (!authorized()) return;
+        if (written) {
+          await saved();
           return;
         }
-        if (!context.mounted || !authorized()) return;
-        if (confirmed != null) {
-          await saved();
-        } else {
-          showAppSnackBar(
-            context,
-            multiple
-                ? '$partLabel uploaded but not saved yet. Earlier saved parts are kept.'
-                : 'Recording uploaded but not saved yet',
-            actionLabel: 'Retry',
-            onAction: () => unawaited(attempt()),
-          );
-        }
-      } finally {
-        busy = false;
+      }
+      // A thrown/timed-out write may still have committed. Keep its audio and
+      // identity, and never infer absence from cache or a failed server read.
+      final confirmed = await onServer();
+      if (confirmed ?? false) await store.remove(take.id);
+      if (!context.mounted || !authorized()) return;
+      if (confirmed == null) {
+        showAppSnackBar(
+          context,
+          multiple
+              ? '$partLabel not confirmed — check connection. Earlier saved parts are kept.'
+              : 'Not confirmed — check connection',
+          actionLabel: 'Retry',
+          onAction: () => unawaited(again(() => attempt(reconcileOnly: true))),
+        );
+      } else if (confirmed) {
+        await saved();
+      } else {
+        showAppSnackBar(
+          context,
+          multiple
+              ? '$partLabel uploaded but not saved yet. Earlier saved parts are kept.'
+              : 'Recording uploaded but not saved yet',
+          actionLabel: 'Retry',
+          onAction: () => unawaited(again(attempt)),
+        );
       }
     }
 
+    // Writing again over an entry saved last time would undo later edits.
+    if (uploadedBefore) {
+      final there = await onServer();
+      if (there != false) return attempt(reconcileOnly: true);
+    }
     await attempt();
   }
 
@@ -282,6 +359,8 @@ Future<void> linkIdeaToSong(
   );
   if (!_hasAuthority(ref, uid, bandId)) throw StateError(_accessChanged);
   await repo.deleteEntry(ideaInboxSongId, idea.id);
+  // Saved under the song now: a copy still waiting would put it back.
+  unawaited(ref.read(unsentTakesProvider).remove(idea.id));
   if (bandId != null && personalUrl != null) {
     try {
       final pending = ref.read(pendingStorageDeletesProvider);
