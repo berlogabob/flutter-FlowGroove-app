@@ -64,10 +64,7 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         _seam = null;
         _focus = null;
         _undoRegions = null;
-        _analysisPcm = null;
-        _analysisPcmLoad = null;
-        _zoomAsked = false;
-        _uncachedBytes = null;
+        _audio.reset();
         _position = Duration.zero;
         _clock.lastPosMs = 0;
       });
@@ -76,7 +73,7 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
       try {
         file = await _cachedFile();
       } catch (_) {}
-      _songPath = file?.path;
+      _audio.songPath = file?.path;
       _onLoopWav = false;
       if (file == null) {
         await _player.setUrl(url);

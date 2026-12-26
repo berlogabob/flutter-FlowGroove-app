@@ -30,7 +30,6 @@ import '../repositories/firestore_lab_repository.dart';
 import '../repositories/firestore_timeout.dart';
 import '../repositories/metronome_session_repository.dart';
 import '../services/audio/audio_analysis.dart';
-import '../services/audio/audio_file_cache.dart';
 import '../services/audio/audio_markers.dart';
 import '../services/audio/audio_note_edit.dart';
 import '../services/audio/m4a_muxer.dart';
@@ -47,6 +46,7 @@ import '../widgets/confirmation_dialog.dart';
 import '../widgets/stable_slot_text.dart';
 import 'practice_regions/auto_slice_sheet.dart';
 import 'practice_regions/grid_editor_dialog.dart';
+import 'practice_regions/recording_audio.dart';
 import 'practice_regions/region_name_sheet.dart';
 import 'practice_regions/session_clock.dart';
 import 'practice_regions/slice_edit_sheet.dart';
@@ -174,8 +174,15 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _playingBeforeClipChange = changing ? _player.playing : null;
   }
 
-  // The cached song file, and whether the player is on a loop WAV cut from it.
-  String? _songPath;
+  late final _audio = RecordingAudio(
+    url: () => mounted ? _url : null,
+    fetcher: () => ref.read(audioBytesFetcherProvider),
+    durationMs: () => _durationMs,
+    decode: PracticeRegionsScreen.decodePcm,
+    onSamples: () => setState(() {}),
+  );
+
+  // Whether the player is on a loop WAV cut from the cached song file.
   bool _onLoopWav = false;
 
   /// The last switch failed part way: the player may hold anything, so the
@@ -185,13 +192,6 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   (int, int)? _pendingLoop;
   Future<void> _loopUpdate = Future<void>.value();
   int _idCounter = 0;
-  Int16List? _analysisPcm;
-  Future<Int16List?>? _analysisPcmLoad;
-
-  /// The zoom asks for the samples once: a file that cannot be decoded must
-  /// not be tried again on every frame.
-  bool _zoomAsked = false;
-  Future<Uint8List>? _uncachedBytes;
   Timer? _auditionTimer;
 
   /// Seam loop (fine-tune): clip-relative (head, tail); past the head of
@@ -334,7 +334,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       try {
         path = (await _cachedFile())?.path;
       } catch (_) {}
-      _songPath = path;
+      _audio.songPath = path;
       if (path != null && Platform.isAndroid) {
         unawaited(songWav(path).then((_) {}, onError: (_) {}));
       }
@@ -590,7 +590,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   /// platform can cut one (loops sample-exact, no gap at the seam),
   /// otherwise a clip of the song file.
   Future<void> _loopSource(int start, int end) async {
-    final path = _songPath;
+    final path = _audio.songPath;
     final wav = path == null
         ? null
         : await PracticeRegionsScreen.cutLoop(path, start, end);
@@ -611,7 +611,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       await _setClip();
       return;
     }
-    final path = _songPath;
+    final path = _audio.songPath;
     if (path == null) {
       await _player.setUrl(_entry.attachmentIds.first);
     } else {
@@ -626,7 +626,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   /// False when it can't be queued (the caller switches straight away).
   Future<bool> _queueLoop((int, int) span) async {
     try {
-      final path = _songPath;
+      final path = _audio.songPath;
       final wav = path == null
           ? null
           : await PracticeRegionsScreen.cutLoop(path, span.$1, span.$2);
@@ -987,10 +987,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   Future<void> _setPlaying(bool playing) async {
     _auditionTimer?.cancel();
-    // The recording never came down: the zoom wave asks for it again.
-    if (playing && _songPath == null && _uncachedBytes == null) {
-      _zoomAsked = false;
-    }
+    if (playing) _audio.retryZoom();
     if (_sync) {
       if (playing) {
         _syncLaunch();
@@ -1047,66 +1044,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     await _changeRegions(regions);
   }
 
-  Future<File?> _cachedFile() => audioFileCache(
-    _entry.attachmentIds.first,
-    ref.read(audioBytesFetcherProvider),
-  );
-
-  Future<Uint8List> _readAudioBytes() async {
-    try {
-      final file = await _cachedFile();
-      if (file != null) return await file.readAsBytes();
-    } catch (_) {}
-    final load = _uncachedBytes ??= ref.read(audioBytesFetcherProvider)(
-      _entry.attachmentIds.first,
-    );
-    try {
-      return await load;
-    } catch (_) {
-      // A failed download is not kept: the next call tries again.
-      if (identical(load, _uncachedBytes)) _uncachedBytes = null;
-      rethrow;
-    }
-  }
-
-  /// The samples of the recording. A load that failed is not kept, so the
-  /// next call tries again.
-  Future<Int16List?> _ensurePcm() async {
-    if (_analysisPcm != null) return _analysisPcm;
-    final load = _analysisPcmLoad ??= _loadPcm();
-    final pcm = await load;
-    if ((pcm == null || pcm.isEmpty) && identical(load, _analysisPcmLoad)) {
-      _analysisPcmLoad = null;
-    }
-    return pcm;
-  }
-
-  Future<Int16List?> _loadPcm() async {
-    final url = _url;
-    if (url == null) return null;
-    final duration = _durationMs;
-    try {
-      final path = _songPath;
-      Future<Int16List?> decode() async {
-        final bytes = await _readAudioBytes();
-        if (!mounted || _url != url) return null;
-        return PracticeRegionsScreen.decodePcm(
-          bytes,
-          sampleRate: 22050,
-          durationMs: duration,
-        );
-      }
-
-      final pcm = await cachedPcm22k(path == null ? null : File(path), decode);
-      if (!mounted || _url != url) return null;
-      if (pcm != null && pcm.isNotEmpty) {
-        setState(() => _analysisPcm = pcm);
-      }
-      return pcm;
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<File?> _cachedFile() => _audio.cachedFile();
+  Future<Uint8List> _readAudioBytes() => _audio.readBytes();
+  Future<Int16List?> _ensurePcm() => _audio.ensureSamples();
 
   Future<void> _autoSlice() async {
     if (!_canEdit) return;
@@ -1792,10 +1732,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _loaded &&
         !_busy &&
         _durationMs > 0 &&
-        !_zoomAsked) {
+        !_audio.zoomAsked) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _zoomAsked || _songMap != view) return;
-        _zoomAsked = true;
+        if (!mounted || _audio.zoomAsked || _songMap != view) return;
+        _audio.zoomAsked = true;
         unawaited(_ensurePcm());
       });
     }
@@ -1993,7 +1933,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
             view: view,
             focusSection: focusSection,
             peaks: _entry.peaks,
-            pcm: _analysisPcm,
+            pcm: _audio.samples,
             positionMs: position,
             playing: playing,
             candidateBoundariesMs: candidateCuts,
