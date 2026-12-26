@@ -878,7 +878,11 @@ class TunerNotifier extends Notifier<TunerState> {
     );
   }
 
-  bool selectPresetById(String presetId) {
+  /// Removed tunings that had the same notes as the one that stayed.
+  static const _renamedPresets = {'sitar:standard_sitar': 'sitar:raga_yaman'};
+
+  bool selectPresetById(String id) {
+    final presetId = _renamedPresets[id] ?? id;
     _pendingPresetId = presetId;
     if (presetId.contains(':')) {
       final parts = presetId.split(':');
