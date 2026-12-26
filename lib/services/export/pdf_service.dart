@@ -373,7 +373,9 @@ class PdfService {
         'No lyrics or chords yet.',
         style: pw.TextStyle(font: font),
       );
-      for (final song in songs.map(_printableSong)) {
+      for (final item in items) {
+        final song = _asPlayed(item, songById);
+        if (song == null) continue;
         pdf.addPage(
           _onePageSheet(
             _sheetHeader(
@@ -548,7 +550,7 @@ class PdfService {
         n = 0;
         continue;
       }
-      final song = songById[item.songId];
+      final song = _asPlayed(item, songById);
       if (song == null) continue; // skip unavailable songs in export
       n++;
       widgets.add(
@@ -739,7 +741,7 @@ class PdfService {
         n = 0;
         continue;
       }
-      final song = songById[item.songId];
+      final song = _asPlayed(item, songById);
       if (song == null) continue;
       n++;
       final mine =
@@ -822,8 +824,7 @@ class PdfService {
   /// chord progression per section. Harmony comes from [Section.chordChart]
   /// (chord tokens only, consecutive repeats collapsed); a section without
   /// bracketed chords falls back to its free-text notes ("chord progressions"
-  /// per the model docs). Key/BPM use the our→original fallback like the rest
-  /// of the app — the other layouts print blanks without it.
+  /// per the model docs).
   static pw.Page _cheatSheetPage(
     Setlist setlist,
     List<SetlistItem> items,
@@ -905,14 +906,14 @@ class PdfService {
         );
         continue;
       }
-      final song = songById[item.songId];
+      final song = _asPlayed(item, songById);
       if (song == null) continue;
       n++;
 
-      final key = (song.ourKey ?? song.originalKey)?.trim();
-      final bpm = song.ourBPM ?? song.originalBPM;
+      final key = song.ourKey;
+      final bpm = song.ourBPM;
       final meta = <String>[
-        if (key != null && key.isNotEmpty) '$key · ${keyToScale(key).quality}',
+        if (key != null) '$key · ${keyToScale(key).quality}',
         if (bpm != null) '$bpm BPM',
         '${song.accentBeats}/4',
       ].join('   ·   ');
@@ -1171,12 +1172,25 @@ class PdfService {
   static Song _printableSong(Song song) => song.copyWith(
     title: _printable(song.title),
     artist: _printable(song.artist),
-    ourKey: song.ourKey == null ? null : _printable(song.ourKey!),
-    originalKey: song.originalKey == null
-        ? null
-        : _printable(song.originalKey!),
     sections: song.sections.map(_printableSection).toList(),
   );
+
+  /// The song of [item] as this gig plays it, null when it is unavailable.
+  /// `ourKey` and `ourBPM` are what every layout prints: the gig's own value,
+  /// else the band's, else the original one.
+  static Song? _asPlayed(SetlistItem item, Map<String, Song> songById) {
+    final song = songById[item.songId];
+    if (song == null) return null;
+    final keys = [
+      item.keyOverride,
+      song.ourKey,
+      song.originalKey,
+    ].map((key) => _printable(key ?? '').trim()).where((key) => key.isNotEmpty);
+    return song.copyWith(
+      ourKey: keys.firstOrNull,
+      ourBPM: item.bpmOverride ?? song.ourBPM ?? song.originalBPM,
+    );
+  }
 
   /// [text] with typographic quotes and dashes as the plain signs Courier has.
   static String _courierText(String text) => text

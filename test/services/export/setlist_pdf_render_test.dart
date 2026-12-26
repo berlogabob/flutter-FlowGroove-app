@@ -238,6 +238,43 @@ void main() {
     }
   });
 
+  // The gig's own key and tempo, else the band's, else the original ones.
+  for (final (layout, gig, original, usual) in [
+    (SetlistPdfLayout.detailed, 'Em 92 BPM', 'F#m 77 BPM', 'Am 120 BPM'),
+    (SetlistPdfLayout.eventGuide, 'Em 92 BPM', 'F#m 77 BPM', 'Am 120 BPM'),
+    for (final list in [
+      SetlistPdfLayout.compact,
+      SetlistPdfLayout.performer,
+      SetlistPdfLayout.pack,
+    ])
+      (list, 'Em · 92 BPM', 'F#m · 77 BPM', 'Am · 120 BPM'),
+    (
+      SetlistPdfLayout.cheatSheet,
+      'Em · minor · 92 BPM',
+      'F#m · minor · 77 BPM',
+      'Am · minor · 120 BPM',
+    ),
+  ]) {
+    test("${layout.name}: prints the gig's key and tempo", () async {
+      final text = _printedText(await build(layout));
+      expect(text, contains(gig));
+      expect(text, contains(original));
+      // The same song later in the set, without a gig key.
+      expect(text, contains(usual));
+    });
+  }
+
+  test("the pack has a sheet per setlist song, in the gig's key", () async {
+    final text = _printedText(await build(SetlistPdfLayout.pack));
+    final sheets = [
+      'Белый снег Em · minor · 92 BPM',
+      'River F#m · minor · 77 BPM',
+      'Белый снег Am · minor · 120 BPM',
+    ].map(text.indexOf).toList();
+    expect(sheets, everyElement(isNonNegative));
+    expect(sheets, [...sheets]..sort());
+  });
+
   test('the pack prints chords over Cyrillic and Latin lyrics', () async {
     final text = _printedText(await build(SetlistPdfLayout.pack));
     // Each chord comes right before the syllable it stands over.
