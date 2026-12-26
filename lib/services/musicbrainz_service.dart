@@ -171,20 +171,20 @@ class MusicBrainzService {
   }
 
   /// Enforce rate limiting (1 request per second)
+  ///
+  /// The send time is taken before waiting, so requests that arrive together
+  /// queue up one behind another.
   Future<void> _enforceRateLimit() async {
     final now = DateTime.now();
+    final next = _lastRequestTime?.add(_rateLimitDelay);
+    final slot = next != null && next.isAfter(now) ? next : now;
+    _lastRequestTime = slot;
 
-    if (_lastRequestTime != null) {
-      final elapsed = now.difference(_lastRequestTime!);
-
-      if (elapsed < _rateLimitDelay) {
-        final delay = _rateLimitDelay - elapsed;
-        debugPrint('MusicBrainz rate limit: waiting ${delay.inMilliseconds}ms');
-        await Future<void>.delayed(delay);
-      }
+    final delay = slot.difference(now);
+    if (delay > Duration.zero) {
+      debugPrint('MusicBrainz rate limit: waiting ${delay.inMilliseconds}ms');
+      await Future<void>.delayed(delay);
     }
-
-    _lastRequestTime = DateTime.now();
   }
 
   /// Reset rate limit tracking (for testing)
