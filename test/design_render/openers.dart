@@ -1531,6 +1531,7 @@ final kOpeners = <String, Opener>{
   'edit_section_dialog': Opener(
     (context, _, _) => showAppSheet<void>(
       context: context,
+      showDragHandle: false,
       builder: (_) => EditSectionDialog(
         section: Section(
           id: 'section1',

@@ -104,6 +104,7 @@ class _SongConstructorState extends State<SongConstructor> {
   Future<void> _editSection(Section section) async {
     final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
+      showDragHandle: false,
       builder: (context) => EditSectionDialog(section: section),
     );
 

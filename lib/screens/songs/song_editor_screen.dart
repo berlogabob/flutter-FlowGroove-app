@@ -108,21 +108,21 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
   Future<void> _editSection(Section s) async {
     final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
+      showDragHandle: false,
       builder: (_) => EditSectionDialog(section: s),
     );
     if (result == null || !mounted) return;
+    final edited = s.copyWith(
+      name: result['name'] as String?,
+      notes: result['notes'] as String?,
+      duration: result['duration'] as int?,
+      chordChart: result['chordChart'] as String?,
+    );
+
+    // By id: the list may have another order by now, and a section that is
+    // gone from the text stays gone.
     _sync.editMap(
-      (sections) => [
-        for (final x in sections)
-          x.id != s.id
-              ? x
-              : x.copyWith(
-                  name: result['name'] as String?,
-                  notes: result['notes'] as String?,
-                  duration: result['duration'] as int?,
-                  chordChart: result['chordChart'] as String?,
-                ),
-      ],
+      (sections) => [for (final x in sections) x.id == s.id ? edited : x],
     );
   }
 
