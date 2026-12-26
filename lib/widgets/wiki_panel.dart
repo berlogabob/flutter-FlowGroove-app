@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../router/app_router.dart' show appRouter;
 import '../theme/mono_pulse_theme.dart';
+import '../utils/snackbar.dart';
 import 'wiki_content.dart';
 
 /// Desktop-only right panel showing the wiki page that matches the current app
@@ -85,6 +86,18 @@ class _WikiPanelState extends State<WikiPanel> {
     }
   }
 
+  Future<void> _open(BuildContext context, Uri url) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Help link failed: $e');
+    }
+    if (!opened && context.mounted) {
+      showAppSnackBar(context, 'Could not open this link.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Material ancestor: the panel is a sibling of the app navigator (see
@@ -126,6 +139,16 @@ class _WikiPanelState extends State<WikiPanel> {
             child: FutureBuilder<String>(
               future: _content,
               builder: (context, snap) {
+                if (snap.hasError) {
+                  return Center(
+                    child: Text(
+                      'Could not load this help page.',
+                      style: MonoPulseTypography.bodyMedium.copyWith(
+                        color: context.mp.textSecondary,
+                      ),
+                    ),
+                  );
+                }
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
@@ -156,12 +179,8 @@ class _WikiPanelState extends State<WikiPanel> {
                         _content = _load(key);
                       });
                     } else {
-                      // External/unknown → new tab; resolve relative links
-                      // against the current URL so `../faq/` etc. still work.
-                      launchUrl(
-                        Uri.base.resolve(href),
-                        mode: LaunchMode.externalApplication,
-                      );
+                      // Everything else opens on the public site.
+                      _open(context, siteUrlForHref(href, from: _key));
                     }
                   },
                 );

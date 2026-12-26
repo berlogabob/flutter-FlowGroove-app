@@ -58,7 +58,16 @@ const _pages = <String>{
   'metronome',
   'tuner',
   'concert-mode',
+  'ai-and-import',
+  'changelog',
 };
+
+/// Public address of the page a help link leads to, for a link that is not a
+/// bundled help page. [from] is the help page the link is written on; relative
+/// links start from that page's own address, as on the site.
+Uri siteUrlForHref(String href, {required String from}) =>
+    Uri.parse('https://flowgroove.app/wiki/${from == '_index' ? '' : '$from/'}')
+        .resolve(href.trim());
 
 /// Maps a markdown link [href] to a bundled wiki key, or `null` when the link is
 /// external/unknown (the caller should open those in a new browser tab instead
@@ -74,6 +83,9 @@ String? wikiKeyForHref(String href) {
       lower.startsWith('//')) {
     return null; // external — open in a new tab
   }
+  // A path from the site root is a help page only under /wiki/: a blog post
+  // may carry the same name as one.
+  if (h.startsWith('/') && !h.startsWith('/wiki/')) return null;
   var s = h.split('#').first.split('?').first;
   if (s.endsWith('.md')) s = s.substring(0, s.length - 3);
   s = s.replaceAll(RegExp(r'/+$'), '');
