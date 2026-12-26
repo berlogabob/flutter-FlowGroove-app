@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flowgroove/models/audio_region.dart';
@@ -7,6 +8,7 @@ import 'package:flowgroove/providers/data/backing_transport_provider.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/sequencer_providers.dart';
 import 'package:flowgroove/services/audio/backing_engine.dart';
+import 'package:flowgroove/services/audio/midi/drum_samples.dart';
 import 'package:flowgroove/services/audio/seq/sequencer.dart';
 import 'package:flowgroove/services/audio/seq/sequencer_driver.dart';
 import 'package:flowgroove/services/audio/seq/stem_track.dart';
@@ -71,6 +73,30 @@ void main() {
     ]);
     expect(container.read(backingTransportProvider).spans.single.bars, 8);
   });
+
+  for (final bars in [
+    null,
+    [for (var bar = 0; bar <= 600; bar++) bar * 2000],
+  ]) {
+    test('the screen gets turns while the drums of a long song are made '
+        '(${bars == null ? 'steady' : 'own bars'})', () async {
+      await preloadDrumSamples();
+      var turns = 0;
+      final screen = Timer.periodic(Duration.zero, (_) => turns++);
+      addTearDown(screen.cancel);
+      await container
+          .read(backingTransportProvider.notifier)
+          .attachAudio(
+            audio: Int16List(20 * 60 * 8000),
+            spans: const [],
+            drums: defaultDrumPattern(),
+            bpm: 120,
+            bars: bars,
+          );
+      expect(engine.loads.single.names, ['Song', 'Drums']);
+      expect(turns, greaterThan(1));
+    });
+  }
 
   test(
     'hands a stereo song and fractional grid to the backing engine',

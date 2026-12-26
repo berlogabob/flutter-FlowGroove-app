@@ -170,7 +170,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
   }
 
   void _retry() {
-    retryMidiSong(ref, widget.entry);
+    retryMidiSong(ref.invalidate, widget.entry);
     setState(_scheduleAttach);
   }
 
@@ -200,7 +200,9 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                 : sections,
           );
     } catch (error) {
-      if (mounted && widget.entry == entry) setState(() => _error = error);
+      // A failed render says why itself, and its pads can be tapped again.
+      final said = !mounted || ref.read(backingTransportProvider).error != null;
+      if (!said && widget.entry == entry) setState(() => _error = error);
     }
   }
 
@@ -290,12 +292,10 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                 if (bars != null && bars < totalBars)
                   Text('Covers $bars of $totalBars bars'),
                 if (state.rendering) Text('Rendering ${bpm.round()} BPM…'),
-                if (_error != null)
+                if (_error != null || state.error != null)
                   Row(
                     children: [
-                      const Expanded(
-                        child: Text('Unable to load MIDI backing'),
-                      ),
+                      Expanded(child: Text(state.error ?? _noFile)),
                       TextButton(onPressed: _retry, child: const Text('Retry')),
                     ],
                   ),
@@ -756,3 +756,5 @@ class LiveHostBar extends ConsumerWidget {
     );
   }
 }
+
+const _noFile = 'Unable to load MIDI backing';

@@ -1833,6 +1833,32 @@ void main() {
     expect(engine.commands.last.kind, BackingKind.launch);
   });
 
+  testWidgets('drums that cannot be prepared leave a song that plays alone', (
+    tester,
+  ) async {
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.text('Click'));
+    await settleAudio(tester);
+    expect(engine.loads, hasLength(1));
+    engine.loadError = StateError('full');
+    await tester.tap(find.text('Drums'));
+    await settleAudio(tester);
+    expect(
+      find.textContaining("Couldn't start click & drums."),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Play'));
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(audio.players.values.single.playing, isTrue);
+  });
+
   testWidgets('turning click on while stopped stays stopped', (tester) async {
     PracticeRegionsScreen.decodePcm = (
       bytes, {

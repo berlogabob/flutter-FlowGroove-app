@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 
 import '../../models/midi_song.dart';
 import '../../models/song_lab.dart';
@@ -39,10 +40,14 @@ final midiSongProvider = FutureProvider.autoDispose
       }
     });
 
-/// Reads the file of [entry] again after a failed load.
-void retryMidiSong(WidgetRef ref, SongLabEntry entry) {
+/// Reads the file of [entry] again after a failed load, with the
+/// `invalidate` of a widget's or a provider's ref.
+void retryMidiSong(
+  void Function(ProviderOrFamily provider) invalidate,
+  SongLabEntry entry,
+) {
   if (entry.midiSong?.fileUrl case final url?) {
-    ref.invalidate(_midiSongByUrlProvider(url));
+    invalidate(_midiSongByUrlProvider(url));
   }
-  ref.invalidate(midiSongProvider(entry));
+  invalidate(midiSongProvider(entry));
 }

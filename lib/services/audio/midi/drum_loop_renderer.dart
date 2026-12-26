@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
 import '../../../models/midi_pattern.dart';
 import 'drum_map.dart';
 import 'drum_samples.dart';
+import 'render_pause.dart';
 
 Float32List renderLane(
   MidiPattern p,
@@ -30,12 +32,15 @@ Float32List renderLane(
 }
 
 /// Mixes the pattern into one mono stem on the backing engine's bar grid.
-Int16List renderDrumLoop(
+/// A long stem gives way to the screen through [yieldHook] ([pacedPause]).
+Future<Int16List> renderDrumLoop(
   MidiPattern pattern,
   double bpm, {
   required int sampleRate,
   required int frames,
-}) {
+  FutureOr<void> Function()? yieldHook,
+}) async {
+  final pause = pacedPause(yieldHook);
   final mix = Float32List(frames);
   for (final lane in DrumLane.values) {
     if (!pattern.hits.any((hit) => laneForNote(hit.note) == lane)) continue;
@@ -46,18 +51,33 @@ Int16List renderDrumLoop(
       drumSample(lane, sampleRate: sampleRate),
       sampleRate: sampleRate,
     );
-    for (var i = 0; i < frames; i++) {
-      if (samples.isNotEmpty) mix[i] += samples[i % samples.length];
+    await pause();
+    if (samples.isEmpty) continue;
+    // A second at a time, so that a long song cannot hold the screen.
+    for (var from = 0; from < frames; from += sampleRate) {
+      final end = min(from + sampleRate, frames);
+      for (var i = from; i < end; i++) {
+        mix[i] += samples[i % samples.length];
+      }
+      await pause();
     }
   }
-  return _pcm16(mix);
+  return _pcm16(mix, sampleRate, pause);
 }
 
-Int16List _pcm16(Float32List mix) {
+Future<Int16List> _pcm16(
+  Float32List mix,
+  int sampleRate,
+  Future<void> Function() pause,
+) async {
   final pcm = Int16List(mix.length);
-  for (var i = 0; i < mix.length; i++) {
-    final value = mix[i].clamp(-1.0, 1.0);
-    pcm[i] = (value * (value < 0 ? 32768 : 32767)).round();
+  for (var from = 0; from < mix.length; from += sampleRate) {
+    final end = min(from + sampleRate, mix.length);
+    for (var i = from; i < end; i++) {
+      final value = mix[i].clamp(-1.0, 1.0);
+      pcm[i] = (value * (value < 0 ? 32768 : 32767)).round();
+    }
+    await pause();
   }
   return pcm;
 }
@@ -66,13 +86,14 @@ Int16List _pcm16(Float32List mix) {
 /// recorded without a click): the pattern's bars, round and round, on the
 /// song's own bars, each hit as far into its bar as it is in the pattern's.
 /// [barStarts] is where the song's bars start, in seconds; bars past the
-/// last are as long as the last one.
-Int16List renderDrumsOnBars(
+/// last are as long as the last one. Gives way as [renderDrumLoop] does.
+Future<Int16List> renderDrumsOnBars(
   MidiPattern pattern,
   List<double> barStarts, {
   required int sampleRate,
   required int frames,
-}) {
+  FutureOr<void> Function()? yieldHook,
+}) async {
   final steps = pattern.beatsPerBar * pattern.stepsPerBeat;
   if (barStarts.length < 2 || pattern.bars < 1 || steps < 1) {
     throw ArgumentError('Invalid bars');
@@ -82,6 +103,7 @@ Int16List renderDrumsOnBars(
     return barStarts[i] + (bar - i) * (barStarts[i + 1] - barStarts[i]);
   }
 
+  final pause = pacedPause(yieldHook);
   final mix = Float32List(frames);
   final samples = <DrumLane, Float32List>{};
   for (var bar = 0; startOf(bar) * sampleRate < frames; bar++) {
@@ -100,6 +122,7 @@ Int16List renderDrumsOnBars(
         mix[at + i] += sample[i] * gain;
       }
     }
+    await pause();
   }
-  return _pcm16(mix);
+  return _pcm16(mix, sampleRate, pause);
 }

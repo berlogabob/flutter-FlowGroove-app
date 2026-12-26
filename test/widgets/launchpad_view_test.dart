@@ -463,6 +463,19 @@ void main() {
     expect(transport.attached, isNotNull);
   });
 
+  testWidgets('a render that failed says why and leaves the pads usable', (
+    tester,
+  ) async {
+    final transport = _Transport(_state(2));
+    await _pump(tester, transport);
+    transport.snapshot = _state(2).copyWith(error: 'Could not prepare it.');
+    await tester.pump();
+    expect(find.text('Could not prepare it.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.tap(find.text('Section 2'));
+    expect(transport.launches, ['s1']);
+  });
+
   testWidgets('notes changed on another device are rendered again', (
     tester,
   ) async {

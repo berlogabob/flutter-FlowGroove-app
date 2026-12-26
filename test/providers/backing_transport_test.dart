@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flowgroove/models/metronome_state.dart';
+import 'package:flowgroove/models/midi_pattern.dart';
 import 'package:flowgroove/models/midi_song.dart';
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/models/section_span.dart';
@@ -36,6 +39,7 @@ class FakeBackingEngine implements BackingEngine {
   final calls = <String>[];
   final gains = <int, double>{};
   Completer<void>? loadGate;
+  Object? loadError;
 
   @override
   Stream<BackingState> get states => events.stream;
@@ -48,6 +52,7 @@ class FakeBackingEngine implements BackingEngine {
     calls.add('load');
     loads.add(stems);
     await loadGate?.future;
+    if (loadError case final error?) throw error;
   }
 
   @override
@@ -124,7 +129,7 @@ void main() {
     Section(id: 'chorus', name: 'Chorus', duration: 8),
   ];
 
-  setUp(() {
+  void create() {
     engine = FakeBackingEngine();
     metro = FakeMetronome();
     container = ProviderContainer(
@@ -135,7 +140,24 @@ void main() {
       ],
     );
     transport = container.read(backingTransportProvider.notifier);
+  }
+
+  /// Runs [body] on a fresh transport whose time passes only when told to.
+  void inFakeTime(void Function(FakeAsync async) body) => fakeAsync((async) {
+    container.dispose();
+    create();
+    body(async);
   });
+
+  /// Lets [work] finish; no debounce passes.
+  void finish(FakeAsync async, Future<void> work) {
+    var done = false;
+    unawaited(work.then((_) => done = true));
+    async.elapse(Duration.zero);
+    expect(done, isTrue);
+  }
+
+  setUp(create);
 
   tearDown(() async {
     container.dispose();
@@ -333,47 +355,50 @@ void main() {
     },
   );
 
-  test(
-    'a second tempo change while the resume is still queued keeps it',
-    () async {
-      await transport.attach(entry(), sections);
-      await transport.launch('verse');
+  test('a second tempo change while the resume is still queued keeps it', () {
+    inFakeTime((async) {
+      finish(async, transport.attach(entry(), sections));
+      finish(async, transport.launch('verse'));
       engine.playing(engine.commands.last);
       engine.barEvents.add(3);
       metro.tempo(130);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      async.elapse(const Duration(milliseconds: 300));
       expect(container.read(backingTransportProvider).queuedId, 'verse');
       metro.tempo(135);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      async.elapse(const Duration(milliseconds: 300));
       expect(container.read(backingTransportProvider).queuedId, 'verse');
       expect(engine.loads.last.renderBpm, 135);
-    },
-  );
+    });
+  });
 
-  test('tempo changes clear, debounce, reload and resume next bar', () async {
-    await transport.attach(entry(), sections);
-    await transport.launch('verse');
-    final previous = engine.commands.last;
-    engine.playing(previous);
-    engine.barEvents.add(3);
-    metro.tempo(130);
-    expect(container.read(backingTransportProvider).rendering, isTrue);
-    expect(container.read(backingTransportProvider).playingId, isNull);
-    engine.playing(previous);
-    await transport.launch('chorus');
-    expect(engine.commands, hasLength(1));
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(engine.calls.last, 'clear');
-    metro.tempo(140);
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    expect(engine.loads, hasLength(2));
-    expect(engine.calls, ['clear', 'load', 'clear', 'clear', 'load']);
-    expect(engine.loads.last.renderBpm, 140);
-    expect(engine.commands.last.atBar, 4);
-    expect(container.read(backingTransportProvider).playingId, isNull);
-    expect(container.read(backingTransportProvider).queuedId, 'verse');
-    engine.playing(engine.commands.last);
-    expect(container.read(backingTransportProvider).playingId, 'verse');
+  test('tempo changes clear, debounce, reload and resume next bar', () {
+    inFakeTime((async) {
+      finish(async, transport.attach(entry(), sections));
+      finish(async, transport.launch('verse'));
+      final previous = engine.commands.last;
+      engine.playing(previous);
+      engine.barEvents.add(3);
+      metro.tempo(130);
+      expect(container.read(backingTransportProvider).rendering, isTrue);
+      expect(container.read(backingTransportProvider).playingId, isNull);
+      engine.playing(previous);
+      finish(async, transport.launch('chorus'));
+      expect(engine.commands, hasLength(1));
+      async.elapse(const Duration(milliseconds: 299));
+      expect(engine.calls.last, 'clear');
+      metro.tempo(140);
+      async.elapse(const Duration(milliseconds: 299));
+      expect(engine.loads, hasLength(1));
+      async.elapse(const Duration(milliseconds: 1));
+      expect(engine.loads, hasLength(2));
+      expect(engine.calls, ['clear', 'load', 'clear', 'clear', 'load']);
+      expect(engine.loads.last.renderBpm, 140);
+      expect(engine.commands.last.atBar, 4);
+      expect(container.read(backingTransportProvider).playingId, isNull);
+      expect(container.read(backingTransportProvider).queuedId, 'verse');
+      engine.playing(engine.commands.last);
+      expect(container.read(backingTransportProvider).playingId, 'verse');
+    });
   });
 
   test(
@@ -466,24 +491,92 @@ void main() {
     expect(engine.loads, hasLength(1));
   });
 
-  test('tempo reload preserves stem gains', () async {
-    await transport.attach(entry(), sections);
-    transport.minusOne('Bass');
-    metro.tempo(160);
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    expect(engine.gains[engine.loads.last.names.indexOf('Bass')], 0);
-    expect(engine.loads, hasLength(2));
+  test('tempo reload preserves stem gains', () {
+    inFakeTime((async) {
+      finish(async, transport.attach(entry(), sections));
+      transport.minusOne('Bass');
+      metro.tempo(160);
+      async.elapse(const Duration(milliseconds: 300));
+      expect(engine.gains[engine.loads.last.names.indexOf('Bass')], 0);
+      expect(engine.loads, hasLength(2));
+    });
   });
 
-  test('stop during tempo rendering cancels automatic resume', () async {
-    await transport.attach(entry(), sections);
-    await transport.launch('verse');
-    engine.playing(engine.commands.last);
-    metro.tempo(150);
-    await transport.stop();
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    expect(engine.loads, hasLength(2));
-    expect(engine.commands, hasLength(1));
-    expect(container.read(backingTransportProvider).playingId, isNull);
+  group('a render that fails', () {
+    BackingTransportState now() => container.read(backingTransportProvider);
+
+    test('after a tempo change frees the pads, and a tap tries again', () {
+      inFakeTime((async) {
+        finish(async, transport.attach(entry(), sections));
+        engine.loadError = StateError('full');
+        metro.tempo(150);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(engine.loads, hasLength(2));
+        expect(now().rendering, isFalse);
+        expect(now().error, startsWith('Could not prepare the backing.'));
+
+        // Still failing: nothing is launched over silence.
+        finish(async, transport.launch('verse'));
+        expect(engine.loads, hasLength(3));
+        expect(engine.commands, isEmpty);
+        expect(now().error, isNotNull);
+
+        engine.loadError = null;
+        finish(async, transport.launch('verse'));
+        expect(now().error, isNull);
+        expect(engine.loads.last.renderBpm, 150);
+        expect(engine.commands.single.kind, BackingKind.launch);
+      });
+    });
+
+    test('frees the pads whatever was being prepared', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final failing = <Future<void> Function()>[
+        () => transport.attach(entry(), sections),
+        () => transport.attachPattern(defaultDrumPattern(), 120),
+        () => transport.attachAudio(audio: Int16List(100), spans: const []),
+        transport.launchDiagnostic,
+      ];
+      for (final prepare in failing) {
+        engine.loadError = StateError('full');
+        await expectLater(prepare(), throwsStateError);
+        expect(now().rendering, isFalse);
+        expect(now().error, isNotNull);
+        engine.loadError = null;
+        await transport.attach(entry(), sections);
+        expect(now().error, isNull);
+      }
+    });
+
+    test('says nothing when a newer one has taken over', () async {
+      engine
+        ..loadGate = Completer<void>()
+        ..loadError = StateError('full');
+      final first = transport.attach(entry(), sections);
+      while (engine.loads.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      final second = transport.attach(entry(), sections);
+      engine.loadGate!.complete();
+      await first;
+      engine.loadError = null;
+      await second;
+      expect(now().error, isNull);
+      expect(now().rendering, isFalse);
+    });
+  });
+
+  test('stop during tempo rendering cancels automatic resume', () {
+    inFakeTime((async) {
+      finish(async, transport.attach(entry(), sections));
+      finish(async, transport.launch('verse'));
+      engine.playing(engine.commands.last);
+      metro.tempo(150);
+      finish(async, transport.stop());
+      async.elapse(const Duration(milliseconds: 300));
+      expect(engine.loads, hasLength(2));
+      expect(engine.commands, hasLength(1));
+      expect(container.read(backingTransportProvider).playingId, isNull);
+    });
   });
 }

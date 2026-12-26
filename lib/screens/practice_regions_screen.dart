@@ -886,8 +886,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         ..setTimeSignature(
           TimeSignature(numerator: grid.beatsPerBar, denominator: 4),
         );
-      // The grid's own tempo goes along: where the click can follow the
-      // song, the song plays at it and a pad reads it at its own place.
+      // The song's own tempo goes along: it plays at it, on the click's grid.
       final song = alignToDownbeat(pcm, _syncGrid.offsetMs, rate);
       final spans = _syncSpans();
       await transport.attachSong(song, spans, drums, grid.bpm, _syncGrid.bars);
@@ -900,6 +899,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     } catch (e, stack) {
       if (resumePlayer) unawaited(_player.play());
       if (mounted) {
+        if (ref.read(backingTransportProvider).error != null) _sync = false;
         showAppSnackBar(
           context,
           userMessage(

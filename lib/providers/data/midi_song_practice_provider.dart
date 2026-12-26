@@ -198,6 +198,7 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
         state = state.copyWith(
           playing: next.playingId != null,
           loading: next.rendering,
+          error: next.error,
         );
       });
     }
