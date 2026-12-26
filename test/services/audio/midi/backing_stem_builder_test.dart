@@ -52,6 +52,7 @@ void main() {
           ]),
         ]);
         var yields = 0;
+        final work = Stopwatch()..start();
         final stems = await buildBackingStems(
           song: input,
           renderBpm: bpm,
@@ -69,10 +70,30 @@ void main() {
         final onset = drums.indexWhere((value) => value != 0);
         expect(onset, closeTo(frame(5, bpm), 1));
         expect(stems['Bass'], contains(isNot(0)));
-        expect(yields, greaterThan(16 * 4 * 60 / bpm));
+        expect(yields, lessThanOrEqualTo(work.elapsedMilliseconds ~/ 8));
       },
     );
   }
+
+  test('gives way to the screen after a block of work, not after every '
+      'note', () async {
+    final input = song([
+      track(0, 'Drums', [
+        for (var i = 0; i < 3000; i++)
+          MidiNote(tick: i * 60, dur: 60, pitch: 42, vel: 100),
+      ]),
+    ]);
+    var yields = 0;
+    final work = Stopwatch()..start();
+    await buildBackingStems(
+      song: input,
+      renderBpm: 120,
+      sampleRate: sampleRate,
+      yieldHook: () => yields++,
+    );
+    expect(yields, greaterThan(0));
+    expect(yields, lessThanOrEqualTo(work.elapsedMilliseconds ~/ 8));
+  });
 
   test('groups all roles into four stems and honors track settings', () async {
     final input = song([

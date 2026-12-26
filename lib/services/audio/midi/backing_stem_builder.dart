@@ -7,6 +7,7 @@ import '../../../utils/bar_math.dart';
 import './note_edit.dart';
 import 'midi_song_meta_builder.dart';
 import 'midi_track_renderer.dart';
+import 'render_pause.dart';
 
 /// The stem name of each track, in order: a repeated name gets ' 2', ' 3'.
 /// A null name is a silent track: it has no stem.
@@ -100,7 +101,7 @@ Future<Map<String, Int16List>> buildBackingStems({
   );
   final mixes = <String, Float64List>{};
   final stems = <String, Int16List>{};
-  final pause = yieldHook ?? () => Future<void>.delayed(Duration.zero);
+  final pause = pacedPause(yieldHook);
   final trackNames = trackStemNames(song, settings.tracks);
 
   // Turns one finished mix into its Int16 stem and lets go of the Float64
