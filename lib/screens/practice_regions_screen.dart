@@ -468,6 +468,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   /// Writes the current loop's practice to the log and starts a fresh one.
   void _flushSession() {
+    // The clock runs with the player or with click & drums, whichever plays.
+    final running = _playingSince != null;
     _stopClock();
     final start = _sessionStart;
     if (_logSessions &&
@@ -496,7 +498,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _reps = 0;
     _lastPosMs = 0;
     _sessionStart = null;
-    if (_playing) _playingSince = _sessionStart = DateTime.now();
+    if (running) _playingSince = _sessionStart = DateTime.now();
   }
 
   @override
@@ -907,6 +909,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   Future<void> _setSync(bool on, {bool withDrums = true}) async {
     final grid = _clickGrid;
     if (!on || grid == null) {
+      if (_sync) _clock(false);
       _flushSession();
       _metronome
         ..stop()
@@ -937,6 +940,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       final drums = withDrums ? await _songDrumsOrWarn() : null;
       if (!mounted || _clickGrid != grid || _stretched) return;
       await _player.pause();
+      _clock(false);
       _flushSession();
       _metronome
         ..stop()

@@ -2048,4 +2048,35 @@ void main() {
     expect(player.loadedUri, 'file:///loops/take.wav');
     expect(player.loopMode, LoopModeMessage.off);
   });
+
+  testWidgets('practice with click & drums is counted after a pad change', (
+    tester,
+  ) async {
+    PracticeRegionsScreen.minLoggedMs = 0;
+    addTearDown(() => PracticeRegionsScreen.minLoggedMs = 10000);
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    for (final id in ['verse', 'chorus', 'verse']) {
+      await tester.tap(find.byKey(ValueKey('region-pad-$id')));
+      await settleAudio(tester);
+    }
+    // Off: what follows is not practice.
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(
+      [for (final session in sessions.saved) session.regionName],
+      ['Whole song', 'Verse 2', 'Chorus', 'Verse 2'],
+    );
+  });
 }
