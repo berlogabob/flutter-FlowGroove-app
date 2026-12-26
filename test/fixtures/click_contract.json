@@ -1,0 +1,94 @@
+{
+  "about": "Example setups and the clicks every engine must play for them. The rule is in lib/services/audio/click/contract.dart. A click is [ms, sound, count-in]: ms from the first click of its part, sound is main, part or accent, and count-in is there and true while counting in. A tick is [ms from the first click, place in the bar]. A change comes atMs after the first click; its first click is heard between the two times in next, counted from the same moment.",
+  "toleranceMs": 2,
+  "atOnceMs": 100,
+  "reportMs": 25,
+  "defaults": {"bpm": 120, "beats": 4, "perBeat": 1, "pattern": [], "sound": "sine", "volume": 0.5, "countInBars": 0},
+  "sounds": {"main": 1600, "part": 800, "accent": 2000, "partGain": 1.4},
+  "cases": [
+    {
+      "name": "without a pattern main beats are high and parts low",
+      "setup": {"beats": 2, "perBeat": 2},
+      "clicks": [[0, "main"], [250, "part"], [500, "main"], [750, "part"], [1000, "main"], [1250, "part"]]
+    },
+    {
+      "name": "3/4 in eighths with an accent and a silent beat",
+      "setup": {"beats": 3, "perBeat": 2, "pattern": [["accent", "normal"], ["silent", "silent"], ["normal", "normal"]]},
+      "clicks": [[0, "accent"], [250, "part"], [1000, "main"], [1250, "part"], [1500, "accent"], [1750, "part"], [2500, "main"]]
+    },
+    {
+      "name": "30 BPM",
+      "setup": {"bpm": 30},
+      "clicks": [[0, "main"], [2000, "main"], [4000, "main"], [6000, "main"]]
+    },
+    {
+      "name": "1 BPM",
+      "setup": {"bpm": 1},
+      "clicks": [[0, "main"], [60000, "main"], [120000, "main"]]
+    },
+    {
+      "name": "400 BPM in three parts",
+      "setup": {"bpm": 400, "beats": 2, "perBeat": 3},
+      "clicks": [[0, "main"], [50, "part"], [100, "part"], [150, "main"], [200, "part"], [250, "part"], [300, "main"], [350, "part"]]
+    },
+    {
+      "name": "a tempo with decimals",
+      "setup": {"bpm": 62, "exactBpm": 62.4},
+      "clicks": [[0, "main"], [961.538, "main"], [1923.077, "main"], [2884.615, "main"], [3846.154, "main"], [4807.692, "main"], [5769.231, "main"], [6730.769, "main"]]
+    },
+    {
+      "name": "the count-in is heard",
+      "setup": {"bpm": 240, "beats": 2, "pattern": [["accent"], ["normal"]], "countInBars": 1},
+      "clicks": [[0, "accent", true], [250, "main", true], [500, "accent"], [750, "main"], [1000, "accent"]]
+    },
+    {
+      "name": "a tempo change keeps the place in the bar",
+      "setup": {"pattern": [["accent"], ["normal"], ["normal"], ["normal"]]},
+      "clicks": [[0, "accent"], [500, "main"], [1000, "main"]],
+      "change": {
+        "atMs": 1250,
+        "setup": {"bpm": 60},
+        "next": [1500, 1750],
+        "clicks": [[0, "main"], [1000, "accent"], [2000, "main"], [3000, "main"]]
+      }
+    },
+    {
+      "name": "a new volume and accent are heard on the next click",
+      "setup": {},
+      "clicks": [[0, "main"], [500, "main"], [1000, "main"]],
+      "change": {
+        "atMs": 1250,
+        "setup": {"volume": 0.2, "pattern": [["normal"], ["normal"], ["normal"], ["accent"]]},
+        "next": [1500, 1500],
+        "clicks": [[0, "accent"], [500, "main"], [1000, "main"]]
+      }
+    },
+    {
+      "name": "a phase reset starts the bar over without a count-in",
+      "setup": {"pattern": [["accent"], ["normal"], ["normal"], ["normal"]], "countInBars": 1},
+      "clicks": [[0, "accent", true], [500, "main", true], [1000, "main", true]],
+      "change": {
+        "atMs": 1250,
+        "resetPhase": true,
+        "setup": {},
+        "next": [1250, 1750],
+        "clicks": [[0, "accent"], [500, "main"], [1000, "main"], [1500, "main"], [2000, "accent"]]
+      }
+    }
+  ],
+  "report": {
+    "setup": {"beats": 3, "pattern": [["accent"], ["silent"], ["normal"]]},
+    "heard": [[0, 0], [1000, 2], [1500, 0], [2500, 2]],
+    "silent": [[500, 1], [2000, 1]]
+  },
+  "delay": {
+    "setup": {},
+    "outputDelayMs": 100,
+    "clickBeforeReportMs": 100
+  },
+  "grid": {
+    "setup": {"pattern": [["accent"], ["normal"], ["normal"], ["normal"]]},
+    "startedMsAgo": 1130,
+    "clicksFromStart": [[370, "main"], [870, "accent"], [1370, "main"]]
+  }
+}

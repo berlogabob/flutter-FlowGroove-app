@@ -92,6 +92,7 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
   WebAudioLookaheadPlaybackClient({
     required WebAudioMetronomeAudioClient webAudioClient,
     required super.hapticsClient,
+    super.scheduler,
     double? Function()? clock,
   }) : _webAudio = webAudioClient,
        _clock = clock ?? (() => webAudioClient.engine.currentContextTime),

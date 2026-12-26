@@ -1,7 +1,48 @@
-import 'package:flutter/foundation.dart' show VoidCallback;
-
 import '../../../models/beat_mode.dart';
 import '../../../models/metronome_state.dart';
+
+// The click contract: what every engine that plays the click must do.
+//
+// test/fixtures/click_contract.json holds example setups and the clicks they
+// must give; test/contract/click_contract_test.dart plays them on every
+// engine. To change the rule, change that file first.
+//
+// Setup    One object, [MetronomePlaybackConfig]. A cell is normal, accent or
+//          silent; without a pattern main beats are high and parts low.
+// Tempo    Every tempo the screen allows is played as shown, decimals too. A
+//          change of anything is heard by the next click and keeps the place
+//          in the bar.
+// Count-in Heard, in the same pattern, and its ticks are marked. Its bars are
+//          counted like any other. [MetronomePlaybackClient.resetPhase] starts
+//          the bar over and does not count in again.
+// Start    Without a grid the first click sounds at once. With
+//          [MetronomePlaybackConfig.grid] the engine joins that grid at the
+//          next tick, even in the middle of a song, and corrects its own drift
+//          on a bar line. Joining late, resuming and reconnecting are the same.
+// Report   Every tick, silent ones too, is reported when it is heard, not
+//          when it is queued.
+// Errors   An engine that cannot play stops, and calls onStopped once with a
+//          [ClickStopReason]. It never goes on ticking without sound.
+// Delay    The click is played early by the delay the engine knows of itself
+//          plus [MetronomePlaybackConfig.outputDelayMs]. The report is not
+//          moved.
+
+/// Why an engine stopped by itself.
+enum ClickStopReason {
+  cannotStart,
+
+  /// By the browser, or by the phone's silent switch.
+  blocked,
+  outputLost,
+  interrupted,
+  stoppedBySystem,
+}
+
+typedef ClickStoppedCallback = void Function([ClickStopReason? reason]);
+
+/// A beat shared with others: bar 0, beat 1 is heard at `startMs` on the
+/// clock that `nowMs` reads.
+typedef ClickGrid = ({int startMs, int Function() nowMs});
 
 typedef MetronomePlaybackTickCallback = void Function(
   MetronomePlaybackTick tick,
@@ -45,6 +86,8 @@ class MetronomePlaybackConfig {
     this.exactBpm,
     this.subdivisionGain = 1.4,
     this.countInBars = 0,
+    this.outputDelayMs = 0,
+    this.grid,
   });
 
   factory MetronomePlaybackConfig.fromState(MetronomeState state) {
@@ -80,6 +123,12 @@ class MetronomePlaybackConfig {
   final bool hapticsEnabled;
   final double subdivisionGain; // relative loudness of subdivision cells
   final int countInBars;
+
+  /// How late the current output sounds, as the user measured it.
+  final int outputDelayMs;
+
+  /// The shared beat to join, or null to start one's own.
+  final ClickGrid? grid;
 
   int get _safeAccentBeats => accentBeats.clamp(1, 12);
 
@@ -168,7 +217,7 @@ abstract class MetronomePlaybackClient {
   Future<void> start(
     MetronomePlaybackConfig config, {
     required MetronomePlaybackTickCallback onTick,
-    VoidCallback? onStopped,
+    ClickStoppedCallback? onStopped,
     int initialTick = -1,
   });
 

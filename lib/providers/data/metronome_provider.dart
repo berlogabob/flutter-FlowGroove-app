@@ -648,7 +648,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       await _playbackClient.start(
         MetronomePlaybackConfig.fromState(state),
         onTick: _handlePlaybackTick,
-        onStopped: _handlePlaybackStopped,
+        onStopped: ([_]) => _handlePlaybackStopped(),
         initialTick: initialTick,
       );
     } catch (error) {

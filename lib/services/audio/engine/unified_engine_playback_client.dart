@@ -59,7 +59,10 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
     AudioRouteMonitor? routeMonitor,
     this.haptics,
     int sampleRate = 48000,
+    WallClockScheduler? uiScheduler,
+    int Function()? clockMicros,
   }) : _sampleRate = sampleRate,
+       _uiScheduler = uiScheduler ?? WallClockScheduler(),
        _renderer = renderer ?? PcmClickRenderer(sampleRate: sampleRate),
        _sink = sink ?? NativeSoLoudSink(),
        _routeMonitor = routeMonitor ?? AudioRouteMonitor() {
@@ -67,6 +70,7 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
       sink: _sink,
       renderer: _renderer,
       sampleRate: _sampleRate,
+      clockMicros: clockMicros,
     );
     _loadCalibration();
   }
@@ -81,7 +85,7 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
   final MetronomeHapticsClient? haptics;
   late final MetronomeScheduler _scheduler;
 
-  final WallClockScheduler _uiScheduler = WallClockScheduler();
+  final WallClockScheduler _uiScheduler;
 
   /// Latency calibration. Starts with in-memory defaults (user offset 0) and is
   /// swapped for the prefs-backed instance once [_loadCalibration] resolves, so

@@ -55,12 +55,13 @@ class FlutterMetronomePlaybackClient implements MetronomePlaybackClient {
   FlutterMetronomePlaybackClient({
     required this._audioClient,
     required this._hapticsClient,
-  });
+    WallClockScheduler? scheduler,
+  }) : _scheduler = scheduler ?? WallClockScheduler();
 
   final MetronomeAudioClient _audioClient;
   final MetronomeHapticsClient _hapticsClient;
 
-  final WallClockScheduler _scheduler = WallClockScheduler();
+  final WallClockScheduler _scheduler;
   MetronomePlaybackConfig? _config;
   MetronomePlaybackTickCallback? _onTick;
   int _tickIndex = -1;

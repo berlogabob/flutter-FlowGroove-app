@@ -1,8 +1,12 @@
 import 'dart:async';
 
 class WallClockScheduler {
+  /// A test passes the [stopwatch] of its own clock.
+  WallClockScheduler({Stopwatch? stopwatch})
+    : _stopwatch = stopwatch ?? Stopwatch();
+
   Timer? _timer;
-  final Stopwatch _stopwatch = Stopwatch();
+  final Stopwatch _stopwatch;
   Duration _interval = Duration.zero;
   void Function()? _callback;
   int _tickCount = 0;
