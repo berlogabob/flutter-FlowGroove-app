@@ -7,6 +7,7 @@ import 'package:flowgroove/models/tuner_launch_context.dart';
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/repositories/firestore_song_repository.dart';
 import 'package:flowgroove/screens/bands/band_songs_screen.dart';
 import 'package:flowgroove/screens/songs/songs_list_screen.dart';
 import 'package:flowgroove/services/firestore_service.dart';
@@ -16,6 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 
+import '../../helpers/fake_firestore.dart';
 import '../../helpers/mocks.dart';
 import '../../helpers/mocks.mocks.dart';
 import '../../helpers/routed_test_harness.dart';
@@ -54,8 +56,14 @@ void main() {
           defaultTuningPresetId: 'builtin:guitar-standard',
         );
         final repo = repositories.MockSongRepository();
-        when(repo.saveSong(any, uid: anyNamed('uid'))).thenAnswer((_) async {});
-        when(repo.updateBandSong(any, any)).thenAnswer((_) async {});
+        when(
+          repo.updateSongFields(
+            any,
+            fields: anyNamed('fields'),
+            uid: anyNamed('uid'),
+            bandId: anyNamed('bandId'),
+          ),
+        ).thenAnswer((_) async => false);
         final bands = StreamController<List<Band>>();
         addTearDown(bands.close);
         AsyncValue<User?> auth = AsyncData(firebaseUser);
@@ -108,13 +116,15 @@ void main() {
         expect(launch!.effectiveBandId, bandScope ? 'band-123' : null);
         final save = launch!.saveSong!;
         await save(updated);
-        if (bandScope) {
-          verify(repo.updateBandSong(updated, 'band-123')).called(1);
-          verifyNever(repo.saveSong(any, uid: anyNamed('uid')));
-        } else {
-          verify(repo.saveSong(updated, uid: user.uid)).called(1);
-          verifyNever(repo.updateBandSong(any, any));
-        }
+        verify(
+          repo.updateSongFields(
+            'song-1',
+            fields: {'defaultTuningPresetId': 'builtin:guitar-standard'},
+            uid: user.uid,
+            bandId: bandScope ? 'band-123' : null,
+          ),
+        ).called(1);
+        verifyNoMoreInteractions(repo);
         clearInteractions(repo);
         await expectLater(
           save(updated.copyWith(id: 'other-song')),
@@ -154,8 +164,7 @@ void main() {
           await tester.pump();
           await expectLater(save(updated), throwsStateError);
         }
-        verifyNever(repo.saveSong(any, uid: anyNamed('uid')));
-        verifyNever(repo.updateBandSong(any, any));
+        verifyZeroInteractions(repo);
         bands.add([band]);
         liveUser.update(AsyncData(user.copyWith(accessRole: 'demo')));
         router.pop();
@@ -172,6 +181,84 @@ void main() {
         await expectLater(save(updated), throwsStateError);
       },
     );
+  }
+  for (final bandScope in [false, true]) {
+    testWidgets('linking a tuning keeps newer edits of a '
+        '${bandScope ? 'band' : 'personal'} song', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final user = MockDataHelper.createMockAppUser();
+      final firebaseUser = MockUser();
+      when(firebaseUser.uid).thenReturn(user.uid);
+      final auth = MockFirebaseAuth();
+      when(auth.currentUser).thenReturn(firebaseUser);
+      final band = MockDataHelper.createMockBand(
+        id: 'band-123',
+        members: [BandMember(uid: user.uid, role: BandMember.roleEditor)],
+      );
+      final song = MockDataHelper.createMockSong(
+        id: 'song-1',
+        title: 'Tuner Song',
+      );
+      final path = bandScope
+          ? 'bands/band-123/songs/song-1'
+          : 'users/${user.uid}/songs/song-1';
+      final firestore = FakeFirestore();
+      final doc = firestore.docs[path] = song.toJson();
+      TunerLaunchContext? launch;
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/library',
+        routes: [
+          GoRoute(
+            path: '/library',
+            builder: (_, _) => bandScope
+                ? BandSongsScreen(band: band)
+                : const SongsListScreen(),
+          ),
+          GoRoute(
+            path: '/tuner',
+            name: 'tuner',
+            builder: (_, state) {
+              launch = state.extra! as TunerLaunchContext;
+              return const TestRouteMarker('tuner');
+            },
+          ),
+        ],
+        overrides: [
+          appUserProvider.overrideWith(() => TestAppUserNotifier(user)),
+          currentUserProvider.overrideWithValue(
+            AsyncValue<User?>.data(firebaseUser),
+          ),
+          bandsProvider.overrideWith((ref) => Stream<List<Band>>.value([band])),
+          songsProvider.overrideWith((ref) => Stream.value([song])),
+          bandSongsProvider.overrideWith((ref, id) => Stream.value([song])),
+          songRepositoryProvider.overrideWithValue(
+            FirestoreSongRepository(firestore: firestore, auth: auth),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open in Tuner'));
+      await tester.pumpAndSettle();
+
+      doc
+        ..['title'] = 'Newer title'
+        ..['notes'] = 'Newer notes';
+      await launch!.saveSong!(
+        launch!.song.copyWith(defaultTuningPresetId: 'guitar:drop_d'),
+      );
+
+      final after = firestore.docs[path]!;
+      expect(after['title'], 'Newer title');
+      expect(after['notes'], 'Newer notes');
+      expect(after['defaultTuningPresetId'], 'guitar:drop_d');
+      await tester.pumpAndSettle();
+    });
   }
   group('BandSongsScreen', () {
     testWidgets('Add Song opens the song form scoped to the band, and Back '
