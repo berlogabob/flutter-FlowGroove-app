@@ -75,6 +75,9 @@ void showAppSnackBar(
       duration: actionLabel != null
           ? const Duration(seconds: 5)
           : const Duration(seconds: 4),
+      // A message with an action otherwise stays until it is dismissed: past
+      // the time its Undo still works, with every later message behind it.
+      persist: false,
       action: actionLabel != null && onAction != null
           ? SnackBarAction(
               label: actionLabel,

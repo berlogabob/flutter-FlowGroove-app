@@ -269,6 +269,32 @@ void main() {
       expect(find.text('Copied links'), findsOneWidget);
     });
 
+    for (final screenReader in [false, true]) {
+      testWidgets('Undo leaves in time and lets the next message in, '
+          'screen reader: $screenReader', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(accessibleNavigation: screenReader);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        final context = await pumpHost(tester);
+        showAppSnackBar(
+          context,
+          'Recording deleted',
+          actionLabel: 'Undo',
+          onAction: () {},
+        );
+        await tester.pumpAndSettle();
+        showAppSnackBar(context, 'Could not save', error: true);
+
+        // Well inside the 8 seconds a deleted recording's audio is kept for.
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+        expect(find.text('Undo'), findsNothing);
+        expect(find.text('Could not save'), findsOneWidget);
+      });
+    }
+
     testWidgets('without a pending Undo a new toast replaces the old one', (
       tester,
     ) async {
