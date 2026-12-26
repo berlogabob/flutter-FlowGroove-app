@@ -9,12 +9,12 @@
       {"t": "text", "v": "Quick action", "style": "headlineMedium"},
       {"t": "text", "v": "Sets what the pinned button on setlist cards does", "style": "bodyMedium", "color": "textSecondary", "pad": [8, 16, 12, 16]},
       {"t": "col", "gap": 2, "c": [
-        {"t": "tile", "lead": "av_timer", "title": "Open in metronome", "trail": "check"},
-        {"t": "tile", "lead": "mic_external", "title": "Event kit"},
-        {"t": "tile", "lead": "edit", "title": "Edit setlist"},
-        {"t": "tile", "lead": "share", "title": "Share"},
-        {"t": "tile", "lead": "playlist_add", "title": "Copy links"},
-        {"t": "tile", "lead": "folder_outlined", "title": "Export PDF"}
+        {"t": "tile", "lead": "radio_button_checked", "title": "Open in metronome", "trail": "av_timer"},
+        {"t": "tile", "lead": "radio_button_unchecked", "title": "Event kit", "trail": "theater_comedy_outlined"},
+        {"t": "tile", "lead": "radio_button_unchecked", "title": "Edit setlist", "trail": "edit"},
+        {"t": "tile", "lead": "radio_button_unchecked", "title": "Share", "trail": "share"},
+        {"t": "tile", "lead": "radio_button_unchecked", "title": "Copy links", "trail": "link"},
+        {"t": "tile", "lead": "radio_button_unchecked", "title": "Export PDF", "trail": "picture_as_pdf"}
       ]}
     ]}
   ]
