@@ -93,4 +93,4 @@ class BackingSheet extends ConsumerWidget {
 }
 
 String _instruments(int count) =>
-    '$count ${count == 1 ? 'instrument' : 'instruments'}';
+    count == 1 ? '1 instrument' : '$count instruments';
