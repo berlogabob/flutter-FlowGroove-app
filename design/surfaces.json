@@ -648,36 +648,36 @@
   {
     "key": "practice_regions_screen._leaveWithCandidate",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2125",
+    "source": "lib/screens/practice_regions_screen.dart:2126",
     "widget": "_leaveWithCandidate",
     "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
   },
   {
-    "key": "practice_regions_replace_n_sections",
-    "kind": "state",
-    "source": "lib/screens/practice_regions_screen.dart:2275",
-    "widget": "Practice regions: Replace N sections?",
-    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
-  },
-  {
     "key": "practice_regions_screen.ConfirmationDialog#2",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2278",
+    "source": "lib/screens/practice_regions_screen.dart:2279",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
   },
   {
-    "key": "practice_regions_screen._playbackOptions",
-    "kind": "sheet",
-    "source": "lib/screens/practice_regions_screen.dart:2987",
-    "widget": "_playbackOptions",
-    "spec": "design/figcraft/specs/practice_regions_speed_n.json"
+    "key": "practice_regions_replace_n_sections",
+    "kind": "state",
+    "source": "lib/screens/practice_regions_screen.dart:2279",
+    "widget": "Practice regions: Replace N sections?",
+    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
   },
   {
     "key": "practice_regions_speed_n",
     "kind": "state",
     "source": "lib/screens/practice_regions_screen.dart:2987",
     "widget": "Practice regions: Speed N%",
+    "spec": "design/figcraft/specs/practice_regions_speed_n.json"
+  },
+  {
+    "key": "practice_regions_screen._playbackOptions",
+    "kind": "sheet",
+    "source": "lib/screens/practice_regions_screen.dart:2988",
+    "widget": "_playbackOptions",
     "spec": "design/figcraft/specs/practice_regions_speed_n.json"
   },
   {
