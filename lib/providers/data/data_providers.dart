@@ -23,6 +23,10 @@ import '../../services/rehearsal_function_service.dart';
 import '../../services/storage_service.dart';
 import '../auth/auth_provider.dart';
 
+// How a screen waits for a repository's write.
+export '../../utils/confirmed_write.dart'
+    show WriteAck, allWrites, awaitServerAck;
+
 /// Provider for FirestoreService.
 ///
 /// Usage:

@@ -12,11 +12,20 @@ import '../models/song.dart';
 import '../models/song_commit.dart';
 import '../models/song_delta.dart';
 import '../services/analytics_service.dart';
+import '../utils/confirmed_write.dart';
 import 'doc_patch.dart';
+import 'firestore_timeout.dart';
 import 'song_repository.dart';
 
-/// Timeout duration for Firestore operations (10 seconds).
-const _firestoreTimeout = Duration(seconds: 10);
+/// How long to wait for the server's copy before a save goes on with the one
+/// on this phone. Short: the save must be in the queue before the UI says so
+/// (10 s, see `awaitServerAck`).
+const _readDeadline = Duration(seconds: 2);
+
+/// The song list shows the stored values when the catalog takes longer.
+const _catalogDeadline = Duration(seconds: 10);
+
+typedef _Json = Map<String, dynamic>;
 
 /// Firestore implementation of [SongRepository].
 ///
@@ -72,22 +81,12 @@ class FirestoreSongRepository implements SongRepository {
         return;
       }
 
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('songs')
-          .doc(song.id)
-          .set(song.toJson(), SetOptions(merge: true))
-          .timeout(_firestoreTimeout);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: saveSong timed out after ${_firestoreTimeout.inSeconds}s for song ${song.id}',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
+      await withFirestoreTimeout(
+        'saveSong ${song.id}',
+        () => _userSongDoc(
+          userId,
+          song.id,
+        ).set(song.toJson(), SetOptions(merge: true)),
       );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
@@ -112,16 +111,6 @@ class FirestoreSongRepository implements SongRepository {
         authorId: userId,
       );
       unawaited(AnalyticsService.logSongDeleted(songId: songId));
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: deleteSong timed out after ${_firestoreTimeout.inSeconds}s for song $songId',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
         throw ApiError.permission(
@@ -151,22 +140,9 @@ class FirestoreSongRepository implements SongRepository {
         return;
       }
 
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('songs')
-          .doc(song.id)
-          .update(song.toJson())
-          .timeout(_firestoreTimeout);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: updateSong timed out after ${_firestoreTimeout.inSeconds}s for song ${song.id}',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
+      await withFirestoreTimeout(
+        'updateSong ${song.id}',
+        () => _userSongDoc(userId, song.id).update(song.toJson()),
       );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
@@ -215,17 +191,13 @@ class FirestoreSongRepository implements SongRepository {
       }
 
       final after = edited.copyWith(bandId: bandId ?? edited.bandId).toJson();
-      await savePatch(
-        doc: docRef,
-        changes: (current) =>
-            _songChanges(docRef, original.toJson(), after, current),
-      ).timeout(_firestoreTimeout);
-    } on TimeoutException catch (e, stackTrace) {
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
+      await withFirestoreTimeout(
+        'saveSongEdit ${edited.id}',
+        () => savePatch(
+          doc: docRef,
+          changes: (current) =>
+              _songChanges(docRef, original.toJson(), after, current),
+        ),
       );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
@@ -340,52 +312,38 @@ class FirestoreSongRepository implements SongRepository {
       if (data == null) {
         throw ApiError.notFound(message: 'This song was not found.');
       }
+      final Future<void> write;
       if (_isLinkedSongData(data)) {
-        await _updateLinkedSongFields(
+        write = _updateLinkedSongFields(
           docRef: docRef,
           fields: fields,
           addTags: addTags,
           authorId: userId,
         );
-        return false;
-      }
-      if ((data['canonicalSongId'] as String? ?? '').isNotEmpty) {
+      } else if ((data['canonicalSongId'] as String? ?? '').isNotEmpty) {
         // Linked by an old version, in a shape that is no longer accepted:
         // store it in the current one.
-        final latest = await docRef
-            .get(const GetOptions(source: Source.server))
-            .timeout(_firestoreTimeout);
-        final json = {...?latest.data(), ...fields, 'id': songId};
-        json['tags'] = {...?json['tags'] as List?, ...addTags}.toList();
-        await _updateLinkedSong(
-          song: Song.fromJson(json),
+        final before = {...data, 'id': songId};
+        write = _updateLinkedSong(
+          song: Song.fromJson({
+            ...before,
+            ...fields,
+            'tags': {...?data['tags'] as List?, ...addTags}.toList(),
+          }),
+          original: Song.fromJson(before),
           docRef: docRef,
           ownerType: bandId != null ? 'band' : 'user',
           ownerId: bandId ?? userId,
           authorId: userId,
         );
-        return false;
+      } else {
+        write = docRef.update({
+          ...fields,
+          if (addTags.isNotEmpty) 'tags': FieldValue.arrayUnion(addTags),
+          'updatedAt': DateTime.now().toIso8601String(),
+        });
       }
-
-      try {
-        await docRef
-            .update({
-              ...fields,
-              if (addTags.isNotEmpty) 'tags': FieldValue.arrayUnion(addTags),
-              'updatedAt': DateTime.now().toIso8601String(),
-            })
-            .timeout(_firestoreTimeout);
-        return false;
-      } on TimeoutException {
-        return true;
-      }
-    } on TimeoutException catch (e, stackTrace) {
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
+      return await awaitServerAck(write) == WriteAck.queued;
     } on FirebaseException catch (e, stackTrace) {
       throw switch (e.code) {
         'permission-denied' => ApiError.permission(
@@ -418,16 +376,6 @@ class FirestoreSongRepository implements SongRepository {
         song: song,
         docRef: _userSongDoc(userId, song.id),
         authorId: userId,
-      );
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: revertSongToCanonical timed out after ${_firestoreTimeout.inSeconds}s for song ${song.id}',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
       );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
@@ -476,27 +424,15 @@ class FirestoreSongRepository implements SongRepository {
         );
       }
       final uid = contributorId ?? user.uid;
-      final name =
-          contributorName ?? user.displayName ?? user.email ?? 'Unknown';
 
       final bandSong = _copySongForBand(
         song: song,
         bandId: bandId,
         contributorId: uid,
-        contributorName: name,
+        contributorName: contributorName ?? user.displayName,
       );
 
       await saveBandSong(bandSong, bandId);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: addSongToBand timed out after ${_firestoreTimeout.inSeconds}s for band $bandId',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
         throw ApiError.permission(
@@ -522,13 +458,10 @@ class FirestoreSongRepository implements SongRepository {
         );
       }
 
-      final songDoc = await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .collection('songs')
-          .doc(songId)
-          .get()
-          .timeout(_firestoreTimeout);
+      final songDoc = await withFirestoreTimeout(
+        'addSongToBandById $songId',
+        () => _userSongDoc(user.uid, songId).get(),
+      );
 
       if (!songDoc.exists) {
         throw const ApiError(
@@ -542,20 +475,10 @@ class FirestoreSongRepository implements SongRepository {
         song: song,
         bandId: bandId,
         contributorId: user.uid,
-        contributorName: user.displayName ?? user.email ?? 'Unknown',
+        contributorName: user.displayName,
       );
 
       await saveBandSong(bandSong, bandId);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: addSongToBandById timed out after ${_firestoreTimeout.inSeconds}s for song $songId to band $bandId',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
         throw ApiError.permission(
@@ -587,22 +510,12 @@ class FirestoreSongRepository implements SongRepository {
 
       // Canonicalize the payload's bandId to the collection it lands in —
       // legacy Song objects can carry a null/stale bandId in toJson().
-      await _firestore
-          .collection('bands')
-          .doc(bandId)
-          .collection('songs')
-          .doc(song.id)
-          .set(song.copyWith(bandId: bandId).toJson(), SetOptions(merge: true))
-          .timeout(_firestoreTimeout);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: saveBandSong timed out after ${_firestoreTimeout.inSeconds}s for song ${song.id} in band $bandId',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
+      await withFirestoreTimeout(
+        'saveBandSong ${song.id}',
+        () => _bandSongDoc(
+          bandId,
+          song.id,
+        ).set(song.copyWith(bandId: bandId).toJson(), SetOptions(merge: true)),
       );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
@@ -644,16 +557,6 @@ class FirestoreSongRepository implements SongRepository {
         authorId: _currentUserId,
       );
       unawaited(AnalyticsService.logSongDeleted(songId: songId));
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: deleteBandSong timed out after ${_firestoreTimeout.inSeconds}s for song $songId in band $bandId',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
         throw ApiError.permission(
@@ -685,22 +588,12 @@ class FirestoreSongRepository implements SongRepository {
       }
 
       // Canonicalize the payload's bandId to the collection it lands in.
-      await _firestore
-          .collection('bands')
-          .doc(bandId)
-          .collection('songs')
-          .doc(song.id)
-          .update(song.copyWith(bandId: bandId).toJson())
-          .timeout(_firestoreTimeout);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: updateBandSong timed out after ${_firestoreTimeout.inSeconds}s for song ${song.id} in band $bandId',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
+      await withFirestoreTimeout(
+        'updateBandSong ${song.id}',
+        () => _bandSongDoc(
+          bandId,
+          song.id,
+        ).update(song.copyWith(bandId: bandId).toJson()),
       );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
@@ -732,16 +625,6 @@ class FirestoreSongRepository implements SongRepository {
         docRef: _bandSongDoc(bandId, song.id),
         authorId: _currentUserId,
       );
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint(
-        '⏱️ TIMEOUT: revertBandSongToCanonical timed out after ${_firestoreTimeout.inSeconds}s for song ${song.id} in band $bandId',
-      );
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
         throw ApiError.permission(
@@ -759,16 +642,12 @@ class FirestoreSongRepository implements SongRepository {
   @override
   Future<List<Song>> getSongs(String uid) async {
     try {
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('songs')
-          .get()
-          .timeout(_firestoreTimeout);
+      final snapshot = await withFirestoreTimeout(
+        'songs of $uid',
+        () => _firestore.collection('users').doc(uid).collection('songs').get(),
+      );
 
       return await _songsFromSnapshot(snapshot);
-    } on TimeoutException {
-      throw ApiError.network(message: 'Request timed out. Please try again.');
     } catch (e, stackTrace) {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }
@@ -777,16 +656,16 @@ class FirestoreSongRepository implements SongRepository {
   @override
   Future<List<Song>> getBandSongs(String bandId) async {
     try {
-      final snapshot = await _firestore
-          .collection('bands')
-          .doc(bandId)
-          .collection('songs')
-          .get()
-          .timeout(_firestoreTimeout);
+      final snapshot = await withFirestoreTimeout(
+        'songs of $bandId',
+        () => _firestore
+            .collection('bands')
+            .doc(bandId)
+            .collection('songs')
+            .get(),
+      );
 
       return await _songsFromSnapshot(snapshot, bandId: bandId);
-    } on TimeoutException {
-      throw ApiError.network(message: 'Request timed out. Please try again.');
     } catch (e, stackTrace) {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }
@@ -910,7 +789,7 @@ class FirestoreSongRepository implements SongRepository {
             .collection('canonical_songs')
             .where(FieldPath.documentId, whereIn: chunk)
             .get()
-            .timeout(_firestoreTimeout);
+            .timeout(_catalogDeadline);
 
         for (final doc in snapshot.docs) {
           final data = Map<String, dynamic>.from(doc.data());
@@ -929,12 +808,32 @@ class FirestoreSongRepository implements SongRepository {
     return result;
   }
 
+  /// The server's copy of [docRef], or else the one on this phone. Null when
+  /// neither can be had.
+  Future<DocumentSnapshot<_Json>?> _read(
+    DocumentReference<_Json> docRef,
+  ) async {
+    try {
+      return await docRef.get().timeout(_readDeadline);
+    } on TimeoutException {
+      // The phone's copy, below.
+    } on FirebaseException catch (e) {
+      if (e.code != 'unavailable') rethrow;
+    }
+    try {
+      return await docRef.get(const GetOptions(source: Source.cache));
+    } on FirebaseException {
+      return null;
+    }
+  }
+
   Future<CanonicalSong?> _getCanonicalSong(String canonicalSongId) async {
-    final doc = await _firestore
-        .collection('canonical_songs')
-        .doc(canonicalSongId)
-        .get()
-        .timeout(_firestoreTimeout);
+    final doc = await _read(
+      _firestore.collection('canonical_songs').doc(canonicalSongId),
+    );
+    if (doc == null) {
+      return _canonicalCache[canonicalSongId] ?? (throw _offline);
+    }
 
     if (!doc.exists) return null;
     final data = doc.data();
@@ -942,6 +841,11 @@ class FirestoreSongRepository implements SongRepository {
     data['id'] ??= doc.id;
     return CanonicalSong.fromJson(data);
   }
+
+  /// Nothing is stored or queued: this phone has no copy to work on.
+  static ApiError get _offline => ApiError.network(
+    message: 'No connection. Please try again when you are online.',
+  );
 
   Future<Song> _songFromUserSongDocument(
     DocumentSnapshot<Map<String, dynamic>> doc,
@@ -962,19 +866,24 @@ class FirestoreSongRepository implements SongRepository {
     );
   }
 
+  static final _emailAddress = RegExp(r'\S+@\S+\.\S+');
+
   Song _copySongForBand({
     required Song song,
     required String bandId,
     required String contributorId,
-    required String contributorName,
+    required String? contributorName,
   }) {
     final now = DateTime.now();
+    // Everybody in the band reads this name.
+    final name = (contributorName ?? '').trim();
+    final isName = name.isNotEmpty && !_emailAddress.hasMatch(name);
     return song.copyWith(
       id: _firestore.collection('bands').doc().id,
       bandId: bandId,
       originalOwnerId: song.originalOwnerId ?? contributorId,
       originalSongId: song.originalSongId ?? song.id,
-      contributedBy: contributorName,
+      contributedBy: isName ? name : 'Unknown',
       isCopy: true,
       contributedAt: now,
       createdAt: now,
@@ -1013,7 +922,10 @@ class FirestoreSongRepository implements SongRepository {
     required String ownerId,
     required String authorId,
   }) async {
-    if (song.latestCommitId != null || await _isStored(docRef)) {
+    final stored = await _read(docRef);
+    // Unknown without a connection: new, unless the song says otherwise, so
+    // that a new song can still wait on the device to be sent.
+    if (stored?.exists ?? song.latestCommitId != null) {
       return _updateLinkedSong(
         song: song,
         docRef: docRef,
@@ -1062,20 +974,7 @@ class FirestoreSongRepository implements SongRepository {
     final batch = _firestore.batch();
     batch.set(docRef, librarySong.toJson());
     batch.set(docRef.collection('commits').doc(commitId), commit.toJson());
-    await batch.commit().timeout(_firestoreTimeout);
-  }
-
-  /// Whether [docRef] exists. Without a connection an unknown document counts
-  /// as new, so that a new song can still wait on the device to be sent.
-  Future<bool> _isStored(DocumentReference<Map<String, dynamic>> docRef) async {
-    try {
-      return (await docRef.get().timeout(_firestoreTimeout)).exists;
-    } on TimeoutException {
-      return false;
-    } on FirebaseException catch (e) {
-      if (e.code != 'unavailable') rethrow;
-      return false;
-    }
+    await withFirestoreTimeout('saveLinkedSong ${song.id}', batch.commit);
   }
 
   /// Saves [song] over the stored copy, unless that one is newer. With
@@ -1098,115 +997,126 @@ class FirestoreSongRepository implements SongRepository {
       );
     }
 
-    await _firestore
-        .runTransaction((transaction) async {
-          final existingDoc = await transaction.get(docRef);
-          final data = existingDoc.exists ? existingDoc.data() : null;
-          LibrarySong? existing;
-          if (data != null &&
-              data['schemaVersion'] == LibrarySong.currentSchemaVersion) {
-            data['id'] ??= existingDoc.id;
-            existing = LibrarySong.fromJson(data);
-          }
+    late Map<DocumentReference<_Json>, _Json> history;
+    _Json changes(_Json? data) {
+      if (data == null) throw _offline;
+      LibrarySong? existing;
+      if (data['schemaVersion'] == LibrarySong.currentSchemaVersion) {
+        existing = LibrarySong.fromJson({'id': docRef.id, ...data});
+      }
 
-          var edited = song;
-          if (original != null) {
-            if (data == null || (existing?.isDeleted ?? false)) {
-              throw ApiError.notFound(message: 'This song was not found.');
-            }
-            final stored = existing == null
-                ? Song.fromJson({...data, 'id': song.id})
-                : _songFromLibrarySong(
-                    docId: song.id,
-                    librarySong: existing,
-                    canonical: existing.canonicalSongId == canonical.id
-                        ? canonical
-                        : null,
-                  );
-            final now = stored.toJson();
-            edited = Song.fromJson({
-              ...now,
-              ..._songChanges(docRef, original.toJson(), song.toJson(), now),
-            });
-          } else if (existing != null && !(isSave && existing.isDeleted)) {
-            if (song.latestCommitId != null &&
-                existing.latestCommitId != song.latestCommitId) {
-              throw ApiError.validation(
-                message: 'This song changed in another session. Reload it before saving again.',
+      var edited = song;
+      if (original != null) {
+        if (existing?.isDeleted ?? false) {
+          throw ApiError.notFound(message: 'This song was not found.');
+        }
+        final stored = existing == null
+            ? Song.fromJson({...data, 'id': song.id})
+            : _songFromLibrarySong(
+                docId: song.id,
+                librarySong: existing,
+                canonical: existing.canonicalSongId == canonical.id
+                    ? canonical
+                    : null,
               );
-            }
-            if (song.libraryBaseRevision != null &&
-                existing.baseRevision != song.libraryBaseRevision) {
-              throw ApiError.validation(
-                message: 'This song is based on a different canonical revision. Reload it before saving again.',
-              );
-            }
-          }
+        final now = stored.toJson();
+        edited = Song.fromJson({
+          ...now,
+          ..._songChanges(docRef, original.toJson(), song.toJson(), now),
+        });
+      } else if (existing != null && !(isSave && existing.isDeleted)) {
+        if (song.latestCommitId != null &&
+            existing.latestCommitId != song.latestCommitId) {
+          throw ApiError.validation(
+            message: 'This song changed in another session. Reload it before saving again.',
+          );
+        }
+        if (song.libraryBaseRevision != null &&
+            existing.baseRevision != song.libraryBaseRevision) {
+          throw ApiError.validation(
+            message: 'This song is based on a different canonical revision. Reload it before saving again.',
+          );
+        }
+      }
 
-          final delta = SongDelta.compute(canonical: canonical, song: edited);
-          final commitId = docRef.collection('commits').doc().id;
-          final now = DateTime.now();
-          final materialized = edited.copyWith(updatedAt: now);
-          final librarySong = LibrarySong(
-            id: song.id,
-            canonicalSongId: canonical.id,
-            ownerType: ownerType,
-            ownerId: ownerId,
-            baseRevision: canonical.canonicalRevision,
-            delta: delta,
-            materialized: materialized,
-            latestCommitId: commitId,
-            // A save carries its own date: a merge keeps the earliest one.
-            createdAt: isSave
-                ? song.createdAt
-                : existing?.createdAt ?? song.createdAt,
-            updatedAt: now,
-          );
-          final commit = SongCommit(
-            id: commitId,
-            parentCommitId: existing?.latestCommitId,
-            canonicalSongId: canonical.id,
-            baseRevision: canonical.canonicalRevision,
-            delta: delta,
-            operation: existing == null ? 'create' : 'update',
-            authorId: authorId,
-            message: existing == null
-                ? 'Create linked song'
-                : 'Update linked song',
-            clientMutationId: _uuid.v4(),
-            createdAt: now,
-          );
+      final delta = SongDelta.compute(canonical: canonical, song: edited);
+      final commitId = docRef.collection('commits').doc().id;
+      final now = DateTime.now();
+      final librarySong = LibrarySong(
+        id: song.id,
+        canonicalSongId: canonical.id,
+        ownerType: ownerType,
+        ownerId: ownerId,
+        baseRevision: canonical.canonicalRevision,
+        delta: delta,
+        materialized: edited.copyWith(updatedAt: now),
+        latestCommitId: commitId,
+        // A save carries its own date: a merge keeps the earliest one.
+        createdAt: isSave
+            ? song.createdAt
+            : existing?.createdAt ?? song.createdAt,
+        updatedAt: now,
+      );
+      history = {
+        docRef.collection('commits').doc(commitId): SongCommit(
+          id: commitId,
+          parentCommitId: existing?.latestCommitId,
+          canonicalSongId: canonical.id,
+          baseRevision: canonical.canonicalRevision,
+          delta: delta,
+          operation: existing == null ? 'create' : 'update',
+          authorId: authorId,
+          message: existing == null
+              ? 'Create linked song'
+              : 'Update linked song',
+          clientMutationId: _uuid.v4(),
+          createdAt: now,
+        ).toJson(),
+      };
+      final json = librarySong.toJson();
+      return {
+        ..._linkedChanges(data, json),
+        // The flat fields of the old shape.
+        if (existing == null)
+          for (final field in data.keys)
+            if (!json.containsKey(field)) field: FieldValue.delete(),
+      };
+    }
 
-          final json = librarySong.toJson();
-          if (existing == null) {
-            transaction.set(docRef, json);
-          } else {
-            // Replace what this build writes, keep what a newer one added.
-            final oldDelta = data!['delta'] as Map? ?? const {};
-            json['delta'] = {
-              for (final entry in oldDelta.entries)
-                if (!SongDeltaField.allowed.contains(entry.key))
-                  entry.key as String: entry.value,
-              ...delta.toJson(),
-            };
-            json['materialized'] = {
-              ...Map<String, dynamic>.from(
-                data['materialized'] as Map? ?? const {},
-              ),
-              ...materialized.toJson(),
-            };
-            transaction.set(
-              docRef,
-              json,
-              SetOptions(mergeFields: json.keys.toList()),
-            );
-          }
-          transaction.set(
-            docRef.collection('commits').doc(commitId),
-            commit.toJson(),
-          );
-        })
-        .timeout(_firestoreTimeout);
+    await withFirestoreTimeout(
+      'updateLinkedSong ${song.id}',
+      () => savePatch(doc: docRef, changes: changes, alongside: () => history),
+    );
+  }
+
+  /// What to write to turn [stored] into [json], and nothing else: a save that
+  /// waits in the queue must not carry an older copy of the rest. What a newer
+  /// build added stays.
+  static _Json _linkedChanges(_Json stored, _Json json) {
+    final changes = <String, dynamic>{};
+    void put(String path, Map<dynamic, dynamic> was, String key, Object? now) {
+      if (!was.containsKey(key) || !jsonEquals(was[key], now)) {
+        changes[path] = now;
+      }
+    }
+
+    for (final MapEntry(:key, :value) in json.entries) {
+      final was = stored[key];
+      if (value is! Map || was is! Map) {
+        put(key, stored, key, value);
+        continue;
+      }
+      for (final MapEntry(key: field, value: now) in value.entries) {
+        put('$key.$field', was, field as String, now);
+      }
+      if (key != 'delta') continue;
+      for (final field in SongDeltaField.allowed) {
+        if (was.containsKey(field) && !value.containsKey(field)) {
+          changes['delta.$field'] = FieldValue.delete();
+        }
+      }
+    }
+    return changes;
   }
 
   /// What the device knows about [docRef], or else the server; null when there
@@ -1221,8 +1131,18 @@ class FirestoreSongRepository implements SongRepository {
     } on FirebaseException {
       // Not on the device: ask the server.
     }
-    final doc = await docRef.get().timeout(_firestoreTimeout);
+    final doc = await withFirestoreTimeout(docRef.path, docRef.get);
     return doc.exists ? doc.data() : null;
+  }
+
+  /// The stored song linked to the catalog; an error when there is none.
+  LibrarySong _requireLinked(DocumentReference<_Json> docRef, _Json? data) {
+    if (data == null) throw _offline;
+    if (_isLinkedSongData(data)) {
+      final song = LibrarySong.fromJson({'id': docRef.id, ...data});
+      if (!song.isDeleted) return song;
+    }
+    throw ApiError.notFound(message: 'This song was not found.');
   }
 
   Future<void> _updateLinkedSongFields({
@@ -1231,117 +1151,100 @@ class FirestoreSongRepository implements SongRepository {
     required List<String> addTags,
     required String authorId,
   }) async {
-    await _firestore
-        .runTransaction((transaction) async {
-          final doc = await transaction.get(docRef);
-          final data = doc.exists ? doc.data() : null;
-          if (data == null || !_isLinkedSongData(data)) {
-            throw ApiError.notFound(message: 'This song was not found.');
-          }
-          final existing = LibrarySong.fromJson(data);
-          if (existing.isDeleted) {
-            throw ApiError.notFound(message: 'This song was not found.');
-          }
-
-          final changes = SongDelta(
-            values: {
-              ...fields,
-              if (addTags.isNotEmpty)
-                SongDeltaField.tags: {
-                  ...?existing.delta.tags,
-                  ...addTags,
-                }.toList(),
-            },
-          );
-          final commitId = docRef.collection('commits').doc().id;
-          final now = DateTime.now();
-          final commit = SongCommit(
+    late Map<DocumentReference<_Json>, _Json> history;
+    await savePatch(
+      doc: docRef,
+      alongside: () => history,
+      changes: (data) {
+        final existing = _requireLinked(docRef, data);
+        final commitId = docRef.collection('commits').doc().id;
+        final now = DateTime.now();
+        history = {
+          docRef.collection('commits').doc(commitId): SongCommit(
             id: commitId,
             parentCommitId: existing.latestCommitId,
             canonicalSongId: existing.canonicalSongId,
             baseRevision: existing.baseRevision,
             delta: SongDelta(
-              values: {...existing.delta.values, ...changes.values},
+              values: {
+                ...existing.delta.values,
+                ...fields,
+                if (addTags.isNotEmpty)
+                  SongDeltaField.tags: {
+                    ...?existing.delta.tags,
+                    ...addTags,
+                  }.toList(),
+              },
             ),
             operation: 'update',
             authorId: authorId,
             message: 'Update linked song',
             clientMutationId: _uuid.v4(),
             createdAt: now,
-          );
-
-          transaction.update(docRef, {
-            for (final entry in changes.toJson().entries) ...{
-              'delta.${entry.key}': entry.value,
-              'materialized.${entry.key}': entry.value,
-            },
-            'materialized.updatedAt': now.toIso8601String(),
-            'latestCommitId': commitId,
-            'updatedAt': now.toIso8601String(),
-          });
-          transaction.set(
-            docRef.collection('commits').doc(commitId),
-            commit.toJson(),
-          );
-        })
-        .timeout(_firestoreTimeout);
+          ).toJson(),
+        };
+        return {
+          for (final part in ['delta', 'materialized']) ...{
+            for (final MapEntry(:key, :value) in SongDelta(
+              values: fields,
+            ).toJson().entries)
+              '$part.$key': value,
+            if (addTags.isNotEmpty)
+              '$part.${SongDeltaField.tags}': FieldValue.arrayUnion(addTags),
+          },
+          'materialized.updatedAt': now.toIso8601String(),
+          'latestCommitId': commitId,
+          'updatedAt': now.toIso8601String(),
+        };
+      },
+    );
   }
 
   Future<void> _deleteSongDocument({
     required DocumentReference<Map<String, dynamic>> docRef,
     required String authorId,
   }) async {
-    await _firestore
-        .runTransaction((transaction) async {
-          final existingDoc = await transaction.get(docRef);
-          if (!existingDoc.exists) {
-            throw ApiError.notFound(message: 'This song was not found.');
-          }
+    final known = await _knownData(docRef);
+    if (known == null) {
+      throw ApiError.notFound(message: 'This song was not found.');
+    }
+    if (!_isLinkedSongData(known)) {
+      return withFirestoreTimeout('delete ${docRef.id}', docRef.delete);
+    }
 
-          final data = existingDoc.data();
-          if (data == null || !_isLinkedSongData(data)) {
-            transaction.delete(docRef);
-            return;
-          }
-
-          data['id'] ??= existingDoc.id;
-          final existing = LibrarySong.fromJson(data);
-          final now = DateTime.now();
+    late Map<DocumentReference<_Json>, _Json> history;
+    await withFirestoreTimeout(
+      'delete ${docRef.id}',
+      () => savePatch(
+        doc: docRef,
+        alongside: () => history,
+        changes: (data) {
+          final existing = _requireLinked(docRef, data);
           final commitId = docRef.collection('commits').doc().id;
-          final deletedLibrarySong = LibrarySong(
-            id: existing.id,
-            schemaVersion: existing.schemaVersion,
-            canonicalSongId: existing.canonicalSongId,
-            ownerType: existing.ownerType,
-            ownerId: existing.ownerId,
-            baseRevision: existing.baseRevision,
-            delta: existing.delta,
-            materialized: existing.materialized.copyWith(updatedAt: now),
-            latestCommitId: commitId,
-            createdAt: existing.createdAt,
-            updatedAt: now,
-            deletedAt: now,
-          );
-          final commit = SongCommit(
-            id: commitId,
-            parentCommitId: existing.latestCommitId,
-            canonicalSongId: existing.canonicalSongId,
-            baseRevision: existing.baseRevision,
-            delta: existing.delta,
-            operation: 'delete',
-            authorId: authorId,
-            message: 'Delete linked song',
-            clientMutationId: _uuid.v4(),
-            createdAt: now,
-          );
-
-          transaction.set(docRef, deletedLibrarySong.toJson());
-          transaction.set(
-            docRef.collection('commits').doc(commitId),
-            commit.toJson(),
-          );
-        })
-        .timeout(_firestoreTimeout);
+          final now = DateTime.now();
+          history = {
+            docRef.collection('commits').doc(commitId): SongCommit(
+              id: commitId,
+              parentCommitId: existing.latestCommitId,
+              canonicalSongId: existing.canonicalSongId,
+              baseRevision: existing.baseRevision,
+              delta: existing.delta,
+              operation: 'delete',
+              authorId: authorId,
+              message: 'Delete linked song',
+              clientMutationId: _uuid.v4(),
+              createdAt: now,
+            ).toJson(),
+          };
+          return {
+            'materialized.updatedAt': now.toIso8601String(),
+            'latestCommitId': commitId,
+            'updatedAt': now.toIso8601String(),
+            'deletedAt': now.toIso8601String(),
+          };
+        },
+      ),
+    );
   }
 
   Future<void> _revertLinkedSongToCanonical({
@@ -1363,79 +1266,78 @@ class FirestoreSongRepository implements SongRepository {
       );
     }
 
-    await _firestore
-        .runTransaction((transaction) async {
-          final existingDoc = await transaction.get(docRef);
-          if (!existingDoc.exists) {
-            throw ApiError.notFound(message: 'This song was not found.');
-          }
+    await withFirestoreTimeout(
+      'revert ${docRef.id}',
+      () => _firestore.runTransaction((transaction) async {
+        final existingDoc = await transaction.get(docRef);
+        if (!existingDoc.exists) {
+          throw ApiError.notFound(message: 'This song was not found.');
+        }
 
-          final data = existingDoc.data();
-          if (data == null || !_isLinkedSongData(data)) {
-            throw ApiError.validation(
-              message: 'Only linked v2 songs can be reverted to canonical.',
-            );
-          }
+        final data = existingDoc.data();
+        if (data == null || !_isLinkedSongData(data)) {
+          throw ApiError.validation(
+            message: 'Only linked v2 songs can be reverted to canonical.',
+          );
+        }
 
-          data['id'] ??= existingDoc.id;
-          final existing = LibrarySong.fromJson(data);
-          if (song.latestCommitId != null &&
-              existing.latestCommitId != song.latestCommitId) {
-            throw ApiError.validation(
-              message: 'This song changed in another session. Reload it before reverting.',
-            );
-          }
+        data['id'] ??= existingDoc.id;
+        final existing = LibrarySong.fromJson(data);
+        if (song.latestCommitId != null &&
+            existing.latestCommitId != song.latestCommitId) {
+          throw ApiError.validation(
+            message: 'This song changed in another session. Reload it before reverting.',
+          );
+        }
 
-          final emptyDelta = SongDelta();
-          final commitId = docRef.collection('commits').doc().id;
-          final now = DateTime.now();
-          final materialized = emptyDelta.applyTo(
-            canonical: canonical,
-            librarySongId: existing.id.isNotEmpty
-                ? existing.id
-                : existingDoc.id,
-            bandId: existing.materialized.bandId,
-            createdAt: existing.createdAt,
-            updatedAt: now,
-            originalOwnerId: existing.materialized.originalOwnerId,
-            originalSongId: existing.materialized.originalSongId,
-            contributedBy: existing.materialized.contributedBy,
-            isCopy: existing.materialized.isCopy,
-            contributedAt: existing.materialized.contributedAt,
-          );
-          final revertedLibrarySong = LibrarySong(
-            id: existing.id.isNotEmpty ? existing.id : existingDoc.id,
-            schemaVersion: existing.schemaVersion,
-            canonicalSongId: canonical.id,
-            ownerType: existing.ownerType,
-            ownerId: existing.ownerId,
-            baseRevision: canonical.canonicalRevision,
-            delta: emptyDelta,
-            materialized: materialized,
-            latestCommitId: commitId,
-            createdAt: existing.createdAt,
-            updatedAt: now,
-          );
-          final commit = SongCommit(
-            id: commitId,
-            parentCommitId: existing.latestCommitId,
-            canonicalSongId: canonical.id,
-            baseRevision: canonical.canonicalRevision,
-            delta: emptyDelta,
-            operation: 'revert',
-            authorId: authorId,
-            message: 'Revert linked song to canonical',
-            clientMutationId: _uuid.v4(),
-            createdAt: now,
-          );
+        final emptyDelta = SongDelta();
+        final commitId = docRef.collection('commits').doc().id;
+        final now = DateTime.now();
+        final materialized = emptyDelta.applyTo(
+          canonical: canonical,
+          librarySongId: existing.id.isNotEmpty ? existing.id : existingDoc.id,
+          bandId: existing.materialized.bandId,
+          createdAt: existing.createdAt,
+          updatedAt: now,
+          originalOwnerId: existing.materialized.originalOwnerId,
+          originalSongId: existing.materialized.originalSongId,
+          contributedBy: existing.materialized.contributedBy,
+          isCopy: existing.materialized.isCopy,
+          contributedAt: existing.materialized.contributedAt,
+        );
+        final revertedLibrarySong = LibrarySong(
+          id: existing.id.isNotEmpty ? existing.id : existingDoc.id,
+          schemaVersion: existing.schemaVersion,
+          canonicalSongId: canonical.id,
+          ownerType: existing.ownerType,
+          ownerId: existing.ownerId,
+          baseRevision: canonical.canonicalRevision,
+          delta: emptyDelta,
+          materialized: materialized,
+          latestCommitId: commitId,
+          createdAt: existing.createdAt,
+          updatedAt: now,
+        );
+        final commit = SongCommit(
+          id: commitId,
+          parentCommitId: existing.latestCommitId,
+          canonicalSongId: canonical.id,
+          baseRevision: canonical.canonicalRevision,
+          delta: emptyDelta,
+          operation: 'revert',
+          authorId: authorId,
+          message: 'Revert linked song to canonical',
+          clientMutationId: _uuid.v4(),
+          createdAt: now,
+        );
 
-          transaction.set(docRef, revertedLibrarySong.toJson());
-          transaction.set(
-            docRef.collection('commits').doc(commitId),
-            commit.toJson(),
-          );
-        })
-        .timeout(_firestoreTimeout);
+        transaction.set(docRef, revertedLibrarySong.toJson());
+        transaction.set(
+          docRef.collection('commits').doc(commitId),
+          commit.toJson(),
+        );
+      }),
+    );
   }
 }
 

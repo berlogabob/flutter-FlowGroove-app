@@ -15,6 +15,7 @@ import '../repositories/firestore_setlist_repository.dart';
 import '../repositories/firestore_song_repository.dart';
 import '../repositories/setlist_repository.dart';
 import '../repositories/song_repository.dart';
+import '../utils/confirmed_write.dart';
 
 /// Timeout duration for Firestore operations (10 seconds).
 const _firestoreTimeout = Duration(seconds: 10);
@@ -226,7 +227,7 @@ class FirestoreService {
 
   /// Deletes a song from a band's collection.
   Future<void> deleteBandSong(String bandId, String songId) async {
-    await _songRepository.deleteBandSong(bandId, songId);
+    await awaitServerAck(_songRepository.deleteBandSong(bandId, songId));
   }
 
   /// Updates a song in a band's collection.

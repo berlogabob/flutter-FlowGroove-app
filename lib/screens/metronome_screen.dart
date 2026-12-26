@@ -371,11 +371,11 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
         bandId: state.sourceBandId,
         uid: user.uid,
       );
-      if (state.sourceBandId != null) {
-        await repository.updateBandSong(toWrite, state.sourceBandId!);
-      } else {
-        await repository.updateSong(toWrite, uid: user.uid);
-      }
+      await awaitServerAck(
+        state.sourceBandId != null
+            ? repository.updateBandSong(toWrite, state.sourceBandId!)
+            : repository.updateSong(toWrite, uid: user.uid),
+      );
       await _refreshSavedRevision(
         repository,
         updatedSong,

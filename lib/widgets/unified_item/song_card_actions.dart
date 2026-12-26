@@ -292,14 +292,16 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (user == null) return false;
 
     try {
-      await ref
-          .read(songRepositoryProvider)
-          .addSongToBand(
-            song: song,
-            bandId: bandId,
-            contributorId: user.uid,
-            contributorName: user.displayName ?? user.email ?? 'Unknown',
-          );
+      await awaitServerAck(
+        ref
+            .read(songRepositoryProvider)
+            .addSongToBand(
+              song: song,
+              bandId: bandId,
+              contributorId: user.uid,
+              contributorName: user.displayName,
+            ),
+      );
 
       if (!mounted || quiet) return true;
       ScaffoldMessenger.of(context).showSnackBar(

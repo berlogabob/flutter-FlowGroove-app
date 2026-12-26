@@ -731,9 +731,9 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
   /// Whether [song] is linked to the catalog.
   ///
-  /// A linked song is saved after a read from the server, and updated in a
-  /// transaction. Neither works from the offline queue, so a network error
-  /// there means the edit is not stored anywhere: a failure, not "queued".
+  /// A linked song is saved on top of the catalog's values. A network error
+  /// there means they are not on this phone, so the edit is not stored
+  /// anywhere: a failure, not "queued".
   bool _isLinked(Song song) => (song.canonicalSongId ?? '').isNotEmpty;
 
   /// The song form's own fields, as `Song.toJson` names them.
@@ -861,23 +861,24 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   Future<bool> _write(_SongSave save, Song song) async {
     final _SongSave(:repo, :uid, :bandId, :isEditing, :existing) = save;
     try {
+      final Future<void> write;
       if (isEditing && existing != null) {
-        await repo.saveSongEdit(
+        write = repo.saveSongEdit(
           song,
           original: save.session.latest(existing),
           uid: uid,
           bandId: bandId,
         );
       } else if (bandId != null) {
-        await (isEditing
+        write = isEditing
             ? repo.updateBandSong(song, bandId)
-            : repo.saveBandSong(song, bandId));
+            : repo.saveBandSong(song, bandId);
       } else {
-        await (isEditing
+        write = isEditing
             ? repo.updateSong(song, uid: uid)
-            : repo.saveSong(song, uid: uid));
+            : repo.saveSong(song, uid: uid);
       }
-      return false;
+      return await awaitServerAck(write) == WriteAck.queued;
     } catch (e, stackTrace) {
       final error = e is ApiError
           ? e

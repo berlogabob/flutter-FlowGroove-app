@@ -280,22 +280,34 @@ const _readDeadline = Duration(seconds: 5);
 /// written. A document that is gone is written again from [restore]; without
 /// one that is an error. [ask] names the texts to ask about.
 ///
+/// [alongside] gives documents to store together with the edit, or not at all.
+/// It is asked right after each run of [changes].
+///
 /// [numbered] is false where the rules let an edit touch nothing else.
 Future<void> savePatch({
   required DocumentReference<Json> doc,
   required Map<String, Object?> Function(Json? current) changes,
   AskAboutTexts? ask,
   Json? restore,
+  Map<DocumentReference<Json>, Json> Function()? alongside,
   bool numbered = true,
-}) => _Patch(doc, changes, ask, restore, numbered).save();
+}) => _Patch(doc, changes, ask, restore, alongside, numbered).save();
 
 class _Patch {
-  _Patch(this.doc, this.changes, this.ask, this.restore, this.numbered);
+  _Patch(
+    this.doc,
+    this.changes,
+    this.ask,
+    this.restore,
+    this.alongside,
+    this.numbered,
+  );
 
   final DocumentReference<Json> doc;
   final Map<String, Object?> Function(Json? current) changes;
   final AskAboutTexts? ask;
   final Json? restore;
+  final Map<DocumentReference<Json>, Json> Function()? alongside;
   bool numbered;
 
   /// Per database: the last edit of each document that is on its way.
@@ -333,7 +345,14 @@ class _Patch {
     final fields = _fields(current, queued: true);
     if (fields.isEmpty) return (ack: Future<void>.value());
     // Not awaited in here: offline it completes only after reconnecting.
-    return (ack: _answer(doc.update(fields), current));
+    return (ack: _answer(_queue(fields), current));
+  }
+
+  Future<void> _queue(Map<String, Object?> fields) {
+    if (alongside == null) return doc.update(fields);
+    final batch = doc.firestore.batch()..update(doc, fields);
+    alongside!().forEach(batch.set);
+    return batch.commit();
   }
 
   /// Writes on top of the server's copy. False when there is no such copy to
@@ -348,7 +367,10 @@ class _Patch {
       read = true;
       if (current != null) {
         final fields = _fields(current);
-        if (fields.isNotEmpty) tx.update(doc, fields);
+        if (fields.isNotEmpty) {
+          tx.update(doc, fields);
+          alongside?.call().forEach(tx.set);
+        }
       } else if (restore != null) {
         tx.set(doc, restore!);
       } else {

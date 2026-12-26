@@ -99,9 +99,9 @@ Future<List<Song>?> pasteSongs({
     );
     try {
       if (bandId != null) {
-        await repo.saveBandSong(song, bandId);
+        await awaitServerAck(repo.saveBandSong(song, bandId));
       } else {
-        await repo.saveSong(song, uid: uid);
+        await awaitServerAck(repo.saveSong(song, uid: uid));
       }
       songs.add(song);
     } catch (e, stackTrace) {

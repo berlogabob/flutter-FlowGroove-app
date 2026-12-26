@@ -227,7 +227,7 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
 
       for (final song in result.songsToCreate) {
         try {
-          await songRepo.saveSong(song, uid: user.uid);
+          await awaitServerAck(songRepo.saveSong(song, uid: user.uid));
           addedCount++;
         } catch (e, stack) {
           failures.add(
@@ -1072,7 +1072,7 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
 
     try {
       final repo = ref.read(songRepositoryProvider);
-      await repo.deleteSong(song.id, uid: user.uid);
+      await awaitServerAck(repo.deleteSong(song.id, uid: user.uid));
       if (!mounted) return;
       showAppSnackBar(
         context,
@@ -1082,19 +1082,17 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
         // Writing the song back under the same id restores it: its lab,
         // comments and setlist entries reference the id and are left intact.
         onAction: () => unawaited(
-          repo
-              .saveSong(song, uid: user.uid)
-              .then<void>(
-                (_) {},
-                onError: (Object e, StackTrace stack) => showGlobalSnackBar(
-                  userMessage(
-                    e,
-                    what: 'Could not restore "${song.title}".',
-                    stackTrace: stack,
-                  ),
-                  error: true,
-                ),
+          awaitServerAck(repo.saveSong(song, uid: user.uid)).then<void>(
+            (_) {},
+            onError: (Object e, StackTrace stack) => showGlobalSnackBar(
+              userMessage(
+                e,
+                what: 'Could not restore "${song.title}".',
+                stackTrace: stack,
               ),
+              error: true,
+            ),
+          ),
         ),
       );
     } catch (e, stackTrace) {
@@ -1205,9 +1203,12 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     if (!confirmed) return;
     final repo = ref.read(songRepositoryProvider);
     try {
-      for (final song in picked) {
-        await repo.deleteSong(song.id, uid: user.uid);
-      }
+      // All at once: without a connection each one waits.
+      await awaitServerAck(
+        allWrites([
+          for (final song in picked) repo.deleteSong(song.id, uid: user.uid),
+        ]),
+      );
       if (!mounted) return;
       setState(() => _selected = null);
       showAppSnackBar(
@@ -1217,9 +1218,11 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
         analyticsAction: 'song_delete_batch',
         // Same restore as a single delete: write each song back by id.
         onAction: () => unawaited(
-          Future.wait([
-            for (final song in picked) repo.saveSong(song, uid: user.uid),
-          ]).then<void>(
+          awaitServerAck(
+            allWrites([
+              for (final song in picked) repo.saveSong(song, uid: user.uid),
+            ]),
+          ).then<void>(
             (_) {},
             onError: (Object e, StackTrace stack) => showGlobalSnackBar(
               userMessage(

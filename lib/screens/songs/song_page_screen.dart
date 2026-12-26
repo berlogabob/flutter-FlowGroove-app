@@ -177,14 +177,14 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
     // changed in it is saved.
     final updated = applyEditorResult(result, opened: song, latest: song);
     try {
-      await ref
-          .read(songRepositoryProvider)
-          .saveSongEdit(
-            updated,
-            original: song,
-            uid: ref.read(currentUserProvider).value?.uid,
-            bandId: widget.bandId,
-          );
+      final repo = ref.read(songRepositoryProvider);
+      final write = repo.saveSongEdit(
+        updated,
+        original: song,
+        uid: ref.read(currentUserProvider).value?.uid,
+        bandId: widget.bandId,
+      );
+      await awaitServerAck(write);
       if (mounted) setState(() => _editEpoch++);
     } catch (e, stack) {
       if (!mounted) return;
@@ -269,9 +269,9 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
       final repo = ref.read(songRepositoryProvider);
       final bandId = widget.bandId;
       if (bandId == null) {
-        await repo.deleteSong(song.id, uid: user.uid);
+        await awaitServerAck(repo.deleteSong(song.id, uid: user.uid));
       } else {
-        await repo.deleteBandSong(bandId, song.id);
+        await awaitServerAck(repo.deleteBandSong(bandId, song.id));
       }
       if (!mounted) return;
       if (context.canPop()) {

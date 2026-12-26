@@ -215,15 +215,15 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
     try {
       if (result.created case final sections?) {
         final updated = song.copyWith(sections: sections);
+        final repo = ref.read(songRepositoryProvider);
         // On top of the stored song: a bandmate may have changed it since.
-        await ref
-            .read(songRepositoryProvider)
-            .saveSongEdit(
-              updated,
-              original: song,
-              uid: ref.read(currentUserProvider).value?.uid,
-              bandId: widget.bandId,
-            );
+        final write = repo.saveSongEdit(
+          updated,
+          original: song,
+          uid: ref.read(currentUserProvider).value?.uid,
+          bandId: widget.bandId,
+        );
+        await awaitServerAck(write);
       }
       await ref
           .read(labRepositoryProvider)

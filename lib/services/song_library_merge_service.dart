@@ -26,20 +26,16 @@ class SongLibraryMergeService {
     required List<Song> sources,
     required SongRepository songRepository,
   }) async {
-    await songRepository.saveSong(merged, uid: uid);
+    await awaitServerAck(songRepository.saveSong(merged, uid: uid));
     try {
-      await _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('song_merges')
-          .add({
-            'type': 'csv_import',
-            'keeperId': original.id,
-            'keeperBefore': original.toJson(),
-            'mergedSong': merged.toJson(),
-            'importedSources': sources.map((song) => song.toJson()).toList(),
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+      await _addHistory(uid, {
+        'type': 'csv_import',
+        'keeperId': original.id,
+        'keeperBefore': original.toJson(),
+        'mergedSong': merged.toJson(),
+        'importedSources': sources.map((song) => song.toJson()).toList(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
       return null;
     } catch (error, stack) {
       return userMessage(
@@ -128,7 +124,7 @@ class SongLibraryMergeService {
     );
     await _step(
       'Could not save the merged song. No song was deleted.',
-      () => songRepository.saveSong(merged, uid: uid),
+      () => awaitServerAck(songRepository.saveSong(merged, uid: uid)),
     );
 
     // Before the deletes: the history holds the only copy of what they remove.
@@ -156,7 +152,9 @@ class SongLibraryMergeService {
       null,
       () async {
         for (final duplicate in duplicates) {
-          await songRepository.deleteSong(duplicate.id, uid: uid);
+          await awaitServerAck(
+            songRepository.deleteSong(duplicate.id, uid: uid),
+          );
           left--;
         }
       },

@@ -178,7 +178,11 @@ class _Doc extends Fake implements DocumentReference<_Json> {
       for (final part in parts.take(parts.length - 1)) {
         target = (target[part] ??= <String, dynamic>{}) as _Json;
       }
-      target[parts.last] = _resolve(target[parts.last], entry.value);
+      if (entry.value == FieldValue.delete()) {
+        target.remove(parts.last);
+      } else {
+        target[parts.last] = _resolve(target[parts.last], entry.value);
+      }
     }
   }
 }
@@ -219,6 +223,10 @@ class _Batch extends Fake implements WriteBatch {
   @override
   void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) =>
       _writes.add(() => (document as _Doc).write(data as _Json, options));
+
+  @override
+  void update<T>(DocumentReference<T> document, T data) =>
+      _writes.add(() => (document as _Doc).change(data as _Json));
 
   @override
   Future<void> commit() {
