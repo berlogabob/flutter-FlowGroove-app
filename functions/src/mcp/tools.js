@@ -393,6 +393,15 @@ async function listSetlists(db, uid, bandId, after) {
   };
 }
 
+/** Which of `ids` are documents in `col`, as a Set. Reads only those. */
+async function existingIds(db, col, ids) {
+  const refs = [...new Set(ids)].filter(isDocId).map((id) => col.doc(id));
+  if (!refs.length) return new Set();
+  // One small field: only whether the song is there matters.
+  const docs = await db.getAll(...refs, { fieldMask: ["title"] });
+  return new Set(docs.filter((d) => d.exists).map((d) => d.id));
+}
+
 async function createSetlist(db, uid, bandId, args) {
   if (bandId) {
     const role = await getBandRole(db, uid, bandId);
@@ -406,8 +415,7 @@ async function createSetlist(db, uid, bandId, args) {
   const requested = Array.isArray(args.songIds) ? args.songIds.filter(Boolean) : [];
   // Only reference songs that actually exist in the target library — never create
   // a setlist full of dangling "Unavailable" rows. Unknown ids are reported back.
-  const snap = await songsColFor(db, uid, bandId).limit(MAX_LIBRARY_SCAN).get();
-  const known = new Set(snap.docs.map((d) => d.id));
+  const known = await existingIds(db, songsColFor(db, uid, bandId), requested);
   const songIds = requested.filter((s) => known.has(s));
   const unknown = requested.filter((s) => !known.has(s));
   const id = crypto.randomUUID();
@@ -595,33 +603,38 @@ async function addSongsToSetlist(db, uid, bandId, args) {
     .filter((s) => typeof s === "string" && s);
   if (!requested.length) return { error: "songIds is required" };
 
-  const ref = setlistsColFor(db, uid, bandId).doc(id);
-  const doc = await ref.get();
-  if (!doc.exists) return { error: "not_found" };
-
-  const snap = await songsColFor(db, uid, bandId).limit(MAX_LIBRARY_SCAN).get();
-  const known = new Set(snap.docs.map((d) => d.id));
+  const known = await existingIds(db, songsColFor(db, uid, bandId), requested);
   const toAdd = requested.filter((s) => known.has(s));
   const unknown = requested.filter((s) => !known.has(s));
 
-  const cur = doc.data() || {};
-  const songIds = Array.isArray(cur.songIds) ? cur.songIds : [];
-  // An older setlist has only songIds. The app reads `items` whenever it is not
-  // empty, so the earlier songs must go in too, with the ids the app gives them
-  // (Setlist.effectiveItems in lib/models/setlist.dart).
-  const items = Array.isArray(cur.items) && cur.items.length
-    ? cur.items
-    : songIds.map((sid, i) => ({ id: `legacy-${i}-${sid}`, songId: sid }));
-  await ref.set(
-    {
-      songIds: [...songIds, ...toAdd],
-      items: [...items, ...toAdd.map((sid) => ({ id: crypto.randomUUID(), songId: sid }))],
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
+  const ref = setlistsColFor(db, uid, bandId).doc(id);
+  // In a transaction: both lists are written whole, so a change somebody saves
+  // after our read must be read again, not written over.
+  const songCount = await db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) return null;
+    const cur = doc.data() || {};
+    const songIds = Array.isArray(cur.songIds) ? cur.songIds : [];
+    // An older setlist has only songIds. The app reads `items` whenever it is not
+    // empty, so the earlier songs must go in too, with the ids the app gives them
+    // (Setlist.effectiveItems in lib/models/setlist.dart).
+    const items = Array.isArray(cur.items) && cur.items.length
+      ? cur.items
+      : songIds.map((sid, i) => ({ id: `legacy-${i}-${sid}`, songId: sid }));
+    tx.set(
+      ref,
+      {
+        songIds: [...songIds, ...toAdd],
+        items: [...items, ...toAdd.map((sid) => ({ id: crypto.randomUUID(), songId: sid }))],
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return songIds.length + toAdd.length;
+  });
+  if (songCount === null) return { error: "not_found" };
 
-  const out = { id, added: toAdd.length, songCount: songIds.length + toAdd.length };
+  const out = { id, added: toAdd.length, songCount };
   if (unknown.length) {
     out.warnings = [
       `${unknown.length} song id(s) are not in this ${bandId ? "band" : "user's library"} and were skipped.`,
