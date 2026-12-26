@@ -751,6 +751,7 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
   'delay_sheet_web': () => _soundDelay(isWeb: true),
   'live_follow': _live,
   'live_follow_jam': () => _live(jam: true),
+  'live_follow_jam_light': () => _live(jam: true),
   'live_follow_nearly': () => _live(roundTrip: 120),
   'live_follow_out': () => _live(roundTrip: null),
   'live_follow_reconnecting': () => _live(offline: true),
@@ -915,6 +916,7 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
   ],
   'live_share_sheet': _live,
   'live_share_sheet_jam': () => _live(jam: true, host: true),
+  'live_share_sheet_jam_light': () => _live(jam: true, host: true),
   'band_about_sheet_l519': () => _aboutBand('Marcus Reed', 'admin'),
   'band_about_remove_member': () => _aboutBand('Sarah Jenkins', 'editor'),
   'band_about': () => [

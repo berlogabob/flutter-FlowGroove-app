@@ -1,12 +1,91 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../router/app_router.dart' show appRouter;
 import '../theme/mono_pulse_theme.dart';
+import '../utils/responsive_breakpoints.dart';
 import '../utils/snackbar.dart';
 import 'wiki_content.dart';
+
+/// Pages for people who came by a link: help about the band's own screens says
+/// nothing to them.
+const _guestPaths = {'/event', '/live', '/join', '/join-welcome'};
+
+/// On desktop, render the app in a fixed 480px phone-width column with the
+/// wiki panel on the right. [app] is the root navigator (the builder's
+/// `child`), so all its dialogs/menus/overlays stay inside the left column.
+/// Guest pages have no panel: the column stands in the middle.
+class DesktopWiki extends StatefulWidget {
+  const DesktopWiki({required this.app, super.key, this.router});
+
+  final Widget app;
+
+  /// The app's router, unless a test brings its own.
+  final GoRouter? router;
+
+  @override
+  State<DesktopWiki> createState() => _DesktopWikiState();
+}
+
+class _DesktopWikiState extends State<DesktopWiki> {
+  late final _router = widget.router ?? appRouter;
+  late bool _panel = _wanted;
+
+  /// Nothing yet on the first frame of a cold start: no page is open.
+  bool get _wanted =>
+      _router.routerDelegate.currentConfiguration.isNotEmpty &&
+      !_guestPaths.contains(_router.state.uri.path);
+
+  @override
+  void initState() {
+    super.initState();
+    _router.routerDelegate.addListener(_onPage);
+  }
+
+  @override
+  void dispose() {
+    _router.routerDelegate.removeListener(_onPage);
+    super.dispose();
+  }
+
+  // The router also reports while the tree is being built.
+  void _onPage() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _panel != _wanted) setState(() => _panel = _wanted);
+  });
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (getBreakpoint(constraints.maxWidth) != ScreenBreakpoint.desktop) {
+        return widget.app;
+      }
+      final mq = MediaQuery.of(context);
+      return ColoredBox(
+        color: context.mp.surface,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // First with and without the panel, so the app keeps its state.
+            SizedBox(
+              width: 480,
+              child: MediaQuery(
+                data: mq.copyWith(size: Size(480, mq.size.height)),
+                child: widget.app,
+              ),
+            ),
+            if (_panel) ...[
+              Container(width: 1, color: context.mp.borderSubtle),
+              Expanded(child: WikiPanel(router: widget.router)),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
 
 /// Desktop-only right panel showing the wiki page that matches the current app
 /// screen. Lives OUTSIDE the app navigator (a sibling of `child` in
@@ -14,17 +93,21 @@ import 'wiki_content.dart';
 /// current location from the global [appRouter] and renders the bundled
 /// markdown that doubles as the Hugo wiki source.
 class WikiPanel extends StatefulWidget {
-  const WikiPanel({super.key, this.path});
+  const WikiPanel({super.key, this.path, this.router});
 
   /// Show the page for this app path and stay on it (the phone help sheet).
   /// Null: follow the app's current screen (the desktop panel).
   final String? path;
+
+  /// The app's router, unless a test brings its own.
+  final GoRouter? router;
 
   @override
   State<WikiPanel> createState() => _WikiPanelState();
 }
 
 class _WikiPanelState extends State<WikiPanel> {
+  GoRouter get _router => widget.router ?? appRouter;
   Listenable? _location;
   String _key = '';
   Future<String>? _content;
@@ -37,7 +120,7 @@ class _WikiPanelState extends State<WikiPanel> {
   void initState() {
     super.initState();
     if (widget.path == null) {
-      _location = appRouter.routeInformationProvider
+      _location = _router.routeInformationProvider
         ..addListener(_onRouteChanged);
     }
     _sync();
@@ -66,7 +149,7 @@ class _WikiPanelState extends State<WikiPanel> {
     // default hash strategy the raw `routeInformationProvider.value.uri` is the
     // whole browser URL (`/app/#/main/home`) whose `.path` is `/app/`, so the
     // mapping always fell back to `_index`. `appRouter.state.uri` is `/main/home`.
-    final path = widget.path ?? appRouter.state.uri.path;
+    final path = widget.path ?? _router.state.uri.path;
     final key = wikiKeyForPath(path);
     if (key == _key && _content != null) return;
     _key = key;
@@ -101,7 +184,7 @@ class _WikiPanelState extends State<WikiPanel> {
   @override
   Widget build(BuildContext context) {
     // Material ancestor: the panel is a sibling of the app navigator (see
-    // main.dart `_withDesktopWiki`), so it has no Scaffold/Material of its own —
+    // [DesktopWiki]), so it has no Scaffold/Material of its own —
     // the toolbar button would assert without this.
     return Material(
       color: context.mp.surface,

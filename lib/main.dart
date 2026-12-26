@@ -44,7 +44,6 @@ import 'utils/adaptive_text_scale.dart';
 import 'utils/app_locales.dart';
 import 'utils/reload_page_stub.dart'
     if (dart.library.js_interop) 'utils/reload_page_web.dart';
-import 'utils/responsive_breakpoints.dart';
 import 'utils/snackbar.dart';
 import 'widgets/config_error_widget.dart';
 import 'widgets/loading_indicator.dart';
@@ -409,7 +408,7 @@ class FlowGrooveApp extends ConsumerWidget {
         final app = userAsync.when(
           data: (user) {
             debugPrint('🟢 Auth state: DATA - user=${user?.email ?? "NULL"}');
-            return _withDesktopWiki(child ?? const SizedBox.shrink());
+            return DesktopWiki(app: child ?? const SizedBox.shrink());
           },
           loading: () {
             debugPrint('🟡 Auth state: LOADING');
@@ -418,40 +417,13 @@ class FlowGrooveApp extends ConsumerWidget {
           error: (error, stack) {
             debugPrint('🔴 Auth state: ERROR - $error');
             debugPrint('Stack: $stack');
-            return _withDesktopWiki(child ?? const SizedBox.shrink());
+            return DesktopWiki(app: child ?? const SizedBox.shrink());
           },
         );
         return AdaptiveTextScale(child: UpdateGate(child: app));
       },
     );
   }
-}
-
-/// On desktop, render the app in a fixed 480px phone-width column with the
-/// wiki panel on the right. `app` is the root navigator (the builder's
-/// `child`), so all its dialogs/menus/overlays stay inside the left column.
-Widget _withDesktopWiki(Widget app) {
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      if (getBreakpoint(constraints.maxWidth) != ScreenBreakpoint.desktop) {
-        return app;
-      }
-      final mq = MediaQuery.of(context);
-      return Row(
-        children: [
-          SizedBox(
-            width: 480,
-            child: MediaQuery(
-              data: mq.copyWith(size: Size(480, mq.size.height)),
-              child: app,
-            ),
-          ),
-          Container(width: 1, color: context.mp.borderSubtle),
-          const Expanded(child: WikiPanel()),
-        ],
-      );
-    },
-  );
 }
 
 /// Error app displayed when configuration validation fails

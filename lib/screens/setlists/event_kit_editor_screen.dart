@@ -1592,7 +1592,7 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
                                 : share.name,
                           ),
                           subtitle: Text(
-                            '${share.role.isEmpty ? 'No role' : EventRole.label(share.role)} ·${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}${_linkHistory(share)}',
+                            '${share.role.isEmpty ? 'No role' : EventRole.label(share.role)} · ${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}${_linkHistory(share)}',
                           ),
                           trailing:
                               share.state == 'active' &&

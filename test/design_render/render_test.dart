@@ -37,9 +37,11 @@ const kFrameHeights = <String, double>{
 
 // Add screen keys and reasons here if they have perpetual animations.
 const kNoSettle = <String>{
+  'join_deeplink', // only a spinner
   // The beat of a live session is drawn on every frame while it plays.
   'live_follow',
   'live_follow_jam',
+  'live_follow_jam_light',
   'live_follow_nearly',
   'live_follow_out',
   'live_follow_reconnecting',
