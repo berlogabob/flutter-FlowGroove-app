@@ -57,6 +57,7 @@ typedef _Case = ({
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  FirebaseApp? second;
   late _Phone one;
   late _Phone two;
   late String bandId;
@@ -74,15 +75,21 @@ void main() {
     final uid = user.user!.uid;
 
     // The second phone: an app instance with its own cache and connection.
-    final app = await Firebase.initializeApp(
-      name: harness.uniqueId('phone'),
-      options: harness.app.options,
-    );
-    final auth = FirebaseAuth.instanceFor(app: app);
-    await auth.useAuthEmulator('127.0.0.1', 9099);
-    final firestore = FirebaseFirestore.instanceFor(app: app)
-      ..useFirestoreEmulator('127.0.0.1', 8080)
-      ..settings = const Settings(persistenceEnabled: false);
+    // One for all tests: on Android the first app stops working when another
+    // one is deleted.
+    if (second == null) {
+      second = await Firebase.initializeApp(
+        name: harness.uniqueId('phone'),
+        options: harness.app.options,
+      );
+      await FirebaseAuth.instanceFor(app: second!)
+          .useAuthEmulator('127.0.0.1', 9099);
+      FirebaseFirestore.instanceFor(app: second!)
+        ..useFirestoreEmulator('127.0.0.1', 8080)
+        ..settings = const Settings(persistenceEnabled: false);
+    }
+    final auth = FirebaseAuth.instanceFor(app: second!);
+    final firestore = FirebaseFirestore.instanceFor(app: second!);
     await auth.signInWithEmailAndPassword(email: email, password: password);
 
     one = _Phone(harness.firestore, harness.auth);
@@ -90,7 +97,6 @@ void main() {
     addTearDown(() async {
       await one.firestore.enableNetwork();
       await harness.clearUserData(uid);
-      await app.delete();
     });
 
     bandId = harness.uniqueId('band');
