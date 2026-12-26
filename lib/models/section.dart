@@ -136,3 +136,13 @@ class Section {
         : MonoPulseColors.textPrimary;
   }
 }
+
+/// Reads a stored section list. Older CSV imports saved every section with an
+/// empty id, so edits hit all of them; give those a stable id by position.
+List<Section> sectionsFromJsonList(Iterable<Map<dynamic, dynamic>> items) => [
+  for (final (index, item) in items.indexed)
+    Section.fromJson({
+      ...Map<String, dynamic>.from(item),
+      if (item['id'] == '') 'id': 'section-$index',
+    }),
+];

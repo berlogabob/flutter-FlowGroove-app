@@ -290,10 +290,7 @@ dynamic _normalizeValue(String field, dynamic value) {
     case SongDeltaField.sections:
       if (value == null) return null;
       if (value is List<Section>) return value;
-      return (value as List)
-          .whereType<Map<dynamic, dynamic>>()
-          .map((item) => Section.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
+      return sectionsFromJsonList((value as List).whereType());
     case SongDeltaField.beatModes:
       return _beatModesFromJson(value);
     default:
