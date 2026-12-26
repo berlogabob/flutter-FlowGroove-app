@@ -6,21 +6,7 @@ import '../services/telegram_service.dart';
 import '../utils/snackbar.dart';
 import 'app_sheet.dart';
 
-/// Opens a support chat, and says so when the device cannot.
-Future<void> _openSupport(BuildContext context, String name, Uri url) async {
-  var opened = false;
-  try {
-    opened = await launchUrl(url, mode: LaunchMode.externalApplication);
-  } catch (e) {
-    debugPrint('Support link failed: $e');
-  }
-  if (!opened && context.mounted) {
-    showAppSnackBar(context, 'Could not open $name.', error: true);
-  }
-}
-
-/// Support contact menu. One-way links only — no backend, no cost.
-/// Extend by adding another ListTile (e.g. Email, GitHub issue).
+/// Support menu: one-way links only. Add a ListTile for another channel.
 void showSupportSheet(BuildContext context, {String? appVersion}) {
   final greeting =
       'Hi FlowGroove support 👋'
@@ -66,4 +52,17 @@ void showSupportSheet(BuildContext context, {String? appVersion}) {
       ),
     ),
   );
+}
+
+/// Opens a support chat, and says so when the device cannot.
+Future<void> _openSupport(BuildContext context, String name, Uri url) async {
+  var opened = false;
+  try {
+    opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    debugPrint('Support link failed: $e');
+  }
+  if (!opened && context.mounted) {
+    showAppSnackBar(context, 'Could not open $name.', error: true);
+  }
 }
