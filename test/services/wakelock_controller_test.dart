@@ -110,7 +110,7 @@ void main() {
   });
 
   testWidgets(
-    'only the manual setup tile is shown off Android, including web',
+    'no battery setup tile is shown off Android, including web',
     (tester) async {
       debugDefaultTargetPlatformOverride = kIsWeb
           ? TargetPlatform.android
@@ -125,7 +125,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Keep timing reliable'), findsOneWidget);
+      expect(find.text('Keep timing reliable'), findsNothing);
       expect(find.textContaining('Checking —'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       debugDefaultTargetPlatformOverride = null;

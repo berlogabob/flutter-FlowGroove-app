@@ -251,16 +251,17 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
             ]),
             const SizedBox(height: MonoPulseSpacing.lg),
             _section(context, 'Advanced', [
-              ListTile(
-                leading: const Icon(
-                  Icons.battery_charging_full,
-                  color: MonoPulseColors.accentOrange,
+              if (_isAndroid)
+                ListTile(
+                  leading: const Icon(
+                    Icons.battery_charging_full,
+                    color: MonoPulseColors.accentOrange,
+                  ),
+                  title: const Text('Keep timing reliable'),
+                  subtitle: const Text('Phone battery setup and manual steps'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showReliabilitySheet(context),
                 ),
-                title: const Text('Keep timing reliable'),
-                subtitle: const Text('Phone battery setup and manual steps'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showReliabilitySheet(context),
-              ),
               ListTile(
                 leading: const Icon(
                   Icons.timer_outlined,

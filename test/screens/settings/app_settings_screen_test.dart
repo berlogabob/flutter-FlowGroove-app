@@ -64,6 +64,18 @@ void main() {
     expect(find.text('Keep timing reliable'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  testWidgets('the Android battery setup row is only on Android', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.scrollUntilVisible(
+      find.text('Audio latency offset'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Keep timing reliable'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   group('AppSettingsScreen (#129)', () {
     testWidgets('shows all v1 settings rows', (tester) async {
       await pump(tester);
