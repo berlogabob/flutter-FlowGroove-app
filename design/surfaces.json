@@ -999,7 +999,7 @@
   {
     "key": "lab_recording_sheet.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/songs/components/lab_recording_sheet.dart:589",
+    "source": "lib/screens/songs/components/lab_recording_sheet.dart:585",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
