@@ -8,18 +8,7 @@
     {"t": "sheet", "gap": 16, "c": [
       {"t": "text", "v": "Keep timing reliable", "style": "headlineSmall"},
       {"t": "text", "v": "Some phones stop audio apps when the screen turns off. Concerts need exact timing.", "style": "bodyMedium", "color": "textSecondary"},
-      {"t": "col", "gap": 12, "c": [
-        {"t": "row", "gap": 12, "cross": "min", "c": [
-          {"t": "icon", "v": "lock_open", "size": 20, "color": "accentOrange"},
-          {"t": "text", "v": "Disable battery optimization for this app", "style": "bodyMedium", "color": "textSecondary"}
-        ]},
-        {"t": "row", "gap": 12, "cross": "min", "c": [
-          {"t": "icon", "v": "screen_rotation", "size": 20, "color": "accentOrange"}
-        ]},
-        {"t": "row", "gap": 12, "cross": "min", "c": [
-          {"t": "icon", "v": "battery_std", "size": 20, "color": "accentOrange"}
-        ]}
-      ]},
+      {"t": "text", "v": "Allow unrestricted battery use for FlowGroove", "style": "bodyMedium", "color": "textPrimary"},
       {"t": "button", "kind": "primary", "v": "Allow unrestricted battery", "w": "fill"},
       {"t": "button", "kind": "secondary", "v": "Open phone battery settings", "w": "fill"},
       {"t": "button", "kind": "text", "v": "Done", "w": "fill"}

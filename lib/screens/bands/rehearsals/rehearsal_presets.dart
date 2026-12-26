@@ -33,6 +33,7 @@ List<CandidateSlot> repeatSlots(
         id: newId(),
         startTime: _plusWeeks(slot.startTime, weeks),
         endTime: _plusWeeks(slot.endTime, weeks),
+        utcOffset: _plusWeeks(slot.startTime, weeks).timeZoneOffset.inMinutes,
       ),
     );
   }

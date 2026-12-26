@@ -81,7 +81,7 @@ void registerSongsMoreChecks() {
         tester,
         find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)),
         '{title: Check Lyrics Song}\n{artist: Lyrics Artist}\n{key: Dm}\n{tempo: 123}\n\n'
-            '{start_of_verse: Verse 1}\n[Dm]He left no time to [Gm]regret\n{end_of_verse}\n'
+            '{start_of_verse: Verse 1}\n[Dm]We left the porch light [Gm]on\n{end_of_verse}\n'
             '{start_of_chorus: Chorus}\n[Bb]Sing it [C]loud\n{end_of_chorus}',
         'import text field',
       );
@@ -103,7 +103,7 @@ void registerSongsMoreChecks() {
       final problems = <String>[];
       if (_names(data['sections']).length != 2) problems.add('expected 2 saved sections; saved ${_names(data['sections'])}');
       final chart = '${((data['sections'] as List).first as Map)['chordChart']}';
-      if (!chart.contains('He left no time to')) problems.add('expected the first section chart to hold the pasted lyrics; saved "$chart"');
+      if (!chart.contains('We left the porch light')) problems.add('expected the first section chart to hold the pasted lyrics; saved "$chart"');
       if (data['title'] != 'Check Lyrics Song') problems.add('expected title "Check Lyrics Song" from {title}; saved "${data['title']}"');
       if (data['artist'] != 'Lyrics Artist') problems.add('expected artist "Lyrics Artist" from {artist}; saved "${data['artist']}"');
       if (data['ourKey'] != 'Dm') problems.add('expected ourKey "Dm" from {key}; saved "${data['ourKey']}"');

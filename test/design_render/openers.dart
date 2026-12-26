@@ -270,6 +270,18 @@ Opener _soundDelayTested() {
   );
 }
 
+/// Gives platform and stream answers real time until [finder] matches.
+Future<void> _appears(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 250 && finder.evaluate().isEmpty; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+  expect(finder, findsWidgets);
+  await tester.pumpAndSettle();
+}
+
 final kOpeners = <String, Opener>{
   'delay_sheet': _soundDelay(),
   'delay_sheet_testing': _soundDelay(press: 'Start the test'),
@@ -308,10 +320,7 @@ final kOpeners = <String, Opener>{
       final link = find.byTooltip('Share this event with Jordan Lee');
       await tester.ensureVisible(link);
       await tester.tap(link);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pumpAndSettle();
+      await _appears(tester, find.byType(BottomSheet));
     },
   ),
   // Real path: a rider item is ticked and the server refuses the change.
@@ -432,10 +441,7 @@ final kOpeners = <String, Opener>{
       await tester.runAsync(setupRenderBandInvite);
       await tester.enterText(find.byType(TextField), 'abc123');
       await tester.tap(find.text('Find Band'));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pumpAndSettle();
+      await _appears(tester, find.text('Join Band'));
     },
   ),
   'create_setlist': Opener(
@@ -444,10 +450,7 @@ final kOpeners = <String, Opener>{
     then: (tester) async {
       await tester.enterText(find.byType(TextField).first, 'Friday Night');
       await tester.tap(find.widgetWithText(TextButton, 'Add'));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pumpAndSettle();
+      await _appears(tester, find.text('Wonderwall'));
       for (final title in ['Wonderwall', 'Seven Nation Army', 'Valerie']) {
         await tester.tap(find.text(title));
       }

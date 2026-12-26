@@ -41,6 +41,14 @@ def devices():
     return [l.split()[0] for l in lines if l.strip().endswith("device")]
 
 
+def pick_device(devs, wanted):
+    if not devs:
+        sys.exit("no adb device: connect the phone (USB debugging on) and retry")
+    if not wanted and len(devs) > 1:
+        sys.exit(f"{len(devs)} adb devices: set ANDROID_SERIAL to the one to use")
+    return wanted or devs[0]
+
+
 def routed_specs(keys):
     out = []
     for path in sorted(glob.glob(os.path.join(HERE, "specs", "*.json"))):
@@ -69,17 +77,14 @@ def main():
         if (spec.get("page") == "Auth") != signed_out:
             continue
         route, missing = fill(spec["route"], ids)
-        (plan.append((key, route)) if route else skipped.append((key, missing)))
+        (plan.append((key, route, spec["route"])) if route else skipped.append((key, missing)))
     for key, missing in skipped:
         print(f"skip {key}: needs {', '.join(missing)} in design/real/ids.json")
     if dry:
-        for key, route in plan:
+        for key, route, _ in plan:
             print(f"{key:22} flowgroove-debug://app{route}")
         return
-    devs = devices()
-    if not devs:
-        sys.exit("no adb device: connect the phone (USB debugging on) and retry")
-    SERIAL = ["-s", os.environ.get("ANDROID_SERIAL", devs[0])]
+    SERIAL = ["-s", pick_device(devices(), os.environ.get("ANDROID_SERIAL"))]
     model = subprocess.run([ADB, *SERIAL, "shell", "getprop", "ro.product.model"], capture_output=True,
                            text=True).stdout.strip()
     night = subprocess.run([ADB, *SERIAL, "shell", "cmd", "uimode", "night"], capture_output=True,
@@ -95,7 +100,7 @@ def main():
         adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
         time.sleep(9)  # first frame + auth restore
 
-    for key, route in plan:
+    for key, route, template in plan:
         fresh()
         if route in TABS:
             if TABS[route]:
@@ -110,7 +115,8 @@ def main():
         dst = os.path.join(REAL, f"{key}.png")
         subprocess.run(["magick", raw, "-resize", f"{W}x", "-strip", dst], check=True)
         os.remove(raw)
-        index[key] = {"route": route, "device": model, "night": night,
+        # index.json is public: the route as the spec writes it, never with the account's ids
+        index[key] = {"route": template, "device": model, "night": night,
                       "captured": datetime.datetime.now().isoformat(timespec="seconds")}
         print(f"ok   {key:22} {route}")
         json.dump(index, open(index_path, "w"), indent=1)

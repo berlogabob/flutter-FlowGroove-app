@@ -84,6 +84,13 @@ class DiffLintTests(unittest.TestCase):
         for path, expected in [("lib/screens/pdf_service.dart", 1), ("lib/services/export/pdf_service.dart", 0)]:
             self.assertEqual(expected, len(bad_lines(f"+++ b/{path}\n@@ -0,0 +1 @@\n+Colors.red\n")))
 
+    def test_a_number_changed_inside_an_existing_call_is_reported(self):
+        def hits(changed):
+            return bad_lines("+++ b/lib/a.dart\n@@ -1,5 +1,5 @@\n EdgeInsets.only(\n   top: 9,\n-  left: x,\n"
+                             f"+  left: {changed},\n   right: y,\n )\n")
+        self.assertEqual(["lib/a.dart:3:   left: 13,"], hits("13"))
+        self.assertEqual([], hits("MonoPulseSpacing.md"))  # the old number beside it is not this change's
+
     def test_untracked_unicode_and_invalid_base(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
@@ -95,7 +102,7 @@ class DiffLintTests(unittest.TestCase):
 
     @staticmethod
     def git(repo, *args):
-        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=repo, check=True, capture_output=True)
 
 
 if __name__ == "__main__":

@@ -61,6 +61,26 @@ void main() {
     });
   });
 
+  test('a new date brings its clock, another edit leaves the clock', () async {
+    final date = DateTime(2026, 7, 18, 19);
+    server.docs[_path]!['eventUtcOffset'] = 1;
+    await repository.saveSetlistEdit(
+      opened.copyWith(description: 'Notes'),
+      original: opened,
+    );
+    expect(server.docs[_path]!['eventUtcOffset'], 1);
+
+    final dated = stored();
+    await repository.saveSetlistEdit(
+      dated.copyWith(eventDateTime: date),
+      original: dated,
+    );
+    expect(
+      server.docs[_path]!['eventUtcOffset'],
+      date.timeZoneOffset.inMinutes,
+    );
+  });
+
   test('a field this version does not know stays', () async {
     server.docs[_path]!['fromNewerApp'] = 'kept';
     await repository.saveSetlistEdit(

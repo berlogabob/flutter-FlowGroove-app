@@ -22,9 +22,9 @@
         },
         {
           "t": "input",
-          "hint": "{title: Back to Black}\n{artist: Amy Winehouse}\n{key: Dm}\n{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]He left no time to [Gm]regret\n{end_of_verse}",
+          "hint": "{title: Porch Light}\n{artist: The Glass Birds}\n{key: Dm}\n{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]We left the porch light [Gm]on\n{end_of_verse}",
           "lines": 5,
-          "v": "{title: Back to Black}\n{artist: Amy Winehouse}\n{key: Dm}\n{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]He left no time to [Gm]regret\n{end_of_verse}"
+          "v": "{title: Porch Light}\n{artist: The Glass Birds}\n{key: Dm}\n{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]We left the porch light [Gm]on\n{end_of_verse}"
         },
         {
           "t": "text",
@@ -33,7 +33,7 @@
         },
         {
           "t": "text",
-          "v": "“Back to Black”   ·   Amy Winehouse   ·   Dm · minor   ·   123 BPM   ·   4/4",
+          "v": "“Porch Light”   ·   The Glass Birds   ·   Dm · minor   ·   123 BPM   ·   4/4",
           "style": "bodyMedium",
           "color": "accentOrange"
         },
@@ -56,7 +56,7 @@
         },
         {
           "t": "text",
-          "v": "[Dm]He left no time to [Gm]regret\n[Dm]No [Am]room for an[n]y other",
+          "v": "[Dm]We left the porch light [Gm]on\n[Dm]No [Am]boat for an[n]y sailor",
           "style": "bodySmall",
           "color": "textSecondary"
         },
@@ -68,7 +68,7 @@
         },
         {
           "t": "text",
-          "v": "[C]For love is [G]the thing that [Am]keeps me breathing",
+          "v": "[C]The night is [G]the hour when [Am]the harbour sleeps",
           "style": "bodySmall",
           "color": "textSecondary"
         },

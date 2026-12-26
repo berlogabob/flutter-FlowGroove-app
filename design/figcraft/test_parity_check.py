@@ -103,6 +103,12 @@ class ParityCheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("parity: 1 rendered, 1 pass, 1 locked, 0 locked failing", result.stdout)
 
+    def test_cli_locked_key_that_is_no_longer_rendered_fails(self):
+        result = self.run_cli(rendered_text="Expected", lock_key="other")
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("other: locked, but not in design/render_keys.txt", result.stdout)
+
     def test_real_flatten_output_and_modal_spec(self):
         # flatten() returns kinds as strings; a modal spec must keep its flag (F94).
         spec = {"modal": "dialog", "body": [{"t": "dialog", "title": "Save trim?", "c": [{"t": "button", "v": "Trim"}]}]}

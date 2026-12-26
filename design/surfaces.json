@@ -94,21 +94,21 @@
     "key": "/main/songs/:id/lab",
     "kind": "route",
     "source": "lib/router/app_router.dart:414",
-    "widget": "dispose",
+    "widget": null,
     "spec": "design/figcraft/specs/song_lab.json"
   },
   {
     "key": "/main/songs/:id/edit",
     "kind": "route",
     "source": "lib/router/app_router.dart:420",
-    "widget": "dispose",
+    "widget": null,
     "spec": "design/figcraft/specs/song_editor.json"
   },
   {
     "key": "/main/songs/:id",
     "kind": "route",
     "source": "lib/router/app_router.dart:431",
-    "widget": "dispose",
+    "widget": null,
     "spec": "design/figcraft/specs/song_page.json"
   },
   {
@@ -269,15 +269,15 @@
     "key": "/main/audio-note/:id",
     "kind": "route",
     "source": "lib/router/app_router.dart:715",
-    "widget": "RecorderScreen",
-    "spec": "design/figcraft/specs/recorder.json"
+    "widget": "PracticeRegionsScreen",
+    "spec": "design/figcraft/specs/practice_regions.json"
   },
   {
     "key": "/main/practice-regions/:id",
     "kind": "route",
     "source": "lib/router/app_router.dart:733",
-    "widget": "RecorderScreen",
-    "spec": "design/figcraft/specs/recorder.json"
+    "widget": "PracticeRegionsScreen",
+    "spec": "design/figcraft/specs/practice_regions.json"
   },
   {
     "key": "/main/tuner",
@@ -345,12 +345,12 @@
   {
     "key": "rehearsal_edit_screen._pickDeadline",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:140",
     "widget": "_pickDeadline",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:142"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:140",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:147"
     ]
   },
   {
@@ -767,26 +767,26 @@
   {
     "key": "profile_screen.CustomButton",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:326",
+    "source": "lib/screens/profile_screen.dart:328",
     "widget": "CustomButton",
     "spec": "design/figcraft/specs/profile_link_telegram.json"
   },
   {
     "key": "profile_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:666",
+    "source": "lib/screens/profile_screen.dart:668",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/profile_sign_out.json"
   },
   {
     "key": "profile_screen._confirmAndDeleteAccount",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:701",
+    "source": "lib/screens/profile_screen.dart:703",
     "widget": "_confirmAndDeleteAccount",
     "spec": "design/figcraft/specs/profile_delete_account.json",
     "sources": [
-      "lib/screens/profile_screen.dart:701",
-      "lib/screens/profile_screen.dart:728"
+      "lib/screens/profile_screen.dart:703",
+      "lib/screens/profile_screen.dart:730"
     ]
   },
   {
@@ -1420,14 +1420,14 @@
   {
     "key": "launchpad_view.NoteEditorSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:361",
+    "source": "lib/widgets/practice/launchpad_view.dart:362",
     "widget": "NoteEditorSheet",
     "spec": "design/figcraft/specs/note_editor_sheet.json"
   },
   {
     "key": "launchpad_view.ArrangementSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:565",
+    "source": "lib/widgets/practice/launchpad_view.dart:566",
     "widget": "ArrangementSheet",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },

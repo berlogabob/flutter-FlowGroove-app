@@ -156,12 +156,6 @@
       ]
     },
     {
-      "t": "text",
-      "v": "Chop cuts on the nearest bar while playing. Shift + Chop removes the nearest cut.",
-      "style": "caption",
-      "color": "textSecondary"
-    },
-    {
       "t": "row",
       "gap": 8,
       "c": [

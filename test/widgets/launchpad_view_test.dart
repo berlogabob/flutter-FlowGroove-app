@@ -422,15 +422,19 @@ void main() {
     );
   }
 
-  testWidgets('iOS hides launchpad without attaching backing', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final transport = _Transport(_state(2));
-    await _pump(tester, transport);
-    expect(find.byType(SectionPad), findsNothing);
-    expect(transport.attached, isNull);
-    debugDefaultTargetPlatformOverride = null;
-  });
+  testWidgets(
+    'iPhone and Mac hide the launchpad and attach no backing',
+    (tester) async {
+      final transport = _Transport(_state(2));
+      await _pump(tester, transport);
+      expect(find.byType(SectionPad), findsNothing);
+      expect(transport.attached, isNull);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets('a MIDI file that failed to load can be tried again', (
     tester,

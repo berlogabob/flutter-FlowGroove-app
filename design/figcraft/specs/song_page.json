@@ -87,7 +87,7 @@
               "v": "F#m",
               "style": "headlineSmall",
               "color": "accentOrange",
-              "w": 156
+              "w": 162
             },
             {
               "t": "text",
@@ -100,7 +100,7 @@
         },
         {
           "t": "text",
-          "v": "Today is gonna be the day",
+          "v": "Morning on the quiet river",
           "style": "headlineSmall"
         },
         {
@@ -111,7 +111,7 @@
               "v": "E",
               "style": "headlineSmall",
               "color": "accentOrange",
-              "w": 218
+              "w": 182
             },
             {
               "t": "text",
@@ -124,7 +124,7 @@
         },
         {
           "t": "text",
-          "v": "That they're gonna throw it back to you",
+          "v": "And the paper boats are turning slow",
           "style": "headlineSmall"
         },
         {
@@ -145,14 +145,14 @@
               "v": "D",
               "style": "headlineSmall",
               "color": "accentOrange",
-              "w": 96
+              "w": 69
             },
             {
               "t": "text",
               "v": "F#m",
               "style": "headlineSmall",
               "color": "accentOrange",
-              "w": 148
+              "w": 121
             },
             {
               "t": "text",
@@ -165,7 +165,7 @@
         },
         {
           "t": "text",
-          "v": "And all the roads we have to walk",
+          "v": "Over the hills the lanterns glow",
           "style": "headlineSmall"
         },
         {
@@ -176,7 +176,7 @@
         },
         {
           "t": "text",
-          "v": "are winding",
+          "v": "row me home",
           "style": "headlineSmall"
         }
       ]

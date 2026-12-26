@@ -341,8 +341,11 @@ def main(argv: list[str] | None = None) -> int:
     if lock_passing:
         locked.update(passing_keys)
         lock_path.write_text("".join(f"{key}\n" for key in sorted(locked)), encoding="utf-8")
+    unlisted = sorted(locked - set(keys))
+    for key in unlisted:
+        print(f"{key}: locked, but not in design/render_keys.txt, so it was not compared")
     print(f"parity: {rendered} rendered, {passed} pass, {len(locked)} locked, {locked_failing} locked failing")
-    return 1 if locked_failing else 0
+    return 1 if locked_failing or unlisted else 0
 
 
 if __name__ == "__main__":

@@ -1,6 +1,13 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart' show MethodCall;
+
+/// Whether this platform can play backing tracks. The others (iPhone, iPad,
+/// Mac) have no engine for them, so the launchpad pads are not shown there.
+bool get playsBacking =>
+    kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
 class BackingStems {
   const BackingStems({

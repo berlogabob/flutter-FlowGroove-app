@@ -35,7 +35,16 @@ if echo "$STAGED_ALL" | grep -Eq '^(design/figcraft/specs/.+\.json|design/tokens
     # build.py only writes a new file in .scratch (guards the real doc); move it into place after.
     out="$PWD/design/figcraft/.scratch/precommit-$$.figcraft"
     FIGCRAFT_TRANSPORT=headless FIGCRAFT_OUTPUT="$out" python3 design/figcraft/build.py all || exit 1
-    mv "$out" design/flowgroove-screens.figcraft || exit 1
+    doc=design/flowgroove-screens.figcraft
+    last=design/figcraft/.scratch/installed.sha256
+    # Edited since this hook last wrote it (or never written by it): keep that copy, it may hold work not pulled yet.
+    if [ -f "$doc" ] && [ "$(shasum -a 256 < "$doc")" != "$(cat "$last" 2>/dev/null)" ]; then
+      kept="design/figcraft/.scratch/edited-$(date +%Y%m%d-%H%M%S).figcraft"
+      mv "$doc" "$kept" || exit 1
+      echo "ℹ️  The FigCraft document was edited since the last commit; that copy is kept as $kept"
+    fi
+    mv "$out" "$doc" || exit 1
+    shasum -a 256 < "$doc" > "$last"
     python3 design/figcraft/build.py docdrift || exit 1
   else
     echo "ℹ️  FigCraft CLI unavailable; skipping headless rebuild and docdrift"

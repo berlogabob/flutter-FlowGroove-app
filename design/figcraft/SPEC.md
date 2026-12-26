@@ -4,7 +4,7 @@
 
 | Target | What it does |
 |---|---|
-| `make design-guard` | Runs on every commit and in CI. `stable-layout-check`, `surfaces.py --check`, the guard unit tests, `gate_guard.py`, `diff_lint.py`, `ratchet.py` and `design/test_hooks.sh`. Fails when a gate is loosened or a raw value is added. |
+| `make design-guard` | Runs on every commit. CI (`checks.yml`) runs its parts one by one, and the guard tests through `design/figcraft/test_guards.py`. `stable-layout-check`, `surfaces.py --check`, the guard unit tests, `gate_guard.py`, `diff_lint.py`, `ratchet.py` and `design/test_hooks.sh`. Fails when a gate is loosened or a raw value is added. |
 | `make design-check` | Offline: `stable-layout-check`, `surfaces.py --check`, `ratchet.py`, `build.py check`, `build.py dryrun`, `build.py verify-components`, `contrast.py`. Needs no FigCraft. |
 | `make stable-layout-check` | `scripts/check_stable_layout.py`: flags Dart ternaries that change layout and chips that add a checkmark. Intentional cases are listed with a reason in `design/stable_layout_allow.txt`. |
 | `make design-render` | Runs `test/design_render/render_test.dart` in matrix mode (both themes, four widths, several text sizes) and writes dumps and PNGs to `design/render/` (not committed). |
@@ -15,16 +15,21 @@
 
 ## Builder commands
 
-`python3 design/figcraft/build.py <command>`. FigCraft must run with its control channel (see the docstring in `build.py`).
+`python3 design/figcraft/build.py <command>`. Commands that are not offline need FigCraft: either the app running with its
+control channel (see the docstring in `build.py`), or `FIGCRAFT_TRANSPORT=headless`, which starts `figcraft-cli` without a window
+(the pre-commit hook and `docdrift` do that). A command that gets no answer in 330 seconds fails.
 
 | Command | What it does |
 |---|---|
 | `check [spec.json ...]` | Offline. Expands each spec (all of them by default) and reports unknown pages, icons, links, `also` values and component-variant size differences. |
 | `dryrun [commands.json]` | Runs the whole build against simulated FigCraft responses. Checks command IDs and top-level parameter names, including commands inside batches, against `design/figcraft/fc_commands.json` by default. Uses temporary registries. |
 | `verify-components` | Offline. Checks that each linked widget has a component and that template placeholders can be filled. |
-| `screen <spec.json> [--png out.png]` | Redraws one frame in the working document, replacing the previous frame of the same name, and optionally exports it as a PNG. Needs the `.components.json` index of the working document. |
+| `screen <spec.json> [--png out.png]` | Redraws one frame in the working document, replacing the previous frame of the same name, and optionally exports it as a PNG. The new frame takes the place of the old one, and links to and from it are set again; if drawing fails, the old frame stays. Needs the indexes of the open document (see `adopt`). |
+| `adopt` | Copies the indexes of the last full build from `.scratch/` beside `build.py`, after checking that the open document is that build. Run it once before `screen`, `parity` or `matrix`. |
 | `setup`, `all` | Full rebuild (`setup`: variables, text styles, pages, components; `all`: also every frame). They build in a NEW scratch document with their own indexes under `design/figcraft/.scratch/`, then switch back to the working document. They do not touch the working document or its index files. The scratch document stays open and unsaved. |
-| `drift`, `pull` | Compare the open document with `design/tokens/tokens.json` (`drift` exits 1 on any difference); `pull` writes the changes to `tokens.json` and regenerates the Dart tokens. |
+| `drift`, `pull` | Compare the open document with `design/tokens/tokens.json` (`drift` exits 1 on any difference); `pull` writes the changes to `tokens.json` and regenerates the Dart tokens. `pull` stops when `tokens.json` changed after the document was built, because it would undo that change. |
+| `docdrift [--file PATH]` | Builds the document again from the specs and lists what the saved document has that the specs do not (frames, texts, tokens). Always headless. |
+| `parity` | Puts the rendered or captured app screen beside each frame of the open document, with its difference, and links the frame to its code. |
 | `export-connect` | Writes `figcraft.connect.json` (components linked to Flutter widgets). |
 
 One JSON file per screen in `design/figcraft/specs/<screen>.json`. `build.py` turns it into an
@@ -42,7 +47,7 @@ with `python3 design/figcraft/build.py check design/figcraft/specs/<screen>.json
   "source": "lib/screens/...dart", // the Dart file it recreates; "path.dart:LINE" anchors a sheet or dialog
   "also": ["lib/x.dart:120", "/route/:id"], // optional: further surfaces this frame also draws
   "route": "/songs",               // optional: the app route it shows
-  "slot": 0,                       // position on the page (0,1,2... per page, unique per page)
+  "slot": 0,                       // position on the page (0,1,2... per page); a taken slot moves the frame to the next free one
   "links": [{"from": "Back", "to": "Songs"}], // optional prototype connections (node name -> frame name)
   "bg": "black",                   // optional screen background token
   "top": [ ... ],                  // fixed header nodes (usually one appbar)
@@ -80,7 +85,7 @@ Defaults: in a column, children fill the width; in a row, they hug.
 | `text` | `v`, `style`, `color`, `align` (left/center/right), `maxLines`, `w` | text |
 | `icon` | `v` (Flutter `Icons.<name>`, e.g. `music_note_outlined`), `size` (24), `color` | Material icon |
 | `iconbtn` | `v` icon, `size`, `color`, `bg`, `border`, `radius` | 48x48 IconButton |
-| `button` | `v` label, `kind` (primary/secondary/text/tonal/danger), `icon`, `w`, `small` | CustomButton; primary = ElevatedButton (orange), secondary = OutlinedButton |
+| `button` | `v` label, `kind` (primary/secondary/text/tonal/danger/white), `icon`, `w`, `small` | CustomButton; primary = ElevatedButton (orange), secondary = OutlinedButton |
 | `fab` | `icon`, `v` | FloatingActionButton (white, charcoal border) |
 | `chip` | `v`, `sel`, `icon` | AppFilterChip |
 | `input` | `label` (drawn above the field), `hint`, `v` (filled value), `icon`, `trail`, `lines` | CustomTextField (white fill, label above). Dropdowns use the same label through `LabeledField` and `AppDropdownField`. |
@@ -246,7 +251,7 @@ Examples: `examples/modal_dialog.json`, `examples/modal_sheet.json`.
 
 Labels, titles and icons are text properties. An icon property holds the Material glyph, and the icon layer is renamed `icon/<name>`. Optional parts have `Show …` boolean properties. Spec keys an instance can't express, such as a wrapping card, fall back to plain layers.
 
-Rebuild one screen: `build.py screen specs/x.json`. It needs `.components.json` of the working document.
+Rebuild one screen: `build.py screen specs/x.json`. It needs the indexes of the open document (`build.py adopt`).
 
 ## Tokens, docs, Code Connect
 
@@ -256,13 +261,13 @@ Rebuild one screen: `build.py screen specs/x.json`. It needs `.components.json` 
 - **Publishing:** `all` publishes the file as a library.
 - **Plan:** see PLAN.md.
 
-## How a designer works with this
-
 ## Sync
 
 Tokens sync both ways: `build.py pull --file design/flowgroove-screens.figcraft` brings FigCraft token edits into `tokens.json` and generated Dart, while `build.py docdrift` checks document tokens against the source. Layout and text follow code and the screen specs; `make design-parity` checks rendered screens against code and `docdrift` checks the document against generated specs. Intentional design-only copy belongs in `spec_only.txt`.
 
 Run `make design-check`, `make design-guard`, or `scripts/design_sync.sh` as appropriate. On macOS, `make design-watch-install` installs a launchd watcher for the local `.figcraft` file; the first run asks once to allow Documents access for “FlowGroove Design Sync”. `make design-watch-uninstall` removes the watcher and applet. The watcher only pulls tokens and reports layout/text drift; it never commits.
+
+## How a designer works with this
 
 1. Edit a spec in `design/figcraft/specs/`, or add one (set `source`, `route` or `also`, and add the key to `design/render_keys.txt` when the screen has a render opener).
 2. `python3 design/figcraft/build.py check design/figcraft/specs/<name>.json`.
@@ -273,11 +278,14 @@ Run `make design-check`, `make design-guard`, or `scripts/design_sync.sh` as app
 
 ## Checks and gates
 
-- `design/parity_lock.txt`: one render key per line; a locked frame must keep passing. Removing a line needs approval.
+- `design/parity_lock.txt`: one render key per line; a locked frame must keep passing and must stay in `design/render_keys.txt`. Removing a line needs approval.
 - `design/figcraft/debug_only.txt`: labels drawn only under `kDebugMode`; parity ignores them (a test proves each is inside such a branch).
-- `design/surfaces.py`: inventory of every surface in `lib/`, kinds `route`, `sheet`, `dialog`, `state` and `system` (date and time pickers drawn by the OS: no frame needed). `--check` fails when `design/surfaces.json` is stale.
+- `design/surfaces.py`: inventory of every route, sheet, dialog and picker in `lib/` (popup menus are not listed and need no frame), kinds `route`, `sheet`, `dialog`, `state` and `system` (date and time pickers drawn by the OS: no frame needed). `--check` fails when `design/surfaces.json` is stale.
 - `design/metrics.py`: KPIs. k1 reused widgets linked to components; k2 rendered/inventoried surfaces; k3 locked frames passing parity; k4 off-scale spacing and radius values in specs; k5 raw size and colour values in `lib/` by kind, `k5_unexplained` those not listed in `design/raw_allow.txt` (`path | expression | reason`); k6 FigCraft names that differ from the Dart class; k7 matrix cells without overflow (theme x width x text scale); k8 render keys per distinct spec.
 - `design/ratchet.py` with `design/ratchets.json`: fails when a tracked metric grows. Values only go down.
-- `design/diff_lint.py`: rejects raw values in lines added to `lib/` (a `// ds-allow: <reason>` line is exempt).
+- `design/diff_lint.py`: rejects raw values in lines added to `lib/`, also when only one line inside a longer call changed (a `// ds-allow: <reason>` line is exempt).
 - `design/gate_guard.py`: rejects loosened gates (raised ratchets, removed lock lines, deleted tests, fewer `expect` calls, added skips). In CI, `--base <ref>` compares with the merge-base; a `Design-Approved:` line in the pushed commits lets an approved change through.
 - Hooks (`.githooks/`, enable with `make setup`) and `.github/workflows/checks.yml` run these guards.
+- `design/figcraft/fc_commands.json`: the FigCraft commands that `dryrun` checks against, from FigCraft 0.21.0. After a FigCraft update write it again:
+  `figcraft-cli commands --json | python3 -c "import json,sys; json.dump(json.load(sys.stdin), open('design/figcraft/fc_commands.json','w'))"`.
+- `design/figcraft/test_docdrift.py` needs `figcraft-cli`, so it is skipped in CI: run it on a Mac with FigCraft after a change to `docdrift`.

@@ -26,29 +26,35 @@ def _skipped(path: str) -> bool:
 
 
 def bad_lines(diff: str) -> list[str]:
-    """Return file, new line number and source for each forbidden added line."""
+    """Return file, new line number and source for each forbidden added line.
+
+    Unchanged lines in the diff are read too, so a number changed inside an existing call is seen.
+    """
     hits = []
     path = None
     line_number = 0
-    added = []
+    lines = []  # (new line number, text, added)
 
     def flush():
-        if not added or not path or not path.startswith("lib/") or _skipped(path):
-            added.clear()
-            return
-        source = "\n".join(line for _, line in added)
-        found = set()
-        for pattern in _RAW_PATTERNS:
-            for match in pattern.finditer(source):
-                start = source.count("\n", 0, match.start())
-                end = source.count("\n", 0, match.end())
-                if not any(ALLOW.search(line) for _, line in added[start:end + 1]):
-                    found.add(start)
-        hits.extend(f"{path}:{added[i][0]}: {added[i][1]}" for i in sorted(found))
-        added.clear()
+        if path and path.startswith("lib/") and not _skipped(path):
+            source = "\n".join(text for _, text, _ in lines)
+            found = set()
+            for pattern in _RAW_PATTERNS:
+                for match in pattern.finditer(source):
+                    start = source.count("\n", 0, match.start())
+                    span = range(start, source.count("\n", 0, match.end()) + 1)
+                    # Of a call that was there before, only an added line with a number of its own counts.
+                    new = [i for i in span if lines[i][2] and (i == start or re.search(r"\b\d", lines[i][1]))]
+                    if new and not any(ALLOW.search(lines[i][1]) for i in span):
+                        found.add(new[0])
+            hits.extend(f"{path}:{lines[i][0]}: {lines[i][1]}" for i in sorted(found))
+        lines.clear()
 
     for line in diff.splitlines():
-        if line.startswith("+++ "):
+        if line.startswith("diff "):
+            flush()
+            path = None
+        elif line.startswith("+++ "):
             flush()
             path = line[6:] if line.startswith("+++ b/") else None
         elif line.startswith("@@"):
@@ -56,14 +62,9 @@ def bad_lines(diff: str) -> list[str]:
             match = re.search(r"\+(\d+)(?:,\d+)?", line)
             if match:
                 line_number = int(match.group(1))
-        elif line.startswith("+") and not line.startswith("+++"):
-            added.append((line_number, line[1:]))
+        elif line.startswith(("+", " ")):
+            lines.append((line_number, line[1:], line[0] == "+"))
             line_number += 1
-        elif line.startswith("-") and not line.startswith("---"):
-            continue
-        else:
-            if line and not line.startswith(("\\", "diff ", "index ", "--- ")) and line_number:
-                line_number += 1
     flush()
     return hits
 
@@ -78,10 +79,10 @@ def main(argv=None, repo=None) -> int:
         if subprocess.run(git + ["rev-parse", "--verify", "--quiet", argv[1] + "^{commit}"], cwd=repo, capture_output=True).returncode:
             print(f"diff_lint: cannot resolve --base {argv[1]}")
             return 2
-        command = git + ["diff", "--no-ext-diff", "--unified=0", f"{argv[1]}...HEAD", "--", "lib/"]
+        command = git + ["diff", "--no-ext-diff", "--unified=1000000", f"{argv[1]}...HEAD", "--", "lib/"]
     else:
         has_head = subprocess.run(git + ["rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True).returncode == 0
-        command = git + ["diff", "HEAD", "--no-ext-diff", "--unified=0", "--", "lib/"] if has_head else None
+        command = git + ["diff", "HEAD", "--no-ext-diff", "--unified=1000000", "--", "lib/"] if has_head else None
     if command is None:
         diff = ""
     else:

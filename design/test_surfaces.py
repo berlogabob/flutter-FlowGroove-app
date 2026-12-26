@@ -27,6 +27,22 @@ void use() { helper(); helper(); }
             self.assertTrue(any(s['key'] == '/home' for s in found))
             self.assertTrue(any(s['spec'] == 'design/figcraft/specs/home.json' for s in found))
 
+    def test_route_widget_is_the_screen_not_the_guard_or_the_method_above(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'lib/router').mkdir(parents=True)
+            (root / 'design/figcraft/specs').mkdir(parents=True)
+            (root / 'lib/router/routes.dart').write_text("""
+void dispose() {}
+GoRoute(path: '/note/:id', builder: (c, s) {
+  if (s.extra is! Entry) return const ListScreen();
+  return NoteScreen(entry: s.extra);
+}),
+GoRoute(path: '/song', builder: (c, s) => _songPage(s), routes: [GoRoute(path: 'x', builder: (c, s) => XScreen())]),
+""")
+            widgets = {s['key']: s['widget'] for s in surfaces.inventory(root)}
+            self.assertEqual({'/note/:id': 'NoteScreen', '/song': None, '/song/x': 'XScreen'}, widgets)
+
     def test_also_anchors_link_further_surfaces_to_the_same_spec(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

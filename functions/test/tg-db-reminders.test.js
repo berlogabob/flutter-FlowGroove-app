@@ -162,6 +162,47 @@ describe("runDailyEventReminder (#57)", function () {
     assert.ok(gig.includes("Blue \\*Room\\*"), gig);
   });
 
+  for (const { zone, minutes } of [
+    { zone: "-08:00", minutes: -480 },
+    { zone: "+05:30", minutes: 330 },
+    { zone: "+13:00", minutes: 780 },
+  ]) {
+    it(`reminds a UTC${zone} band by its own clock`, async () => {
+      await band().set({ memberUids: [] });
+      const typed = "2026-07-18T19:00:00.000";
+      const setlists = band().collection("setlists");
+      await setlists.doc("timed").set({
+        name: "Club gig",
+        eventDateTime: typed,
+        eventUtcOffset: minutes,
+      });
+      await setlists.doc("day").set({
+        name: "Festival",
+        eventDateTime: "2026-07-18T00:00:00.000",
+        eventUtcOffset: minutes,
+      });
+      await band().collection("rehearsals").doc("r1").set({
+        title: "Run-through",
+        status: "confirmed",
+        confirmedSlotId: "s1",
+        candidateSlots: [{ id: "s1", startTime: typed, utcOffset: minutes }],
+      });
+
+      const sent = await hourly("2026-07-16T00:00:00Z", "2026-07-20T00:00:00Z");
+
+      assert.equal(sent.length, 3);
+      const wait = (name) => {
+        const { t } = sent.find((m) => m.text.includes(name));
+        const day = name === "Festival" ? "00:00" : "19:00";
+        return (Date.parse(`2026-07-18T${day}:00${zone}`) - t) / HOUR;
+      };
+      for (const name of ["Club gig", "Run-through"]) {
+        assert.ok(wait(name) > 23 && wait(name) <= 24, `${name} ${wait(name)}`);
+      }
+      assert.ok(wait("Festival") > 14 && wait("Festival") <= 15);
+    });
+  }
+
   it("says the day only for a gig with no time, the daytime before", async () => {
     await band().set({ memberUids: [] });
     await band().collection("setlists").doc("sl1").set({

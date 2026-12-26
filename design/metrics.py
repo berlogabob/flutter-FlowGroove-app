@@ -13,10 +13,10 @@ except ImportError:
 _RAW_PATTERNS = {
     "fontSize": re.compile(r"fontSize:\s*\d"),
     "TextStyle": re.compile(r"\bTextStyle\("),
-    "EdgeInsets": re.compile(r"EdgeInsets\.(?:all|symmetric|only|fromLTRB)\([^)]*\b\d+(?:\.\d+)?\b"),
+    "EdgeInsets": re.compile(r"EdgeInsets(?:Directional)?\.(?:all|symmetric|only|fromLTRB|fromSTEB)\([^)]*\b\d+(?:\.\d+)?\b"),
     "SizedBox": re.compile(r"SizedBox\((?:width|height):\s*\d"),
     "radius": re.compile(r"(?:BorderRadius\.circular|Radius\.circular)\(\s*\d"),
-    "Colors": re.compile(r"\bColors\.(?!transparent\b)[a-z]\w*"),
+    "Colors": re.compile(r"\bColors\.(?!transparent\b)[a-z]\w*|\bColor\(\s*0x\w+|\bColor\.from(?:ARGB|RGBO)\("),
 }
 
 

@@ -921,15 +921,15 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
               id: 'verse',
               name: 'Verse 1',
               chordChart:
-                  '[F#m]Today is gonna be [A]the day\n'
-                  "[E]That they're gonna throw [B]it back to you",
+                  '[F#m]Morning on the quiet [A]river\n'
+                  '[E]And the paper boats are [B]turning slow',
             ),
             Section(
               id: 'chorus',
               name: 'Chorus',
               chordChart:
-                  '[D]And all the [F#m]roads we have to [A]walk\n'
-                  '[E]are winding',
+                  '[D]Over the [F#m]hills the lanterns [A]glow\n'
+                  '[E]row me home',
             ),
           ],
         ),

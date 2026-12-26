@@ -252,9 +252,9 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
               controller: _controller,
               decoration: const InputDecoration(
                 hintText:
-                    '{title: Back to Black}\n{artist: Amy Winehouse}\n{key: Dm}\n'
-                    '{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]He left no '
-                    'time to [Gm]regret\n{end_of_verse}',
+                    '{title: Porch Light}\n{artist: The Glass Birds}\n{key: Dm}\n'
+                    '{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]We left the '
+                    'porch light [Gm]on\n{end_of_verse}',
                 border: OutlineInputBorder(),
               ),
               maxLines: 12,
