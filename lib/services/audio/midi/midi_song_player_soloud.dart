@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
@@ -19,12 +20,17 @@ class _SoLoudMidiSongPlayer implements MidiSongPlayer {
   final _sources = <AudioSource>[];
   final _handles = <int, SoundHandle>{};
   final _gains = <int, double>{};
+  final _completed = StreamController<void>.broadcast();
+  StreamSubscription<void>? _end;
   int _operationId = 0;
   bool _loaded = false;
   bool _disposed = false;
 
   @override
   Duration get position => _stopwatch.elapsed;
+
+  @override
+  Stream<void> get completed => _completed.stream;
 
   @override
   Future<void> load(
@@ -98,6 +104,7 @@ class _SoLoudMidiSongPlayer implements MidiSongPlayer {
         if (operationId != _operationId || !_loaded) return;
       }
       if (_stopwatch.isRunning) return;
+      _watchEnd();
       // No awaits between tracks: enqueue all voices in the same call.
       for (var index = 0; index < _sources.length; index++) {
         _handles[index] = _soloud.play(
@@ -118,6 +125,8 @@ class _SoLoudMidiSongPlayer implements MidiSongPlayer {
   Future<void> stop() async {
     ++_operationId;
     _stopwatch.stop();
+    unawaited(_end?.cancel());
+    _end = null;
     final handles = [
       for (final entry in _handles.entries)
         if (_soloud.isInitialized &&
@@ -126,6 +135,20 @@ class _SoLoudMidiSongPlayer implements MidiSongPlayer {
     ];
     _handles.clear();
     await Future.wait(handles.map(_soloud.stop));
+  }
+
+  /// The song ends when its longest track does.
+  void _watchEnd() {
+    var longest = 0;
+    for (var i = 1; i < _sources.length; i++) {
+      if (_trackBuffers[i].length > _trackBuffers[longest].length) longest = i;
+    }
+    unawaited(_end?.cancel());
+    _end = _sources.elementAtOrNull(longest)?.allInstancesFinished.listen((_) {
+      _stopwatch.stop();
+      _handles.clear();
+      _completed.add(null);
+    });
   }
 
   @override
@@ -145,6 +168,7 @@ class _SoLoudMidiSongPlayer implements MidiSongPlayer {
     if (_disposed) return;
     _disposed = true;
     await stop();
+    await _completed.close();
     final sources = _sources.toList();
     _sources.clear();
     _loaded = false;

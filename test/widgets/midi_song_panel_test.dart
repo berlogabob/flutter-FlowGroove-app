@@ -121,8 +121,22 @@ class _Metronome extends MetronomeNotifier {
   @override
   MetronomeState build() => MetronomeState.initial().copyWith(bpm: 120);
 
+  final calls = <String>[];
+
   @override
   void toggle() => state = state.copyWith(isPlaying: !state.isPlaying);
+
+  @override
+  void start() {
+    calls.add('start');
+    state = state.copyWith(isPlaying: true);
+  }
+
+  @override
+  void stop() {
+    calls.add('stop');
+    state = state.copyWith(isPlaying: false);
+  }
 }
 
 class _Repository extends FirestoreLabRepository {
@@ -320,6 +334,24 @@ void main() {
       repository.saved.single.$1.midiSong!.tracks.first.volume,
       practice.state.tracks.first.volume,
     );
+  });
+
+  testWidgets('a finished song shows Play, which starts it again', (
+    tester,
+  ) async {
+    final practice = _Practice(
+      _entry(),
+      initial: const MidiSongPracticeState(tracks: _tracks, finished: true),
+    );
+    await _pump(tester, practice, _Repository());
+    final click = ProviderScope.containerOf(
+      tester.element(find.byType(MidiSongPanel)),
+    ).read(metronomeProvider.notifier) as _Metronome;
+    click.toggle();
+    await tester.pump();
+    await tester.ensureVisible(find.text('Play'));
+    await tester.tap(find.text('Play'));
+    expect(click.calls, ['stop', 'start']);
   });
 
   testWidgets('save errors show inline', (tester) async {

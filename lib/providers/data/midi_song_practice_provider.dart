@@ -23,6 +23,7 @@ class MidiSongPracticeState {
     this.error,
     this.tracks = const [],
     this.playing = false,
+    this.finished = false,
     this.soloed = const {},
     this.skippedTracks = const {},
   });
@@ -31,6 +32,9 @@ class MidiSongPracticeState {
   final String? error;
   final List<MidiTrackMeta> tracks;
   final bool playing;
+
+  /// The song played to its end; Play starts it again.
+  final bool finished;
   final Set<int> soloed;
 
   /// Positions in [tracks] omitted from playback to stay within the PCM budget.
@@ -55,6 +59,7 @@ class MidiSongPracticeState {
     String? error,
     List<MidiTrackMeta>? tracks,
     bool? playing,
+    bool? finished,
     Set<int>? soloed,
     Set<int>? skippedTracks,
   }) => MidiSongPracticeState(
@@ -62,6 +67,8 @@ class MidiSongPracticeState {
     error: error,
     tracks: tracks == null ? this.tracks : List.unmodifiable(tracks),
     playing: playing ?? this.playing,
+    // Starting or stopping forgets that the song had ended.
+    finished: finished ?? (playing == null && this.finished),
     soloed: soloed == null ? this.soloed : Set.unmodifiable(soloed),
     skippedTracks: skippedTracks == null
         ? this.skippedTracks
@@ -176,6 +183,12 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     _useBackingTransport = ref.watch(useBackingTransportProvider);
     if (!_useBackingTransport) {
       _player = ref.watch(midiSongPlayerProvider(entry));
+      final ended = _player.completed.listen((_) {
+        if (!_disposed && state.playing) {
+          state = state.copyWith(playing: false, finished: true);
+        }
+      });
+      ref.onDispose(() => unawaited(ended.cancel()));
     } else {
       ref.listen(backingTransportProvider, (previous, next) {
         state = state.copyWith(

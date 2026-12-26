@@ -48,6 +48,8 @@ class MidiSongPanel extends ConsumerWidget {
     final practice = ref.read(midiSongPracticeProvider(entry).notifier);
     final useBackingTransport = practice.usesBackingTransport;
     final metronome = ref.watch(metronomeProvider);
+    // The click may outlast the song; the button then offers the song again.
+    final running = metronome.isPlaying && !state.finished;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -145,10 +147,20 @@ class MidiSongPanel extends ConsumerWidget {
                 onPressed:
                     metronome.isPlaying ||
                         (!state.loading && state.tracks.isNotEmpty)
-                    ? () => ref.read(metronomeProvider.notifier).toggle()
+                    ? () {
+                        final click = ref.read(metronomeProvider.notifier);
+                        if (metronome.isPlaying && state.finished) {
+                          // Restarted together, so the song is on the beat.
+                          click
+                            ..stop()
+                            ..start();
+                        } else {
+                          click.toggle();
+                        }
+                      }
                     : null,
-                icon: Icon(metronome.isPlaying ? Icons.stop : Icons.play_arrow),
-                label: Text(metronome.isPlaying ? 'Stop' : 'Play'),
+                icon: Icon(running ? Icons.stop : Icons.play_arrow),
+                label: Text(running ? 'Stop' : 'Play'),
               ),
           ],
         ),

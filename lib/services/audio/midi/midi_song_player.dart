@@ -10,5 +10,8 @@ abstract class MidiSongPlayer {
   Future<void> stop();
   void setTrackGain(int index, double gain);
   Duration get position;
+
+  /// Fires when the song has played to its end, not when it is stopped.
+  Stream<void> get completed;
   Future<void> dispose();
 }
