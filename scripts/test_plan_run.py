@@ -58,6 +58,28 @@ class CompareMode(unittest.TestCase):
         self.assertEqual((self.wt / "a.txt").read_text(), "flint\n")
 
 
+class UserWork(CompareMode):
+    def test_a_tree_with_uncommitted_work_is_left_alone(self):
+        (self.wt / "a.txt").write_text("mine\n"); (self.wt / "new.txt").write_text("mine\n")
+        with self.assertRaises(SystemExit):
+            self.run_with(lambda ex, t: (0, ""))
+        self.assertEqual((self.wt / "a.txt").read_text(), "mine\n")
+        self.assertTrue((self.wt / "new.txt").exists())
+
+    def test_a_failed_final_suite_fails_the_run(self):
+        real = self.pr.sh
+        def sh(cmd, **kwargs):
+            return (1, "boom") if "flutter test" in cmd else real(cmd, **kwargs)
+        (self.plan / "tasks.json").write_text(json.dumps({"tasks": []}))
+        with patch.object(self.pr, "sh", sh), patch.object(sys, "argv", ["plan_run.py"]):
+            with self.assertRaises(SystemExit) as stop:
+                self.pr.main()
+        self.assertTrue(stop.exception.code)
+
+    test_both_models_run_and_one_patch_is_committed = None
+    test_stuck_model_is_logged_and_other_model_wins = None
+
+
 class AnalyzerGate(unittest.TestCase):
     def test_dartan_fails_on_error_and_passes_clean(self):
         import plan_run
@@ -67,6 +89,7 @@ class AnalyzerGate(unittest.TestCase):
         run = lambda f: subprocess.run(["bash", "-c", plan_run.PRE + plan_run.DARTAN + f"dartan {f}"], cwd=d).returncode
         self.assertNotEqual(run("bad.dart"), 0)
         self.assertEqual(run("ok.dart"), 0)
+        self.assertNotEqual(run("--no-such-option ok.dart"), 0)
 
 
 if __name__ == "__main__":
