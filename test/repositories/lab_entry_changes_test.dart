@@ -6,6 +6,7 @@ import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/models/midi_song.dart';
 import 'package:flowgroove/models/song_lab.dart';
 import 'package:flowgroove/repositories/firestore_lab_repository.dart';
+import 'package:flowgroove/repositories/firestore_timeout.dart';
 import 'package:flowgroove/repositories/lab_entry_changes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -365,6 +366,29 @@ void main() {
       );
       expect(db.stored.regions.first.name, 'Verse');
       expect(db.stored.notes, [(ms: 1, text: 'n')]);
+    });
+
+    testWidgets('an edit refused after a long wait is sent again too', (
+      tester,
+    ) async {
+      final db = FakeLabFirestore(entry)..offline = true;
+      final repo = _repository(db);
+      final edits = LabEntryEdits(entry);
+      final given = expectLater(
+        edits.save(repo, renamed, bandId: 'band'),
+        throwsA(isA<WriteStillWaiting>()),
+      );
+      await tester.pump(const Duration(seconds: 31));
+      await given;
+      db
+        ..writesRefused = true
+        ..reconnect();
+      await tester.pump();
+      db.writesRefused = false;
+      final again = edits.save(repo, renamed, bandId: 'band');
+      await tester.pump(const Duration(seconds: 6));
+      await again;
+      expect(db.stored.regions.first.name, 'Verse');
     });
   });
 }

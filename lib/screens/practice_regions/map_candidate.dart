@@ -65,31 +65,31 @@ extension _MapCandidate on _PracticeRegionsScreenState {
     if (candidate == null || !_canEdit || _busy) return;
     final oldGrid = _entry.grid;
     final oldRegions = _entry.regions;
-    _update(() => _busy = true);
+    _update(() {
+      _busy = true;
+      _mapCandidate = null;
+      _selection = _focus = null;
+      _songMapBoundaryMs = _songMapCutMs = null;
+      _undoRegions = oldRegions;
+      if (oldGrid == null && candidate.grid != null) {
+        _preRoll = 0;
+        _snap = true;
+      }
+    });
+    // Not awaited: offline the answer comes only after reconnecting.
+    unawaited(
+      _save(_entry.copyWith(grid: candidate.grid, regions: candidate.regions)),
+    );
+    // The map is in use, whatever the player answers.
     try {
-      await _save(
-        _entry.copyWith(grid: candidate.grid, regions: candidate.regions),
-        requireSuccess: true,
-      );
-      if (!mounted) return;
       if (_sync) await _setSync(false);
-      if (!mounted) return;
-      _update(() {
-        _mapCandidate = null;
-        _songMapBoundaryMs = null;
-        _undoRegions = oldRegions;
-        if (oldGrid == null && candidate.grid != null) {
-          _preRoll = 0;
-          _snap = true;
-        }
-      });
       await _applyTempoSpeed();
       await _applyLoop();
     } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
           context,
-          userMessage(e, what: "Couldn't use the new map.", stackTrace: stack),
+          userMessage(e, what: "Couldn't load the audio.", stackTrace: stack),
           error: true,
         );
       }

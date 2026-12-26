@@ -359,15 +359,19 @@ class LabEntryEdits {
   }) async {
     final before = _sent;
     _sent = entry;
+    // Not saved, so the next save has to carry it.
+    void refused(Object _) => _sent = identical(_sent, entry)
+        ? before
+        : mergeLabEntry(entry, before, _sent);
     try {
       await repository.saveChanges(before, entry, bandId: bandId);
-    } on WriteStillWaiting {
-      rethrow; // Queued: the next save must not send it a second time.
-    } catch (_) {
-      // Not saved, so the next save has to carry it.
-      _sent = identical(_sent, entry)
-          ? before
-          : mergeLabEntry(entry, before, _sent);
+    } on WriteStillWaiting catch (e) {
+      // Queued: the next save must not send it a second time, unless the
+      // server refuses it after all.
+      unawaited(e.write.catchError(refused));
+      rethrow;
+    } catch (e) {
+      refused(e);
       rethrow;
     }
   }

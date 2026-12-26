@@ -19,6 +19,9 @@ class FakeLabFirestore extends Fake implements FirebaseFirestore {
   Map<String, dynamic>? cache;
   bool offline = false;
 
+  /// The server refuses every write, as for a removed member.
+  bool writesRefused = false;
+
   /// Every update or merged set, as sent.
   final writes = <Map<Object, Object?>>[];
   final queued = <(Map<Object, Object?>, Completer<void>)>[];
@@ -32,6 +35,10 @@ class FakeLabFirestore extends Fake implements FirebaseFirestore {
   void reconnect() {
     offline = false;
     for (final (data, ack) in queued) {
+      if (writesRefused) {
+        ack.completeError(_refusal);
+        continue;
+      }
       _apply(server ??= {}, data);
       ack.complete();
     }
@@ -47,10 +54,16 @@ class FakeLabFirestore extends Fake implements FirebaseFirestore {
       queued.add((data, ack));
       return ack.future;
     }
+    if (writesRefused) return Future.error(_refusal);
     _apply(server ??= {}, data);
     cache = _copy(server!);
     return Future.value();
   }
+
+  static final _refusal = FirebaseException(
+    plugin: 'cloud_firestore',
+    code: 'permission-denied',
+  );
 
   static Map<String, dynamic> _copy(Map<String, dynamic> json) =>
       jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
@@ -160,6 +173,7 @@ class _Transaction extends Fake implements Transaction {
     DocumentReference<Object?> documentReference,
     Map<Object, Object?> data,
   ) {
+    if (db.writesRefused) throw FakeLabFirestore._refusal;
     unawaited(db.write(data));
     return this;
   }

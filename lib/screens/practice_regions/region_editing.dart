@@ -172,10 +172,13 @@ extension _RegionEditing on _PracticeRegionsScreenState {
         _snap = grid != null;
       });
     }
-    await _save(
-      grid == null
-          ? _entry.copyWith(clearGrid: true)
-          : _entry.copyWith(grid: grid),
+    // Not awaited: offline the click and the sections would wait 10 seconds.
+    unawaited(
+      _save(
+        grid == null
+            ? _entry.copyWith(clearGrid: true)
+            : _entry.copyWith(grid: grid),
+      ),
     );
     await _applyTempoSpeed();
     await _applyLoop();

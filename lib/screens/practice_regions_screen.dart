@@ -21,6 +21,7 @@ import '../models/section_span.dart';
 import '../models/song.dart';
 import '../models/song_lab.dart';
 import '../models/time_signature.dart';
+import '../providers/auth/auth_provider.dart';
 import '../providers/data/backing_transport_provider.dart';
 import '../providers/data/data_providers.dart';
 import '../providers/data/metronome_provider.dart';
@@ -35,12 +36,14 @@ import '../services/audio/m4a_muxer.dart';
 import '../services/audio/mp3_encoder.dart';
 import '../services/audio/song_peaks.dart';
 import '../services/audio/song_structure.dart' show SongStructure;
+import '../services/save_state.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/play_mode.dart';
 import '../utils/snackbar.dart';
 import '../utils/user_message.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/confirmation_dialog.dart';
+import '../widgets/offline_indicator.dart';
 import '../widgets/stable_slot_text.dart';
 import 'practice_regions/auto_slice_sheet.dart';
 import 'practice_regions/entry_saver.dart';
@@ -254,6 +257,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _saver = EntrySaver(
       ref.read(labRepositoryProvider),
       _entry,
+      saves: ref.read(savesProvider.notifier),
+      account: ref.read(currentUserProvider).value?.uid ?? '',
       bandId: widget.bandId,
     );
     _editableAtOpen = _canEdit;
@@ -290,6 +295,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   void _update(VoidCallback change) => setState(change);
 
+  /// Shows [updated] at once; the page marks it until the server has it. With
+  /// [requireSuccess] it is shown only then, and a failure throws.
   Future<void> _save(
     SongLabEntry updated, {
     bool requireSuccess = false,
@@ -298,29 +305,24 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       if (requireSuccess) throw StateError('Recording is no longer editable');
       return;
     }
-    if (!requireSuccess) setState(() => _entry = updated);
-    try {
-      await _saver.save(updated, confirmed: requireSuccess);
-      if (requireSuccess && mounted) {
-        setState(() {
-          if (_url != updated.attachmentIds.firstOrNull) _mapCandidate = null;
-          _entry = updated;
-          _selection = null;
-          _focus = null;
-          _undoRegions = null;
-          _songMapCutMs = null;
-        });
+    if (!requireSuccess) {
+      setState(() => _entry = updated);
+      final result = await _saver.save(updated);
+      if (mounted && result.state == SaveState.notSaved) {
+        showAppSnackBar(context, result.message, error: true);
       }
-    } catch (e, stack) {
-      if (requireSuccess) rethrow;
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(e, what: "Couldn't save.", stackTrace: stack),
-          error: true,
-        );
-      }
+      return;
     }
+    await _saver.saveConfirmed(updated);
+    if (!mounted) return;
+    setState(() {
+      if (_url != updated.attachmentIds.firstOrNull) _mapCandidate = null;
+      _entry = updated;
+      _selection = null;
+      _focus = null;
+      _undoRegions = null;
+      _songMapCutMs = null;
+    });
   }
 
   Song? _song() {
@@ -658,6 +660,12 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           absorbing: _busy,
           child: Column(
             children: [
+              if (ref.watch(
+                savesProvider.select(
+                  (s) => s.waiting.isNotEmpty || s.unsaved.isNotEmpty,
+                ),
+              ))
+                const OfflineIndicator.banner(),
               if (editing &&
                   regions.any(
                     (region) => region.name.isEmpty || _isShort(region),

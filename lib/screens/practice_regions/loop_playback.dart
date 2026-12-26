@@ -42,11 +42,8 @@ extension _LoopPlayback on _PracticeRegionsScreenState {
       final peaks = await decodeSongPeaks(bytes);
       if (peaks == null || !mounted || _peaksFine) return;
       final updated = _entry.copyWith(peaks: peaks, peaksRms: true);
-      if (_canEdit) {
-        await _save(updated);
-      } else {
-        _update(() => _entry = updated);
-      }
+      _update(() => _entry = updated);
+      if (_canEdit) await _saver.savePeaks(updated);
     } catch (_) {}
   }
 
