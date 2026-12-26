@@ -1,7 +1,7 @@
 {
   "name": "Create band: Discard Changes?",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/bands/create_band_screen.dart:173",
+  "source": "lib/screens/bands/create_band_screen.dart:177",
   "slot": 6,
   "modal": "dialog",
   "body": [

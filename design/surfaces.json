@@ -317,14 +317,14 @@
   {
     "key": "create_band_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/bands/create_band_screen.dart:173",
+    "source": "lib/screens/bands/create_band_screen.dart:177",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/create_band_discard_changes.json"
   },
   {
     "key": "create_band_screen.InviteCodeField",
     "kind": "dialog",
-    "source": "lib/screens/bands/create_band_screen.dart:188",
+    "source": "lib/screens/bands/create_band_screen.dart:192",
     "widget": "InviteCodeField",
     "spec": "design/figcraft/specs/create_band_band_created.json"
   },

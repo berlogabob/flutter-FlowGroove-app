@@ -1,7 +1,7 @@
 {
   "name": "Create band: Band Created!",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/bands/create_band_screen.dart:188",
+  "source": "lib/screens/bands/create_band_screen.dart:192",
   "slot": 7,
   "modal": "dialog",
   "body": [

@@ -21,6 +21,8 @@ void main() {
   ) async {
     final user = MockUser();
     when(user.uid).thenReturn('u1');
+    when(user.displayName).thenReturn('Me');
+    when(user.email).thenReturn(null);
     final firestore = MockFirestoreService();
     when(firestore.saveBandBatch(any, uid: anyNamed('uid')))
         .thenAnswer((_) async => throw WriteStillWaiting(Future<void>.value()));
