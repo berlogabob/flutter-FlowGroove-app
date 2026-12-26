@@ -111,6 +111,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       playbackPhase: MetronomePlaybackPhase.stopped,
     );
     _finishSession(MetronomeSessionCompletion.stopped);
+    stopTempoRamp();
 
     // Apply any live setlist update that arrived while we were playing.
     _queueSync.applyPendingSyncIfAny();
@@ -232,6 +233,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void _applySongSettings(Song song, {bool resetPhase = false}) {
+    stopTempoRamp();
+
     // Load BPM from song (prefer ourBPM, fallback to originalBPM)
     final songBpm = song.ourBPM ?? song.originalBPM;
     if (songBpm != null) {
@@ -385,6 +388,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   /// tagged with the band and shows in band mates' "Live now". Every loader
   /// sets the band again.
   void clearLoadedContent() {
+    stopTempoRamp();
     _queueSync
       ..cancelLiveSources()
       ..clearPending();
@@ -572,6 +576,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     _rampTimer?.cancel();
     if (ramp.cadence == TempoRampCadence.seconds) {
       _rampTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        // Set up before Play: it waits for the click.
+        if (!state.isPlaying) return;
         final next = _tempoRampController.onSecond(state.bpm);
         if (next != null) _applyRampBpm(next);
       });
@@ -706,7 +712,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   void _handlePlaybackTick(MetronomePlaybackTick tick) {
     if (!state.isPlaying) return;
     var completedBars = state.completedBars;
-    if (tick.index == 0 && state.currentBeat > 0) {
+    // -1 is a start with no tick yet; a bar of one tick is always at 0.
+    if (tick.index == 0 && state.currentBeat >= 0) {
       completedBars++;
       final next = _tempoRampController.onBar(state.bpm);
       if (next != null) _applyRampBpm(next);
