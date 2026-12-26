@@ -120,6 +120,17 @@ void main() {
   });
 
   group('Soundex', () {
+    test('lowercase input is encoded as uppercase is', () {
+      expect(Soundex.encode('robert'), 'R163');
+      expect(Soundex.encode('robert'), Soundex.encode('ROBERT'));
+      expect(Soundex.isSimilar('seven nation army', 'sweet child'), isFalse);
+    });
+
+    test('titles with no Latin letters are not alike by their initial', () {
+      expect(Soundex.isSimilar('весна', 'ветер'), isFalse);
+      expect(Soundex.isSimilar('весна', 'весна'), isTrue);
+    });
+
     test('encodes to 4 characters', () {
       expect(Soundex.encode('Robert').length, equals(4));
       expect(Soundex.encode('Rupert').length, equals(4));
@@ -182,28 +193,25 @@ void main() {
       expect(result.overall, greaterThanOrEqualTo(0.9));
     });
 
-    test(
-      'artist typed inline ranks the right artist above same-title covers',
-      () {
-        // "light my fire the doors" — the artist is typed inline (no separator),
-        // so the whole string is scored as title. The real Doors recording must
-        // outrank an obscure same-title cover instead of tying on title alone.
-        final doors = FuzzyMatcher.calculateMatchScore(
-          inputTitle: 'light my fire the doors',
-          inputArtist: '',
-          targetTitle: 'Light My Fire',
-          targetArtist: 'The Doors',
-        );
-        final cover = FuzzyMatcher.calculateMatchScore(
-          inputTitle: 'light my fire the doors',
-          inputArtist: '',
-          targetTitle: 'Light My Fire',
-          targetArtist: '3 Balls of Fire',
-        );
-        expect(doors.overall, greaterThan(cover.overall));
-        // Exact "title artist" is a strong match.
-        expect(doors.overall, greaterThanOrEqualTo(0.95));
-      },
-    );
+    test('artist typed inline ranks the right artist above same-title covers', () {
+      // "light my fire the doors" — the artist is typed inline (no separator),
+      // so the whole string is scored as title. The real Doors recording must
+      // outrank an obscure same-title cover instead of tying on title alone.
+      final doors = FuzzyMatcher.calculateMatchScore(
+        inputTitle: 'light my fire the doors',
+        inputArtist: '',
+        targetTitle: 'Light My Fire',
+        targetArtist: 'The Doors',
+      );
+      final cover = FuzzyMatcher.calculateMatchScore(
+        inputTitle: 'light my fire the doors',
+        inputArtist: '',
+        targetTitle: 'Light My Fire',
+        targetArtist: '3 Balls of Fire',
+      );
+      expect(doors.overall, greaterThan(cover.overall));
+      // Exact "title artist" is a strong match.
+      expect(doors.overall, greaterThanOrEqualTo(0.95));
+    });
   });
 }
