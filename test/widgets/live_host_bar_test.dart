@@ -98,6 +98,12 @@ void main() {
     host.goLive();
     await tester.pump();
     expect(find.text('LIVE'), findsOneWidget);
+    final link = find.widgetWithText(TextButton, 'Live link');
+    expect(
+      find.descendant(of: link, matching: find.byIcon(Icons.qr_code)),
+      findsOneWidget,
+    );
+    expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
     expect(find.byTooltip('Next song'), findsNothing);
     expect(tester.getSize(find.byType(LiveHostBar)).height, height);
     await capture('live_without_backing');

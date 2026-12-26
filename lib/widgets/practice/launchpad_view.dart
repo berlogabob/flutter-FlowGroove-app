@@ -718,17 +718,26 @@ class LiveHostBar extends ConsumerWidget {
               labelColor: MonoPulseColors.charcoal,
             ),
             const SizedBox(width: MonoPulseSpacing.sm),
-            IconButton(
-              tooltip: 'Show live link',
-              icon: const Icon(Icons.qr_code),
-              onPressed: () => showLiveShareSheet(
-                context,
-                sessionId: id,
-                onStop: ref.read(liveHostControllerProvider.notifier).end,
+            // The label gives way first when the row is short of room.
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                heightFactor: 1,
+                child: CustomButton(
+                  label: 'Live link',
+                  icon: Icons.qr_code,
+                  variant: ButtonVariant.text,
+                  size: ButtonSize.small,
+                  onPressed: () => showLiveShareSheet(
+                    context,
+                    sessionId: id,
+                    onStop: ref.read(liveHostControllerProvider.notifier).end,
+                  ),
+                ),
               ),
             ),
-          ],
-          const Spacer(),
+          ] else
+            const Spacer(),
           if (id != null && metronome.hasSetlist) ...[
             IconButton(
               tooltip: 'Previous song',

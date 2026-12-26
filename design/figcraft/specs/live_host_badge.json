@@ -44,9 +44,11 @@
        "t": "spacer"
       },
       {
-       "t": "iconbtn",
-       "v": "qr_code",
-       "color": "textSecondary"
+       "t": "button",
+       "v": "Live link",
+       "kind": "text",
+       "icon": "qr_code",
+       "small": true
       },
       {
        "t": "button",
