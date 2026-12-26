@@ -66,6 +66,7 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         _undoRegions = null;
         _analysisPcm = null;
         _analysisPcmLoad = null;
+        _zoomAsked = false;
         _uncachedBytes = null;
         _position = Duration.zero;
         _lastPosMs = 0;

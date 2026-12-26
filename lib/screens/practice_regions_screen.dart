@@ -186,6 +186,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   int _idCounter = 0;
   Int16List? _analysisPcm;
   Future<Int16List?>? _analysisPcmLoad;
+
+  /// The zoom asks for the samples once: a file that cannot be decoded must
+  /// not be tried again on every frame.
+  bool _zoomAsked = false;
   Future<Uint8List>? _uncachedBytes;
   Timer? _auditionTimer;
 
@@ -1083,37 +1087,43 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     );
   }
 
-  Future<Int16List?> _ensurePcm() {
-    if (_analysisPcm != null) return Future.value(_analysisPcm);
-    return _analysisPcmLoad ??= (() async {
-      final url = _url;
-      if (url == null) return null;
-      final duration = _durationMs;
-      try {
-        final path = _songPath;
-        Future<Int16List?> decode() async {
-          final bytes = await _readAudioBytes();
-          if (!mounted || _url != url) return null;
-          return PracticeRegionsScreen.decodePcm(
-            bytes,
-            sampleRate: 22050,
-            durationMs: duration,
-          );
-        }
+  /// The samples of the recording. A load that failed is not kept, so the
+  /// next call tries again.
+  Future<Int16List?> _ensurePcm() async {
+    if (_analysisPcm != null) return _analysisPcm;
+    final load = _analysisPcmLoad ??= _loadPcm();
+    final pcm = await load;
+    if ((pcm == null || pcm.isEmpty) && identical(load, _analysisPcmLoad)) {
+      _analysisPcmLoad = null;
+    }
+    return pcm;
+  }
 
-        final pcm = await cachedPcm22k(
-          path == null ? null : File(path),
-          decode,
-        );
+  Future<Int16List?> _loadPcm() async {
+    final url = _url;
+    if (url == null) return null;
+    final duration = _durationMs;
+    try {
+      final path = _songPath;
+      Future<Int16List?> decode() async {
+        final bytes = await _readAudioBytes();
         if (!mounted || _url != url) return null;
-        if (pcm != null && pcm.isNotEmpty) {
-          setState(() => _analysisPcm = pcm);
-        }
-        return pcm;
-      } catch (_) {
-        return null;
+        return PracticeRegionsScreen.decodePcm(
+          bytes,
+          sampleRate: 22050,
+          durationMs: duration,
+        );
       }
-    })();
+
+      final pcm = await cachedPcm22k(path == null ? null : File(path), decode);
+      if (!mounted || _url != url) return null;
+      if (pcm != null && pcm.isNotEmpty) {
+        setState(() => _analysisPcm = pcm);
+      }
+      return pcm;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _autoSlice() async {
@@ -1800,9 +1810,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _loaded &&
         !_busy &&
         _durationMs > 0 &&
-        _analysisPcmLoad == null) {
+        !_zoomAsked) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _songMap == view) unawaited(_ensurePcm());
+        if (!mounted || _zoomAsked || _songMap != view) return;
+        _zoomAsked = true;
+        unawaited(_ensurePcm());
       });
     }
     final queuedId = _sync

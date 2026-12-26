@@ -2117,4 +2117,30 @@ void main() {
     await settleAudio(tester);
     expect(player.playing, isTrue);
   });
+
+  testWidgets('Analyze works after a failed try, asked only when needed', (
+    tester,
+  ) async {
+    var decodes = 0;
+    Int16List? decoded;
+    PracticeRegionsScreen.decodePcm =
+        (bytes, {required sampleRate, required durationMs}) async {
+          decodes++;
+          return decoded;
+        };
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry());
+    for (var i = 1; i < 4; i++) {
+      fixture.emitPosition(i * 1000);
+      await settleAudio(tester);
+    }
+    expect(decodes, 1); // the zoom asks once, not on every frame
+    await openMore(tester, 'Analyze song');
+    await runAnalysis(tester);
+    expect(find.text('Could not analyze this song.'), findsOneWidget);
+    decoded = _clickTrack();
+    await openMore(tester, 'Analyze song');
+    await runAnalysis(tester);
+    expect(find.text('Done'), findsOneWidget);
+  });
 }
