@@ -766,6 +766,7 @@ class LabAudioPlayer extends ConsumerStatefulWidget {
 class _LabAudioPlayerState extends ConsumerState<LabAudioPlayer> {
   final _player = AudioPlayer();
   bool _loaded = false;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -774,6 +775,24 @@ class _LabAudioPlayerState extends ConsumerState<LabAudioPlayer> {
   }
 
   Future<void> _toggle() async {
+    if (_loading) return;
+    _loading = true;
+    try {
+      await _playOrPause();
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          "Couldn't play the recording. Check your connection.",
+          error: true,
+        );
+      }
+    } finally {
+      _loading = false;
+    }
+  }
+
+  Future<void> _playOrPause() async {
     if (_player.playing) {
       await _player.pause();
       return;
@@ -791,6 +810,7 @@ class _LabAudioPlayerState extends ConsumerState<LabAudioPlayer> {
         }
       } catch (_) {}
       if (!cached) await _player.setUrl(widget.url);
+      if (!mounted) return;
       _loaded = true;
     }
     if (_player.processingState == ProcessingState.completed) {
