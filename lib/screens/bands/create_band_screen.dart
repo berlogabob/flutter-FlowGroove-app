@@ -90,24 +90,21 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
 
       final service = ref.read(firestoreProvider);
 
-      // Generate the invite code locally — no pre-check round trip. A 6-char
-      // code over a 36-char alphabet is ~2.2e9 combos, so collisions are
-      // negligible at this app's scale.
-      // ponytail: drop-and-retry only if band count ever nears birthday-collision range.
-      final inviteCode = _isEditing
-          ? widget.band!.inviteCode
-          : Band.generateUniqueInviteCode();
-
-      final band = Band(
-        id: _isEditing ? widget.band!.id : const Uuid().v4(),
-        name: _nameController.text.trim(),
-        description: _descriptionController.text.trim().isNotEmpty
-            ? _descriptionController.text.trim()
-            : null,
-        createdBy: _isEditing ? widget.band!.createdBy : user.uid,
-        members: _isEditing
-            ? widget.band!.members
-            : [
+      final name = _nameController.text.trim();
+      final description = _descriptionController.text.trim().isNotEmpty
+          ? _descriptionController.text.trim()
+          : null;
+      final existing = widget.band;
+      final band = existing != null
+          // copyWith, not a fresh Band: a rebuilt one has no tags and no
+          // picture, and saving it cleared both for every member.
+          ? existing.copyWith(name: name, description: description)
+          : Band(
+              id: const Uuid().v4(),
+              name: name,
+              description: description,
+              createdBy: user.uid,
+              members: [
                 BandMember(
                   uid: user.uid,
                   role: BandMember.roleAdmin,
@@ -115,9 +112,13 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
                   email: user.email,
                 ),
               ],
-        inviteCode: inviteCode,
-        createdAt: _isEditing ? widget.band!.createdAt : DateTime.now(),
-      );
+              // Generated locally — no pre-check round trip. A 6-char code
+              // over a 36-char alphabet is ~2.2e9 combos, so collisions are
+              // negligible at this app's scale.
+              // ponytail: drop-and-retry only if band count ever nears birthday-collision range.
+              inviteCode: Band.generateUniqueInviteCode(),
+              createdAt: DateTime.now(),
+            );
 
       // One atomic batch write to both the global collection and the user's
       // reference (was two sequential `set` calls).
