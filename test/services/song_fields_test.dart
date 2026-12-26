@@ -123,6 +123,27 @@ void main() {
     );
   });
 
+  test('merging duplicates keeps what only a removed copy has', () {
+    final keeper = _song({'title': 'Full song'});
+    final copy = _song(_kept).copyWith(id: 'copy');
+    final merged = const SongMergeResolver()
+        .mergeCluster(
+          [keeper, copy],
+          keeper: keeper,
+          picks: const {
+            ClusterField.originalKey: 1,
+            ClusterField.originalBpm: 1,
+            ClusterField.ourKey: 1,
+            ClusterField.ourBpm: 1,
+            ClusterField.notes: 1,
+            ClusterField.artist: 1,
+            ClusterField.arrangement: 1,
+          },
+        )
+        .copyWith(isFromMusicBrainz: true);
+    _expectFull(merged);
+  });
+
   test('the document and the AI prompt state the same fields and limits', () {
     final limits = _table['limits'] as Map<String, dynamic>;
     expect(limits['bpm'], [
