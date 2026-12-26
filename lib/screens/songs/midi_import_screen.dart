@@ -88,6 +88,18 @@ class _MidiImportScreenState extends State<MidiImportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (widget.preview.drumsCut &&
+                      _meta.tracks.any(
+                        (track) => track.effectiveRole == MidiRole.drums,
+                      )) ...[
+                    Text(
+                      'Only the first 4 bars of the drum pattern are used',
+                      style: MonoPulseTypography.bodyMedium.copyWith(
+                        color: context.mp.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: MonoPulseSpacing.sm),
+                  ],
                   if (_error != null) ...[
                     Semantics(
                       liveRegion: true,

@@ -239,4 +239,15 @@ void main() {
     expect(() => previewMidiImport(Uint8List(4)), throwsFormatException);
     expect(uploads, 0);
   });
+
+  test('the preview says that the drum pattern stops at 4 bars', () {
+    // 96 ticks a beat, 4 bars are 1536: the second hit starts after them.
+    final long = smf(channel: 9, hits: 2);
+    expect(previewMidiImport(long).drumsCut, isFalse);
+    final late = [...long];
+    // Byte 30 is the delta before the second hit.
+    late.replaceRange(30, 31, [0x8c, 0x00]);
+    late[21] += 1; // the track is a byte longer
+    expect(previewMidiImport(Uint8List.fromList(late)).drumsCut, isTrue);
+  });
 }

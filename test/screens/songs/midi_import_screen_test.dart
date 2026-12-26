@@ -177,4 +177,25 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('says when the drum pattern is cut to 4 bars', (tester) async {
+    Future<void> show({required bool cut}) => tester.pumpWidget(
+      MaterialApp(
+        home: MidiImportScreen(
+          preview: MidiImportPreview(
+            data: _preview.data,
+            meta: _preview.meta,
+            drumsCut: cut,
+          ),
+          title: 'song.mid',
+          onSave: (_) async {},
+        ),
+      ),
+    );
+    const message = 'Only the first 4 bars of the drum pattern are used';
+    await show(cut: false);
+    expect(find.text(message), findsNothing);
+    await show(cut: true);
+    expect(find.text(message), findsOneWidget);
+  });
 }
