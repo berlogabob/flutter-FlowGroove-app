@@ -65,12 +65,12 @@ void main() {
     expect(find.byType(NoteEditorSheet), findsNothing);
   });
 
-  testWidgets('tapping C4 step 2 adds a note at tick 240', (tester) async {
+  testWidgets('tapping C4 step 3 adds a note at tick 240', (tester) async {
     final semantics = tester.ensureSemantics();
     final calls = <List<int>?>[];
     final notes = [_note];
     await _openSheet(tester, notes: notes, onApply: calls.add);
-    final cell = find.bySemanticsLabel('C4 step 2');
+    final cell = find.bySemanticsLabel('C4 step 3');
     expect(tester.getSemantics(cell), isSemantics(isSelected: false));
 
     await tester.tap(cell);
@@ -110,7 +110,7 @@ void main() {
       onApply: calls.add,
     );
 
-    await tester.tap(find.bySemanticsLabel('Kick step 0'));
+    await tester.tap(find.bySemanticsLabel('Kick step 1'));
     await tester.pump();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
@@ -161,7 +161,7 @@ void main() {
           .onPressed,
       isNull,
     );
-    await tester.tap(find.bySemanticsLabel('C4 step 0'));
+    await tester.tap(find.bySemanticsLabel('C4 step 1'));
     await tester.pump();
     expect(find.text('Bar 2 of 2'), findsOneWidget);
     await tester.tap(find.byTooltip('Previous bar'));
@@ -187,5 +187,17 @@ void main() {
     expect(calls, isEmpty);
     expect(find.text('Too many notes to save'), findsOneWidget);
     expect(find.byType(NoteEditorSheet), findsOneWidget);
+  });
+
+  testWidgets('cells are a finger wide and count steps from one', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _openSheet(tester, onApply: (_) {});
+    expect(find.bySemanticsLabel('C4 step 0'), findsNothing);
+    final size = tester.getSize(find.bySemanticsLabel('C4 step 1'));
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+    semantics.dispose();
   });
 }

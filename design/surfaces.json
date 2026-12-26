@@ -1231,7 +1231,7 @@
   {
     "key": "arrangement_sheet.build",
     "kind": "sheet",
-    "source": "lib/widgets/midi/arrangement_sheet.dart:146",
+    "source": "lib/widgets/midi/arrangement_sheet.dart:149",
     "widget": "build",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },
@@ -1252,14 +1252,14 @@
   {
     "key": "launchpad_view.NoteEditorSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:328",
+    "source": "lib/widgets/practice/launchpad_view.dart:361",
     "widget": "NoteEditorSheet",
     "spec": "design/figcraft/specs/note_editor_sheet.json"
   },
   {
     "key": "launchpad_view.ArrangementSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:530",
+    "source": "lib/widgets/practice/launchpad_view.dart:565",
     "widget": "ArrangementSheet",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },

@@ -38,3 +38,11 @@ final midiSongProvider = FutureProvider.autoDispose
         link.close();
       }
     });
+
+/// Reads the file of [entry] again after a failed load.
+void retryMidiSong(WidgetRef ref, SongLabEntry entry) {
+  if (entry.midiSong?.fileUrl case final url?) {
+    ref.invalidate(_midiSongByUrlProvider(url));
+  }
+  ref.invalidate(midiSongProvider(entry));
+}

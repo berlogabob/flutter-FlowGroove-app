@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import '../../services/audio/midi/drum_map.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../confirmation_dialog.dart';
 
 class NoteEditorSheet extends StatefulWidget {
   const NoteEditorSheet({
@@ -65,6 +67,25 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
           );
   }
 
+  bool get _changed {
+    String key(List<MidiNote> notes) => ([
+      for (final n in notes) '${n.tick}.${n.dur}.${n.pitch}.${n.vel}',
+    ]..sort()).join(' ');
+    return key(_working) != key(widget.notes);
+  }
+
+  Future<void> _confirmDiscard() async {
+    final navigator = Navigator.of(context);
+    final discard = await ConfirmationDialog.showConfirmDialog(
+      context,
+      title: 'Discard changes?',
+      message: 'The notes you changed are not applied.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+    );
+    if (discard && mounted) navigator.pop();
+  }
+
   void _apply() {
     final flat = flatFromNotes(_working);
     if (flat.length > 40000) {
@@ -94,95 +115,101 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
     final section = widget.sections
         .where((s) => _bar >= s.startBar && _bar < s.startBar + s.bars)
         .firstOrNull;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.only(
-          left: MonoPulseSpacing.lg,
-          right: MonoPulseSpacing.lg,
-          bottom: MonoPulseSpacing.lg,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(widget.track.name, style: MonoPulseTypography.titleMedium),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Previous bar',
-                  onPressed: _bar > 0 ? () => setState(() => _bar--) : null,
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: Text(
-                    'Bar ${_bar + 1} of $_barCount',
-                    style: MonoPulseTypography.bodyMedium,
+    return PopScope(
+      canPop: !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmDiscard());
+      },
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.lg,
+            right: MonoPulseSpacing.lg,
+            bottom: MonoPulseSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.track.name, style: MonoPulseTypography.titleMedium),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Previous bar',
+                    onPressed: _bar > 0 ? () => setState(() => _bar--) : null,
+                    icon: const Icon(Icons.chevron_left),
                   ),
-                ),
-                if (section != null)
-                  Flexible(
+                  Expanded(
                     child: Text(
-                      section.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: MonoPulseTypography.labelMedium,
+                      'Bar ${_bar + 1} of $_barCount',
+                      style: MonoPulseTypography.bodyMedium,
                     ),
                   ),
-                IconButton(
-                  tooltip: 'Next bar',
-                  onPressed: _bar < _barCount - 1
-                      ? () => setState(() => _bar++)
-                      : null,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  if (_isDrums)
-                    for (final lane in DrumLane.values)
-                      _buildRow(
-                        label: laneLabel(lane),
-                        matches: (pitch) => laneForNote(pitch) == lane,
-                        addPitch: switch (lane) {
-                          DrumLane.kick => 36,
-                          DrumLane.snare => 38,
-                          DrumLane.hatClosed => 42,
-                          DrumLane.hatOpen => 46,
-                          DrumLane.tomHigh => 50,
-                          DrumLane.tomMid => 47,
-                          DrumLane.tomFloor => 43,
-                          DrumLane.crash => 49,
-                          DrumLane.ride => 51,
-                        },
-                      )
-                  else
-                    for (var pitch = _maxPitch; pitch >= _minPitch; pitch--)
-                      _buildRow(
-                        label: '${pitchNames[pitch % 12]}${pitch ~/ 12 - 1}',
-                        matches: (p) => p == pitch,
-                        addPitch: pitch,
+                  if (section != null)
+                    Flexible(
+                      child: Text(
+                        section.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: MonoPulseTypography.labelMedium,
                       ),
+                    ),
+                  IconButton(
+                    tooltip: 'Next bar',
+                    onPressed: _bar < _barCount - 1
+                        ? () => setState(() => _bar++)
+                        : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: MonoPulseSpacing.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () {
-                    widget.onApply(null);
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('Reset to file'),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    if (_isDrums)
+                      for (final lane in DrumLane.values)
+                        _buildRow(
+                          label: laneLabel(lane),
+                          matches: (pitch) => laneForNote(pitch) == lane,
+                          addPitch: switch (lane) {
+                            DrumLane.kick => 36,
+                            DrumLane.snare => 38,
+                            DrumLane.hatClosed => 42,
+                            DrumLane.hatOpen => 46,
+                            DrumLane.tomHigh => 50,
+                            DrumLane.tomMid => 47,
+                            DrumLane.tomFloor => 43,
+                            DrumLane.crash => 49,
+                            DrumLane.ride => 51,
+                          },
+                        )
+                    else
+                      for (var pitch = _maxPitch; pitch >= _minPitch; pitch--)
+                        _buildRow(
+                          label: '${pitchNames[pitch % 12]}${pitch ~/ 12 - 1}',
+                          matches: (p) => p == pitch,
+                          addPitch: pitch,
+                        ),
+                  ],
                 ),
-                const SizedBox(width: MonoPulseSpacing.sm),
-                FilledButton(onPressed: _apply, child: const Text('Apply')),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: MonoPulseSpacing.sm),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      widget.onApply(null);
+                      Navigator.of(context).pop();
+                    },
+                    child: const Text('Reset to file'),
+                  ),
+                  const SizedBox(width: MonoPulseSpacing.sm),
+                  FilledButton(onPressed: _apply, child: const Text('Apply')),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -216,7 +243,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
                         matches: matches,
                       );
                       return Semantics(
-                        label: '$label step $step',
+                        label: '$label step ${step + 1}',
                         selected: active,
                         button: true,
                         child: InkWell(
@@ -230,8 +257,8 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
                             );
                           }),
                           child: Container(
-                            width: 40,
-                            height: 36,
+                            width: kMinInteractiveDimension,
+                            height: kMinInteractiveDimension,
                             decoration: BoxDecoration(
                               color: active ? colors.primary : colors.surface,
                               border: Border(
