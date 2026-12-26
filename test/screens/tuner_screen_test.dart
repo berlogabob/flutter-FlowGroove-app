@@ -5,8 +5,11 @@ import 'package:flowgroove/models/instrument.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/tuner_launch_context.dart';
 import 'package:flowgroove/models/tuner_preset.dart';
+import 'package:flowgroove/models/user.dart';
+import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
+import 'package:flowgroove/repositories/tuner_preset_repository.dart';
 import 'package:flowgroove/screens/tuner_screen.dart';
 import 'package:flowgroove/services/audio/pitch_detector.dart';
 import 'package:flowgroove/widgets/tuner/transport_bar.dart';
@@ -64,6 +67,37 @@ class _Microphone implements AudioInput {
   Future<void> stop() async => isRecording = false;
   @override
   Future<void> dispose() => stop();
+}
+
+class _Identity extends AppUserNotifier {
+  @override
+  AsyncValue<AppUser?> build() => _user('u1');
+
+  AsyncValue<AppUser?> _user(String uid) =>
+      AsyncValue.data(AppUser(uid: uid, createdAt: DateTime(2026)));
+
+  void change(String uid) => state = _user(uid);
+}
+
+class _Presets extends TunerPresetRepository {
+  String owner = 'u1';
+
+  @override
+  Future<List<TunerPreset>> loadSynced({
+    String? bandId,
+    String? songId,
+  }) async => [
+    TunerPreset(
+      id: owner,
+      name: owner,
+      instrumentType: InstrumentType.custom,
+      tuningNotes: const [],
+      scope: TunerPresetScope.account,
+      ownerId: owner,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    ),
+  ];
 }
 
 void main() {
@@ -130,6 +164,49 @@ void main() {
       },
     );
   }
+
+  testWidgets('an account switch away from the tuner is safe on return', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final identity = _Identity();
+    final repository = _Presets();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appUserProvider.overrideWith(() => identity),
+          tunerProvider.overrideWith(
+            () => TunerNotifier(presetRepository: repository),
+          ),
+        ],
+        child: MaterialApp(navigatorKey: navigator, home: const SizedBox()),
+      ),
+    );
+    Future<TunerState> open() async {
+      unawaited(
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(builder: (_) => const TunerScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TunerScreen)),
+      );
+      await container.read(tunerProvider.notifier).loadContextPresets();
+      return container.read(tunerProvider);
+    }
+
+    expect((await open()).customTunings.single.id, 'u1');
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    identity.change('u2');
+    repository.owner = 'u2';
+    await tester.pumpAndSettle();
+
+    expect((await open()).customTunings.single.id, 'u2');
+    expect(tester.takeException(), isNull);
+  });
 
   for (final scenario in ['viewer', 'demo', 'editor']) {
     testWidgets('$scenario preset linking follows permissions', (tester) async {

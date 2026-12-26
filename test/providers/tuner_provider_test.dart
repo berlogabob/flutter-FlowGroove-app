@@ -31,13 +31,16 @@ class _Presets extends TunerPresetRepository {
   List<TunerPreset> loaded = [];
   bool fail = false;
   Completer<void>? pending;
+  Completer<void>? loading;
   @override
   Future<List<TunerPreset>> loadLocal() async => [];
   @override
-  Future<List<TunerPreset>> loadSynced({
-    String? bandId,
-    String? songId,
-  }) async => loaded;
+  Future<List<TunerPreset>> loadSynced({String? bandId, String? songId}) async {
+    final result = loaded;
+    await loading?.future;
+    return result;
+  }
+
   @override
   Future<void> save(TunerPreset preset) async {
     if (fail) throw StateError('offline');
@@ -499,6 +502,88 @@ void main() {
       expect(repository.saved, isEmpty);
       expect(repository.deleted, isEmpty);
       expect(container.read(tunerProvider).customTunings.single.id, tuning.id);
+    });
+
+    TunerPreset preset(
+      String id, {
+      TunerPresetScope scope = TunerPresetScope.account,
+      String? bandId,
+    }) => TunerPreset(
+      id: id,
+      name: id,
+      instrumentType: InstrumentType.custom,
+      tuningNotes: const [],
+      scope: scope,
+      ownerId: 'u1',
+      bandId: bandId,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+    List<String> tuningIds() => [
+      for (final tuning in container.read(tunerProvider).customTunings)
+        tuning.id,
+    ];
+
+    for (final next in ['other', null]) {
+      test(
+        'tunings of the last account are gone for ${next ?? 'nobody'}',
+        () async {
+          container.listen(tunerProvider, (_, _) {});
+          await notifier.addCustomTuning(tuning);
+          repository.loaded = [preset('mine')];
+          await notifier.loadContextPresets();
+          expect(notifier.selectPresetById('mine'), isTrue);
+
+          repository.loaded = next == null ? [] : [preset('theirs')];
+          identity.change(
+            AsyncValue.data(
+              next == null
+                  ? null
+                  : AppUser(uid: next, createdAt: DateTime(2026)),
+            ),
+          );
+          await pumpEventQueue();
+
+          final state = container.read(tunerProvider);
+          expect(tuningIds(), [tuning.id, if (next != null) 'theirs']);
+          expect(state.customTuningScopes.keys, isNot(contains('mine')));
+          expect(
+            state.selectedTuning?.id,
+            state.selectedInstrument!.defaultTuning.id,
+          );
+        },
+      );
+    }
+
+    test('an answer for the last account is dropped after a switch', () async {
+      container.listen(tunerProvider, (_, _) {});
+      final answer = repository.loading = Completer<void>();
+      repository.loaded = [preset('mine')];
+      final load = notifier.loadContextPresets();
+      repository
+        ..loading = null
+        ..loaded = [];
+      identity.change(const AsyncValue.data(null));
+      await pumpEventQueue();
+      answer.complete();
+      await load;
+      expect(tuningIds(), isEmpty);
+    });
+
+    test('a tuning deleted on another phone leaves the list', () async {
+      await notifier.addCustomTuning(tuning);
+      repository.loaded = [
+        preset('account'),
+        preset('band', scope: TunerPresetScope.band, bandId: 'b1'),
+      ];
+      await notifier.loadContextPresets(bandId: 'b1');
+      expect(tuningIds(), [tuning.id, 'account', 'band']);
+
+      repository.loaded = [];
+      await notifier.loadContextPresets();
+      expect(tuningIds(), [tuning.id, 'band'], reason: 'band was not asked');
+      await notifier.loadContextPresets(bandId: 'b1');
+      expect(tuningIds(), [tuning.id]);
     });
 
     test('account change during save does not publish stale success', () async {

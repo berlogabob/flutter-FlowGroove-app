@@ -269,12 +269,21 @@ class TunerNotifier extends Notifier<TunerState> {
   bool _inTuneEventSent = false;
   String? _pendingPresetId;
   final Map<String, TunerPreset> _customPresetsById = {};
+  String? _presetsUid;
 
   @override
   TunerState build() {
     _pitchDetector.onSample = _handlePitchSample;
     Future.microtask(_restorePreferences);
     Future.microtask(_loadInstrumentsAndPresets);
+    _presetsUid = ref.read(appUserProvider).value?.uid;
+    ref.listen(appUserProvider, (_, next) {
+      if (next case AsyncData(:final value) when value?.uid != _presetsUid) {
+        _presetsUid = value?.uid;
+        _dropSyncedPresets((_) => true);
+        unawaited(loadContextPresets());
+      }
+    });
     ref.onDispose(() {
       _toneTimer?.cancel();
       unawaited(_toneGenerator.dispose());
@@ -878,13 +887,57 @@ class TunerNotifier extends Notifier<TunerState> {
     return false;
   }
 
+  /// Takes synced presets that match [gone] out of the list. Presets saved on
+  /// this device only always stay.
+  void _dropSyncedPresets(bool Function(TunerPreset preset) gone) {
+    final ids = {
+      for (final preset in _customPresetsById.values)
+        if (preset.scope != TunerPresetScope.local && gone(preset)) preset.id,
+    };
+    if (ids.isEmpty) return;
+    ids.forEach(_customPresetsById.remove);
+    final selectionGone = ids.contains(state.selectedTuning?.id);
+    state = state.copyWith(
+      customTunings: [
+        for (final tuning in state.customTunings)
+          if (!ids.contains(tuning.id)) tuning,
+      ],
+      customTuningScopes: {
+        for (final MapEntry(:key, :value) in state.customTuningScopes.entries)
+          if (!ids.contains(key)) key: value,
+      },
+      selectedTuning: selectionGone
+          ? state.selectedInstrument?.defaultTuning
+          : state.selectedTuning,
+      manualTargetStringIndex: selectionGone
+          ? null
+          : state.manualTargetStringIndex,
+    );
+    if (selectionGone) _applyDetectionRange();
+  }
+
   Future<void> loadContextPresets({String? bandId, String? songId}) async {
+    final uid = _presetsUid;
+    // A preset saved while the answer is on its way is not in that answer.
+    final known = _customPresetsById.keys.toSet();
     try {
       final presets = await _presetRepository.loadSynced(
         bandId: bandId,
         songId: songId,
       );
-      if (!ref.mounted || presets.isEmpty) return;
+      if (!ref.mounted || uid != _presetsUid) return;
+      final loaded = {for (final preset in presets) preset.id};
+      _dropSyncedPresets(
+        (preset) =>
+            known.contains(preset.id) &&
+            !loaded.contains(preset.id) &&
+            switch (preset.scope) {
+              TunerPresetScope.band => preset.bandId == bandId,
+              TunerPresetScope.song => preset.songId == songId,
+              _ => true,
+            },
+      );
+      if (presets.isEmpty) return;
       final byId = <String, Tuning>{
         for (final tuning in state.customTunings) tuning.id: tuning,
       };
