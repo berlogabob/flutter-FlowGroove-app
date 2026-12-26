@@ -1277,6 +1277,8 @@ exports.resolveSuggestion = functions.https.onCall(async (request) => {
         items: next,
         songIds: next.filter((item) => (item.type || "song") === "song").map((item) => item.songId),
         updatedAt: updates.resolvedAt,
+        // The app numbers its edits: one that waits offline is then out of date.
+        rev: admin.firestore.FieldValue.increment(1),
       };
     }
     tx.update(suggestionRef, updates);

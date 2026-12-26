@@ -96,6 +96,7 @@ describe("update_song on a flat personal song", () => {
     assert.equal(out.result.id, "flat1");
     assert.equal(writes.length, 1);
     assert.equal(writes[0].v.isrc, "USMC17446153");
+    assert.ok(writes[0].v.rev, "an edit that waits offline must be out of date");
     assert.equal("artist" in writes[0].v, false, "artist must not be written at all");
     assert.equal("title" in writes[0].v, false);
   });

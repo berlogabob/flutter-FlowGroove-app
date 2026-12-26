@@ -310,9 +310,11 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
     Object.entries(validated).filter(([f]) => sent(f)),
   );
   const now = admin.firestore.FieldValue.serverTimestamp();
+  // The app numbers its edits: one that waits offline is then out of date.
+  const rev = admin.firestore.FieldValue.increment(1);
 
   if (!isLinked(data)) {
-    const doc = { ...clean, id, updatedAt: now };
+    const doc = { ...clean, id, updatedAt: now, rev };
     // Not merge:true, which would join an old and a new beat pattern.
     await ref.set(doc, { mergeFields: Object.keys(doc) });
     return { id, warnings };
@@ -339,12 +341,12 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
 
   const commitId = ref.collection("commits").doc().id;
   const batch = db.batch();
-  batch.set(ref, { delta, materialized, latestCommitId: commitId, updatedAt: now }, {
+  batch.set(ref, { delta, materialized, latestCommitId: commitId, updatedAt: now, rev }, {
     mergeFields: [
       ...Object.keys(clean).flatMap((f) => [`delta.${f}`, `materialized.${f}`]),
       "materialized.id", "materialized.updatedAt",
       ...(bandId ? ["materialized.bandId"] : []),
-      "latestCommitId", "updatedAt",
+      "latestCommitId", "updatedAt", "rev",
     ],
   });
   batch.set(ref.collection("commits").doc(commitId), {
@@ -556,7 +558,12 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
           // merge:true preserves createdAt and any fields not in this payload.
           batch.set(
             ref,
-            { ...withSectionIds(patch), id: songId, updatedAt: now },
+            {
+              ...withSectionIds(patch),
+              id: songId,
+              updatedAt: now,
+              rev: admin.firestore.FieldValue.increment(1),
+            },
             { merge: true },
           );
         }
