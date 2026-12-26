@@ -149,7 +149,6 @@ class SongForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final metronomeKey = GlobalKey();
     return Form(
       key: formKey,
       child: Column(
@@ -313,26 +312,8 @@ class SongForm extends StatelessWidget {
           ),
           const SizedBox(height: MonoPulseSpacing.lg),
           // Metronome beat-grid editor (collapsible)
-          CollapsibleSection(
-            title: 'Metronome Settings',
-            icon: Icons.music_note,
-            initiallyExpanded: false,
-            onExpandedChanged: (expanded) async {
-              if (!expanded) return;
-              await Future<void>.delayed(const Duration(milliseconds: 250));
-              final editorContext = metronomeKey.currentContext;
-              if (editorContext == null || !editorContext.mounted) return;
-              final visibility = editorContext
-                  .findAncestorWidgetOfExactType<Visibility>();
-              if (visibility?.visible != true) return;
-              await Scrollable.ensureVisible(
-                editorContext,
-                alignment: 0,
-                duration: const Duration(milliseconds: 200),
-              );
-            },
+          _MetronomeSection(
             child: MetronomePatternEditor(
-              key: metronomeKey,
               accentBeats: accentBeats,
               regularBeats: regularBeats,
               beatModes: beatModes,
@@ -368,6 +349,45 @@ class SongForm extends StatelessWidget {
       if (!selectedTags.contains(tag)) onTagChanged(tag, true);
     }
   }
+}
+
+/// The collapsible around the beat editor: opening it scrolls the editor to the
+/// top. Its own widget, so that [_editorKey] outlives a rebuild of the form.
+class _MetronomeSection extends StatefulWidget {
+  const _MetronomeSection({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_MetronomeSection> createState() => _MetronomeSectionState();
+}
+
+class _MetronomeSectionState extends State<_MetronomeSection> {
+  final _editorKey = GlobalKey();
+
+  Future<void> _scrollToEditor(bool expanded) async {
+    if (!expanded) return;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final editorContext = _editorKey.currentContext;
+    if (editorContext == null || !editorContext.mounted) return;
+    final visibility = editorContext
+        .findAncestorWidgetOfExactType<Visibility>();
+    if (visibility?.visible != true) return;
+    await Scrollable.ensureVisible(
+      editorContext,
+      alignment: 0,
+      duration: const Duration(milliseconds: 200),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => CollapsibleSection(
+    title: 'Metronome Settings',
+    icon: Icons.music_note,
+    initiallyExpanded: false,
+    onExpandedChanged: _scrollToEditor,
+    child: KeyedSubtree(key: _editorKey, child: widget.child),
+  );
 }
 
 /// Collapsed preview for the Key & BPM bubble: just the effective scale + BPM
