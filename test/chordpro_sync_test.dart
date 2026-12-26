@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/screens/songs/chordpro_sync_controller.dart';
@@ -168,21 +169,26 @@ void main() {
       c.dispose();
     });
 
-    test('debounced text edit reconciles onto existing structure', () async {
-      final c = ChordProSyncController(
-        sections: [
-          Section(
-            id: 'v1',
-            name: 'Verse',
-            duration: 3,
-            colorValue: 0xFF112233,
-            chordChart: '[Am]old',
-          ),
-        ],
-        debounce: const Duration(milliseconds: 10),
-      );
-      c.updateFromText(c.text.replaceAll('[Am]old', '[Am]new'));
-      await Future<void>.delayed(const Duration(milliseconds: 40));
+    test('debounced text edit reconciles onto existing structure', () {
+      late ChordProSyncController c;
+      fakeAsync((async) {
+        c = ChordProSyncController(
+          sections: [
+            Section(
+              id: 'v1',
+              name: 'Verse',
+              duration: 3,
+              colorValue: 0xFF112233,
+              chordChart: '[Am]old',
+            ),
+          ],
+          debounce: const Duration(milliseconds: 10),
+        );
+        c.updateFromText(c.text.replaceAll('[Am]old', '[Am]new'));
+        async.elapse(const Duration(milliseconds: 9));
+        expect(c.sections.single.chordChart, '[Am]old'); // not before time
+        async.elapse(const Duration(milliseconds: 1));
+      });
       expect(c.sections.single.id, 'v1'); // identity kept
       expect(c.sections.single.duration, 3); // extra kept
       expect(c.sections.single.colorValue, 0xFF112233);
