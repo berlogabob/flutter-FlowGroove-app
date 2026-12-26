@@ -69,7 +69,7 @@ class _TimeSignatureBlockState extends ConsumerState<TimeSignatureBlock> {
             onToggleMode: (beatIndex, subdivisionIndex, mode) {
               HapticFeedback.lightImpact();
               // Cycle to next mode: normal → accent → silent → normal
-              final nextMode = _cycleMode(mode);
+              final nextMode = mode.next();
               debugPrint(
                 'Beat $beatIndex, Subdivision $subdivisionIndex: $mode → $nextMode',
               );
@@ -100,7 +100,7 @@ class _TimeSignatureBlockState extends ConsumerState<TimeSignatureBlock> {
             isSmallScreen: isSmallScreen,
             onToggleMode: (beatIndex, subdivisionIndex, mode) {
               HapticFeedback.lightImpact();
-              final nextMode = _cycleMode(mode);
+              final nextMode = mode.next();
               debugPrint(
                 'Beat $beatIndex, Subdivision $subdivisionIndex: $mode → $nextMode',
               );
@@ -122,18 +122,6 @@ class _TimeSignatureBlockState extends ConsumerState<TimeSignatureBlock> {
         ],
       ),
     );
-  }
-
-  /// Cycle through modes: normal → accent → silent → normal
-  BeatMode _cycleMode(BeatMode currentMode) {
-    switch (currentMode) {
-      case BeatMode.normal:
-        return BeatMode.accent;
-      case BeatMode.accent:
-        return BeatMode.silent;
-      case BeatMode.silent:
-        return BeatMode.normal;
-    }
   }
 }
 

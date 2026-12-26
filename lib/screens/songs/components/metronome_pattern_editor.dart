@@ -47,18 +47,6 @@ class MetronomePatternEditor extends StatelessWidget {
     return beatModes[beatIndex][subdivisionIndex];
   }
 
-  /// Cycle to the next BeatMode.
-  BeatMode _cycleBeatMode(BeatMode current) {
-    switch (current) {
-      case BeatMode.normal:
-        return BeatMode.accent;
-      case BeatMode.accent:
-        return BeatMode.silent;
-      case BeatMode.silent:
-        return BeatMode.normal;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -340,7 +328,7 @@ class MetronomePatternEditor extends StatelessWidget {
           onTap: () => onBeatModeChanged(
             beatIndex,
             subdivisionIndex,
-            _cycleBeatMode(mode),
+            mode.next(),
           ),
           child: Container(
             margin: const EdgeInsets.all(MonoPulseSpacing.xxs),
