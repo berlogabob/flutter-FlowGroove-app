@@ -1,5 +1,6 @@
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
+import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/song_autocomplete_provider.dart';
 import 'package:flowgroove/providers/song_form_provider.dart';
 import 'package:flowgroove/screens/songs/add_song_screen.dart';
@@ -8,11 +9,13 @@ import 'package:flowgroove/widgets/menu_items_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mockito/mockito.dart';
 
 import '../../helpers/mocks.dart';
 import '../../helpers/mocks.mocks.dart';
 import '../../helpers/test_helpers.dart';
 import '../../helpers/field_finders.dart';
+import '../../repositories/mock_repositories.dart';
 
 // Test notifier that returns a specific value
 class TestAppUserNotifier extends AppUserNotifier {
@@ -602,6 +605,47 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('going back saves what was typed', (tester) async {
+      final repo = MockSongRepository();
+      final user = MockUser();
+      when(user.uid).thenReturn('u1');
+      when(mockAuth.currentUser).thenReturn(user);
+      when(mockAuth.authStateChanges()).thenAnswer((_) => Stream.value(user));
+
+      await pumpAppWidget(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AddSongScreen()),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+        overrides: [
+          firebaseAuthProvider.overrideWith((ref) => mockAuth),
+          appUserProvider.overrideWith(
+            () => TestAppUserNotifier(MockDataHelper.createMockAppUser()),
+          ),
+          autocompleteSearchProvider.overrideWith(TestAutocompleteNotifier.new),
+          songRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        fieldLabelled(TextFormField, 'Title *'),
+        'Typed, not saved',
+      );
+      await tester.pump();
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+
+      final saved = await repo.watchSongs('u1').first;
+      expect(saved.map((s) => s.title), ['Typed, not saved']);
     });
   });
 }
