@@ -73,6 +73,12 @@ class _TagInputDialogState extends State<TagInputDialog> {
     _controller.clear();
   }
 
+  /// Save keeps the tag still being typed.
+  void _save() {
+    _addTag(_controller.text);
+    Navigator.pop(context, _tags);
+  }
+
   void _removeTag(String tag) {
     setState(() {
       _tags.remove(tag);
@@ -171,10 +177,7 @@ class _TagInputDialogState extends State<TagInputDialog> {
           const SizedBox(height: MonoPulseSpacing.xl),
           SizedBox(
             width: double.infinity,
-            child: CustomButton(
-              onPressed: () => Navigator.pop(context, _tags),
-              label: 'Save',
-            ),
+            child: CustomButton(onPressed: _save, label: 'Save'),
           ),
           const SizedBox(height: MonoPulseSpacing.sm),
         ],
