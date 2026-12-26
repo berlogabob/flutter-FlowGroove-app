@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/models/midi_song.dart';
 import 'package:flowgroove/models/song_lab.dart';
@@ -14,13 +15,32 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import '../helpers/mocks.mocks.dart';
 
-// Firestore marks snapshots sealed; this boundary fake supplies only reference.
-// ignore: subtype_of_sealed_class
-class _QueryEntry extends Fake
-    implements QueryDocumentSnapshot<Map<String, dynamic>> {
-  _QueryEntry(this.reference);
+/// The server: gives [answer], or fails when there is none.
+class _Functions extends Fake implements FirebaseFunctions {
+  Map<String, dynamic>? answer;
+  final asked = <(String, Object?)>[];
+
   @override
-  final DocumentReference<Map<String, dynamic>> reference;
+  HttpsCallable httpsCallable(String name, {HttpsCallableOptions? options}) =>
+      _Callable(this, name);
+}
+
+class _Callable extends Fake implements HttpsCallable {
+  _Callable(this.functions, this.name);
+  final _Functions functions;
+  final String name;
+
+  @override
+  Future<HttpsCallableResult<T>> call<T>([Object? parameters]) async {
+    functions.asked.add((name, parameters));
+    return _Result<T>((functions.answer ?? (throw StateError('offline'))) as T);
+  }
+}
+
+class _Result<T> extends Fake implements HttpsCallableResult<T> {
+  _Result(this.data);
+  @override
+  final T data;
 }
 
 class _Metadata extends Fake implements SnapshotMetadata {
@@ -66,6 +86,7 @@ void main() {
   late MockDocumentReference<Map<String, dynamic>> doc;
   late _PendingDeletes pending;
   late FirestoreLabRepository repository;
+  late _Functions functions;
   late MockFirebaseFirestore firestore;
   late MockFirebaseAuth auth;
   late MockCollectionReference<Map<String, dynamic>> collection;
@@ -105,7 +126,9 @@ void main() {
       ).toJson(),
     );
     pending = _PendingDeletes();
+    functions = _Functions();
     repository = FirestoreLabRepository(
+      functions: functions,
       firestore: firestore,
       auth: auth,
       pendingStorageDeletes: pending,
@@ -243,84 +266,32 @@ void main() {
   }
 
   group('storage URL reference check', () {
-    late MockQuerySnapshot<Map<String, dynamic>> matches;
-    late MockDocumentSnapshot<Map<String, dynamic>> confirmed;
-
-    setUp(() {
-      matches = MockQuerySnapshot<Map<String, dynamic>>();
-      confirmed = MockDocumentSnapshot<Map<String, dynamic>>();
-      when(firestore.collectionGroup('labEntries')).thenReturn(collection);
-      when(collection.where('attachmentIds', arrayContains: url))
-          .thenReturn(collection);
-      when(collection.where('midiSong.fileUrl', isEqualTo: url))
-          .thenReturn(collection);
-      when(collection.get(any)).thenAnswer((_) async => matches);
-      when(matches.metadata).thenReturn(_Metadata());
-      when(matches.docs).thenReturn([]);
-      when(doc.get(any)).thenAnswer((_) async => confirmed);
-      when(confirmed.metadata).thenReturn(_Metadata());
-      when(confirmed.exists).thenReturn(true);
-    });
-
     test('server absence permits cleanup', () async {
+      functions.answer = {'used': false};
       expect(await repository.isStorageUrlReferenced(url), isFalse);
-      final options = verify(collection.get(captureAny)).captured
-          .cast<GetOptions>();
-      expect(options, hasLength(2));
-      expect(options.every((o) => o.source == Source.server), isTrue);
+      expect(functions.asked.single.$1, 'isRecordingUsed');
+      expect(functions.asked.single.$2, {'url': url});
     });
 
-    for (final owner in ['users/user', 'bands/band']) {
-      test('live reference under $owner is rechecked on server', () async {
-        when(doc.path).thenReturn('$owner/songs/song/labEntries/entry');
-        when(matches.docs).thenReturn([_QueryEntry(doc)]);
-        when(confirmed.data()).thenReturn({
-          'id': 'entry',
-          'songId': 'song',
-          'type': 'recording',
-          'attachmentIds': [url],
-        });
-        expect(await repository.isStorageUrlReferenced(url), isTrue);
-        final options =
-            verify(doc.get(captureAny)).captured.single as GetOptions;
-        expect(options.source, Source.server);
-      });
-    }
+    test('a live reference is reported', () async {
+      functions.answer = {'used': true};
+      expect(await repository.isStorageUrlReferenced(url), isTrue);
+    });
 
-    test('entry read failure cannot authorize deletion', () async {
-      when(doc.path).thenReturn('users/user/songs/song/labEntries/entry');
-      when(matches.docs).thenReturn([_QueryEntry(doc)]);
-      when(doc.get(any)).thenAnswer((_) async => throw StateError('offline'));
+    test('a failed call cannot authorize deletion', () async {
       await expectLater(
         repository.isStorageUrlReferenced(url),
         throwsStateError,
       );
     });
 
-    test('query failure cannot authorize deletion', () async {
-      when(collection.get(any))
-          .thenAnswer((_) async => throw StateError('denied'));
+    test('an answer without a verdict cannot authorize deletion', () async {
+      functions.answer = {};
       await expectLater(
         repository.isStorageUrlReferenced(url),
-        throwsStateError,
+        throwsA(isA<TypeError>()),
       );
     });
-
-    for (final metadata in [
-      _Metadata(isFromCache: true),
-      _Metadata(hasPendingWrites: true),
-    ]) {
-      test(
-        'unconfirmed query cannot authorize deletion: ${metadata.isFromCache}',
-        () async {
-          when(matches.metadata).thenReturn(metadata);
-          await expectLater(
-            repository.isStorageUrlReferenced(url),
-            throwsStateError,
-          );
-        },
-      );
-    }
   });
 
   for (final bandId in <String?>[null, 'band']) {

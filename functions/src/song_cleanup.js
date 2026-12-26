@@ -145,6 +145,7 @@ exports.onBandSongWritten = functionsV1.firestore
   .document("bands/{bandId}/songs/{songId}")
   .onWrite(onSongWritten);
 
+exports.storagePath = storagePath;
 // Exported for tests.
 exports.songCleanup = songCleanup;
 exports.purgeDueSongs = purgeDueSongs;

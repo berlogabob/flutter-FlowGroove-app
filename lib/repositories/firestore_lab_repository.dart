@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 
@@ -22,6 +23,7 @@ class FirestoreLabRepository {
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
     PendingStorageDeletes? pendingStorageDeletes,
+    this._functions,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
        _pendingStorageDeletes =
@@ -30,6 +32,7 @@ class FirestoreLabRepository {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
   final PendingStorageDeletes _pendingStorageDeletes;
+  final FirebaseFunctions? _functions;
 
   String get _uid {
     final user = _auth.currentUser;
@@ -97,40 +100,14 @@ class FirestoreLabRepository {
     return SongLabEntry.fromJson(snapshot.data()!);
   }
 
-  /// Searches by URL because linked inbox recordings keep their original path.
-  /// Errors (including denied collection-group reads) must not imply absence.
+  /// Whether any Song Lab entry still plays the file behind [url]. Asked on the
+  /// server: a linked inbox recording keeps its file, so the entry can be in any
+  /// library. An error must not imply absence.
   Future<bool> isStorageUrlReferenced(String url) async {
-    final entries = _firestore.collectionGroup('labEntries');
-    for (final query in [
-      entries.where('attachmentIds', arrayContains: url),
-      entries.where('midiSong.fileUrl', isEqualTo: url),
-    ]) {
-      final snapshot = await query.get(const GetOptions(source: Source.server));
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        throw StateError('References are not confirmed by the server');
-      }
-      for (final doc in snapshot.docs) {
-        final path = doc.reference.path.split('/');
-        if (path.length != 6 ||
-            path[2] != 'songs' ||
-            path[4] != 'labEntries' ||
-            (path[0] != 'bands' && path[0] != 'users') ||
-            (path[0] == 'users' && path[1] != _uid)) {
-          throw StateError('Cannot confirm entry ownership');
-        }
-        final entry = await readEntryFromServer(
-          path[3],
-          path[5],
-          bandId: path[0] == 'bands' ? path[1] : null,
-        );
-        if (entry != null &&
-            (entry.attachmentIds.contains(url) ||
-                entry.midiSong?.fileUrl == url)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    final result = await (_functions ?? FirebaseFunctions.instance)
+        .httpsCallable('isRecordingUsed')
+        .call<Map<String, dynamic>>({'url': url});
+    return result.data['used'] as bool;
   }
 
   /// Every restore path must preserve the files before publishing the entry.

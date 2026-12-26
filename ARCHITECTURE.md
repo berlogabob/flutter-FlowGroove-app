@@ -221,6 +221,8 @@ Server-authoritative callables (admin-SDK, so they bypass client-side rules):
   user from every band (dissolving empty ones, promoting a remaining member if needed),
   recursive-deletes their data + avatar, then deletes the Auth user last. No client
   re-auth needed.
+- `isRecordingUsed` (`src/recordings.js`) — whether any Song Lab entry still plays a
+  recording, asked before its file is removed.
 - `ensureCanonicalSong` (`src/canonical.js`) — dedupe/create canonical songs.
 - `setBandAvatar` / `removeBandAvatar` (`src/band_avatar.js`),
   `importTelegramAvatar` / `importGoogleAvatar` (`src/avatars.js`).
