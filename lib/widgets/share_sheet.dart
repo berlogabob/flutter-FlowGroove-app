@@ -25,54 +25,105 @@ void showShareSheet(BuildContext context, String message, {String? subject}) {
             onTap: () {
               Clipboard.setData(ClipboardData(text: message));
               Navigator.pop(sheetContext);
-              showAppSnackBar(sheetContext, 'Copied to clipboard!');
+              // The opener may be a sheet itself, which would hide a message
+              // sent to the page below it.
+              showAppSnackBar(
+                context.mounted ? context : sheetContext,
+                'Copied to clipboard!',
+              );
             },
           ),
           ListTile(
             leading: const Icon(Icons.share),
             title: const Text('Share via...'),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              // ponytail: web/desktop may no-op; explicit tiles below cover it.
-              SharePlus.instance
-                  .share(ShareParams(text: message, subject: subject))
-                  .ignore();
-            },
+            onTap: () => _shareThenClose(
+              sheetContext,
+              'Could not share.',
+              () async {
+                // Throws when it fails; a dismissed share is the user's choice.
+                await SharePlus.instance.share(
+                  ShareParams(text: message, subject: subject),
+                );
+                return true;
+              },
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.email),
             title: const Text('Email'),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              final emailUri = Uri(
-                scheme: 'mailto',
-                queryParameters: {'subject': ?subject, 'body': message},
-              );
-              launchUrl(emailUri);
-            },
+            onTap: () => _shareThenClose(
+              sheetContext,
+              'Could not open Email.',
+              () => launchUrl(_mailUri(message, subject)),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.telegram),
             title: const Text('Telegram'),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              final telegramUri = Uri.parse(TelegramService.shareLink(message));
-              launchUrl(telegramUri, mode: LaunchMode.externalApplication);
-            },
+            onTap: () => _shareThenClose(
+              sheetContext,
+              'Could not open Telegram.',
+              () => launchUrl(
+                Uri.parse(TelegramService.shareLink(message)),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.link),
             title: const Text('WhatsApp'),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              final whatsappUri = Uri.parse(
-                'https://wa.me/?text=${Uri.encodeComponent(message)}',
-              );
-              launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
-            },
+            onTap: () => _shareThenClose(
+              sheetContext,
+              'Could not open WhatsApp.',
+              () => launchUrl(
+                Uri.parse(
+                  'https://wa.me/?text=${Uri.encodeComponent(message)}',
+                ),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
           ),
         ],
       ),
     ),
   );
 }
+
+/// Runs [share] and closes the sheet once it worked. When it fails the sheet
+/// stays open under the message, so "Copy to clipboard" is one tap away.
+Future<void> _shareThenClose(
+  BuildContext sheetContext,
+  String failure,
+  Future<bool> Function() share,
+) async {
+  var shared = false;
+  try {
+    shared = await share();
+  } catch (_) {
+    // Reported below, like a launch that returns false.
+  }
+  if (!sheetContext.mounted) {
+    if (!shared) showGlobalSnackBar(failure, error: true);
+    return;
+  }
+  if (!shared) {
+    showAppSnackBar(
+      sheetContext,
+      '$failure Copy the text instead.',
+      error: true,
+    );
+  } else if (ModalRoute.of(sheetContext)?.isCurrent ?? false) {
+    // Not when it is already closing: that would pop the page below.
+    Navigator.pop(sheetContext);
+  }
+}
+
+/// Mail apps show the `+` that `queryParameters` writes for a space, so each
+/// value is encoded on its own.
+Uri _mailUri(String message, String? subject) => Uri(
+  scheme: 'mailto',
+  query: [
+    if (subject != null) 'subject=${Uri.encodeComponent(subject)}',
+    'body=${Uri.encodeComponent(message)}',
+  ].join('&'),
+);
