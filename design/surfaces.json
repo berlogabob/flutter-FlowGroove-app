@@ -331,7 +331,7 @@
   {
     "key": "rehearsal_detail_screen._suggestTime",
     "kind": "dialog",
-    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:153",
+    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:148",
     "widget": "_suggestTime",
     "spec": "design/figcraft/specs/rehearsal_detail_suggest_a_different_time.json"
   },
@@ -452,14 +452,14 @@
   {
     "key": "file_actions.ConfirmationDialog#2",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:201",
+    "source": "lib/screens/practice_regions/file_actions.dart:206",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "file_actions.ConfirmationDialog#3",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:406",
+    "source": "lib/screens/practice_regions/file_actions.dart:446",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
@@ -757,19 +757,19 @@
   {
     "key": "create_setlist_screen._pickDate",
     "kind": "system",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:307",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:308",
     "widget": "_pickDate",
     "spec": null
   },
   {
     "key": "create_setlist_screen.SongPicker",
     "kind": "sheet",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:354",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:355",
     "widget": "SongPicker",
     "spec": "design/figcraft/specs/create_setlist_sheet_l350.json",
     "sources": [
-      "lib/screens/setlists/create_setlist_screen.dart:354",
-      "lib/screens/setlists/create_setlist_screen.dart:356"
+      "lib/screens/setlists/create_setlist_screen.dart:355",
+      "lib/screens/setlists/create_setlist_screen.dart:357"
     ]
   },
   {
@@ -789,7 +789,7 @@
   {
     "key": "event_kit_editor_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1455",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1460",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/event_kit_editor_revoke_share_link.json"
   },
@@ -824,7 +824,7 @@
   {
     "key": "event_kit_editor_screen._editBrand",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:760",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:765",
     "widget": "_editBrand",
     "spec": "design/figcraft/specs/event_kit_editor_brand_optional.json"
   },
@@ -901,7 +901,7 @@
   {
     "key": "lab_recording_sheet.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/songs/components/lab_recording_sheet.dart:614",
+    "source": "lib/screens/songs/components/lab_recording_sheet.dart:589",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
@@ -1115,12 +1115,12 @@
   {
     "key": "confirmation_dialog.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/widgets/confirmation_dialog.dart:84",
+    "source": "lib/widgets/confirmation_dialog.dart:85",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json",
     "sources": [
-      "lib/widgets/confirmation_dialog.dart:84",
-      "lib/widgets/confirmation_dialog.dart:102"
+      "lib/widgets/confirmation_dialog.dart:85",
+      "lib/widgets/confirmation_dialog.dart:104"
     ]
   },
   {
