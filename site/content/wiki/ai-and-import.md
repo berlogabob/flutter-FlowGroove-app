@@ -8,9 +8,10 @@ Get songs in fast — bring your own AI, no in-app tokens.
 
 ## Search to autofill
 
-- When adding a song, search by title. Suggestions come from your library, Spotify
-  and MusicBrainz, ranked by relevance.
-- Pick a Spotify result to autofill **BPM and key** automatically.
+- When adding a song, search by title and artist. Suggestions come from the shared
+  FlowGroove catalog and MusicBrainz, ranked by relevance; your own library is left out.
+- Pick a match to fill in what is known about the song. The **BPM** is looked up too
+  when a music database has it. Set the key yourself.
 
 ## Import & export
 
@@ -32,5 +33,5 @@ Let Claude, ChatGPT or Gemini list and add songs in your library directly.
   sign in — no key, no setup. (Rolling out; needs a paid AI plan on some apps.)
   - **Claude:** Pro/Max → Settings → Connectors. **ChatGPT:** Plus/Pro/Business → turn on
     Developer mode in Settings → Connectors first, then add the connector.
-- **Advanced (API key):** Profile → **AI access (MCP)** → create a key, then run the local
+- **Advanced (API key):** **Settings → AI access (MCP)** → create a key, then run the local
   FlowGroove MCP server (see `mcp/README.md`) and add it to your client.

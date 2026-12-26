@@ -35,7 +35,7 @@ So I stopped putting up with it.
 FlowGroove got built the way side projects always do — late nights, weekends, and a lot of coffee. My rules for it were simple:
 
 - **A song should take seconds to add.** Slower than that and the band won't bother.
-- **BPM and key should fill themselves in.** Manual entry is where good intentions go to die.
+- **BPM should fill itself in.** Manual entry is where good intentions go to die.
 - **It has to sync in real time.** I change it, everyone sees it.
 - **It has to work offline.** Rehearsal rooms eat WiFi for breakfast.
 - **Dark mode.** Nobody wants a flashlight on stage.
@@ -58,7 +58,7 @@ On the not-technical side: "free" doesn't mean "worthless," it means the value s
 FlowGroove is live, it's free, and it does the job:
 
 - Real-time sync across devices, fast enough to feel instant
-- Auto BPM and key — type the song, get the data
+- BPM lookup — type the song, get the tempo
 - Full offline mode
 - A dark theme built for dim venues
 

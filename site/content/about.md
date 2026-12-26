@@ -31,7 +31,7 @@ FlowGroove is just the tool I kept wishing existed:
 - **Add a song in a few seconds.** If it's fiddly, nobody uses it.
 - **Real-time sync.** Change it on my phone, everyone's screen updates.
 - **Works offline.** Most rehearsal rooms have terrible signal anyway.
-- **Auto BPM & key.** Type the song name and it fills in what it can.
+- **BPM lookup.** Type the song name and it fills in what it can.
 - **Dark mode that's actually dark.** For dim stages, not for showing off.
 
 It's free for indie musicians, because we're all a little broke and I remember being broker.

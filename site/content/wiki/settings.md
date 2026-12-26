@@ -11,7 +11,7 @@ Settings sits right under your profile.
 - **Haptics** — vibration feedback everywhere, including the metronome's
   synchronized pulse. One switch; the metronome's Sound sheet shows the same
   setting.
-- **Theme** — Dark (default), Light, or follow the system. Light is a full MonoPulse palette (warm paper, white cards), not just flipped Material surfaces.
+- **Theme** — Light (default), Dark, or follow the system. Light is a full MonoPulse palette (warm paper, white cards), not just flipped Material surfaces.
 - **Quick action on song cards** — choose what the pinned ⏱ button on every
   song card does: Metronome, Tuner, Spotify, or Add to band. (The performance
   sheet needs no shortcut — tapping the song opens its Sheet tab.)

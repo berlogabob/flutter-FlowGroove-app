@@ -204,10 +204,10 @@ def build_timeline(rows):
     for h, date, subj in rows:
         if is_release(subj):
             m = VER_RE.search(subj)
-            ver = m.group(0) if m else subj
-            if ver not in seen:
-                seen.add(ver)
-                tl.append((date, ver, h))
+            # A subject like "version" names no release.
+            if m and m.group(0) not in seen:
+                seen.add(m.group(0))
+                tl.append((date, m.group(0), h))
     return tl
 
 
@@ -309,7 +309,7 @@ def render_changelog(entries, timeline):
             line += f" — _{e['why']}_"
         if e["blog"] == "published" and e["blog_ref"]:
             slug = e["blog_ref"].split("/")[-1].replace(".md", "")
-            line += f" ([blog](/blog/{slug.split('-', 3)[-1] if slug[:4].isdigit() else slug}/))"
+            line += f" ([blog](https://flowgroove.app/blog/{slug.split('-', 3)[-1] if slug[:4].isdigit() else slug}/))"
         out.append(line)
     out.append("")
     return "\n".join(out)

@@ -26,7 +26,7 @@ Your personal song library.
   (title, artist, album, release info). **Type the artist as well as the title** (e.g.
   *light my fire the doors*) to pull the right recording to the top — on a bare title
   there are often many same-named covers and the real one can't be told apart. Selecting a
-  match fills those fields in, and tempo/key are added from **Deezer** when available. Your
+  match fills those fields in, and the tempo is added from **Deezer** when available; set the key yourself. Your
   own library is deliberately left out of these suggestions so you don't match a song
   against itself.
 - **Provenance links, added for you.** When you accept a match, FlowGroove drops links into
@@ -81,8 +81,8 @@ Every song has a **Lab** — the third tab on the song's page: the story of *you
 version* of the song, kept next to the song itself.
 
 - **Timeline** — typed entries: notes, decisions ("why we play it this way"),
-  experiments, problems. Quick-add chips at the top; filter by type.
-- **+ Record** (first chip, orange mic) — record a take or attach an audio
+  experiments, problems. Tap **Add** and pick a type; the chips filter by type.
+- **Add → Record** — record a take or attach an audio
   file, with a title and timestamp notes ("00:42 good chorus entry"). A live
   waveform shows while recording; entries play back inline. Unlinked ideas
   recorded from Home land in the [Recorder](../practice/) and can be linked

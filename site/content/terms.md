@@ -30,7 +30,7 @@ FlowGroove is operated by **Sounding Doubts - Unipessoal Lda** ("we", "us", "our
 ### What You Can Do
 ✅ Create and manage setlists  
 ✅ Sync across multiple devices  
-✅ Use auto BPM & key detection  
+✅ Look up a song's BPM  
 ✅ Access the service offline  
 ✅ Invite bandmates to collaborate  
 

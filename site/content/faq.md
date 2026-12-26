@@ -22,7 +22,7 @@ Here's what the free tier covers:
 
 - Unlimited setlists
 - Real-time sync across your devices
-- Auto BPM & key detection
+- BPM lookup by song title
 - Offline mode
 - Dark theme
 
@@ -59,11 +59,11 @@ Of course. Indie, semi-pro, full-time — it doesn't care. The free tier covers 
 - iOS (coming — I'm sorting out the Developer License)
 - Basically anything with a modern browser
 
-### How does auto BPM & key detection work?
+### How does the BPM lookup work?
 
-Type a song name and it pulls the BPM and key for you.
+Type a song name and it pulls the BPM for you when a music database has it. The key you set yourself: no free source gives a reliable one.
 
-It looks the data up from music databases (MusicBrainz for the match, Deezer for tempo/key). Tip: type the artist too — "light my fire the doors" — to pull the right recording to the top; a bare title turns up lots of same-named covers. When you accept a match it drops in tappable links to where the info came from — the MusicBrainz recording, the Spotify track, and searches for YouTube, chords and lyrics — and pulls in the lyrics, split into Verse/Chorus sections you can play from. Chords aren't fetched (no free source), but you can paste a ChordPro chart to fill them in. If any of this is ever unavailable, you can just type things in yourself — nothing ever blocks you.
+It looks the data up from music databases (MusicBrainz for the match, Deezer for tempo). Tip: type the artist too — "light my fire the doors" — to pull the right recording to the top; a bare title turns up lots of same-named covers. When you accept a match it drops in tappable links to where the info came from — the MusicBrainz recording, the Spotify track, and searches for YouTube, chords and lyrics — and pulls in the lyrics, split into Verse/Chorus sections you can play from. Chords aren't fetched (no free source), but you can paste a ChordPro chart to fill them in. If any of this is ever unavailable, you can just type things in yourself — nothing ever blocks you.
 
 ## Support
 
