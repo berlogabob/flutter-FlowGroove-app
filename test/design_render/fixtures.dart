@@ -540,6 +540,20 @@ const _liveSections = [
   ('o', 'Outro', 4, '[Am] [F]'),
 ];
 
+/// About the band, seen by its admin, with one more member.
+List<Object> _aboutBand(String member, String role) => [
+  bandsProvider.overrideWith(
+    (ref) => Stream.value([
+      _frameBand(
+        'band1',
+        'The Groove Machine',
+        people: ['Test User', member],
+        roles: ['admin', role],
+      ),
+    ]),
+  ),
+];
+
 /// The follower page in bar 17 of a song, or of a jam. The clock answers in
 /// [roundTrip] ms, or not at all when that is null; the opener moves it on by
 /// [later].
@@ -548,11 +562,16 @@ List<Object> _live({
   int? roundTrip = 0,
   bool offline = false,
   bool hostGone = false,
+  bool host = false,
   Duration later = Duration.zero,
 }) {
   final runtime = MetronomeTestRuntime();
   addTearDown(runtime.dispose);
-  if (jam) SharedPreferences.setMockInitialValues({'live_jam_role': 'Drums'});
+  if (jam) {
+    SharedPreferences.setMockInitialValues({
+      'live_jam_role': host ? 'Keys' : 'Drums',
+    });
+  }
   const start = 1000000;
   final bpm = jam ? 96.0 : 120.0;
   // Eight samples of the clock and the opener's jump still come.
@@ -583,9 +602,13 @@ List<Object> _live({
     offlineProvider.overrideWith((ref) => offline),
     liveSessionRepositoryProvider.overrideWithValue(_RenderLiveRepository()),
     livePlayersProvider('s1').overrideWith(
-      (ref) => Stream.value(const [
-        LivePlayer(uid: 'p1', name: 'Newcomer', role: 'Vocals'),
-        LivePlayer(uid: 'test-user-id', name: 'Drummer', role: 'Drums'),
+      (ref) => Stream.value([
+        const LivePlayer(uid: 'p1', name: 'Newcomer', role: 'Vocals'),
+        LivePlayer(
+          uid: host ? 'p2' : 'test-user-id',
+          name: 'Drummer',
+          role: 'Drums',
+        ),
       ]),
     ),
     serverClockProvider.overrideWithValue(
@@ -604,7 +627,7 @@ List<Object> _live({
       (ref) => Stream.value(
         LiveSession(
           id: 's1',
-          hostUid: 'host',
+          hostUid: host ? 'test-user-id' : 'host',
           hostName: 'Organizer',
           hostRole: jam ? 'Keys' : '',
           status: 'live',
@@ -727,6 +750,7 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
   ],
   'delay_sheet_web': () => _soundDelay(isWeb: true),
   'live_follow': _live,
+  'live_follow_jam': () => _live(jam: true),
   'live_follow_nearly': () => _live(roundTrip: 120),
   'live_follow_out': () => _live(roundTrip: null),
   'live_follow_reconnecting': () => _live(offline: true),
@@ -889,6 +913,10 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
       ]),
     ),
   ],
+  'live_share_sheet': _live,
+  'live_share_sheet_jam': () => _live(jam: true, host: true),
+  'band_about_sheet_l519': () => _aboutBand('Marcus Reed', 'admin'),
+  'band_about_remove_member': () => _aboutBand('Sarah Jenkins', 'editor'),
   'band_about': () => [
     bandsProvider.overrideWith(
       (ref) => Stream.value([

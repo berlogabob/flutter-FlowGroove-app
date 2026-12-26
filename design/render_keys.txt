@@ -142,6 +142,8 @@ gig_override_sheet
 rehearsal_new
 live_follow
 live_follow_nearly
+live_follow_jam
+profile_sign_out
 live_follow_out
 live_follow_reconnecting
 live_follow_host_offline
@@ -169,3 +171,8 @@ delay_sheet_done
 delay_sheet_click
 delay_sheet_busy
 delay_sheet_web
+band_about_sheet_l519
+band_about_remove_member
+color_picker_dialog
+live_share_sheet
+live_share_sheet_jam

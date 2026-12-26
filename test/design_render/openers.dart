@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
+import 'package:flowgroove/widgets/live/live_share_sheet.dart';
+import 'package:flowgroove/screens/bands/band_members_screen.dart';
 import 'package:flowgroove/models/audio_region.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/event_kit.dart';
@@ -176,6 +178,25 @@ Opener _liveFollow({bool click = true, Duration later = Duration.zero}) =>
 
 const _hostCheck = Duration(seconds: 15);
 
+final _liveShare = Opener(
+  (context, _, _) =>
+      showLiveShareSheet(context, sessionId: 's1', onStop: () {}),
+);
+
+// Real path: About the band, as admin: a tap on the second member.
+Opener _bandMember({bool remove = false}) => Opener(
+  (_, _, router) =>
+      router.pushNamed('band-about', pathParameters: {'id': 'band1'}),
+  then: (tester) async {
+    final member = find.byType(BandMemberTile).last;
+    await tester.ensureVisible(member);
+    await tester.tap(member);
+    if (!remove) return;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from band'));
+  },
+);
+
 Opener _instrumentPicker({bool band = false, bool delete = false}) => Opener(
   (context, _, _) => showAppSheet<void>(
     context: context,
@@ -290,6 +311,7 @@ final kOpeners = <String, Opener>{
   'delay_sheet_busy': _soundDelay(),
   'delay_sheet_web': _soundDelay(),
   'live_follow': _liveFollow(),
+  'live_follow_jam': _liveFollow(click: false),
   'live_follow_nearly': _liveFollow(),
   'live_follow_out': _liveFollow(),
   'live_follow_reconnecting': _liveFollow(),
@@ -1644,6 +1666,39 @@ final kOpeners = <String, Opener>{
         expect(find.byType(ProfileScreen, skipOffstage: false), findsOneWidget);
         expect(find.text('Open Telegram'), findsOneWidget);
       });
+    });
+  }),
+  'live_share_sheet': _liveShare,
+  'live_share_sheet_jam': _liveShare,
+  'band_about_sheet_l519': _bandMember(),
+  'band_about_remove_member': _bandMember(remove: true),
+  'color_picker_dialog': Opener(
+    (context, _, _) => showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: SectionPicker(onSectionSelected: (_) {}),
+        ),
+      ),
+    ),
+    then: (tester) async {
+      await tester.tap(find.text('Colors'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('section_picker_colors_Verse')));
+    },
+  ),
+  'profile_sign_out': Opener((context, _, _) {
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
+    tapWhenBuilt(
+      find.widgetWithText(TextButton, 'Sign Out', skipOffstage: false),
+      (element) => (element.widget as TextButton).onPressed!(),
+    );
+    tapWhenBuilt(find.byType(ConfirmationDialog), (_) {
+      expect(find.byType(ProfileScreen, skipOffstage: false), findsOneWidget);
     });
   }),
   'profile_delete_account': Opener((context, _, _) {

@@ -85,8 +85,6 @@ def main():
             print(f"{key:22} flowgroove-debug://app{route}")
         return
     SERIAL = ["-s", pick_device(devices(), os.environ.get("ANDROID_SERIAL"))]
-    model = subprocess.run([ADB, *SERIAL, "shell", "getprop", "ro.product.model"], capture_output=True,
-                           text=True).stdout.strip()
     night = subprocess.run([ADB, *SERIAL, "shell", "cmd", "uimode", "night"], capture_output=True,
                            text=True).stdout.strip()
     os.makedirs(REAL, exist_ok=True)
@@ -116,7 +114,7 @@ def main():
         subprocess.run(["magick", raw, "-resize", f"{W}x", "-strip", dst], check=True)
         os.remove(raw)
         # index.json is public: the route as the spec writes it, never with the account's ids
-        index[key] = {"route": template, "device": model, "night": night,
+        index[key] = {"route": template, "night": night,
                       "captured": datetime.datetime.now().isoformat(timespec="seconds")}
         print(f"ok   {key:22} {route}")
         json.dump(index, open(index_path, "w"), indent=1)
