@@ -100,7 +100,7 @@ class _Practice extends MidiSongPracticeNotifier {
   }
 
   @override
-  void setVolume(int index, double volume) {
+  void setVolume(int index, double volume, {bool persist = true}) {
     state = state.copyWith(
       tracks: [
         for (var i = 0; i < state.tracks.length; i++)
@@ -110,6 +110,7 @@ class _Practice extends MidiSongPracticeNotifier {
             state.tracks[i],
       ],
     );
+    if (persist) unawaited(save());
   }
 
   @override
@@ -297,6 +298,28 @@ void main() {
     await tester.tap(find.text('Stop'));
     await tester.pump();
     expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('a volume drag saves once, when the finger lifts', (
+    tester,
+  ) async {
+    final practice = _Practice(_entry());
+    final repository = _Repository();
+    await _pump(tester, practice, repository, canEdit: true);
+    final slider = find.byType(Slider).first;
+    final gesture = await tester.startGesture(tester.getCenter(slider));
+    for (var i = 0; i < 20; i++) {
+      await gesture.moveBy(const Offset(-5, 0));
+      await tester.pump();
+    }
+    expect(repository.saved, isEmpty);
+    await gesture.up();
+    await tester.pump();
+    expect(repository.saved, hasLength(1));
+    expect(
+      repository.saved.single.$1.midiSong!.tracks.first.volume,
+      practice.state.tracks.first.volume,
+    );
   });
 
   testWidgets('save errors show inline', (tester) async {

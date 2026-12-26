@@ -260,7 +260,8 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     _updateTrack(index, (track) => track.copyWith(mute: mute));
   }
 
-  void setVolume(int index, double volume) {
+  /// A dragged fader passes [persist] false and saves once when it is let go.
+  void setVolume(int index, double volume, {bool persist = true}) {
     if (!volume.isFinite) {
       state = state.copyWith(error: 'Volume must be finite');
       return;
@@ -268,6 +269,7 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     _updateTrack(
       index,
       (track) => track.copyWith(volume: volume.clamp(0.0, 1.0)),
+      persist: persist,
     );
   }
 
@@ -279,7 +281,11 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     _syncGains();
   }
 
-  void _updateTrack(int index, MidiTrackMeta Function(MidiTrackMeta) update) {
+  void _updateTrack(
+    int index,
+    MidiTrackMeta Function(MidiTrackMeta) update, {
+    bool persist = true,
+  }) {
     if (index < 0 || index >= state.tracks.length) return;
     state = state.copyWith(
       tracks: [
@@ -289,7 +295,7 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     );
     _syncGains();
     _meta = _meta!.copyWith(tracks: state.tracks);
-    unawaited(_persist(entry.copyWith(midiSong: _meta)));
+    if (persist) unawaited(_persist(entry.copyWith(midiSong: _meta)));
   }
 
   Future<void> _persist(SongLabEntry updated) async {

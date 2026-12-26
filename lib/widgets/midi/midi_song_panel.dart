@@ -123,6 +123,8 @@ class MidiSongPanel extends ConsumerWidget {
                               label:
                                   '${(state.tracks[i].volume * 100).round()}%',
                               onChanged: (volume) =>
+                                  practice.setVolume(i, volume, persist: false),
+                              onChangeEnd: (volume) =>
                                   practice.setVolume(i, volume),
                             ),
                           ),
