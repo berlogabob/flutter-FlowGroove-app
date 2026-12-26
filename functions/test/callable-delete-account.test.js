@@ -323,4 +323,23 @@ describe("deleteAccount callable", function () {
     assert.deepEqual(band.adminUids, ["u2"]);
     assert.deepEqual(band.editorUids, ["u3"]);
   });
+
+  it("removes the leaver's own tuner presets and keeps the band's", async () => {
+    const presets = {
+      mine: { ownerId: "u1", scope: "personal" },
+      mySong: { ownerId: "u1", scope: "song", songId: "s1" },
+      band: { ownerId: "u1", scope: "band", bandId: "b1" },
+      bandSong: { ownerId: "u1", scope: "song", songId: "s1", bandId: "b1" },
+      other: { ownerId: "u2", scope: "personal" },
+    };
+    for (const [id, data] of Object.entries(presets)) {
+      await db.doc(`tunerPresets/${id}`).set(data);
+    }
+
+    await build().fn(req("u1"));
+
+    const left = (await db.collection("tunerPresets").get()).docs.map((d) => d.id);
+    assert.deepEqual(left.sort(), ["band", "bandSong", "other"]);
+    await Promise.all(left.map((id) => db.doc(`tunerPresets/${id}`).delete()));
+  });
 });

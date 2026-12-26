@@ -131,6 +131,12 @@ function makeDeleteAccount({ getAuth, getBucket } = {}) {
       const snap = await db.collection(col).where("uid", "==", uid).get();
       await Promise.all(snap.docs.map((d) => d.ref.delete()));
     }
+    // Personal tuner presets go; those shared with a band are the band's.
+    const presets = await db.collection("tunerPresets")
+      .where("ownerId", "==", uid).get();
+    await Promise.all(presets.docs
+      .filter((d) => !d.data().bandId)
+      .map((d) => d.ref.delete()));
     await joinAttemptRef(`uid:${uid}`).delete();
 
     // 4. Delete the Auth account last, so a failure above leaves the user able
