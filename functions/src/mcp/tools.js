@@ -175,19 +175,42 @@ function withSectionIds(song, current) {
   };
 }
 
-async function listSongs(db, uid) {
-  const snap = await songsCol(db, uid).limit(200).get();
-  return { songs: snap.docs.map(songListItem) };
+// Can this name a document? Firestore throws on anything else.
+const isDocId = (id) => typeof id === "string" && id !== "" && !id.includes("/") &&
+  id !== "." && id !== ".." && !/^__.*__$/.test(id) && Buffer.byteLength(id) <= 1500;
+
+/**
+ * One page of a list, in the order of the ids. `cut` goes into the answer: empty
+ * when this is the end, else { more: true, next }, where `next` is the `after`
+ * of the following call. An agent that takes a cut list for the whole library
+ * adds songs that are already there.
+ */
+async function listPage(query, size, after) {
+  // Some clients send "" or null for an argument they do not use.
+  if (after && !isDocId(after)) {
+    return { error: "after must be the `next` of an earlier list" };
+  }
+  const from = after
+    ? query.orderBy(admin.firestore.FieldPath.documentId()).startAfter(after)
+    : query;
+  const { docs } = await from.limit(size + 1).get();
+  if (docs.length <= size) return { docs, cut: {} };
+  return { docs: docs.slice(0, size), cut: { more: true, next: docs[size - 1].id } };
 }
 
-async function listBands(db, uid) {
-  const snap = await db
-    .collection("bands")
-    .where("memberUids", "array-contains", uid)
-    .limit(100)
-    .get();
+async function listSongs(db, uid, after) {
+  const page = await listPage(songsCol(db, uid), 200, after);
+  if (page.error) return page;
+  return { songs: page.docs.map(songListItem), ...page.cut };
+}
+
+async function listBands(db, uid, after) {
+  const mine = db.collection("bands").where("memberUids", "array-contains", uid);
+  const page = await listPage(mine, 100, after);
+  if (page.error) return page;
   return {
-    bands: snap.docs.map((d) => {
+    ...page.cut,
+    bands: page.docs.map((d) => {
       const b = d.data();
       const role = (b.adminUids || []).includes(uid)
         ? "admin"
@@ -199,11 +222,12 @@ async function listBands(db, uid) {
   };
 }
 
-async function listBandSongs(db, uid, bandId) {
+async function listBandSongs(db, uid, bandId, after) {
   const role = await getBandRole(db, uid, bandId);
   if (!role) return { error: "not a member of this band", status: 403 };
-  const snap = await bandSongsCol(db, bandId).limit(200).get();
-  return { songs: snap.docs.map(songListItem) };
+  const page = await listPage(bandSongsCol(db, bandId), 200, after);
+  if (page.error) return page;
+  return { songs: page.docs.map(songListItem), ...page.cut };
 }
 
 async function createBandSong(db, uid, bandId, song) {
@@ -343,19 +367,21 @@ async function updateBandSong(db, uid, bandId, args) {
   });
 }
 
-async function listSetlists(db, uid, bandId) {
+async function listSetlists(db, uid, bandId, after) {
   if (bandId) {
     const role = await getBandRole(db, uid, bandId);
     if (!role) return { error: "not a member of this band", status: 403 };
   }
-  const snap = await setlistsColFor(db, uid, bandId).limit(100).get();
+  const page = await listPage(setlistsColFor(db, uid, bandId), 100, after);
+  if (page.error) return page;
   // Personal list: hide band setlists mis-saved into users/{uid}/setlists —
   // their song ids point at band copies and read as "Unavailable" here. Matches
   // the app's own filter (FirestoreSetlistRepository.watchSetlists).
   const docs = bandId
-    ? snap.docs
-    : snap.docs.filter((d) => !(d.data().bandId || ""));
+    ? page.docs
+    : page.docs.filter((d) => !(d.data().bandId || ""));
   return {
+    ...page.cut,
     setlists: docs.map((d) => {
       const s = d.data();
       return {
@@ -901,7 +927,7 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
   }
   switch (tool) {
     case "list_songs":
-      return { result: await listSongs(db, uid) };
+      return wrap(await listSongs(db, uid, args.after));
     case "get_song":
       return wrap(await getSong(db, uid, args.id));
     // A dry run: { valid: false } is its answer, not a failed call.
@@ -918,9 +944,9 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
     case "enrich_song":
       return wrap(await enrichSong(db, uid, args, deps));
     case "list_bands":
-      return { result: await listBands(db, uid) };
+      return wrap(await listBands(db, uid, args.after));
     case "list_band_songs":
-      return wrap(await listBandSongs(db, uid, args.bandId));
+      return wrap(await listBandSongs(db, uid, args.bandId, args.after));
     case "get_band_song":
       return wrap(await getBandSong(db, uid, args.bandId, args.id));
     case "create_band_song":
@@ -930,7 +956,7 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
     // Setlist tools: bandId is optional AND placeholder-tolerant (see
     // normalizeBandId) — no bandId means the user's personal library.
     case "list_setlists":
-      return wrap(await listSetlists(db, uid, normalizeBandId(args.bandId)));
+      return wrap(await listSetlists(db, uid, normalizeBandId(args.bandId), args.after));
     case "create_setlist":
       return wrap(await createSetlist(db, uid, normalizeBandId(args.bandId), args));
     case "create_setlist_with_songs":
@@ -943,7 +969,7 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
     // but AI clients kept hunting for these exact names (and passing
     // bandId:"personal") instead of omitting the argument. bandId is IGNORED here.
     case "list_personal_setlists":
-      return wrap(await listSetlists(db, uid, undefined));
+      return wrap(await listSetlists(db, uid, undefined, args.after));
     case "create_personal_setlist":
       // Songs already in the personal bank → songIds; fresh song JSON → entries.
       return wrap(

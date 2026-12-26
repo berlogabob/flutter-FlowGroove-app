@@ -57,12 +57,16 @@ function zodShape(schema, z) {
   return shape;
 }
 
+// Said by every list tool; the sizes are in tools.js.
+const MORE = " When the answer has more:true the list is CUT: call again with after set to " +
+  "its `next` before you say that something is missing or add it.";
+
 const TOOLS = [
   {
     name: "list_songs",
     description:
-      "List the user's FlowGroove songs.",
-    schema: {},
+      "List the user's FlowGroove songs, up to 200 at a time." + MORE,
+    schema: { after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
@@ -117,15 +121,15 @@ const TOOLS = [
   {
     name: "list_bands",
     description:
-      "List the bands the user belongs to, with the user's role (admin/editor/viewer). Use a band id for the band_song / setlist tools.",
-    schema: {},
+      "List the bands the user belongs to, with the user's role (admin/editor/viewer). Use a band id for the band_song / setlist tools. Up to 100 at a time." + MORE,
+    schema: { after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
     name: "list_band_songs",
     description:
-      "List songs in a band (member only).",
-    schema: { bandId: "string" },
+      "List songs in a band (member only), up to 200 at a time." + MORE,
+    schema: { bandId: "string", after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
@@ -152,8 +156,8 @@ const TOOLS = [
   {
     name: "list_setlists",
     description:
-      "List setlists. Omit bandId for the user's PERSONAL setlists (the default); pass bandId only for a named band (member only).",
-    schema: { bandId: "string?" },
+      "List setlists. Omit bandId for the user's PERSONAL setlists (the default); pass bandId only for a named band (member only). Up to 100 at a time." + MORE,
+    schema: { bandId: "string?", after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
@@ -187,8 +191,8 @@ const TOOLS = [
   {
     name: "list_personal_setlists",
     description:
-      "List the user's PERSONAL setlists/playlists (not a band's). No arguments.",
-    schema: {},
+      "List the user's PERSONAL setlists/playlists (not a band's), up to 100 at a time." + MORE,
+    schema: { after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
