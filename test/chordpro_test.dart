@@ -245,7 +245,9 @@ void main() {
       expect(parsed.sections[1].chordChart, '[Em]In your [C]head');
     });
 
-    test('unknown directives are preserved, not dropped', () {
+    // Listed only: the song keeps no unknown directive, so the next export of
+    // an imported chart does not have it any more.
+    test('unknown directives are listed by the parser', () {
       final text =
           '${songToChordPro(blank().copyWith(title: 'T'))}\n'
           '{x_customapp_foo: bar}';

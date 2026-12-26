@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import '../services/api/web_config.stub.dart'
     if (dart.library.html) '../services/api/web_config.web.dart';
 
@@ -31,7 +31,7 @@ class EnvConfig {
       // Web: Try window.env first (injected at runtime)
       try {
         final fromWeb = _getFromWebConfig(key);
-        if (fromWeb.isNotEmpty && !_isPlaceholder(fromWeb)) {
+        if (fromWeb.isNotEmpty && !isPlaceholder(fromWeb)) {
           return fromWeb;
         }
       } catch (e) {
@@ -39,7 +39,7 @@ class EnvConfig {
       }
     } else {
       final fromDartDefine = _getFromDartDefine(key);
-      if (fromDartDefine.isNotEmpty && !_isPlaceholder(fromDartDefine)) {
+      if (fromDartDefine.isNotEmpty && !isPlaceholder(fromDartDefine)) {
         return fromDartDefine;
       }
     }
@@ -83,13 +83,13 @@ class EnvConfig {
     }
     return twitterApiKey.isNotEmpty &&
         twitterApiSecret.isNotEmpty &&
-        !_isPlaceholder(twitterApiKey) &&
-        !_isPlaceholder(twitterApiSecret);
+        !isPlaceholder(twitterApiKey) &&
+        !isPlaceholder(twitterApiSecret);
   }
 
   /// Check if Firebase is configured
   bool get isFirebaseConfigured {
-    return firebaseApiKey.isNotEmpty && !_isPlaceholder(firebaseApiKey);
+    return firebaseApiKey.isNotEmpty && !isPlaceholder(firebaseApiKey);
   }
 
   // Helper: Get value from window.env (web only)
@@ -111,8 +111,9 @@ class EnvConfig {
     }
   }
 
-  // Helper: Check if value is a placeholder
-  bool _isPlaceholder(String value) {
+  // Is this a value nobody has filled in yet?
+  @visibleForTesting
+  static bool isPlaceholder(String value) {
     return value.isEmpty ||
         value.contains('REPLACE_ME') ||
         value.contains('your_') ||
