@@ -420,6 +420,27 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
       });
 
+      testWidgets('both changed the same field: the user is told', (
+        tester,
+      ) async {
+        final live = StreamController<List<Setlist>>.broadcast();
+        addTearDown(live.close);
+        final firestore = await openForm(tester, live);
+
+        live.add([
+          opened.copyWith(name: 'Their name', updatedAt: DateTime(2025)),
+        ]);
+        await tester.pump();
+
+        final saved = await save(tester, firestore);
+        expect(saved.name, 'Gig Night!');
+        expect(
+          find.textContaining('Someone else also changed the name'),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 5));
+      });
+
       testWidgets('a setlist deleted meanwhile is restored, and said so', (
         tester,
       ) async {

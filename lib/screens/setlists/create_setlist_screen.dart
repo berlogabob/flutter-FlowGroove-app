@@ -26,6 +26,7 @@ import '../../widgets/primary_action_bar.dart';
 import '../../widgets/setlist_break_row.dart';
 import '../../widgets/setlist_song_row.dart';
 import '../songs/components/paste_list/paste_list_flow.dart';
+import 'both_changed_message.dart';
 import 'performer_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 
@@ -610,7 +611,12 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     final setlist = original != null && latest != null
         ? edited.rebasedOn(latest, original: original)
         : edited;
-    _mergeNote = _noteFor(original, latest, bandId);
+    final bothChanged = original != null && latest != null
+        ? edited.conflictsWith(latest, original: original)
+        : const <String>{};
+    _mergeNote = bothChanged.isEmpty
+        ? _noteFor(original, latest, bandId)
+        : '. ${bothChangedMessage(bothChanged)}';
     final body = bandId != null
         ? service.saveBandSetlist(setlist, bandId)
         : service.saveSetlist(setlist, uid: uid);

@@ -71,6 +71,33 @@ void main() {
     expect(toSave.updatedAt, DateTime(2025));
   });
 
+  group('conflictsWith', () {
+    Setlist withFirst(SetlistItem Function(SetlistItem) change) => original
+        .copyWith(items: [change(original.items.first), original.items.last]);
+
+    test('names a field both sides changed differently', () {
+      final mine = original.copyWith(eventLocation: 'Mine', name: 'New name');
+      final other = original.copyWith(eventLocation: 'Theirs');
+      expect(mine.conflictsWith(other, original: original), {'venue'});
+    });
+
+    test('names a song field both sides changed differently', () {
+      final mine = withFirst((i) => i.copyWith(bpmOverride: 90));
+      final other = withFirst((i) => i.copyWith(bpmOverride: 100));
+      expect(mine.conflictsWith(other, original: original), {'tempo'});
+    });
+
+    test('is empty for different fields and for the same new value', () {
+      final mine = withFirst(
+        (i) => i.copyWith(performerIds: ['p1'], keyOverride: 'Em'),
+      );
+      final other = withFirst(
+        (i) => i.copyWith(bpmOverride: 100, keyOverride: 'Em'),
+      );
+      expect(mine.conflictsWith(other, original: original), isEmpty);
+    });
+  });
+
   group('mergeItems: both editors changed the running order', () {
     const a = SetlistItem(id: 'a', songId: 'x');
     const b = SetlistItem(id: 'b', songId: 'y');
@@ -156,6 +183,37 @@ void main() {
       expect(ids(merged), ['a', 'b', 'c', 'd']);
       expect(merged[0].performerIds, ['p1']);
       expect(merged[1].performerIds, ['p2']);
+    });
+
+    test('two editors change different parts of one song: both are kept', () {
+      final merged = Setlist.mergeItems(
+        base: base,
+        ours: [
+          a.copyWith(performerIds: ['p1']),
+          b.copyWith(tuningPresetId: 'drop-d'),
+          c.copyWith(clearKeyOverride: true),
+        ],
+        theirs: [
+          a.copyWith(bpmOverride: 92),
+          b.copyWith(keyOverride: 'Em'),
+          c.copyWith(bpmOverride: 80),
+        ],
+      );
+      expect(merged[0].performerIds, ['p1']);
+      expect(merged[0].bpmOverride, 92);
+      expect(merged[1].tuningPresetId, 'drop-d');
+      expect(merged[1].keyOverride, 'Em');
+      expect(merged[2].bpmOverride, 80);
+    });
+
+    test('a value this edit cleared stays cleared beside their change', () {
+      final merged = Setlist.mergeItems(
+        base: [a.copyWith(keyOverride: 'Em')],
+        ours: const [a],
+        theirs: [a.copyWith(keyOverride: 'Em', bpmOverride: 92)],
+      );
+      expect(merged.single.keyOverride, isNull);
+      expect(merged.single.bpmOverride, 92);
     });
 
     test('rebasedOn merges the running order and keeps songIds in step', () {
