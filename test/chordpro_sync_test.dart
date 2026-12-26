@@ -105,6 +105,60 @@ void main() {
     });
   });
 
+  group('text edits', () {
+    ChordProSyncController editor(List<Section> sections) {
+      final c = ChordProSyncController(sections: sections);
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    void type(ChordProSyncController c, String text) => c
+      ..updateFromText(text)
+      ..flushPending();
+
+    test('bars=1 in the text makes a long section one bar', () {
+      final c = editor([Section(id: 'v', name: 'Verse', duration: 4)]);
+      type(c, c.text.replaceAll('bars=4', 'bars=1'));
+      expect(c.sections.single.duration, 1);
+    });
+
+    test('taking the bars line out keeps the length', () {
+      final c = editor([Section(id: 'v', name: 'Verse', duration: 4)]);
+      type(c, c.text.replaceAll('{x_flowgroove_section: bars=4}\n', ''));
+      expect(c.sections.single.duration, 4);
+    });
+
+    test('reorder and rename in the text keeps every id unique', () {
+      final c = editor([
+        Section(id: 'v', name: 'Verse', chordChart: '[Am]v'),
+        Section(id: 'c', name: 'Chorus', chordChart: '[C]c'),
+      ]);
+      type(
+        c,
+        '{start_of_verse: Chorus}\n[C]c\n{end_of_verse}\n'
+        '{start_of_verse: New}\n[Am]v\n{end_of_verse}',
+      );
+      expect(c.sections.map((s) => s.name), ['Chorus', 'New']);
+      expect(c.sections.first.id, 'c');
+      expect(c.sections.map((s) => s.id).toSet(), hasLength(2));
+    });
+
+    test('a rename in the text keeps the section', () {
+      final c = editor([
+        Section(id: 'v', name: 'Verse', chordChart: '[Am]v'),
+        Section(id: 'c', name: 'Chorus', chordChart: '[C]c'),
+      ]);
+      type(c, c.text.replaceAll('label="Verse"', 'label="Intro"'));
+      expect(c.sections.map((s) => s.id), ['v', 'c']);
+    });
+
+    test('sections added in two sittings do not share an id', () {
+      final c = editor([Section(id: 'cp_sec_1', name: 'Verse')]);
+      type(c, '${c.text}\n{start_of_verse: Bridge}\n[F]x\n{end_of_verse}');
+      expect(c.sections.map((s) => s.id).toSet(), hasLength(2));
+    });
+  });
+
   group('ChordProSyncController', () {
     test('updateFromMap regenerates the text', () {
       final c = ChordProSyncController(sections: []);

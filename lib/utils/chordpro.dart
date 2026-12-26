@@ -6,6 +6,8 @@
 /// belongs to: `[Am]Twinkle [F]little [C]star`.
 library;
 
+import 'package:uuid/uuid.dart';
+
 import '../models/section.dart';
 import '../models/song.dart';
 
@@ -372,6 +374,7 @@ class ChordProParse {
     required this.song,
     required this.sections,
     required this.unknownDirectives,
+    this.barsGiven = const {},
   });
 
   /// [chordProToSong]'s `base` updated with the standard / `x_flowgroove_*`
@@ -381,6 +384,10 @@ class ChordProParse {
   /// Sections rebuilt from `{start_of_*}`…`{end_of_*}` blocks: the `label`
   /// becomes the name, `[* ...]` lines the notes, the rest the chord chart.
   final List<Section> sections;
+
+  /// Indexes of the [sections] whose length the text itself gives, as opposed
+  /// to the default of one bar.
+  final Set<int> barsGiven;
 
   /// Directives that are neither standard ChordPro nor `x_flowgroove_*`, kept
   /// verbatim so a caller can re-emit them — ChordPro interop depends on not
@@ -429,6 +436,8 @@ final _sectionExtra = RegExp(
 );
 final _anyDirective = RegExp(r'^\s*\{.*\}\s*$');
 
+const _uuid = Uuid();
+
 /// Parses a full ChordPro document back onto [base]: standard directives update
 /// title/artist/key/tempo/time, section blocks rebuild [Section]s, and any
 /// unrecognized directive is preserved in [ChordProParse.unknownDirectives].
@@ -438,6 +447,7 @@ ChordProParse chordProToSong(String text, {required Song base}) {
 
   const soAbbr = {'v': 'Verse', 'c': 'Chorus', 'b': 'Bridge', 't': 'Tab'};
   final sections = <Section>[];
+  final barsGiven = <int>{};
   final songNotes = <String>[];
   String? name;
   var notes = '';
@@ -451,7 +461,8 @@ ChordProParse chordProToSong(String text, {required Song base}) {
     if (name == null) return;
     final chart = lines.join('\n').trim();
     final i = sections.length;
-    final id = i < base.sections.length ? base.sections[i].id : 'cp_sec_$i';
+    final id = i < base.sections.length ? base.sections[i].id : _uuid.v4();
+    if (curBars != null) barsGiven.add(i);
     sections.add(
       Section(
         id: id,
@@ -598,6 +609,7 @@ ChordProParse chordProToSong(String text, {required Song base}) {
     song: song,
     sections: outSections,
     unknownDirectives: unknown,
+    barsGiven: barsGiven,
   );
 }
 
@@ -605,38 +617,49 @@ ChordProParse chordProToSong(String text, {required Song base}) {
 /// structured extras plain ChordPro can't carry. Each parsed section is matched
 /// greedily to the next unused existing section of the same name (in order); a
 /// match keeps the existing `id` and any `duration`/`colorValue` the text didn't
-/// specify, while taking the parsed name/notes/chordChart. Unmatched parsed
-/// sections are new. This is what lets live text editing update chords and
-/// re-order without wiping the map's structure.
-List<Section> reconcileSections(List<Section> existing, List<Section> parsed) {
-  final used = List<bool>.filled(existing.length, false);
-  final out = <Section>[];
-  for (final p in parsed) {
-    var matched = -1;
-    for (var i = 0; i < existing.length; i++) {
-      if (!used[i] && existing[i].name == p.name) {
-        matched = i;
-        break;
-      }
-    }
-    if (matched == -1) {
-      out.add(p);
-      continue;
-    }
-    used[matched] = true;
-    final e = existing[matched];
-    out.add(
-      Section(
-        id: e.id,
-        name: p.name,
-        notes: p.notes,
-        duration: p.duration != 1 ? p.duration : e.duration,
-        colorValue: p.colorValue ?? e.colorValue,
-        chordChart: p.chordChart,
-      ),
-    );
-  }
-  return out;
+/// specify ([barsGiven], see [ChordProParse.barsGiven]), while taking the parsed
+/// name/notes/chordChart. Unmatched parsed sections are new; one keeps its own
+/// id unless another section holds it. This is what lets live text editing
+/// update chords and re-order without wiping the map's structure.
+List<Section> reconcileSections(
+  List<Section> existing,
+  List<Section> parsed, {
+  Set<int> barsGiven = const {},
+}) {
+  final unused = [...existing];
+  final matches = [
+    for (final p in parsed)
+      switch (unused.indexWhere((e) => e.name == p.name)) {
+        -1 => null,
+        final i => unused.removeAt(i),
+      },
+  ];
+  // The parser hands out ids by position, so an unmatched section can carry
+  // the id of one that moved.
+  final taken = {for (final e in matches) ?e?.id};
+  return [
+    for (final (i, p) in parsed.indexed)
+      if (matches[i] case final e?)
+        Section(
+          id: e.id,
+          name: p.name,
+          notes: p.notes,
+          duration: p.duration != 1 || barsGiven.contains(i)
+              ? p.duration
+              : e.duration,
+          colorValue: p.colorValue ?? e.colorValue,
+          chordChart: p.chordChart,
+        )
+      else
+        Section(
+          id: taken.add(p.id) ? p.id : _uuid.v4(),
+          name: p.name,
+          notes: p.notes,
+          duration: p.duration,
+          colorValue: p.colorValue,
+          chordChart: p.chordChart,
+        ),
+  ];
 }
 
 /// Loose chord shape: root, optional quality/extensions, optional slash bass.

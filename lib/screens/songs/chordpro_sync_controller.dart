@@ -105,7 +105,11 @@ class ChordProSyncController extends ChangeNotifier {
 
   void _reparse() {
     final p = chordProToSong(_text, base: _base());
-    _sections = reconcileSections(_sections, p.sections);
+    _sections = reconcileSections(
+      _sections,
+      p.sections,
+      barsGiven: p.barsGiven,
+    );
     _adoptMeta(p.song, _text);
     notifyListeners();
   }
