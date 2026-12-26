@@ -24,7 +24,7 @@ const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const {
   StreamableHTTPServerTransport,
 } = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
-const { runTool } = require("./tools");
+const { answerCall } = require("./tools");
 const { TOOLS, zodShape } = require("./tool_manifest");
 
 if (!admin.apps.length) {
@@ -141,20 +141,19 @@ async function resolveUid(req) {
   }
 }
 
-/** A fresh MCP server bound to one user; tools reuse the shared runTool. */
+/** A fresh MCP server bound to one user; tools reuse the shared answerCall. */
 function buildServer(uid) {
   const server = new McpServer({ name: "flowgroove", version: "1.0.0" });
   const call = (tool) => async (args) => {
-    const out = await runTool(db, uid, "write", tool, args || {});
-    const payload = out.error ? { error: out.error } : out.result;
+    const out = await answerCall(db, uid, "write", tool, args || {});
     return {
-      content: [{ type: "text", text: JSON.stringify(payload) }],
-      isError: !!out.error,
+      content: [{ type: "text", text: JSON.stringify(out.body) }],
+      isError: out.status !== 200,
     };
   };
   // Declarations come from the shared manifest so this server and the local
   // stdio one cannot describe the same tool differently. Handlers stay here:
-  // this one calls runTool in-process, the local one POSTs to the gateway.
+  // this one answers in-process, the local one POSTs to the gateway.
   for (const t of TOOLS) {
     server.tool(t.name, t.description, zodShape(t.schema, z), t.annotations, call(t.name));
   }
@@ -194,6 +193,7 @@ app.get("/mcp", (req, res) =>
 
 exports.app = app;
 exports.verifiedEmail = verifiedEmail; // for tests
+exports.workosUser = workosUser; // for tests
 // The lookup_metadata and enrich_song tools reach Spotify through the shared
 // resolver, so this function must mount the Spotify secrets. Without them the
 // resolver silently skips Spotify and those tools return no album, release year

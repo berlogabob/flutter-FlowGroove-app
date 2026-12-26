@@ -634,6 +634,7 @@ async function getSong(db, uid, id) {
 }
 
 async function exportSong(db, uid, id) {
+  if (!id) return { error: "id is required" };
   const doc = await songsCol(db, uid).doc(id).get();
   if (!doc.exists) return { error: "not_found" };
   return { schemaVersion: SCHEMA_VERSION, songs: [exportShape(doc.id, songFields(doc.data()))] };
@@ -902,15 +903,16 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
     case "list_songs":
       return { result: await listSongs(db, uid) };
     case "get_song":
-      return { result: await getSong(db, uid, args.id) };
+      return wrap(await getSong(db, uid, args.id));
+    // A dry run: { valid: false } is its answer, not a failed call.
     case "validate_song":
       return { result: validateSong(args.song || {}) };
     case "export_song":
-      return { result: await exportSong(db, uid, args.id) };
+      return wrap(await exportSong(db, uid, args.id));
     case "create_song":
-      return { result: await createSong(db, uid, args) };
+      return wrap(await createSong(db, uid, args));
     case "update_song":
-      return { result: await updateSong(db, uid, args) };
+      return wrap(await updateSong(db, uid, args));
     case "lookup_metadata":
       return wrap(await lookupMetadata(args, deps, db));
     case "enrich_song":
@@ -958,11 +960,67 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
   }
 }
 
-// Band/setlist helpers may return their own { error, status }; pass those
-// through unchanged, otherwise wrap a success value as { result }.
+// Helpers may return their own { error, status, errors }; pass those through,
+// otherwise wrap a success value as { result }. `errors` says which fields of a
+// refused song are wrong.
 function wrap(out) {
-  if (out && out.error) return { error: out.error, status: out.status || 400 };
+  if (out && out.error) {
+    return {
+      error: out.error,
+      status: out.status || 400,
+      ...(out.errors ? { errors: out.errors } : {}),
+    };
+  }
   return { result: out };
+}
+
+const CALL_WINDOW_MS = 60 * 1000;
+const MAX_CALLS_PER_WINDOW = 60;
+
+/**
+ * Counts one call of this user, over all keys and both servers. Returns null, or
+ * an error when the minute is full.
+ *
+ * The count is under users/{uid}, so it goes with the account. No Firestore rule
+ * names it: only the server can read or change it.
+ */
+async function takeCall(db, uid, now = Date.now()) {
+  const ref = db.collection("users").doc(uid).collection("mcpUsage").doc("calls");
+  return db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    const { windowStart, count } = doc.exists ? doc.data() : {};
+    // abs(): the clocks of two server instances differ a little.
+    const open = Math.abs(now - windowStart) < CALL_WINDOW_MS;
+    if (open && count >= MAX_CALLS_PER_WINDOW) {
+      const seconds = Math.ceil((windowStart + CALL_WINDOW_MS - now) / 1000);
+      return {
+        error: `too many calls (${MAX_CALLS_PER_WINDOW} a minute), nothing was done; ` +
+          `try again in ${seconds} seconds`,
+        status: 429,
+      };
+    }
+    tx.set(ref, open
+      ? { windowStart, count: count + 1 }
+      : { windowStart: now, count: 1 });
+    return null;
+  });
+}
+
+/**
+ * One call from an AI client, for both servers: { status, body }. Anything but
+ * 200 is a failed call. Local scripts use runTool, which has no limit on calls.
+ */
+async function answerCall(db, uid, scope, tool, args) {
+  try {
+    const out = await takeCall(db, uid) || await runTool(db, uid, scope, tool, args);
+    if (!out.error) return { status: 200, body: out.result };
+    const { error, errors, status = 400 } = out;
+    return { status, body: { error, ...(errors ? { errors } : {}) } };
+  } catch (e) {
+    // The details are for the log only.
+    console.error(`[mcp] ${tool} failed`, e);
+    return { status: 500, body: { error: "internal" } };
+  }
 }
 
 module.exports = {
@@ -971,5 +1029,5 @@ module.exports = {
   listSetlists, createSetlist,
   createSetlistWithSongs, addSongsToSetlist, deleteSetlist, normalizeBandId,
   getBandRole, runTool, validateSong, WRITE_TOOLS, SCHEMA_VERSION,
-  lookupMetadata, enrichSong, provenanceLinks,
+  lookupMetadata, enrichSong, provenanceLinks, takeCall, answerCall,
 };

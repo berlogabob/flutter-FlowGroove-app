@@ -125,8 +125,8 @@ describe("update_song on a flat personal song", () => {
 
   it("reports not_found for a missing song and requires an id", async () => {
     const { db, writes } = fakeUserDb([FLAT_SONG]);
-    assert.equal((await call(db, { id: "nope", song: { ourKey: "C" } })).result.error, "not_found");
-    assert.match((await call(db, { song: { ourKey: "C" } })).result.error, /id is required/);
+    assert.equal((await call(db, { id: "nope", song: { ourKey: "C" } })).error, "not_found");
+    assert.match((await call(db, { song: { ourKey: "C" } })).error, /id is required/);
     assert.equal(writes.length, 0);
   });
 });
