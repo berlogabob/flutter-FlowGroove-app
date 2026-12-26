@@ -392,7 +392,7 @@ extension _RegionEditing on _PracticeRegionsScreenState {
     };
     final shortCount = _entry.regions.where(_isShort).length;
     return SizedBox(
-      height: 48,
+      height: MonoPulseSpacing.massive,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.lg),
