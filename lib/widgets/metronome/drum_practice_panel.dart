@@ -299,7 +299,9 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
                 ),
               ),
               data: (entries) {
-                final midi = entries.where((e) => e.type == LabEntryType.midi);
+                final midi = entries.where(
+                  (e) => e.type == LabEntryType.midi && e.pattern != null,
+                );
                 return Column(
                   children: [
                     if (midi.isEmpty)
