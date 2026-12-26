@@ -52,6 +52,11 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   /// bar changed here wait until the session takes them over.
   SharedBeat? _sharedBeat;
 
+  /// The click is another host's. The state then stays the user's own: tempo,
+  /// bar and pattern are not touched, so there is nothing to put back or to
+  /// save by mistake.
+  bool _following = false;
+
   /// Counts the starts, so that a late one does not touch the next.
   int _run = 0;
   MetronomeSession? _activeSession;
@@ -130,7 +135,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     state = state.copyWith(
       isPlaying: true,
       currentBeat: -1, // Will be 0 on first tick
-      playbackPhase: state.countInBars > 0
+      playbackPhase: playbackConfig.countInBars > 0
           ? MetronomePlaybackPhase.countIn
           : MetronomePlaybackPhase.playing,
       completedBars: 0,
@@ -146,7 +151,34 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
   /// What the engine is to play now.
   MetronomePlaybackConfig get playbackConfig =>
-      MetronomePlaybackConfig.fromState(state, beat: _sharedBeat);
+      MetronomePlaybackConfig.fromState(
+        _following
+            ? state.copyWith(
+                beatModes: const [],
+                regularBeats: 1,
+                countInBars: 0,
+                volume: state.volume > 0
+                    ? state.volume
+                    : MetronomeState.initial().volume,
+              )
+            : state,
+        beat: _sharedBeat,
+      );
+
+  /// Plays [beat] of somebody else's live session with a plain click, in the
+  /// user's own sound; from then on every change of it. The user's own click
+  /// stops for it.
+  void follow(SharedBeat beat) {
+    if (_following) return shareBeat(beat);
+    stop();
+    _following = true;
+    _sharedBeat = beat;
+    start();
+  }
+
+  void unfollow() {
+    if (_following) stop();
+  }
 
   /// Hands tempo and bar to a live session, or takes them back with null.
   void shareBeat(SharedBeat? beat) {
@@ -172,6 +204,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     );
     _finishSession(completion);
     _sharedBeat = null;
+    _following = false;
     stopTempoRamp();
 
     // Apply any live setlist update that arrived while we were playing.
@@ -814,7 +847,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void _startSession() {
-    final song = state.activeSong;
+    final song = _following ? null : state.activeSong;
     if (song != null) {
       unawaited(
         ref
@@ -838,12 +871,12 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     _activeSession = MetronomeSession(
       id: const Uuid().v4(),
       startedAt: DateTime.now(),
-      presetId: state.activePresetId,
-      songId: state.activeSong?.id,
-      songTitle: state.activeSong?.title,
-      setlistId: state.loadedSetlist?.id,
-      startBpm: state.bpm,
-      usedCountIn: state.countInBars > 0,
+      presetId: _following ? null : state.activePresetId,
+      songId: song?.id,
+      songTitle: song?.title,
+      setlistId: _following ? null : state.loadedSetlist?.id,
+      startBpm: playbackConfig.bpm,
+      usedCountIn: playbackConfig.countInBars > 0,
       usedTempoRamp: state.activeTempoRamp != null,
       usedTapTempo: state.bpmSource == BpmSource.tapTempo,
     );
@@ -868,7 +901,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       songTitle: session.songTitle,
       setlistId: session.setlistId,
       startBpm: session.startBpm,
-      endBpm: state.bpm,
+      endBpm: _following ? playbackConfig.bpm : state.bpm,
       elapsedSeconds: stopwatch.elapsed.inSeconds,
       barCount: state.completedBars,
       usedTapTempo: session.usedTapTempo,
