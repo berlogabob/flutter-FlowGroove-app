@@ -54,7 +54,7 @@ OPS-LAN verified через существующий Pi studio. Один read to
 
 ## Ornith-first по LAN
 
-Переиспользовать существующий Pi provider `studio`, endpoint `http://desktop-vdsrh2e:8888/v1`, exact model `ollama/ornith-1.5:35b`. Credentials берутся только существующим клиентом; не записывать их здесь, не менять глобальную конфигурацию Hermes/Pi ради обхода auth. Не направлять Codex на Studio.
+Переиспользовать существующий Pi provider `studio`, endpoint `http://model-host:8888/v1`, exact model `ollama/ornith-1.5:35b`. Credentials берутся только существующим клиентом; не записывать их здесь, не менять глобальную конфигурацию Hermes/Pi ради обхода auth. Не направлять Codex на Studio.
 
 GET /models действительно показал эту модель. Первый chat probe: actual model совпал, 51.29 s, finish_reason=length, final пустой. Это **неуспех**, записанный в worker-preflight.json. Новая, более простая проверка и корректный reasoning/output budget обязательны до выполнения кода; план не утверждает, что рабочий агент уже готов.
 

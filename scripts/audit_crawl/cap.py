@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """adb capture helpers: cap(name) -> screenshot + hierarchy json; nodes(); tap(x,y)."""
 import subprocess, re, json, sys, os, time, html
-ADB=os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"); S="XPH0219904001750"
+ADB=os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"); S=os.environ["ANDROID_SERIAL"]
 RUN=os.environ.get("AUDIT_RUN") or open("/private/tmp/claude-501/sp/rundir").read().strip()
 BASE=os.path.expanduser("~/Documents/GitHub/flutter_repsync_app/")
 def adb(*a, **k): return subprocess.run([ADB,"-s",S,*a],capture_output=True,**k)

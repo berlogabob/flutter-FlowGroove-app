@@ -39,7 +39,7 @@ fi
 DEFINES=()
 case "$PLATFORM" in
   android)
-    DEVICE="${DEVICE:-XPH0219904001750}"
+    DEVICE="${DEVICE:-${ANDROID_SERIAL:?android needs a device id (adb devices) or ANDROID_SERIAL}}"
     # firebase_core rewrites localhost/127.0.0.1 to the Android emulator's 10.0.2.2, which a
     # real phone cannot reach; 0.0.0.0 is not rewritten and reaches the adb-reverse listener.
     HOST=0.0.0.0

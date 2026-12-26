@@ -34,7 +34,7 @@
 **Status:** ✅ ACCEPTED RISK (documented)
 
 ### The Problem
-Firebase API key (`AIzaSyAxQzyEkKXjo3Ry2B9pcTMvcyk4d5o`) is committed in:
+The Firebase web API key (`FIREBASE_API_KEY` in `web/config.demo.js`) is committed in:
 - `web/config.demo.js`
 - `docs/app/config.js`
 
