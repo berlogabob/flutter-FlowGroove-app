@@ -87,7 +87,7 @@ void main() {
     ];
   }
 
-  Future<void> openForm(WidgetTester tester) async {
+  Future<void> openForm(WidgetTester tester, {bool isNew = false}) async {
     tester.view
       ..physicalSize = const Size(1200, 3000)
       ..devicePixelRatio = 1;
@@ -101,8 +101,10 @@ void main() {
           routes: [
             GoRoute(
               path: 'edit',
-              builder: (_, _) =>
-                  RehearsalEditScreen(band: band, rehearsal: opened),
+              builder: (_, _) => RehearsalEditScreen(
+                band: band,
+                rehearsal: isNew ? null : opened,
+              ),
             ),
           ],
         ),
@@ -112,7 +114,11 @@ void main() {
     await pumpAppWidget(
       tester,
       Router<Object>.withConfig(config: router),
-      overrides: overrides(),
+      overrides: [
+        ...overrides(),
+        bandRehearsalsProvider('band-1')
+            .overrideWith((ref) => Stream.value([opened])),
+      ],
     );
     await tester.pumpAndSettle();
   }
@@ -168,6 +174,24 @@ void main() {
 
     expect(stored().title, 'Renamed');
     expect(stored().notes, 'Bring cables');
+  });
+
+  testWidgets('offline a new rehearsal closes the form', (tester) async {
+    phone1.online = false;
+    await openForm(tester, isNew: true);
+    await tester.tap(find.text('Use'));
+    await tester.pump();
+    await save(tester);
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.textContaining('is saved on this phone'), findsWidgets);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.text('back'), findsOneWidget);
+
+    phone1.reconnect();
+    expect(
+      server.docs.keys.where((k) => k.startsWith('bands/band-1/rehearsals/')),
+      hasLength(2),
+    );
   });
 
   testWidgets('both changed the notes: the user is asked first', (

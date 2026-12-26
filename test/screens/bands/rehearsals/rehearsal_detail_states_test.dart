@@ -350,6 +350,24 @@ void main() {
       expect(find.text('Rehearsal deleted'), findsWidgets);
     });
 
+    testWidgets('without an answer it goes back and says it is on this phone', (
+      tester,
+    ) async {
+      final store = await open(tester, proposal);
+      store.waiting = Completer<void>();
+      deleteItem(tester)!.onTap!();
+      await tester.pumpAndSettle();
+      await tester.tap(inDialog('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('the list'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 11));
+      expect(
+        find.textContaining('Rehearsal deleted on this phone.'),
+        findsWidgets,
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
     testWidgets('a refused delete is shown', (tester) async {
       final store = await open(tester, proposal);
       store.refuse = denied;
