@@ -635,10 +635,12 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         : '. ${bothChangedMessage(bothChanged)}';
     // Only an edit of a setlist that is still there is saved by field; a new
     // or deleted one has nothing to be put on top of.
+    final repository = ref.read(setlistRepositoryProvider);
+    final isStored =
+        original != null && latest != null && !_deletedMeanwhile(bandId);
     final Future<void> body;
-    if (original != null && latest != null && !_deletedMeanwhile(bandId)) {
-      body = ref
-          .read(setlistRepositoryProvider)
+    if (isStored) {
+      body = repository
           .saveSetlistEdit(setlist, original: latest, uid: uid)
           .then((result) {
             final all = {...bothChanged, ...result.bothChanged};
@@ -651,13 +653,22 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     }
     final roster = _rosterToSave(bandId);
     if (roster == null) return body;
-    final people = service.updateEventKitArea(
-      setlistId: setlist.id,
-      area: 'people',
-      value: [for (final p in roster) p.toJson()],
-      bandId: bandId,
-      uid: uid,
-    );
+    final Future<void> people = isStored
+        ? repository.editEventKitArea(
+            setlistId: setlist.id,
+            area: 'people',
+            before: original.eventKit ?? const EventKit(),
+            after: _eventKit ?? const EventKit(),
+            bandId: bandId,
+            uid: uid,
+          )
+        : service.updateEventKitArea(
+            setlistId: setlist.id,
+            area: 'people',
+            value: [for (final p in roster) p.toJson()],
+            bandId: bandId,
+            uid: uid,
+          );
     return Future.wait([body, people]);
   }
 

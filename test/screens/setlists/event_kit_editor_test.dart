@@ -23,6 +23,7 @@ import 'package:mockito/mockito.dart';
 
 import '../../helpers/mocks.mocks.dart';
 import '../../helpers/routed_test_harness.dart';
+import '../../helpers/setlist_repository_over_service.dart';
 import '../../helpers/field_finders.dart';
 
 void main() {
@@ -70,6 +71,9 @@ void main() {
       ProviderScope(
         overrides: [
           firestoreProvider.overrideWithValue(firestore),
+          setlistRepositoryProvider.overrideWithValue(
+            SetlistRepositoryOverService(firestore),
+          ),
           songsProvider.overrideWith((ref) => Stream.value(songs)),
           bandSongsProvider('band-1')
               .overrideWith((ref) => Stream.value(songs)),

@@ -1,3 +1,4 @@
+import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/repositories/setlist_repository.dart';
 import 'package:flowgroove/services/firestore_service.dart';
@@ -22,5 +23,24 @@ class SetlistRepositoryOverService extends Fake implements SetlistRepository {
       await service.saveBandSetlist(edited, edited.bandId);
     }
     return (saved: edited, bothChanged: const <String>{});
+  }
+
+  @override
+  Future<EventKitEditResult> editEventKitArea({
+    required String setlistId,
+    required String area,
+    required EventKit before,
+    required EventKit after,
+    String? bandId,
+    String? uid,
+  }) async {
+    await service.updateEventKitArea(
+      setlistId: setlistId,
+      area: area,
+      value: after.toJson()[area],
+      bandId: bandId,
+      uid: uid,
+    );
+    return (value: null, bothChanged: const <String>{});
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flowgroove/models/band.dart';
+import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/event_suggestion.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
@@ -315,6 +316,25 @@ class MockSetlistRepository implements SetlistRepository {
       value: value,
       bandId: bandId,
     ));
+  }
+
+  @override
+  Future<EventKitEditResult> editEventKitArea({
+    required String setlistId,
+    required String area,
+    required EventKit before,
+    required EventKit after,
+    String? bandId,
+    String? uid,
+  }) async {
+    await updateEventKitArea(
+      setlistId: setlistId,
+      area: area,
+      value: after.toJson()[area],
+      bandId: bandId,
+      uid: uid,
+    );
+    return (value: null, bothChanged: const <String>{});
   }
 
   /// Helper method to get setlists for testing.
