@@ -19,6 +19,7 @@ class CandidateSlot {
     required this.id,
     required this.startTime,
     required this.endTime,
+    this.utcOffset,
   });
 
   factory CandidateSlot.fromJson(Map<String, dynamic> json) =>
@@ -30,6 +31,12 @@ class CandidateSlot {
   final DateTime startTime;
   @JsonKey(fromJson: _parseDateTime, toJson: _dateTimeToJson)
   final DateTime endTime;
+
+  /// Minutes [startTime] is ahead of UTC, where the slot was proposed. Kept
+  /// as stored: someone who edits the rehearsal may be in another zone. Null
+  /// for slots saved by older app versions. The reminder needs it.
+  @JsonKey(includeIfNull: false)
+  final int? utcOffset;
 
   Map<String, dynamic> toJson() => _$CandidateSlotToJson(this);
 }

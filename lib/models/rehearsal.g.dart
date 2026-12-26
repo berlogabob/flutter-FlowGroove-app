@@ -11,6 +11,7 @@ CandidateSlot _$CandidateSlotFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String? ?? '',
       startTime: _parseDateTime(json['startTime']),
       endTime: _parseDateTime(json['endTime']),
+      utcOffset: (json['utcOffset'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$CandidateSlotToJson(CandidateSlot instance) =>
@@ -18,6 +19,7 @@ Map<String, dynamic> _$CandidateSlotToJson(CandidateSlot instance) =>
       'id': instance.id,
       'startTime': _dateTimeToJson(instance.startTime),
       'endTime': _dateTimeToJson(instance.endTime),
+      'utcOffset': ?instance.utcOffset,
     };
 
 RehearsalVote _$RehearsalVoteFromJson(Map<String, dynamic> json) =>

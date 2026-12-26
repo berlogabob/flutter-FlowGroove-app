@@ -124,7 +124,12 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
     final endDt = slotEnd(startDt, hour: end.hour, minute: end.minute);
     setState(() {
       _slots.add(
-        CandidateSlot(id: _uuid.v4(), startTime: startDt, endTime: endDt),
+        CandidateSlot(
+          id: _uuid.v4(),
+          startTime: startDt,
+          endTime: endDt,
+          utcOffset: startDt.timeZoneOffset.inMinutes,
+        ),
       );
       _slots.sort((a, b) => a.startTime.compareTo(b.startTime));
     });

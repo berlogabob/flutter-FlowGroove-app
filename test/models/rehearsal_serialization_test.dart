@@ -30,6 +30,19 @@ void main() {
     expect(back.candidateSlots.single.startTime, DateTime(2026, 7, 2, 19));
   });
 
+  test('a slot keeps the clock of the place it was proposed in', () {
+    Map<String, dynamic> slot(int? utcOffset) => CandidateSlot(
+      id: 's1',
+      startTime: DateTime(2026, 7, 2, 19),
+      endTime: DateTime(2026, 7, 2, 21),
+      utcOffset: utcOffset,
+    ).toJson();
+
+    expect(CandidateSlot.fromJson(slot(330)).toJson()['utcOffset'], 330);
+    // An older slot is not rewritten with this phone's clock.
+    expect(slot(null).containsKey('utcOffset'), isFalse);
+  });
+
   test('responseDeadline and venueType round-trip through JSON', () {
     final rehearsal = Rehearsal(
       id: 'r1',

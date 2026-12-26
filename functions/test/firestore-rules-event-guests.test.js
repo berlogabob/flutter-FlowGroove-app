@@ -485,6 +485,7 @@ describe("Event guest Firestore rules", function () {
 
     it("event info: edit changes the place and leaves the running order alone", async () => {
       await assertSucceeds(personalRef(as("venue")).update({ eventLocation: "Back room" }));
+      await assertSucceeds(personalRef(as("venue")).update({ eventDateTime: "2026-07-18T19:00:00.000", eventUtcOffset: 60 }));
       await assertFails(personalRef(as("venue")).update({ items: [] }));
       await assertFails(personalRef(as("venue")).update({ eventLocation: "Hall", songIds: [] }));
     });

@@ -228,7 +228,8 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(
           ['updatedAt']
             .concat(info
-              ? ['name', 'description', 'eventDateTime', 'eventLocation'] : [])
+              ? ['name', 'description', 'eventDateTime', 'eventUtcOffset',
+                 'eventLocation'] : [])
             .concat(order
               ? ['items', 'songIds', 'totalDuration', 'assignments'] : []));
     }

@@ -280,7 +280,12 @@ class Setlist {
   /// Grants are not here at all: they live in
   /// `bands/{b}/setlists/{s}/grants/{uid}`, out of every client's reach,
   /// precisely so that no save from any app build can destroy them.
-  Map<String, dynamic> toJsonForSave() => toJson()..remove('eventKit');
+  ///
+  /// `eventUtcOffset`: the date is stored as the clock time people typed. The
+  /// minutes that clock is ahead of UTC let the server remind at the right hour.
+  Map<String, dynamic> toJsonForSave() => toJson()
+    ..remove('eventKit')
+    ..['eventUtcOffset'] = eventDateTime?.timeZoneOffset.inMinutes;
 
   /// The save-body fields of this setlist that differ from [original], plus
   /// `updatedAt`. An edit form writes these instead of the whole document,
@@ -290,8 +295,14 @@ class Setlist {
   /// See also [rebasedOn].
   Map<String, dynamic> changedFieldsSince(Setlist original) {
     final after = toJsonForSave();
-    return changedFields(original.toJsonForSave(), after)
-      ..['updatedAt'] = after['updatedAt'];
+    final fields = changedFields(original.toJsonForSave(), after);
+    return {
+      ...fields,
+      // Always with a new date: the stored one may come from another zone.
+      if (fields.containsKey('eventDateTime'))
+        'eventUtcOffset': after['eventUtcOffset'],
+      'updatedAt': after['updatedAt'],
+    };
   }
 
   /// This edit (everything that differs from [original]) applied on top of

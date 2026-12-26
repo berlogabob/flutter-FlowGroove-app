@@ -27,21 +27,24 @@ exports.onBandSetlistCreated = functions.firestore
 
 const HOUR = 60 * 60 * 1000;
 
-// The app stores the clock time people typed, with no time zone, and no zone is
-// stored anywhere else. Such a time is read as UTC, so a timed entry reminds
-// (24 h - the band's offset) before its local start: 21 h before at UTC+3, and
-// before the start in every zone.
-// shortcut: not 24 h exactly outside UTC, store the zone with the date to fix.
+// The app stores the clock time people typed and, next to it, the minutes that
+// clock is ahead of UTC on that day. Entries saved by older app versions have no
+// offset and are read as UTC.
 const LEAD = 24 * HOUR;
-// A gig with no time given: from 09:00 UTC of the day before, which is before
-// that day starts in every zone.
+// A gig with no time given: from 09:00 of the day before.
 const DAY_ONLY_LEAD = 15 * HOUR;
+// Clocks on Earth are at most this far behind and ahead of UTC.
+const MAX_BEHIND = 12 * HOUR;
+const MAX_AHEAD = 14 * HOUR;
 
 /** The stored clock time as a Date; a value that names its zone keeps it. */
-function parseStart(value) {
+function parseStart(value, utcOffset) {
   const text = String(value);
   const zoneless = text.includes("T") && !/(Z|[+-]\d\d:?\d\d)$/.test(text);
-  return new Date(zoneless ? `${text}Z` : text);
+  if (!zoneless) return new Date(text);
+  const ahead = Number.isFinite(utcOffset) ? utcOffset * 60 * 1000 : 0;
+  const valid = ahead >= -MAX_BEHIND && ahead <= MAX_AHEAD;
+  return new Date(Date.parse(`${text}Z`) - (valid ? ahead : 0));
 }
 
 /** "Sat 18 Jul" and, unless the day alone is known, ", 19:00" as typed. */
@@ -57,12 +60,21 @@ function whenText(value, dayOnly) {
  * Sends one reminder per band entry and start time. The mark is kept apart from
  * the entry: the app rewrites whole documents and would drop a field on it.
  */
-async function remindOnce({ doc, value, dayOnly, place, text, now, notify }) {
+async function remindOnce({
+  doc,
+  value,
+  utcOffset,
+  dayOnly,
+  place,
+  text,
+  now,
+  notify,
+}) {
   const collection = doc.ref.parent;
   const owner = collection.parent;
   if (!owner || owner.parent.id !== "bands") return;
 
-  const start = parseStart(value);
+  const start = parseStart(value, utcOffset);
   const lead = dayOnly ? DAY_ONLY_LEAD : LEAD;
   if (!(start >= now && start - now <= lead)) return;
 
@@ -109,12 +121,14 @@ async function runDailyEventReminder({
   notify = notifyBandMembers,
   now = new Date(),
 } = {}) {
-  const soon = new Date(now.getTime() + LEAD);
+  // Wide enough for every clock; remindOnce checks the real start.
+  const from = new Date(now.getTime() - MAX_BEHIND);
+  const to = new Date(now.getTime() + LEAD + MAX_AHEAD);
 
   const snap = await db
     .collectionGroup("setlists")
-    .where("eventDateTime", ">=", now.toISOString().slice(0, -1))
-    .where("eventDateTime", "<=", soon.toISOString())
+    .where("eventDateTime", ">=", from.toISOString().slice(0, -1))
+    .where("eventDateTime", "<=", to.toISOString())
     .get();
 
   for (const doc of snap.docs) {
@@ -123,6 +137,7 @@ async function runDailyEventReminder({
     await remindOnce({
       doc,
       value,
+      utcOffset: data.eventUtcOffset,
       dayOnly: !/T(?!00:00:00(\.0+)?$)/.test(value),
       place: data.eventLocation,
       text: `⏰ *Reminder:* "${escapeMarkdown(data.name || "Event")}"`,
@@ -149,6 +164,7 @@ async function runDailyEventReminder({
     await remindOnce({
       doc,
       value: slot.startTime,
+      utcOffset: slot.utcOffset,
       dayOnly: false,
       place: data.location,
       text: `🥁 *Rehearsal reminder:* "${title}"`,
