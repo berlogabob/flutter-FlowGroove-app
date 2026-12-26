@@ -227,9 +227,8 @@ Server-authoritative callables (admin-SDK, so they bypass client-side rules):
   API keys (random token shown once, only its SHA-256 stored, revocable, demo-blocked).
 
 HTTP + scheduled: `telegramWebhook`, `shareToTelegram`, `onBandSetlistCreated`,
-`dailyEventReminder`, `onRehearsalCreated` / `onRehearsalUpdated`
-(`src/telegram/rehearsals_notify.js` — fan out proposal/confirmation notices via
-`notifyBandMembers`), plus the MCP endpoints `mcpGateway`
+`dailyEventReminder`, `onRehearsalCreated` / `onRehearsalConfirmed`
+(`src/rehearsals.js` — tell the invited members about a proposal and its chosen time), plus the MCP endpoints `mcpGateway`
 (`src/mcp/gateway.js`, API-key) and `mcpRemote` (`src/mcp/remote.js`, remote OAuth) — see §6.
 
 Note: rehearsal CRUD is **not** a callable — the client writes
@@ -529,7 +528,7 @@ separate proposal-vs-event split.
 - **Calendar export** `utils/ics_export.dart` — a hand-rolled `.ics` (VEVENT) shared
   via `share_plus`; no calendar dependency, no two-way sync in V1.
 - **Notifications** are Telegram-only, via the `onRehearsalCreated` /
-  `onRehearsalUpdated` triggers (§4); there is no in-app notification center.
+  `onRehearsalConfirmed` triggers (§4); there is no in-app notification center.
 
 ## Deployment Topology
 
