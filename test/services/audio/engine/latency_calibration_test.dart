@@ -5,25 +5,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('effective offset combines user offset and per-route default', () async {
+  const buds = (route: AudioRoute.bluetooth, name: 'Buds');
+
+  test('a delay persists across instances', () async {
     final prefs = await SharedPreferences.getInstance();
-    final cal = LatencyCalibration(prefs: prefs);
-    cal.setUserOffsetMs(10);
-    expect(cal.effectiveOffsetMs(AudioRoute.speaker), 10);
-    expect(cal.effectiveOffsetMs(AudioRoute.bluetooth), 160);
+    await LatencyCalibration(prefs: prefs).setDelayMs(buds, 33);
+    expect(LatencyCalibration(prefs: prefs).delayMs(buds), 33);
+    expect(LatencyCalibration(prefs: prefs).delayMs(phoneSpeaker), 0);
   });
 
-  test('user offset persists across instances', () async {
+  test('the old offset does not replace a delay that was measured', () async {
+    SharedPreferences.setMockInitialValues({'metronome_latency_offset_ms': 90});
     final prefs = await SharedPreferences.getInstance();
-    LatencyCalibration(prefs: prefs).setUserOffsetMs(33);
-    expect(LatencyCalibration(prefs: prefs).userOffsetMs, 33);
-  });
-
-  test('effectiveOffsetFrames converts ms to frames at sample rate', () async {
-    final prefs = await SharedPreferences.getInstance();
-    final cal = LatencyCalibration(prefs: prefs);
-    expect(cal.effectiveOffsetFrames(AudioRoute.speaker, 48000), 0);
-    expect(cal.effectiveOffsetFrames(AudioRoute.wired, 48000), 960); // 20ms
+    final store = LatencyCalibration(prefs: prefs);
+    await store.setDelayMs(buds, 200);
+    await store.moveOldOffset(buds);
+    expect(store.delayMs(buds), 200);
+    expect(prefs.containsKey('metronome_latency_offset_ms'), isFalse);
+    await store.moveOldOffset(phoneSpeaker);
+    expect(store.delayMs(phoneSpeaker), 0);
   });
 
   group('the delay that taps show', () {

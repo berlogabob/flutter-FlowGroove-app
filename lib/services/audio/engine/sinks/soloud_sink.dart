@@ -34,14 +34,6 @@ class NativeSoLoudSink implements AudioSink {
   /// The sample rate the sink is currently (or was most recently) opened at.
   int get deviceSampleRate => _sampleRate;
 
-  /// Push a `deviceChanged` event onto [events] so an external observer (e.g.
-  /// [AudioRouteMonitor] surfacing a Bluetooth/wired switch) can trigger the
-  /// scheduler's recovery path, which calls [recover] to rebuild the engine on
-  /// the new default device. Kept minimal: this only signals; the scheduler
-  /// owns the actual recover() call.
-  void signalDeviceChanged() =>
-      _events.add(const SinkEvent(SinkEventType.deviceChanged));
-
   @override
   Future<void> open({required int sampleRate, required int channels}) async {
     _sampleRate = sampleRate;
@@ -55,9 +47,7 @@ class NativeSoLoudSink implements AudioSink {
         // `released` frees already-played samples so the buffer stays bounded
         // for indefinite playback. `preserved` accumulates every played sample
         // and hits maxBufferSizeDuration after ~30s, stopping the metronome
-        // (~60 beats at 120 BPM). The underrun-on-route-change case that once
-        // motivated `preserved` is now handled by explicit device-change
-        // recovery (AudioRouteMonitor -> signalDeviceChanged -> recover()).
+        // (~60 beats at 120 BPM).
         bufferingType: BufferingType.released,
         bufferingTimeNeeds: 0.1,
         sampleRate: sampleRate,

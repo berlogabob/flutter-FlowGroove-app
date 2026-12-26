@@ -1,9 +1,7 @@
 import 'package:flowgroove/models/beat_mode.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart';
-import 'package:flowgroove/services/audio/engine/latency_calibration.dart';
 import 'package:flowgroove/services/audio/engine/render_config_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 MetronomePlaybackConfig _config({
   int bpm = 120,
@@ -40,18 +38,8 @@ MetronomePlaybackConfig _config({
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
-
-  test('maps playback config fields one-to-one', () async {
-    final cal = LatencyCalibration(
-      prefs: await SharedPreferences.getInstance(),
-    );
-    final cfg = renderConfigFromPlayback(
-      _config(),
-      route: AudioRoute.speaker,
-      cal: cal,
-      sampleRate: 48000,
-    );
+  test('maps playback config fields one-to-one', () {
+    final cfg = renderConfigFromPlayback(_config());
 
     expect(cfg.bpm, 120);
     expect(cfg.beats, 4); // accentBeats -> beats
@@ -63,55 +51,26 @@ void main() {
     expect(cfg.volume, 0.8);
     expect(cfg.countInBars, 1);
     expect(
-      renderConfigFromPlayback(
-        _config(waveType: 'square'),
-        route: AudioRoute.speaker,
-        cal: cal,
-        sampleRate: 48000,
-      ).waveType,
+      renderConfigFromPlayback(_config(waveType: 'square')).waveType,
       'square',
     );
     expect(cfg.beatModes.length, 4);
     expect(cfg.beatModes.first.length, 2);
+    expect(cfg.subdivisionGain, 1.4);
   });
 
-  test('speaker route has zero latency frames by default', () async {
-    final cal = LatencyCalibration(
-      prefs: await SharedPreferences.getInstance(),
-    );
+  test('a pattern and its limits reach the renderer', () {
     final cfg = renderConfigFromPlayback(
-      _config(),
-      route: AudioRoute.speaker,
-      cal: cal,
-      sampleRate: 48000,
+      _config(
+        accentBeats: 1,
+        beatModes: const [
+          [BeatMode.accent, BeatMode.silent],
+        ],
+      ),
     );
-    expect(cfg.latencyOffsetFrames, 0);
-  });
-
-  test('bluetooth route applies 150ms default latency @48k', () async {
-    final cal = LatencyCalibration(
-      prefs: await SharedPreferences.getInstance(),
-    );
-    final cfg = renderConfigFromPlayback(
-      _config(),
-      route: AudioRoute.bluetooth,
-      cal: cal,
-      sampleRate: 48000,
-    );
-    // 150ms @ 48000 = 0.150 * 48000 = 7200 frames.
-    expect(cfg.latencyOffsetFrames, 7200);
-  });
-
-  test('user offset stacks on route default', () async {
-    final cal = LatencyCalibration(prefs: await SharedPreferences.getInstance())
-      ..setUserOffsetMs(10); // +10ms
-    final cfg = renderConfigFromPlayback(
-      _config(),
-      route: AudioRoute.wired, // 20ms default
-      cal: cal,
-      sampleRate: 48000,
-    );
-    // (20 + 10)ms @ 48000 = 0.030 * 48000 = 1440 frames.
-    expect(cfg.latencyOffsetFrames, 1440);
+    expect(cfg.beatModes, [
+      [BeatMode.accent, BeatMode.silent],
+    ]);
+    expect(cfg.totalTicks, 2);
   });
 }

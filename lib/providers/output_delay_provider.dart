@@ -11,19 +11,14 @@ import '../services/audio/engine/latency_calibration.dart';
 /// The output that plays, and how late it sounds.
 typedef OutputDelay = ({AudioOutput output, int delayMs});
 
-/// The sound delay of the current output. Android says which output that is,
-/// in a browser the person picks it. The iPad and Mac engine knows one offset
-/// for all, and takes a new one with the next Play.
+/// The sound delay of the current output. The system says which output that is;
+/// in a browser the person picks it.
 class OutputDelayNotifier extends Notifier<OutputDelay> {
   OutputDelayNotifier({this.isWeb = kIsWeb});
 
   final bool isWeb;
   LatencyCalibration? _loaded;
   StreamSubscription<AudioOutput>? _outputs;
-
-  /// Whether a delay belongs to one output, and can be tested by tapping.
-  bool get perOutput =>
-      isWeb || defaultTargetPlatform == TargetPlatform.android;
 
   @override
   OutputDelay build() {
@@ -40,17 +35,17 @@ class OutputDelayNotifier extends Notifier<OutputDelay> {
     try {
       final store = await _store();
       if (!ref.mounted) return;
-      if (!perOutput) {
-        state = (output: state.output, delayMs: store.userOffsetMs);
-        return;
+      if (isWeb || defaultTargetPlatform == TargetPlatform.android) {
+        await store.dropOldOffset();
+        if (!ref.mounted) return;
       }
-      // It never did anything here, and does not say which output it is for.
-      await store.dropUserOffset();
-      if (!ref.mounted) return;
       if (isWeb) return _use(store, (route: store.pickedRoute, name: ''));
       _use(store, state.output);
       _outputs ??= AudioRouteMonitor.outputs().listen(
-        (output) => _use(store, output),
+        (output) {
+          unawaited(store.moveOldOffset(output));
+          _use(store, output);
+        },
         onError: (Object error) =>
             debugPrint('[OutputDelay] output unknown: $error'),
       );
@@ -65,17 +60,9 @@ class OutputDelayNotifier extends Notifier<OutputDelay> {
   /// Sets the delay of the current output.
   Future<void> set(int ms) async {
     final output = state.output;
-    final delayMs = ms.clamp(
-      perOutput ? 0 : -200,
-      LatencyCalibration.maxDelayMs,
-    );
+    final delayMs = ms.clamp(0, LatencyCalibration.maxDelayMs);
     state = (output: output, delayMs: delayMs);
-    final store = await _store();
-    if (perOutput) {
-      await store.setDelayMs(output, delayMs);
-    } else {
-      store.setUserOffsetMs(delayMs);
-    }
+    await (await _store()).setDelayMs(output, delayMs);
   }
 
   /// In a browser: what the sound goes to now.

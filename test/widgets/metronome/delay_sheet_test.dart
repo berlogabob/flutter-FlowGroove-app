@@ -1,12 +1,20 @@
 import 'package:flowgroove/providers/data/metronome_provider.dart';
+import 'package:flowgroove/providers/metronome_runtime_providers.dart';
 import 'package:flowgroove/providers/output_delay_provider.dart';
+import 'package:flowgroove/providers/wakelock_provider.dart';
 import 'package:flowgroove/services/audio/engine/latency_calibration.dart';
+import 'package:flowgroove/services/audio/engine/sinks/soloud_sink.dart';
+import 'package:flowgroove/services/audio/engine/unified_engine_playback_client.dart';
+import 'package:flowgroove/services/audio/wall_clock_scheduler.dart';
+import 'package:flowgroove/theme/mono_pulse_theme.dart';
 import 'package:flowgroove/widgets/metronome/delay_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/fake_audio_sink.dart';
+import '../../helpers/fake_stopwatch.dart';
 import '../../helpers/metronome_test_runtime.dart';
 
 void main() {
@@ -139,4 +147,77 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     // Android asks for a permission before it plays.
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('the test and the check work on the iPad and Mac engine', (
+    tester,
+  ) async {
+    final from = tester.binding.clock.now();
+    int micros() => tester.binding.clock.now().difference(from).inMicroseconds;
+    final engine = UnifiedEnginePlaybackClient(
+      sink: _Speaker(),
+      clockMicros: micros,
+      uiScheduler: WallClockScheduler(stopwatch: FakeStopwatch(micros)),
+    );
+    container = ProviderContainer(
+      overrides: [
+        metronomeAudioClientProvider.overrideWithValue(runtime.audio),
+        metronomeHapticsProvider.overrideWithValue(runtime.haptics),
+        metronomePlaybackClientProvider.overrideWithValue(engine),
+        wakelockProvider.overrideWithValue(runtime.wakelock),
+      ],
+      retry: (_, _) => null,
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(body: DelaySheet(now: () => micros() ~/ 1000)),
+        ),
+      ),
+    );
+    bool lit() =>
+        tester.widget<Icon>(find.byIcon(Icons.circle)).color ==
+        MonoPulseColors.accentOrange;
+
+    // The engine clicks every second from the start; headphones add 240 ms.
+    await tester.tap(find.text('Start the test'));
+    await tester.pump(const Duration(milliseconds: 240));
+    for (var i = 0; i < 29; i++) {
+      await tester.tap(find.text('Tap here'));
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(delay(), closeTo(240, 2));
+
+    // The sink's stream closes outside the fake clock.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    // The dot waits as long as the sound does.
+    await tester.ensureVisible(find.text('Play the click'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Play the click'));
+    await tester.pump(const Duration(milliseconds: 1230));
+    expect(lit(), isFalse);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(lit(), isTrue);
+
+    // The slider moves it while the click plays.
+    await tester.pump(const Duration(milliseconds: 400));
+    await container.read(outputDelayProvider.notifier).set(100);
+    await tester.pump(const Duration(milliseconds: 440));
+    expect(lit(), isFalse);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(lit(), isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    engine.dispose();
+    await tester.pump(const Duration(seconds: 1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+}
+
+class _Speaker extends FakeAudioSink implements NativeSoLoudSink {
+  @override
+  int get deviceSampleRate => 48000;
+  @override
+  Future<void> close() async {}
 }

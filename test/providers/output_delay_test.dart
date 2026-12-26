@@ -80,6 +80,16 @@ void main() {
     expect(next.read(outputDelayProvider).delayMs, 230);
   });
 
+  testWidgets('a delay stays between 0 and 500 ms', (tester) async {
+    connect(tester);
+    final container = await open(tester);
+    final delay = container.read(outputDelayProvider.notifier);
+    await delay.set(-20);
+    expect(container.read(outputDelayProvider).delayMs, 0);
+    await delay.set(900);
+    expect(container.read(outputDelayProvider).delayMs, 500);
+  });
+
   testWidgets('a delay reaches the click while it plays', (tester) async {
     connect(tester);
     final container = await open(tester);
@@ -121,15 +131,86 @@ void main() {
     final container = await open(tester);
     expect(container.read(outputDelayProvider).delayMs, 0);
     final prefs = await SharedPreferences.getInstance();
-    expect(LatencyCalibration(prefs: prefs).userOffsetMs, 0);
+    expect(prefs.containsKey('metronome_latency_offset_ms'), isFalse);
   });
 
-  testWidgets('the iPad and Mac engine keeps its one offset', (tester) async {
+  const apple = TargetPlatformVariant({
+    TargetPlatform.iOS,
+    TargetPlatform.macOS,
+  });
+
+  testWidgets('the one offset of iPad and Mac moves to the current output', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({'metronome_latency_offset_ms': 90});
+    connect(tester);
     final container = await open(tester);
-    expect(container.read(outputDelayProvider).delayMs, 90);
-    await container.read(outputDelayProvider.notifier).set(-20);
+    int ms() => container.read(outputDelayProvider).delayMs;
+    Future<void> plug(String route, String name) async {
+      phone.success({'route': route, 'name': name});
+      await tester.pump();
+    }
+
+    await plug('bluetooth', 'Buds');
+    expect(ms(), 90);
+    // Once: no other output gets it.
+    await plug('speaker', '');
+    expect(ms(), 0);
+    await plug('bluetooth', 'Buds');
+    expect(ms(), 90);
+
+    await open(tester);
+    await plug('wired', 'Cable');
     final prefs = await SharedPreferences.getInstance();
-    expect(LatencyCalibration(prefs: prefs).userOffsetMs, -20);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    expect(prefs.containsKey('metronome_latency_offset_ms'), isFalse);
+    expect(
+      LatencyCalibration(prefs: prefs)
+          .delayMs((route: AudioRoute.wired, name: 'Cable')),
+      0,
+    );
+  }, variant: apple);
+
+  testWidgets('an old offset below zero becomes no delay', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'metronome_latency_offset_ms': -40,
+    });
+    connect(tester);
+    final container = await open(tester);
+    phone.success({'route': 'speaker', 'name': ''});
+    await tester.pump();
+    expect(container.read(outputDelayProvider).delayMs, 0);
+  }, variant: apple);
+
+  testWidgets('a delay moves the click of a followed session', (tester) async {
+    connect(tester);
+    final container = await open(tester);
+    phone.success({'route': 'bluetooth', 'name': 'Buds'});
+    await tester.pump();
+    await container.read(outputDelayProvider.notifier).set(200);
+    final from = tester.binding.clock.now();
+    int now() => tester.binding.clock.now().difference(from).inMilliseconds;
+    // 120 BPM in four: a bar line every 2000 ms, the next one after 1500.
+    container.read(metronomeProvider.notifier).follow((
+      bpm: 120,
+      beatsPerBar: 4,
+      grid: (startMs: -500, nowMs: now),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1299));
+    expect(runtime.playback.startCalls, 0);
+    await tester.pump(const Duration(milliseconds: 2));
+    expect(runtime.playback.startCalls, 1, reason: '200 ms before the bar');
+
+    // Another delay: the old click plays on until the new one takes over.
+    await container.read(outputDelayProvider.notifier).set(300);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1890));
+    expect(runtime.playback.startCalls, 1);
+    expect(runtime.playback.stopCalls, 0);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(runtime.playback.startCalls, 2, reason: '300 ms before the bar');
+    expect(runtime.playback.lastConfig!.outputDelayMs, 300);
+    container.read(metronomeProvider.notifier).stop();
+    await tester.pump(const Duration(seconds: 1));
+  }, variant: apple);
 }

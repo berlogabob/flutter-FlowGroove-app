@@ -1,37 +1,28 @@
+import 'dart:async';
+
 import 'package:flowgroove/models/metronome_state.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart'
     show MetronomePlaybackClient;
 import 'package:flowgroove/services/audio/click/contract.dart'
     show MetronomePlaybackConfig;
-import 'package:flowgroove/services/audio/engine/audio_route_monitor.dart';
-import 'package:flowgroove/services/audio/engine/latency_calibration.dart';
 import 'package:flowgroove/services/audio/engine/sinks/soloud_sink.dart';
 import 'package:flowgroove/services/audio/engine/unified_engine_playback_client.dart';
+import 'package:flowgroove/services/audio/wall_clock_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/fake_audio_sink.dart';
+import '../../../helpers/fake_stopwatch.dart';
 
 class _Speaker extends FakeAudioSink implements NativeSoLoudSink {
   @override
   int get deviceSampleRate => 48000;
+  int closed = 0;
   @override
-  void signalDeviceChanged() {}
-  @override
-  Future<void> close() async {}
-}
-
-class _NoRoute implements AudioRouteMonitor {
-  @override
-  AudioRoute get current => AudioRoute.speaker;
-  @override
-  Stream<AudioRoute> get routeChanges => const Stream.empty();
+  Future<void> close() async => closed++;
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
   test('satisfies the MetronomePlaybackClient contract', () {
     final client = UnifiedEnginePlaybackClient();
@@ -45,61 +36,79 @@ void main() {
     expect(() => UnifiedEnginePlaybackClient()..dispose(), returnsNormally);
   });
 
-  testWidgets('an offset set in Settings is heard with the next Play', (
+  /// When a click begins, in ms: a loud sample after 20 ms of silence.
+  List<int> clicksOf(_Speaker speaker) {
+    final clicks = <int>[];
+    var quiet = 960;
+    var at = 0;
+    for (final chunk in speaker.pushed) {
+      for (final sample in chunk) {
+        if (sample.abs() < 0.01) {
+          quiet++;
+        } else {
+          if (quiet >= 960) clicks.add((at / 48).round());
+          quiet = 0;
+        }
+        at++;
+      }
+    }
+    return clicks;
+  }
+
+  testWidgets('a new delay while it plays: every click stays, its tick waits', (
     tester,
   ) async {
     final speaker = _Speaker();
     final from = tester.binding.clock.now();
+    int micros() => tester.binding.clock.now().difference(from).inMicroseconds;
     final client = UnifiedEnginePlaybackClient(
       sink: speaker,
-      routeMonitor: _NoRoute(),
-      clockMicros: () =>
-          tester.binding.clock.now().difference(from).inMicroseconds,
+      clockMicros: micros,
+      uiScheduler: WallClockScheduler(stopwatch: FakeStopwatch(micros)),
     );
-    await tester.pump();
-    final prefs = await SharedPreferences.getInstance();
-    LatencyCalibration(prefs: prefs).setUserOffsetMs(100);
+    final ticks = <int>[];
+    MetronomePlaybackConfig late(int ms) => MetronomePlaybackConfig.fromState(
+      MetronomeState.initial().copyWith(outputDelayMs: ms),
+    );
 
-    await client.start(
-      MetronomePlaybackConfig.fromState(MetronomeState.initial()),
-      onTick: (_) {},
-    );
-    await tester.pump(const Duration(milliseconds: 1500));
-    final sound = [for (final chunk in speaker.pushed) ...chunk];
+    await client.start(late(0), onTick: (_) => ticks.add(micros() ~/ 1000));
+    await tester.pump(const Duration(milliseconds: 1100));
+    // A slider that is dragged, between two beats and across one.
+    for (var ms = 5; ms <= 200; ms += 5) {
+      await client.update(late(ms));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 2000));
+    final clicks = clicksOf(speaker);
+    unawaited(client.stop());
+    await tester.pump(const Duration(seconds: 1));
+    final after = ticks.length;
+    await tester.pump(const Duration(seconds: 1));
     client.dispose();
     await tester.pump(const Duration(seconds: 1));
 
-    // 120 BPM: the third click is due after 1000 ms, and 100 ms early.
-    final around = sound.sublist(850 * 48, 1100 * 48);
-    final first = around.indexWhere((sample) => sample.abs() > 0.05);
-    expect(850 + first / 48, closeTo(900, 3));
+    // 120 BPM: a click every 500 ms from the start, none lost or doubled.
+    expect(clicks, [for (var i = 0; i < clicks.length; i++) i * 500]);
+    expect(clicks.length, greaterThan(7));
+    expect(ticks.take(2), [500, 1000]);
+    expect(ticks[2], inInclusiveRange(1500, 1700));
+    expect(ticks.skip(3).take(3), [2200, 2700, 3200]);
+    expect(ticks.length, after, reason: 'no tick after Stop');
   });
 
-  // NOTE on route-handling (Fix 1 + 2) test coverage:
-  //
-  // The route-handling logic in `_subscribeRoute` (skip `signalDeviceChanged`
-  // on the first `AudioRouteMonitor.routeChanges` emission after (re)subscribe;
-  // signal it on subsequent *different* emissions only) was verified
-  // interactively against a real `NativeSoLoudSink` + a mocked `EventChannel`
-  // (via `TestDefaultBinaryMessengerBinding`/`MockStreamHandler`) while writing
-  // this fix, confirming the intended behavior. It is NOT included as an
-  // automated test here because doing so is not safely reproducible headless
-  // in this repo's test harness:
-  //   - `UnifiedEnginePlaybackClient.start()` drives a REAL (non-test-mode)
-  //     `MetronomeScheduler`, which starts a real periodic `Timer`. Once that
-  //     timer is running, any subsequent real-time-based await in the test
-  //     (`Future.delayed`, `pumpEventQueue()`) deadlocks the test runner —
-  //     confirmed experimentally (hangs past its own `Timeout`, requiring the
-  //     process to be killed).
-  //   - Wrapping the same scenario in `package:fake_async`'s `fakeAsync` avoids
-  //     the deadlock, but `EventChannel`/`MockStreamHandler` message delivery
-  //     does not fire inside `fakeAsync`'s simulated zone (confirmed: the
-  //     route listener is never invoked), so the route emission can't be
-  //     observed that way either.
-  // Bottom line: exercising the real route-change path needs either a runtime
-  // seam (e.g. an injectable `testMode` on `MetronomeScheduler`, exposed
-  // through this client) or on-device verification. Recommended follow-up:
-  // verify on a real device/emulator by toggling Bluetooth/wired routes during
-  // playback and confirming (a) no audible glitch immediately after `start()`,
-  // and (b) a clean recovery glitch only on an actual route change.
+  testWidgets('a start while it plays leaves one click', (tester) async {
+    final speaker = _Speaker();
+    final from = tester.binding.clock.now();
+    final client = UnifiedEnginePlaybackClient(
+      sink: speaker,
+      clockMicros: () =>
+          tester.binding.clock.now().difference(from).inMicroseconds,
+    );
+    final config = MetronomePlaybackConfig.fromState(MetronomeState.initial());
+    await client.start(config, onTick: (_) {});
+    await tester.runAsync(() => client.start(config, onTick: (_) {}));
+    expect(speaker.closed, 1);
+    client.dispose();
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

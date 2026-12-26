@@ -93,12 +93,8 @@ class PcmClickRenderer {
     final tickFrames = _framesPerTick(config);
 
     // Range of absolute tick indices whose mix position can land in this chunk.
-    final firstTick =
-        ((startFrame + config.latencyOffsetFrames - _voiceLen) / tickFrames)
-            .floor();
-    final lastTick =
-        ((startFrame + frameCount + config.latencyOffsetFrames) / tickFrames)
-            .ceil();
+    final firstTick = ((startFrame - _voiceLen) / tickFrames).floor();
+    final lastTick = ((startFrame + frameCount) / tickFrames).ceil();
     for (var n = max(0, firstTick); n <= lastTick; n++) {
       final beat = (n ~/ config.safeSubdivisions) % config.safeBeats;
       final sub = n % config.safeSubdivisions;
@@ -118,8 +114,7 @@ class PcmClickRenderer {
         accentEnabled: config.accentEnabled,
         subdivisionGain: config.subdivisionGain,
       );
-      final mixAt =
-          frameForTick(config, n) - config.latencyOffsetFrames - startFrame;
+      final mixAt = frameForTick(config, n) - startFrame;
       if (mixAt > frameCount) continue;
       _mixVoice(
         out,

@@ -20,7 +20,6 @@ RenderConfig cfg({int bpm = 120, int subdivisions = 2}) => RenderConfig(
   accentBeatFrequency: 2000,
   volume: 1,
   countInBars: 0,
-  latencyOffsetFrames: 0,
 );
 
 /// Keeps the frame each click began at, not the sound: 90 minutes is 1 GB.

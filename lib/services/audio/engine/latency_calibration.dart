@@ -10,16 +10,13 @@ const phoneSpeaker = (route: AudioRoute.speaker, name: '');
 
 /// How late each output sounds, kept on this device only.
 class LatencyCalibration {
-  LatencyCalibration({required this._prefs}) {
-    _userOffsetMs = _prefs.getInt(_key) ?? 0;
-  }
+  LatencyCalibration({required this._prefs});
 
-  static const _key = 'metronome_latency_offset_ms';
+  static const _oldKey = 'metronome_latency_offset_ms';
   static const _routeKey = 'metronome_output_route';
   static const maxDelayMs = 500;
 
   final SharedPreferences _prefs;
-  int _userOffsetMs = 0;
 
   static String _delayKey(AudioOutput output) =>
       'metronome_delay_ms.${output.route.name}.${output.name}';
@@ -38,35 +35,21 @@ class LatencyCalibration {
   Future<void> pickRoute(AudioRoute route) =>
       _prefs.setString(_routeKey, route.name);
 
-  /// One offset for every output: what the iPad and Mac engine reads.
-  int get userOffsetMs => _userOffsetMs;
-
-  void setUserOffsetMs(int ms) {
-    _userOffsetMs = ms;
-    _prefs.setInt(_key, ms);
+  /// The one offset that iPad and Mac kept before outputs were told apart
+  /// becomes the delay of [output], once.
+  Future<void> moveOldOffset(AudioOutput output) async {
+    final ms = _prefs.getInt(_oldKey);
+    if (ms == null) return;
+    // Both at once: the next output must not get it too.
+    await Future.wait([
+      if (_prefs.getInt(_delayKey(output)) == null)
+        setDelayMs(output, ms.clamp(0, maxDelayMs)),
+      dropOldOffset(),
+    ]);
   }
 
-  /// For the engines that keep a delay per output.
-  Future<void> dropUserOffset() {
-    _userOffsetMs = 0;
-    return _prefs.remove(_key);
-  }
-
-  int defaultForRoute(AudioRoute r) {
-    switch (r) {
-      case AudioRoute.speaker:
-        return 0;
-      case AudioRoute.wired:
-        return 20;
-      case AudioRoute.bluetooth:
-        return 150;
-    }
-  }
-
-  int effectiveOffsetMs(AudioRoute r) => _userOffsetMs + defaultForRoute(r);
-
-  int effectiveOffsetFrames(AudioRoute r, int sampleRate) =>
-      (effectiveOffsetMs(r) / 1000 * sampleRate).round();
+  /// Where the old offset never did anything.
+  Future<void> dropOldOffset() => _prefs.remove(_oldKey);
 }
 
 /// The delay that [taps] show against [clicks], the moments the engine said a

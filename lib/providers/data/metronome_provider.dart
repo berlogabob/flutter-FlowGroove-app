@@ -88,7 +88,13 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       delayMs,
     ) {
       state = state.copyWith(outputDelayMs: delayMs);
-      if (state.isPlaying) unawaited(_updatePlaybackSafely());
+      if (!state.isPlaying) return;
+      // On a shared beat the click itself moves: from the next bar line.
+      if (_following && _sharedBeat?.grid != null && !_joinsGrid) {
+        unawaited(_startPlaybackSafely(initialTick: -1));
+      } else {
+        unawaited(_updatePlaybackSafely());
+      }
     });
 
     return _savedSettings().copyWith(
@@ -213,7 +219,9 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     if (beat == null || grid == null || _joinsGrid) return Duration.zero;
     final barMs = beat.beatsPerBar * 60000 / beat.bpm;
     return Duration(
-      milliseconds: ((grid.startMs - grid.nowMs()) % barMs).ceil(),
+      // The click leaves early by the delay, and is heard on the bar line.
+      milliseconds:
+          ((grid.startMs - state.outputDelayMs - grid.nowMs()) % barMs).ceil(),
     );
   }
 

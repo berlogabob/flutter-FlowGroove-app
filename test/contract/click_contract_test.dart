@@ -9,9 +9,7 @@ import 'package:flowgroove/services/audio/click/android_client.dart';
 import 'package:flowgroove/services/audio/click/contract.dart';
 import 'package:flowgroove/services/audio/click/fallback_client.dart';
 import 'package:flowgroove/services/audio/click/web_client.dart';
-import 'package:flowgroove/services/audio/engine/audio_route_monitor.dart';
 import 'package:flowgroove/services/audio/engine/audio_sink.dart';
-import 'package:flowgroove/services/audio/engine/latency_calibration.dart';
 import 'package:flowgroove/services/audio/engine/pcm_click_renderer.dart';
 import 'package:flowgroove/services/audio/engine/sinks/soloud_sink.dart';
 import 'package:flowgroove/services/audio/engine/unified_engine_playback_client.dart';
@@ -390,16 +388,7 @@ class _Speaker extends FakeAudioSink implements NativeSoLoudSink {
   @override
   int get deviceSampleRate => _IosRig.rate;
   @override
-  void signalDeviceChanged() {}
-  @override
   Future<void> close() async {}
-}
-
-class _SpeakerRoute implements AudioRouteMonitor {
-  @override
-  AudioRoute get current => AudioRoute.speaker;
-  @override
-  Stream<AudioRoute> get routeChanges => const Stream.empty();
 }
 
 class _IosRig extends _Rig {
@@ -411,7 +400,6 @@ class _IosRig extends _Rig {
   @override
   late final client = UnifiedEnginePlaybackClient(
     sink: _speaker,
-    routeMonitor: _SpeakerRoute(),
     sampleRate: rate,
     uiScheduler: scheduler(),
     clockMicros: micros,
