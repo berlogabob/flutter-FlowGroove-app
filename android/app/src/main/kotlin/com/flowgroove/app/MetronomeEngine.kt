@@ -75,7 +75,7 @@ internal data class NativeMetronomeConfig(
             return NativeMetronomeConfig(
                 initialTick = (args["initialTick"] as? Number)?.toInt() ?: -1,
                 intervalMicros = ((args["intervalMicros"] as? Number)?.toLong() ?: 500_000L)
-                    .coerceIn(1_000L, 1_500_000L),
+                    .coerceIn(1_000L, 60_000_000L),
                 waveType = args["waveType"] as? String ?: "sine",
                 volume = ((args["volume"] as? Number)?.toFloat() ?: 0.5f)
                     .coerceIn(0f, 1f),

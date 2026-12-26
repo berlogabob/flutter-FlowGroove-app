@@ -15,6 +15,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import kotlin.math.roundToInt
 
 class MetronomeForegroundService : Service() {
 
@@ -204,13 +205,6 @@ class MetronomeForegroundService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun bpmFromArgs(args: Map<*, *>): Int {
-        // intervalMicros is per subdivision tick; bpm display is best-effort.
-        val intervalMicros = (args["intervalMicros"] as? Number)?.toLong() ?: return 0
-        if (intervalMicros <= 0) return 0
-        return Math.round(60_000_000.0 / intervalMicros).toInt()
-    }
-
     companion object {
         private const val TAG = "MetronomeFgService"
         private const val CHANNEL_ID = "metronome_playback"
@@ -257,4 +251,9 @@ class MetronomeForegroundService : Service() {
             return cutOff
         }
     }
+}
+
+/** The tempo to show in the notification and on the lock screen; 0 when unknown. */
+internal fun bpmFromArgs(args: Map<*, *>): Int {
+    return (args["bpm"] as? Number)?.toDouble()?.roundToInt() ?: 0
 }

@@ -47,8 +47,6 @@ const _known = <String, Map<String, String>>{
   'fallback': {_delay: 'C9'},
   'web': {_delay: 'C9'},
   'android': {
-    '30 BPM': 'C6',
-    '1 BPM': 'C6',
     'the count-in is heard': 'C6',
     _silentReported: 'C6',
     _grid: 'C6',
