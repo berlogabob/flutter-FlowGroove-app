@@ -20,7 +20,10 @@ import 'songs/models/inputs/email_input.dart';
 import 'songs/models/inputs/password_input.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.forLiveSession = false});
+
+  /// Reached from a live-session link: say what signing in is for.
+  final bool forLiveSession;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -275,7 +278,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: MonoPulseSpacing.sm),
               Text(
-                'Sign in to manage your band',
+                widget.forLiveSession
+                    ? 'Sign in to join the live session'
+                    : 'Sign in to manage your band',
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(color: context.mp.textSecondary),
                 textAlign: TextAlign.center,

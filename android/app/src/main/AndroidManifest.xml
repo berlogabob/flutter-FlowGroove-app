@@ -60,6 +60,7 @@
                     android:pathPrefix="/join"
                 />
                 <data android:pathPrefix="/event" />
+                <data android:path="/live" />
             </intent-filter>
         </activity>
         <service

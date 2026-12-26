@@ -262,6 +262,7 @@ GoRouter createAppRouter({
                 unawaited(
                   PendingLiveSessionStore().setPendingLiveSession(liveSession),
                 );
+                return '/login?next=live';
               }
               return '/login';
             }
@@ -305,7 +306,9 @@ List<RouteBase> _buildAppRoutes() {
     GoRoute(
       path: '/login',
       name: 'login',
-      builder: (context, state) => const LoginScreen(),
+      builder: (context, state) => LoginScreen(
+        forLiveSession: state.uri.queryParameters['next'] == 'live',
+      ),
     ),
     GoRoute(
       path: '/register',

@@ -1,10 +1,9 @@
-/// Origin for live-session links.
-const String eventShareOrigin = 'https://app.flowgroove.app';
-
 /// The capability stays in the fragment, away from web server logs.
 String eventShareUrl(String token) =>
     'https://flowgroove.app/event#t=${Uri.encodeQueryComponent(token)}';
 
-/// `https://app.flowgroove.app/#/live?s=<id>` — follower link for a live session.
+/// `https://flowgroove.app/live?s=<id>` — follower link for a live session. A
+/// real path, so that Android can hand it to the app; the site page at /live
+/// sends a browser on to the web app.
 String liveSessionUrl(String id) =>
-    '$eventShareOrigin/#/live?s=${Uri.encodeQueryComponent(id)}';
+    'https://flowgroove.app/live?s=${Uri.encodeQueryComponent(id)}';
