@@ -6,6 +6,7 @@ import 'package:flowgroove/models/link.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/repositories/doc_patch.dart' show EditClash;
 import 'package:flowgroove/repositories/firestore_song_repository.dart';
+import 'package:flowgroove/repositories/firestore_timeout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 
@@ -101,13 +102,17 @@ void main() {
       },
     );
 
-    test('of a linked song without a connection is a network error', () async {
-      await repo.saveSong(song());
-      firestore.offline = true;
-      await expectLater(
-        repo.updateSongFields('s1', addTags: ['live']),
-        throwsA(isA<ApiError>().having((e) => e.isNetwork, 'network', true)),
-      );
+    test('of a linked song waits on the phone without a connection', () {
+      fakeAsync((async) {
+        repo.saveSong(song());
+        async.flushMicrotasks();
+        firestore.offline = true;
+        bool? waits;
+        repo.updateSongFields('s1', addTags: ['live']).then((w) => waits = w);
+        async.elapse(const Duration(seconds: 11));
+        expect(waits, isTrue);
+        expect((firestore.docs[_path]!['delta'] as Map)['tags'], ['live']);
+      });
     });
 
     test('does not bring a deleted song back', () async {
@@ -251,7 +256,8 @@ void main() {
         firestore.offline = true;
         Object? error;
         repo.saveSong(song()).catchError((Object e) => error = e);
-        async.elapse(const Duration(seconds: 11));
+        async.elapse(const Duration(seconds: 31));
+        expect(error, isA<WriteStillWaiting>());
         expect((error! as ApiError).isNetwork, isTrue);
         expect(firestore.docs[_path], isNotNull);
       });

@@ -1,0 +1,419 @@
+{
+ "name": "Create setlist · No date",
+ "page": "Setlists",
+ "source": "lib/screens/setlists/create_setlist_screen.dart",
+ "route": "/main/setlists/create",
+ "state": "the event details are open; a start time needs a date first",
+ "slot": 18,
+ "body": [
+  {
+   "t": "col",
+   "pad": 16,
+   "c": [
+    {
+     "t": "row",
+     "cross": "center",
+     "c": [
+      {
+       "t": "input",
+       "label": "Setlist Name *",
+       "v": "Friday Night",
+       "icon": "queue_music",
+       "w": "fill"
+      },
+      {
+       "t": "iconbtn",
+       "v": "expand_less",
+       "color": "textSecondary"
+      }
+     ]
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "tile",
+     "lead": {
+      "t": "col",
+      "c": [
+       {
+        "t": "icon",
+        "v": "calendar_today",
+        "size": 24,
+        "color": "textSecondary"
+       }
+      ],
+      "w": 48,
+      "h": 48,
+      "bg": "surfaceRaised",
+      "radius": 12,
+      "main": "center",
+      "cross": "center"
+     },
+     "title": "Event Date",
+     "titleStyle": "bodySmall",
+     "titleColor": "textSecondary",
+     "sub": "Tap to select date",
+     "subStyle": "bodyLarge",
+     "subColor": "textTertiary",
+     "trail": [
+      {
+       "t": "row",
+       "c": [
+        {
+         "t": "icon",
+         "v": "chevron_right",
+         "size": 24,
+         "color": "textSecondary"
+        }
+       ],
+       "cross": "center"
+      }
+     ],
+     "pad": [
+      8,
+      0,
+      8,
+      0
+     ]
+    },
+    {
+     "t": "tile",
+     "lead": {
+      "t": "col",
+      "c": [
+       {
+        "t": "icon",
+        "v": "schedule",
+        "size": 24,
+        "color": "textSecondary"
+       }
+      ],
+      "w": 48,
+      "h": 48,
+      "bg": "surfaceRaised",
+      "radius": 12,
+      "main": "center",
+      "cross": "center"
+     },
+     "title": "Start Time",
+     "titleStyle": "bodySmall",
+     "titleColor": "textSecondary",
+     "sub": "Select a date first",
+     "subStyle": "bodyLarge",
+     "subColor": "textTertiary",
+     "trail": [
+      {
+       "t": "row",
+       "c": [
+        {
+         "t": "icon",
+         "v": "chevron_right",
+         "size": 24,
+         "color": "textSecondary"
+        }
+       ],
+       "cross": "center"
+      }
+     ],
+     "pad": [
+      8,
+      0,
+      8,
+      0
+     ]
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "input",
+     "label": "Event Location",
+     "icon": "location_on",
+     "v": null
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "input",
+     "label": "Description",
+     "lines": 2,
+     "v": null
+    },
+    {
+     "t": "spacer",
+     "size": 24
+    },
+    {
+     "t": "row",
+     "main": "spaceBetween",
+     "cross": "center",
+     "c": [
+      {
+       "t": "text",
+       "v": "Songs (3)",
+       "style": "titleMedium",
+       "w": "fill"
+      },
+      {
+       "t": "button",
+       "v": "Break",
+       "kind": "text",
+       "icon": "horizontal_rule"
+      },
+      {
+       "t": "button",
+       "v": "Add",
+       "kind": "text",
+       "icon": "add"
+      }
+     ]
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "text",
+     "v": "Hold a song to move it. Swipe left to remove it.",
+     "style": "bodySmall",
+     "color": "textSecondary"
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "row",
+     "h": 72,
+     "pad": [
+      8,
+      12,
+      8,
+      4
+     ],
+     "gap": 8,
+     "cross": "center",
+     "border": "borderSubtle",
+     "c": [
+      {
+       "t": "text",
+       "v": "1",
+       "style": "labelMedium",
+       "color": "textTertiary",
+       "w": 44,
+       "align": "center"
+      },
+      {
+       "t": "col",
+       "w": "fill",
+       "gap": 2,
+       "c": [
+        {
+         "t": "text",
+         "v": "Wonderwall",
+         "style": "labelLarge"
+        },
+        {
+         "t": "text",
+         "v": "Oasis",
+         "style": "bodySmall",
+         "color": "textSecondary"
+        }
+       ]
+      },
+      {
+       "t": "iconbtn",
+       "v": "person_outline"
+      },
+      {
+       "t": "row",
+       "w": 44,
+       "pad": [
+        4,
+        4,
+        4,
+        4
+       ],
+       "bg": "accentOrange10",
+       "radius": 4,
+       "main": "center",
+       "c": [
+        {
+         "t": "text",
+         "v": "F#m",
+         "style": "labelMedium",
+         "color": "accentOrange",
+         "w": "hug"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": "87",
+       "style": "labelMedium",
+       "w": "hug"
+      }
+     ]
+    },
+    {
+     "t": "row",
+     "h": 72,
+     "pad": [
+      8,
+      12,
+      8,
+      4
+     ],
+     "gap": 8,
+     "cross": "center",
+     "border": "borderSubtle",
+     "c": [
+      {
+       "t": "text",
+       "v": "2",
+       "style": "labelMedium",
+       "color": "textTertiary",
+       "w": 44,
+       "align": "center"
+      },
+      {
+       "t": "col",
+       "w": "fill",
+       "gap": 2,
+       "c": [
+        {
+         "t": "text",
+         "v": "Seven Nation Army",
+         "style": "labelLarge"
+        },
+        {
+         "t": "text",
+         "v": "The White Stripes",
+         "style": "bodySmall",
+         "color": "textSecondary"
+        }
+       ]
+      },
+      {
+       "t": "iconbtn",
+       "v": "person_outline"
+      },
+      {
+       "t": "row",
+       "w": 44,
+       "pad": [
+        4,
+        4,
+        4,
+        4
+       ],
+       "bg": "accentOrange10",
+       "radius": 4,
+       "main": "center",
+       "c": [
+        {
+         "t": "text",
+         "v": "Em",
+         "style": "labelMedium",
+         "color": "accentOrange",
+         "w": "hug"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": "124",
+       "style": "labelMedium",
+       "w": "hug"
+      }
+     ]
+    },
+    {
+     "t": "row",
+     "h": 72,
+     "pad": [
+      8,
+      12,
+      8,
+      4
+     ],
+     "gap": 8,
+     "cross": "center",
+     "border": "borderSubtle",
+     "c": [
+      {
+       "t": "text",
+       "v": "3",
+       "style": "labelMedium",
+       "color": "textTertiary",
+       "w": 44,
+       "align": "center"
+      },
+      {
+       "t": "col",
+       "w": "fill",
+       "gap": 2,
+       "c": [
+        {
+         "t": "text",
+         "v": "Valerie",
+         "style": "labelLarge"
+        },
+        {
+         "t": "text",
+         "v": "Amy Winehouse",
+         "style": "bodySmall",
+         "color": "textSecondary"
+        }
+       ]
+      },
+      {
+       "t": "iconbtn",
+       "v": "person_outline"
+      },
+      {
+       "t": "row",
+       "w": 44,
+       "pad": [
+        4,
+        4,
+        4,
+        4
+       ],
+       "bg": "accentOrange10",
+       "radius": 4,
+       "main": "center",
+       "c": [
+        {
+         "t": "text",
+         "v": "Eb",
+         "style": "labelMedium",
+         "color": "accentOrange",
+         "w": "hug"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": "106",
+       "style": "labelMedium",
+       "w": "hug"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bottom": [
+  {
+   "t": "actionbar",
+   "menu": false,
+   "primary": "Create Setlist"
+  }
+ ]
+}

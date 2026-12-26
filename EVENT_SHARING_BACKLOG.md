@@ -6,9 +6,8 @@
 **Status: 10 of 10 closed** (E10 browser render done 2026-10-12, see caveats there).
 Check status with `bash scripts/check_event_backlog.sh` rather than trusting this header.
 
-> **Not deployed.** The functions changes below (E2–E5) are local. The live `/event` still
-> serves the old payload until `firebase deploy --only functions` runs; deploying the app is
-> separate again (`make deploy-app-hosting`).
+> **Deploy state.** E10 below records a check of the deployed `getEventView` on
+> 2026-08-22. Check what is live before you deploy again.
 
 Written so a session with **no prior context** can pick this up and act. Findings come
 from a 14-item security/robustness audit of event sharing: 8 closed and deployed, the

@@ -42,4 +42,16 @@ void main() {
     expect(back.map((s) => s.title), cells);
     expect(back.map((s) => s.notes), cells);
   });
+
+  test('a section without a name is kept under a plain name', () {
+    final result = SongCsvParser().parse(
+      'title,section_1_name,section_1_chart,section_2_name,section_2_chart,'
+      'section_3_name,section_3_chart\n'
+      'Song,,[Am]one,Chorus,[C]two,,\n',
+    );
+    expect(result.errors, isEmpty);
+    final sections = result.successful.single.sections;
+    expect(sections.map((s) => s.name), ['Section', 'Chorus']);
+    expect(sections.first.chordChart, '[Am]one');
+  });
 }

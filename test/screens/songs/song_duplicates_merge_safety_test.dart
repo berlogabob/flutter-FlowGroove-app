@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
@@ -15,13 +17,18 @@ import '../../helpers/mocks.mocks.dart';
 
 class _Songs implements SongRepository {
   final List<String> deleted = [];
+  bool failDelete = false;
+  Completer<void>? gate;
 
   @override
   Future<void> saveSong(Song song, {String? uid}) async {}
 
   @override
-  Future<void> deleteSong(String songId, {String? uid}) async =>
-      deleted.add(songId);
+  Future<void> deleteSong(String songId, {String? uid}) async {
+    await gate?.future;
+    if (failDelete) throw Exception('offline');
+    deleted.add(songId);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -69,7 +76,7 @@ void main() {
     songs = _Songs();
   });
 
-  Future<void> merge(
+  Future<void> open(
     WidgetTester tester, {
     required Stream<List<Setlist>> Function() setlists,
   }) async {
@@ -94,6 +101,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  Future<void> merge(
+    WidgetTester tester, {
+    required Stream<List<Setlist>> Function() setlists,
+  }) async {
+    await open(tester, setlists: setlists);
     await tester.tap(find.text('Merge…'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
@@ -154,5 +168,93 @@ void main() {
       find.textContaining('"Night Train" by Band has Song Lab tasks'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a history that cannot be saved does not undo the merge', (
+    tester,
+  ) async {
+    store.unwritable.add('song_merges');
+
+    await merge(tester, setlists: () => const Stream.empty());
+
+    expect(songs.deleted, ['b']);
+    expect(find.textContaining('Merged 2 songs'), findsOneWidget);
+    expect(find.textContaining('history was not saved'), findsOneWidget);
+  });
+
+  testWidgets('a copy that cannot be deleted says what was saved', (
+    tester,
+  ) async {
+    songs.failDelete = true;
+
+    await merge(tester, setlists: () => const Stream.empty());
+
+    expect(find.textContaining('The merged song is saved'), findsOneWidget);
+    expect(find.textContaining('Merge again'), findsOneWidget);
+    // The history is kept before anything is deleted.
+    expect(
+      store.docs.keys.where((k) => k.startsWith('users/u/song_merges/')),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('a running merge shows progress and takes no second tap', (
+    tester,
+  ) async {
+    songs.gate = Completer<void>();
+    await open(tester, setlists: () => const Stream.empty());
+    await tester.tap(find.text('Merge…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Not duplicates'))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Merge…'))
+          .onPressed,
+      isNull,
+    );
+
+    songs.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a refused "Not duplicates" says so and keeps the cluster', (
+    tester,
+  ) async {
+    store.unwritable.add('duplicate_dismissals');
+    await open(tester, setlists: () => const Stream.empty());
+
+    await tester.tap(find.text('Not duplicates'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Could not save that'), findsOneWidget);
+    expect(find.text('Merge…'), findsOneWidget);
+  });
+
+  testWidgets('dismissals that cannot be loaded can be loaded again', (
+    tester,
+  ) async {
+    store.unreadable.add('duplicate_dismissals');
+    await open(tester, setlists: () => const Stream.empty());
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Could not load'), findsOneWidget);
+
+    store.unreadable.clear();
+    store.docs['users/u/duplicate_dismissals/a__b'] = {};
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('No duplicate songs found.'), findsOneWidget);
   });
 }

@@ -396,6 +396,8 @@ async function resolveTrack({ title, artist }, options = {}) {
 
   return {
     found: Boolean(spotify || musicbrainz),
+    // A title alone matches too many songs, so no source was asked.
+    ...(cleanArtist ? {} : { error: "artist is required to look a song up" }),
     ...merged,
     // Neither key nor chords has any API source. They stay null here on
     // purpose; a caller that fills them must add its own `sources` entry.

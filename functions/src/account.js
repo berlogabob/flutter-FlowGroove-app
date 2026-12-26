@@ -2,10 +2,9 @@
  * Server-authoritative account deletion (Google Play data-deletion requirement).
  *
  * Runs entirely with the Admin SDK, so it deletes the Firebase Auth user
- * directly — no client `requires-recent-login` re-auth dance needed. It detaches
- * the user from every band, deletes all of their personal data
- * (users/{uid} + songs/setlists/bands subcollections), their profile picture,
- * and finally the Auth account. Mirrors the server-authoritative pattern in
+ * directly — no client `requires-recent-login` re-auth dance needed. It deletes
+ * their files, detaches the user from every band, deletes all of their personal
+ * data (users/{uid} + every subcollection), and finally the Auth account. Mirrors the server-authoritative pattern in
  * src/bands.js / src/band_avatar.js.
  */
 const functions = require("firebase-functions");
@@ -16,6 +15,7 @@ if (!admin.apps.length) {
 }
 
 const db = admin.firestore();
+const { joinAttemptRef } = require("./bands");
 const { purgeUserGrants, purgePersonalEventGrants } = require("./events");
 
 async function isDemoUser(uid, token) {
@@ -95,48 +95,62 @@ function makeDeleteAccount({ getAuth, getBucket } = {}) {
       );
     }
 
-    // 1. Detach from shared band data first.
+    // 1. Files first, while everything else is still there: if Storage fails,
+    //    the user keeps the account and can try again. Once the Auth account is
+    //    gone nobody can read or remove these. Band audio is left alone: it
+    //    belongs to the band, not the departing member.
+    const bucket = (getBucket || (() => admin.storage().bucket()))();
+    try {
+      await bucket.file(`profile_pictures/${uid}.jpg`).delete().catch((e) => {
+        if (e.code !== 404) throw e; // There never was a picture.
+      });
+      await bucket.deleteFiles({ prefix: `lab_audio/user/${uid}/` });
+    } catch (e) {
+      console.error(`deleteAccount ${uid}: files not deleted: ${e.message}`);
+      throw new functions.https.HttpsError(
+        "unavailable",
+        "Could not delete your files. Please try again.",
+      );
+    }
+
+    // 2. Detach from shared band data.
     await removeFromAllBands(uid);
 
-    // 1b. Release grants held in other scopes, then clear owned personal
+    // 2b. Release grants held in other scopes, then clear owned personal
     // event grants, guests' invites and share links. The invite index and
     // personal setlists must still exist for cleanup to find those records.
     await purgeUserGrants(uid);
     await purgePersonalEventGrants(uid);
 
-    // 2. Delete all personal data (user doc + songs/setlists/bands subcollections).
+    // 3. Delete all personal data (user doc + every subcollection).
     await db.recursiveDelete(db.collection("users").doc(uid));
 
-    // 2b. Revoke MCP API keys and pending Telegram link tokens (top-level
+    // 3b. Revoke MCP API keys and pending Telegram link tokens (top-level
     // collections, so the recursive delete above never reaches them).
     for (const col of ["apiKeys", "telegramLinkTokens"]) {
       const snap = await db.collection(col).where("uid", "==", uid).get();
       await Promise.all(snap.docs.map((d) => d.ref.delete()));
     }
+    // Personal tuner presets go; those shared with a band are the band's.
+    const presets = await db.collection("tunerPresets")
+      .where("ownerId", "==", uid).get();
+    await Promise.all(presets.docs
+      .filter((d) => !d.data().bandId)
+      .map((d) => d.ref.delete()));
+    await joinAttemptRef(`uid:${uid}`).delete();
 
-    // 3. Best-effort delete the profile picture.
-    const bucket = (getBucket || (() => admin.storage().bucket()))();
-    try {
-      await bucket.file(`profile_pictures/${uid}.jpg`).delete();
-    } catch (e) {
-      // Ignore "object not found" — nothing to remove.
-    }
-
-    // 4. Best-effort delete their audio notes. The read rule on this prefix is
-    //    `request.auth.uid == uid`, so once the Auth account is gone in step 5
-    //    nobody can ever read or remove these — they'd sit in the bucket,
-    //    unreachable and billed, forever. Band audio is left alone: it belongs
-    //    to the band, not the departing member.
-    try {
-      await bucket.deleteFiles({ prefix: `lab_audio/user/${uid}/` });
-    } catch (e) {
-      // Ignore — a leftover object is recoverable, a failed deletion is not.
-    }
-
-    // 5. Delete the Auth account last, so a failure above leaves the user able
+    // 4. Delete the Auth account last, so a failure above leaves the user able
     //    to retry. Admin SDK delete bypasses the client recent-login rule.
     const auth = (getAuth || (() => admin.auth()))();
     await auth.deleteUser(uid);
+
+    // 5. A device that was still signed in may have written the profile back.
+    try {
+      await db.recursiveDelete(db.collection("users").doc(uid));
+    } catch (e) {
+      // The account is gone, so there is no other try: say whose data is left.
+      console.error(`deleteAccount ${uid}: last clean-up failed: ${e.message}`);
+    }
 
     return { ok: true };
   });

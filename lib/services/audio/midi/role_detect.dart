@@ -9,18 +9,26 @@ MidiRole detectRole({
 }) {
   if (channel == 9) return MidiRole.drums;
 
-  final lowerName = name.toLowerCase();
+  // Whole words only ("Rising pad" is not "sing"): letters split at capitals
+  // and at anything that is not a letter.
+  final words = name
+      .replaceAllMapped(RegExp('([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+      .toLowerCase()
+      .split(RegExp('[^a-z]+'))
+      .toSet();
   const hints = [
-    (MidiRole.drums, ['drum', 'perc']),
+    (MidiRole.drums, ['drum', 'drumkit', 'drumset', 'perc', 'percussion']),
     (MidiRole.bass, ['bass']),
     (MidiRole.guitar, ['guitar', 'gtr']),
-    (MidiRole.vocal, ['vocal', 'vox', 'voice', 'choir', 'sing']),
+    (MidiRole.vocal, ['vocal', 'vox', 'voice', 'choir', 'sing', 'singer']),
     (MidiRole.keys, ['piano', 'keys', 'organ']),
     (MidiRole.strings, ['string', 'violin', 'cello']),
     (MidiRole.lead, ['lead', 'melody', 'solo']),
   ];
   for (final (role, keywords) in hints) {
-    if (keywords.any(lowerName.contains)) return role;
+    if (keywords.any((k) => words.contains(k) || words.contains('${k}s'))) {
+      return role;
+    }
   }
 
   if (program == 0 && maxPitch <= 55) return MidiRole.bass;

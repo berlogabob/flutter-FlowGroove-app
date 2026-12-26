@@ -1,10 +1,7 @@
 # FlowGroove App - Deployment Makefile
 # =====================================
-# Version: 0.13.4+194
-# Last Updated: April 24, 2026
-#
 # Quick Start:
-#   make -f Makefile.hugo deploy-all → Safe GitHub Pages preview (Hugo + Flutter)
+#   make deploy-pages                → GitHub Pages (Flutter app)
 #   make release                     → Build Android APK + GitHub Release
 #   make deploy-stable               → Hugo on FTP, app on Firebase Hosting
 #
@@ -110,9 +107,11 @@ BACKUP_INFO_FILE := /tmp/flowgroove-latest-backup.txt
 FTP_DIR_DEFAULT := flowgroove.app
 FIREBASE_EMULATOR_TEST_FILES := integration_test/auth_flow_test.dart integration_test/setlist_management_test.dart integration_test/two_phones_test.dart
 GITHUB_PAGES_BASE_HREF ?= /flutter-FlowGroove-app/
-GITHUB_PAGES_DIST ?= docs
+# Cleared before each packaging: never point it at docs/, which holds hand-written files.
+GITHUB_PAGES_DIST ?= dist/github-pages
 HOSTING_WEB_DIST ?= dist/hosting-web
-RELEASE_GIT_PATHS ?= Makefile Makefile.hugo pubspec.yaml web/version.json assets firestore.indexes.json firestore.rules ios android macos docs lib scripts test
+# The release commit holds the version files only; check-clean-tree refuses anything else.
+RELEASE_GIT_PATHS ?= pubspec.yaml web/version.json
 
 # =============================================================================
 # HELP
@@ -127,7 +126,7 @@ help:
 	@echo ""
 	@echo "  make build-all       # Build all 3 release artifacts (Firebase Hosting + Pages + Android), no deploy"
 	@echo "  make release-all     # Deploy production + GitHub Pages + Android release"
-	@echo "  make -f Makefile.hugo deploy-all  # Safe GitHub Pages preview"
+	@echo "  make deploy-pages    # GitHub Pages (Flutter app)"
 	@echo "  make release         # Build Android APK + GitHub Release"
 	@echo "  make build-release-artifacts # Build GitHub Pages web + Android APK"
 	@echo "  make deploy-stable   # Hugo on FTP, app on Firebase Hosting (app.flowgroove.app)"
@@ -159,7 +158,6 @@ help:
 	@echo "  README.md                       - Project overview"
 	@echo "  ARCHITECTURE.md                 - Current architecture"
 	@echo "  DEPLOYMENT_GUIDE.md             - Deployment instructions"
-	@echo "  docs/project-audit-2026-04-24.md - Current audit report"
 	@echo ""
 
 # =============================================================================
@@ -168,6 +166,13 @@ help:
 
 test-fast: stable-layout-check
 	@flutter test --exclude-tags firebase-emulator
+
+check-clean-tree:
+	@if [ -n "$$(git status --porcelain)" ]; then \
+		echo "❌ Uncommitted changes. A release deploys the working tree: commit them or set them aside first."; \
+		git status --short; \
+		exit 1; \
+	fi
 
 test-firebase-emulator:
 	@command -v firebase >/dev/null || (echo "❌ Firebase CLI not found. Install firebase-tools first."; exit 1)
@@ -178,8 +183,9 @@ check-env:
 	@echo "Validating configuration..."
 
 # For GitHub Pages test deployment - uses demo config (no credentials needed)
+# The demo builds write it into build/web only: a local web/config.js is left alone.
 check-env-test:
-	@cp web/config.demo.js web/config.js
+	@test -f web/config.demo.js
 
 # For production FTP deployment - requires environment variables
 preflight-prod:
@@ -195,10 +201,8 @@ check-env-prod: preflight-prod
 deploy-test: check-env-test
 	@echo ""
 	@echo "╔═══════════════════════════════════════════════════════════╗"
-	@echo "║  ⚠️  WARNING: This destroys the Hugo landing page!        ║"
-	@echo "║  This target is for Flutter-only deploy.                  ║"
-	@echo "║  For Hugo + Flutter dual-deploy, use:                     ║"
-	@echo "║    make -f Makefile.hugo deploy-all                       ║"
+	@echo "║  ⚠️  This copies the app over docs/ (GitHub Pages).        ║"
+	@echo "║  Same as deploy-pages, with a confirmation.               ║"
 	@echo "╚═══════════════════════════════════════════════════════════╝"
 	@echo ""
 	@read -p "Continue? (y/N): " confirm && [ "$$confirm" = "y" ] || (echo "Aborted."; exit 1)
@@ -209,8 +213,7 @@ push-verified:
 
 # Non-interactive Pages deploy (#149): Flutter app at docs/ root — the layout
 # github.io actually serves (Pages source = second01/docs). release-all uses
-# THIS, not Makefile.hugo deploy-all, whose docs/app/ output is gitignored
-# and silently committed nothing.
+# THIS.
 deploy-pages: check-env-test build-web-github
 	@echo ""
 	@echo "╔═══════════════════════════════════════════════════════════╗"
@@ -218,16 +221,14 @@ deploy-pages: check-env-test build-web-github
 	@echo "╚═══════════════════════════════════════════════════════════╝"
 	@echo ""
 	@echo "📦 Copying to docs/..."
-	@if [ -f docs/config.js ]; then cp docs/config.js /tmp/docs-config.js.backup; fi
 	@# Copy over the old build, never empty docs/ first: it also holds hand-written files (plans, handoff, testing).
 	@# shortcut: files a newer build no longer ships stay in docs/, clear them by hand if they add up.
 	@cp -r build/web/* docs/
-	@if [ -f /tmp/docs-config.js.backup ]; then cp /tmp/docs-config.js.backup docs/config.js; rm /tmp/docs-config.js.backup; fi
 	@echo "✅ Files copied to docs/"
 	@echo ""
 	@echo "📝 Committing changes..."
 	@git add docs/
-	@git commit -m "docs: Deploy test build $$(cat web/version.json | grep version | head -1)" || echo "No changes to commit"
+	@if git diff --cached --quiet; then echo "No changes to commit"; else git commit -m "docs: Deploy test build $$(cat web/version.json | grep version | head -1)"; fi
 	@echo ""
 	@echo "🚀 Pushing to second01 branch..."
 	@bash scripts/push_verified.sh HEAD second01
@@ -247,7 +248,9 @@ hugo-build-prod:
 	@echo "╚═══════════════════════════════════════════════════════════╝"
 	@echo ""
 	@./scripts/fetch-roadmap.sh || echo "⚠️  roadmap refresh skipped"
-	@cd site && hugo --minify --baseURL "https://flowgroove.app/"
+	@cd site && hugo --minify --cleanDestinationDir --baseURL "https://flowgroove.app/"
+	@python3 site/scripts/check-flowgroove.py site/public
+	@node site/scripts/test-flowgroove.cjs
 	@echo "✅ Hugo production build complete"
 	@echo ""
 
@@ -292,7 +295,7 @@ backup-production-hugo:
 	@mkdir -p $(BACKUP_DIR)
 	@echo "📦 Downloading current production files (excluding app/**)..."
 	@source ./scripts/load-deploy-env.sh && \
-		lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $(BACKUP_DIR); mirror --exclude-glob app/** . .; bye"
+		LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $(BACKUP_DIR); mirror --exclude-glob app/** . .; bye"
 	@echo "✅ Backup created at $(BACKUP_DIR)/ (app/ not included — Hugo deploy never touches it)"
 	@echo ""
 	@# Save latest backup path for auto-rollback
@@ -309,11 +312,11 @@ ftp-upload-hugo:
 	@echo ""
 	@echo "📤 Uploading Hugo (site/public/) → / (root)... (app/** preserved)"
 	@source ./scripts/load-deploy-env.sh && \
-		lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse --delete --exclude-glob .well-known/** --exclude-glob app/** site/public/ .; bye"
+		LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse --delete --exclude-glob .well-known/** --exclude-glob app/** site/public/ .; bye"
 	@echo "📤 Uploading .well-known/ (Android App Links assetlinks.json) → /.well-known/ (merge, no delete)..."
 	@source ./scripts/load-deploy-env.sh && \
 		if [ -d site/public/.well-known ]; then \
-			lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p .well-known; mirror --reverse site/public/.well-known/ .well-known/; bye"; \
+			LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p .well-known; mirror --reverse site/public/.well-known/ .well-known/; bye"; \
 		fi
 	@echo "✅ Hugo upload complete (FTP /app/ redirect left untouched)"
 	@echo ""
@@ -321,7 +324,7 @@ ftp-upload-hugo:
 ftp-upload-app-redirect:
 	@echo "📤 Uploading app redirect (deploy/app-redirect/) → FTP /app/ (merge, no delete)..."
 	@source ./scripts/load-deploy-env.sh && \
-		lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p app; mirror --reverse deploy/app-redirect/ app/; bye"
+		LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p app; mirror --reverse deploy/app-redirect/ app/; bye"
 	@echo "✅ App redirect upload complete"
 	@echo ""
 
@@ -341,7 +344,7 @@ auto-rollback:
 		if [ -d "$$BACKUP_DIR" ]; then \
 			echo "📦 Restoring from: $$BACKUP_DIR"; \
 			source ./scripts/load-deploy-env.sh && \
-			lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $$BACKUP_DIR; mirror --reverse --delete --exclude-glob app/** . .; bye"; \
+			LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $$BACKUP_DIR; mirror --reverse --delete --exclude-glob app/** . .; bye"; \
 			echo "✅ Auto-rollback complete!"; \
 			echo "🌐 Production restored to previous version"; \
 		else \
@@ -369,12 +372,11 @@ build-web:
 	@echo "📝 Updating version.json..."
 	@./scripts/update-version-json.sh
 	@echo ""
-	@cp web/config.demo.js web/config.js
 	@echo "🔨 Building web app..."
 	@echo "   Demo-config web build with base href /"
 	@flutter build web --release
 	@echo ""
-	@cp web/config.js build/web/config.js
+	@cp web/config.demo.js build/web/config.js
 	@echo "✅ Build complete!"
 	@echo "📊 Build size: $$(du -sh build/web | cut -f1)"
 	@echo ""
@@ -425,12 +427,11 @@ build-web-github:
 	@echo "📝 Updating version.json..."
 	@./scripts/update-version-json.sh
 	@echo ""
-	@cp web/config.demo.js web/config.js
 	@echo "🔨 Building web app..."
 	@echo "   Base href: $(GITHUB_PAGES_BASE_HREF) (GitHub Pages)"
 	@flutter build web --release --base-href "$(GITHUB_PAGES_BASE_HREF)"
 	@echo ""
-	@cp web/config.js build/web/config.js
+	@cp web/config.demo.js build/web/config.js
 	@touch build/web/.nojekyll
 	@echo "✅ Build complete!"
 	@echo "📊 Build size: $$(du -sh build/web | cut -f1)"
@@ -453,7 +454,7 @@ build-release-artifacts: build-github-pages build-android
 	@echo "📱 Android APK: build/app/outputs/flutter-apk/app-release.apk"
 	@echo ""
 
-# Build for Android APK - uses demo config
+# Build for Android APK - uses .env when present, else the demo config
 build-android:
 	@echo "╔═══════════════════════════════════════════════════════════╗"
 	@echo "║              Building Android APK                         ║"
@@ -466,7 +467,7 @@ build-android:
 	@echo "📱 APK: build/app/outputs/flutter-apk/app-release.apk"
 	@echo ""
 
-# Build for Android App Bundle (Play Store) - uses demo config
+# Build for Android App Bundle (Play Store) - uses .env when present, else the demo config
 build-appbundle:
 	@echo "╔═══════════════════════════════════════════════════════════╗"
 	@echo "║         Building Android App Bundle (AAB)                 ║"
@@ -488,9 +489,8 @@ build-appbundle:
 #   2. GitHub Pages (base-href $(GITHUB_PAGES_BASE_HREF), demo config) → $(GITHUB_PAGES_DIST)/
 #   3. Android      (APK + AAB)                          → build/app/outputs/
 #
-# Order matters: the production build must run before the GitHub Pages step
-# overwrites web/config.js with the demo config, so its output is copied aside
-# before the Pages build clobbers build/web/. Requires production env (.env / .ftp-env).
+# Order matters: the production build is copied aside before the Pages build
+# replaces build/web/. Requires production env (.env / .ftp-env).
 build-all: build-web-hosting
 	@echo "📦 Packaging Firebase Hosting web build → $(HOSTING_WEB_DIST)/..."
 	@rm -rf "$(HOSTING_WEB_DIST)"
@@ -512,7 +512,7 @@ build-all: build-web-hosting
 	@echo "ℹ️  Nothing was deployed. To publish all three, run: make release-all"
 	@echo ""
 
-# Deploy Firestore + Storage security rules to Firebase.
+# Deploy Firestore + Storage security rules and Firestore indexes to Firebase.
 # These are committed by the release flow but NOT auto-deployed, so production
 # rules can drift behind the code. Deploy them here so a release never ships an
 # app build whose required rules aren't live yet. Hard-fails if the firebase CLI
@@ -550,14 +550,14 @@ deploy-rules:
 	@JH="$$(/usr/libexec/java_home -v 21+ 2>/dev/null || echo "$$JAVA_HOME")"; \
 		JAVA_HOME="$$JH" PATH="$$JH/bin:$$PATH" npm --prefix functions run test:rules && \
 		JAVA_HOME="$$JH" PATH="$$JH/bin:$$PATH" npm --prefix functions run test:storage-rules
-	firebase deploy --only firestore:rules,storage
-	@echo "✅ Firestore + Storage rules deployed"
+	firebase deploy --only firestore:rules,firestore:indexes,storage
+	@echo "✅ Firestore rules and indexes + Storage rules deployed"
 
 # Deploy all three release channels — OUTWARD-FACING and largely irreversible.
 #   0. Rules   → Firestore + Storage security rules (deployed FIRST)
 #   0b. Functions → Cloud Functions (tests first; before the web app that calls them)
 #   1. Production → Hugo on FTP, app on Firebase Hosting (app.flowgroove.app)
-#   2. Pages   → GitHub Pages (Hugo + Flutter), git commit + push
+#   2. Pages   → GitHub Pages (Flutter app), git commit + push
 #   3. Android → version bump + git tag + push + GitHub Release (APK + AAB)
 # Bump ONCE up front so every channel (Firebase Hosting, GitHub Pages, Android) ships the
 # SAME build number. The bump must run before deploy-stable builds the web app,
@@ -573,6 +573,7 @@ release-all:
 		echo "   Switch to $(RELEASE_BRANCH) first, or override: make release-all ALLOW_BRANCH=1"; \
 		exit 1; \
 	fi
+	@$(MAKE) check-clean-tree
 	@$(MAKE) test-fast
 	@./scripts/bump-build-number.sh $(LEVEL)
 	@$(MAKE) deploy-rules deploy-functions deploy-stable
@@ -608,6 +609,7 @@ bump-version:
 # Override the bump with: make release LEVEL=patch|minor|major
 release:
 	@if [ -z "$(SKIP_BUMP)" ]; then \
+		$(MAKE) check-clean-tree || exit 1; \
 		echo "🔢 Bumping version before build..."; \
 		./scripts/bump-build-number.sh $(LEVEL); \
 	else \
@@ -634,7 +636,7 @@ release:
 	fi; \
 	echo "💾 Committing release-scoped changes..."; \
 	git add $(RELEASE_GIT_PATHS); \
-	git commit -m "Release $$NEW_VERSION" || echo "No changes to commit"; \
+	if git diff --cached --quiet; then echo "No changes to commit"; else git commit -m "Release $$NEW_VERSION"; fi; \
 	echo ""; \
 	echo "🏷️  Creating git tag..."; \
 	git tag -a "v$$NEW_VERSION" -m "Release $$NEW_VERSION"; \
@@ -644,25 +646,19 @@ release:
 	git push origin "v$$NEW_VERSION"; \
 	echo ""; \
 	echo "📱 Creating GitHub Release..."; \
-	if command -v gh >/dev/null 2>&1; then \
-		if gh auth status >/dev/null 2>&1; then \
-			if gh release view "v$$NEW_VERSION" >/dev/null 2>&1; then \
-				echo "⚠️  Release v$$NEW_VERSION already exists!"; \
-			else \
-				gh release create "v$$NEW_VERSION" \
-					--title "Release $$NEW_VERSION" \
-					--notes "Release $$NEW_VERSION - $$(date +%Y-%m-%d)" \
-					--target "$$(git rev-parse --abbrev-ref HEAD)" \
-					build/app/outputs/flutter-apk/app-release.apk#flowgroove-android.apk \
-					build/app/outputs/bundle/release/app-release.aab#aab && \
-				echo "✅ GitHub Release created!"; \
-			fi; \
-		else \
-			echo "⚠️  GitHub CLI not authenticated. Run 'gh auth login'"; \
-		fi; \
-	else \
-		echo "⚠️  GitHub CLI not installed."; \
+	command -v gh >/dev/null 2>&1 || { echo "❌ GitHub CLI not installed: the tag is pushed, the release was not created."; exit 1; }; \
+	gh auth status >/dev/null 2>&1 || { echo "❌ GitHub CLI not authenticated: the tag is pushed, the release was not created."; exit 1; }; \
+	if gh release view "v$$NEW_VERSION" >/dev/null 2>&1; then \
+		echo "❌ Release v$$NEW_VERSION already exists: the local APK and AAB were not attached."; \
+		exit 1; \
 	fi; \
+	gh release create "v$$NEW_VERSION" \
+		--title "Release $$NEW_VERSION" \
+		--notes "Release $$NEW_VERSION - $$(date +%Y-%m-%d)" \
+		--target "$$(git rev-parse --abbrev-ref HEAD)" \
+		build/app/outputs/flutter-apk/app-release.apk#flowgroove-android.apk \
+		build/app/outputs/bundle/release/app-release.aab#aab; \
+	echo "✅ GitHub Release created!"; \
 	echo ""; \
 	echo "╔═══════════════════════════════════════════════════════════╗"; \
 	echo "║              🎉 Release Complete! 🎉                      ║"; \
@@ -704,7 +700,7 @@ rollback-production:
 			if [ -d "$$BACKUP_DIR" ]; then \
 				echo "📤 Restoring from $$BACKUP_DIR..."; \
 				source ./scripts/load-deploy-env.sh && \
-				lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
+				LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
 				echo "✅ Rollback complete!"; \
 				echo "🌐 Production restored to previous version"; \
 			else \
@@ -719,7 +715,7 @@ rollback-production:
 			if [ -d "$$BACKUP_DIR" ]; then \
 				echo "📤 Restoring from $$BACKUP_DIR..."; \
 				source ./scripts/load-deploy-env.sh && \
-				lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
+				LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
 				echo "✅ Rollback complete!"; \
 			else \
 				echo "❌ ERROR: Backup directory not found: $$BACKUP_DIR"; \
@@ -734,7 +730,7 @@ rollback-production:
 		if [ -d "$$BACKUP_DIR" ]; then \
 			echo "📤 Restoring from $$BACKUP_DIR..."; \
 			source ./scripts/load-deploy-env.sh && \
-			lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
+			LFTP_PASSWORD="$$FTP_PASS" lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open --env-password --user '$$FTP_USER' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
 			echo "✅ Rollback complete!"; \
 		else \
 			echo "❌ ERROR: Backup directory not found: $$BACKUP_DIR"; \
@@ -750,7 +746,7 @@ help-env:
 	@echo ""
 	@echo "📋 PREVIEW / DEFAULT:"
 	@echo ""
-	@echo "  make -f Makefile.hugo deploy-all → GitHub Pages preview (safe)"
+	@echo "  make deploy-pages  → GitHub Pages publish"
 	@echo "  make deploy-test   → GitHub Pages Flutter-only publish"
 	@echo "  make build-android → Android APK (demo config)"
 	@echo "  make build-web     → Web build (demo config)"

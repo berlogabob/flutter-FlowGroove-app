@@ -16,8 +16,9 @@ This app needs an account, but a demo is available with no credentials.
 Steps:
 1. Open the app.
 2. On the sign-in screen, tap "Try Demo".
-3. You now have full access — songs, setlists, bands, metronome and tuner are in
-   the bottom navigation.
+3. You can open songs, setlists, bands, metronome and tuner from the bottom
+   navigation. The demo account is read-only: saving is turned off in it. To try
+   saving, create a free account on the sign-in screen.
 ```
 
 If the Console insists on typed credentials, set a password for the existing
@@ -39,11 +40,16 @@ Match this to the privacy policy (already live at /privacy/).
 | Name (display name) | Yes | Account / app functionality | Required |
 | User content (songs, setlists, bands, notes) | Yes | App functionality | Required |
 | App activity / other (Firebase user ID) | Yes | App functionality | Required |
+| Audio (voice or sound recordings, attached audio files) | Yes | App functionality | Optional |
+| Photos (profile and band pictures) | Yes | App functionality | Optional |
 | Crash logs & diagnostics | Yes | Analytics / stability | Optional |
 
-**Audio / microphone:** **NOT collected.** The tuner uses the mic for on-device
-pitch detection only; audio is never recorded, stored, or transmitted.
-**Location, contacts, photos/media, financial info:** not collected.
+**Audio / microphone:** **collected.** Audio notes, recordings and attached audio
+files are uploaded to the user's account; members of a band can reach a recording
+linked to a band song. The tuner uses the mic on the device only; tuner audio is
+never recorded, stored or sent.
+**Photos:** profile and band pictures are uploaded when the user adds them.
+**Location, contacts, financial info:** not collected.
 
 - Data is **encrypted in transit** (HTTPS/TLS). Yes.
 - Users **can request deletion**: Yes — in-app (Profile → Delete account) + web:
@@ -136,8 +142,8 @@ metronome, tuner, band).
 ## Developer account (#50)
 
 - Account type: **Organization**
-- Legal entity: **Sounding Doubts - Unipessoal Lda**
-- Address: Amadora, Portugal · **NIF/NIPC: 518200736**
+- Legal entity: **<company legal name>**
+- Address: <town, country> · **<company registration number>**
 - Developer contact email + phone (kept working)
 - Pay the one-time $25 registration; complete identity/contact verification.
 - Then: create app → upload the signed `.aab` (`make build-appbundle`) to

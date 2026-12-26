@@ -15,6 +15,9 @@ class FakeMergeFirestore implements FirebaseFirestore {
   /// Collections whose reads fail, by the last part of their path.
   final Set<String> unreadable = {};
 
+  /// Collections that refuse new documents, by the last part of their path.
+  final Set<String> unwritable = {};
+
   void putSetlist(String uid, Setlist setlist) {
     docs['users/$uid/setlists/${setlist.id}'] = {
       ...setlist.toJson(),
@@ -57,6 +60,9 @@ class _Collection implements CollectionReference<Json> {
 
   @override
   Future<DocumentReference<Json>> add(Json data) async {
+    if (store.unwritable.contains(path.split('/').last)) {
+      throw FirebaseException(plugin: 'fake', code: 'permission-denied');
+    }
     final ref = doc();
     store.docs[ref.path] = data;
     return ref;
@@ -99,6 +105,9 @@ class _Document implements DocumentReference<Json> {
 
   @override
   Future<void> set(Json data, [SetOptions? options]) async {
+    if (store.unwritable.contains(path.split('/').reversed.elementAt(1))) {
+      throw FirebaseException(plugin: 'fake', code: 'permission-denied');
+    }
     store.docs[path] = data;
   }
 

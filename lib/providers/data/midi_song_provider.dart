@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 
 import '../../models/midi_song.dart';
 import '../../models/song_lab.dart';
@@ -25,11 +26,28 @@ final _midiSongByUrlProvider = FutureProvider.family<MidiSongData, String>((
   return parseSmfSong(await fetch(fileUrl));
 });
 
-final midiSongProvider = FutureProvider.family<MidiSongData?, SongLabEntry>((
-  ref,
-  entry,
+// Every copy of an entry is its own key, so a copy nobody watches is dropped.
+final midiSongProvider = FutureProvider.autoDispose
+    .family<MidiSongData?, SongLabEntry>((ref, entry) async {
+      final fileUrl = entry.midiSong?.fileUrl;
+      if (fileUrl == null) return null;
+      // `read(.future)` adds no listener: stay alive until the song is there.
+      final link = ref.keepAlive();
+      try {
+        return await ref.watch(_midiSongByUrlProvider(fileUrl).future);
+      } finally {
+        link.close();
+      }
+    });
+
+/// Reads the file of [entry] again after a failed load, with the
+/// `invalidate` of a widget's or a provider's ref.
+void retryMidiSong(
+  void Function(ProviderOrFamily provider) invalidate,
+  SongLabEntry entry,
 ) {
-  final fileUrl = entry.midiSong?.fileUrl;
-  if (fileUrl == null) return null;
-  return ref.watch(_midiSongByUrlProvider(fileUrl).future);
-});
+  if (entry.midiSong?.fileUrl case final url?) {
+    invalidate(_midiSongByUrlProvider(url));
+  }
+  invalidate(midiSongProvider(entry));
+}

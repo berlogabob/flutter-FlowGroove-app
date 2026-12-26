@@ -1,6 +1,15 @@
 const admin = require("firebase-admin");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const {
+  cleanString,
+  isActive,
+  normalize,
+  normalizeIsrc,
+  normalizeMusicBrainzId,
+  normalizeSpotifyId,
+  storedSpellings,
+} = require("../src/canonical_ids");
 
 const DEFAULT_SAMPLE_LIMIT = 25;
 const CSV_EXPORTS = [
@@ -364,10 +373,14 @@ async function classifyExternalIdMatches(db, externalIds) {
 async function findCanonicalMatches(db, externalId) {
   const snapshot = await db
     .collection("canonical_songs")
-    .where(externalId.field, "==", externalId.value)
+    .where(
+      externalId.field,
+      "in",
+      storedSpellings(externalId.field, externalId.value),
+    )
     .get();
 
-  return snapshot.docs.map((doc) => ({
+  return snapshot.docs.filter(isActive).map((doc) => ({
     id: doc.id,
     canonicalRevision: doc.data().canonicalRevision || 1,
   }));
@@ -375,9 +388,9 @@ async function findCanonicalMatches(db, externalId) {
 
 async function findNormalizedMatches(db, data) {
   const normalizedTitle = cleanString(data.normalizedTitle) ||
-    normalizeForReview(data.title);
+    normalize(data.title);
   const normalizedArtist = cleanString(data.normalizedArtist) ||
-    normalizeForReview(data.artist);
+    normalize(data.artist);
 
   if (!normalizedTitle || !normalizedArtist) {
     return { normalizedTitle, normalizedArtist, matches: [] };
@@ -392,7 +405,7 @@ async function findNormalizedMatches(db, data) {
   return {
     normalizedTitle,
     normalizedArtist,
-    matches: snapshot.docs.map((doc) => ({
+    matches: snapshot.docs.filter(isActive).map((doc) => ({
       id: doc.id,
       canonicalRevision: doc.data().canonicalRevision || 1,
     })),
@@ -449,51 +462,6 @@ function refreshSampleSummary(report) {
     report.sampledRowCounts[key] = report[key].length;
     report.samplesTruncated[key] = report[key].length < total;
   }
-}
-
-function cleanString(value) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function normalizeMusicBrainzId(value) {
-  return cleanString(value).toLowerCase();
-}
-
-function normalizeIsrc(value) {
-  return cleanString(value).replace(/[^a-z0-9]/gi, "").toUpperCase();
-}
-
-function normalizeSpotifyId(value) {
-  const cleaned = cleanString(value);
-  if (!cleaned) return "";
-
-  const uriMatch = cleaned.match(/^spotify:track:([^:?/#]+)/i);
-  if (uriMatch) return uriMatch[1].trim();
-
-  if (/^https?:\/\//i.test(cleaned)) {
-    try {
-      const url = new URL(cleaned);
-      const segments = url.pathname.split("/").filter(Boolean);
-      const trackIndex = segments.findIndex((segment) => {
-        return segment.toLowerCase() === "track";
-      });
-      if (trackIndex >= 0 && segments[trackIndex + 1]) {
-        return segments[trackIndex + 1].trim();
-      }
-    } catch {
-      return cleaned;
-    }
-  }
-
-  return cleaned.replace(/[?#].*$/, "").trim();
-}
-
-function normalizeForReview(value) {
-  return cleanString(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 if (require.main === module) {
@@ -607,7 +575,9 @@ function csvValue(value) {
   return String(value);
 }
 
-function csvEscape(value) {
+function csvEscape(cell) {
+  // A spreadsheet runs a cell that starts like this; it shows one after "'".
+  const value = /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell;
   if (/[",\n\r]/.test(value)) {
     return `"${value.replaceAll('"', '""')}"`;
   }

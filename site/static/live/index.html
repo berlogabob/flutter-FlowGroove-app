@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Join a live session on FlowGroove</title>
+    <!-- Link preview in messengers and social networks -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FlowGroove" />
+    <meta property="og:title" content="Join a live session on FlowGroove" />
+    <meta property="og:description" content="Follow the song live: sections, chords and beat." />
+    <meta property="og:image" content="https://flowgroove.app/images/og-cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://flowgroove.app/images/og-cover.jpg" />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <p>Redirecting you to FlowGroove…</p>
+    <p><a id="open" href="https://app.flowgroove.app/">Open FlowGroove</a></p>
+    <script>
+      // Web fallback for the live link: with the app installed, Android opens it
+      // directly and never loads this page. A browser goes on to the web app.
+      (function () {
+        var session = new URLSearchParams(window.location.search).get('s') || '';
+        var target =
+          'https://app.flowgroove.app/#/live?s=' + encodeURIComponent(session);
+        document.getElementById('open').href = target;
+        window.location.replace(target);
+      })();
+    </script>
+  </body>
+</html>

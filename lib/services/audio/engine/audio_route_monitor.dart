@@ -1,26 +1,20 @@
 import 'package:flutter/services.dart';
+
 import 'latency_calibration.dart';
 
-class AudioRouteMonitor {
-  AudioRouteMonitor({EventChannel? channel})
-    : _channel = channel ?? const EventChannel('com.flowgroove/audio_route');
+abstract final class AudioRouteMonitor {
+  static const _channel = EventChannel('com.flowgroove/audio_route');
 
-  final EventChannel _channel;
-  AudioRoute _current = AudioRoute.speaker;
+  static AudioRoute parse(Object? raw) =>
+      AudioRoute.values.asNameMap()[raw] ?? AudioRoute.speaker;
 
-  AudioRoute get current => _current;
+  static AudioOutput parseOutput(Object? raw) => raw is Map
+      ? (route: parse(raw['route']), name: raw['name'] as String? ?? '')
+      : (route: parse(raw), name: '');
 
-  static AudioRoute parse(Object? raw) {
-    switch (raw) {
-      case 'bluetooth':
-        return AudioRoute.bluetooth;
-      case 'wired':
-        return AudioRoute.wired;
-      default:
-        return AudioRoute.speaker;
-    }
-  }
-
-  Stream<AudioRoute> get routeChanges =>
-      _channel.receiveBroadcastStream().map((e) => _current = parse(e));
+  /// The output that plays now and each one after it, on Android
+  /// (MainActivity.kt), iOS and macOS (AudioRoute.swift). One listener only: a
+  /// second one takes the channel from the first.
+  static Stream<AudioOutput> outputs() =>
+      _channel.receiveBroadcastStream().map(parseOutput);
 }

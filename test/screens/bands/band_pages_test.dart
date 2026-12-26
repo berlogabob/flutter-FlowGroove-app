@@ -17,6 +17,7 @@ import 'package:flowgroove/screens/bands/create_band_screen.dart';
 import 'package:flowgroove/screens/bands/my_bands_screen.dart';
 import 'package:flowgroove/screens/bands/the_band_screen.dart';
 import 'package:flowgroove/services/band_function_service.dart';
+import 'package:flowgroove/widgets/custom_text_field.dart';
 import 'package:flowgroove/widgets/menu_items_scope.dart';
 import 'package:flowgroove/widgets/primary_action_bar.dart';
 import 'package:flowgroove/widgets/role_picker_widget.dart';
@@ -440,6 +441,10 @@ void main() {
       await type(tester, 'Theremin');
       await save(tester);
       expect(find.byType(RolePickerDialog), findsOneWidget);
+      expect(
+        tester.widget<CustomTextField>(find.byType(CustomTextField)).errorText,
+        'Tap Add to keep this role, or clear it.',
+      );
 
       await tester.tap(find.text('Add "Theremin"'));
       await tester.pump();

@@ -68,9 +68,11 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             "segmented": ("items",),
             "section": ("v", "action"),
             "badge": ("v",),
-            "appbar": ("v", "sub"),
+            "appbar": ("v",),
             "dialog": ("title",),
             "fab": ("v",),
+            "savebanner": ("v",),
+            "secblock": ("letter",),
         }
         for field in fields.get(kind, ()):
             value = node.get(field)
@@ -80,6 +82,8 @@ def flatten(spec: dict, icons: set[str]) -> dict:
                 if isinstance(value, list):
                     value = [part for part in value if not (isinstance(part, str) and part in icons)]
             add(value)
+        if kind == "input" and node.get("state") == "error":
+            add(node.get("helper"))
         if kind == "actionbar":
             # AppBottomBar draws [Back] [title | primary] [Menu]; the title sits above the nav labels.
             add(node.get("title"))
@@ -95,6 +99,11 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             actions = node.get("actions") or []
             if node.get("back", True) or any(isinstance(a, str) and a in icons for a in actions):
                 kinds.append("iconbtn")
+        elif kind == "sheet" and node.get("close", True):
+            kinds.append("iconbtn")  # the Close button beside the handle
+        elif kind == "savebanner" and node.get("state") == "refused":
+            kinds.append("button")
+            add(["Copy", "Try again", "Delete"])
         elif kind == "bottomnav":
             add(_BOTTOM_NAV)
         # Song Map nodes, in the order the app lays their texts out (top to bottom, then left to right).
@@ -156,6 +165,8 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             value = node.get(key)
             if isinstance(value, (dict, list)):
                 visit(value)
+        if kind == "appbar":
+            add(node.get("sub"))  # below a badge in the actions, which is centred on the bar
 
     for section in ("top", "body", "bottom"):
         visit(spec.get(section, []))

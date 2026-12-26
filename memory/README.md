@@ -97,10 +97,9 @@ assets:
 ### Rule #2: Platform Checks for Firebase
 ```dart
 // ✅ CORRECT
-if (!kIsWeb) {
-  await Firebase.initializeApp(...);
-  await AnalyticsService.initialize();
-}
+// Every platform, the web app included (see lib/main.dart).
+await Firebase.initializeApp(...);
+await AnalyticsService.initialize();
 ```
 
 ### Rule #3: Always Verify Builds

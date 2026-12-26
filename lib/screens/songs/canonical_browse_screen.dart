@@ -93,7 +93,7 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
     setState(() => _importing.add(c.id));
     try {
       final song = canonicalToSong(c);
-      await ref.read(songRepositoryProvider).saveSong(song);
+      await awaitServerAck(ref.read(songRepositoryProvider).saveSong(song));
       if (!mounted) return;
       setState(() {
         _importing.remove(c.id);

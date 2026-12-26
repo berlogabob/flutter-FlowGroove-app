@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../models/link.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../widgets/app_dropdown_field.dart';
@@ -8,8 +9,7 @@ import '../../../widgets/custom_text_field.dart';
 
 /// A widget for managing a collection of links.
 ///
-/// This widget displays existing links as chips and provides
-/// functionality to add and remove links through a dialog.
+/// Existing links are chips that can be removed; a dialog adds one.
 class LinksEditor extends StatelessWidget {
   const LinksEditor({
     required this.links,
@@ -104,62 +104,105 @@ class LinksEditor extends StatelessWidget {
   void _showAddLinkDialog(BuildContext context) {
     showDialog<void>(
       context: context,
-      builder: (context) {
-        final urlController = TextEditingController();
-        String selectedType = Link.typeYoutubeOriginal;
-        return AlertDialog(
-          title: const Text('Add Link'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppDropdownField<String>(
-                initialValue: selectedType,
-                items: const [
-                  DropdownMenuItem(
-                    value: Link.typeSpotify,
-                    child: Text('Spotify'),
-                  ),
-                  DropdownMenuItem(
-                    value: Link.typeYoutubeOriginal,
-                    child: Text('YouTube Original'),
-                  ),
-                  DropdownMenuItem(
-                    value: Link.typeYoutubeCover,
-                    child: Text('YouTube Cover'),
-                  ),
-                  DropdownMenuItem(
-                    value: Link.typeTabs,
-                    child: Text('Tabs/Chords'),
-                  ),
-                  DropdownMenuItem(value: Link.typeDrums, child: Text('Drums')),
-                  DropdownMenuItem(value: Link.typeOther, child: Text('Other')),
-                ],
-                onChanged: (value) => selectedType = value!,
+      builder: (context) => _AddLinkDialog(onAddLink: onAddLink),
+    );
+  }
+}
+
+/// [text] as the address to save, with https:// when it names no scheme, or
+/// null when it is not a web address.
+String? _webAddress(String text) {
+  var url = text.trim();
+  if (!RegExp('^[a-z][a-z0-9+.-]*://', caseSensitive: false).hasMatch(url)) {
+    url = 'https://$url';
+  }
+  final uri = Uri.tryParse(url);
+  if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) {
+    return null;
+  }
+  final host = uri.host.split('.');
+  final named = host.length > 1 && host.every((part) => part.isNotEmpty);
+  final spaced = url.contains(RegExp(r'\s'));
+  return named && !spaced && uri.userInfo.isEmpty ? url : null;
+}
+
+class _AddLinkDialog extends StatefulWidget {
+  const _AddLinkDialog({required this.onAddLink});
+
+  final void Function(Link link) onAddLink;
+
+  @override
+  State<_AddLinkDialog> createState() => _AddLinkDialogState();
+}
+
+class _AddLinkDialogState extends State<_AddLinkDialog> {
+  final _urlController = TextEditingController();
+  String _type = Link.typeYoutubeOriginal;
+  String? _error;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final url = _webAddress(_urlController.text);
+    if (url == null) {
+      setState(() => _error = 'Enter a web address');
+      return;
+    }
+    widget.onAddLink(Link(type: _type, url: url));
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add Link'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppDropdownField<String>(
+            initialValue: _type,
+            items: const [
+              DropdownMenuItem(value: Link.typeSpotify, child: Text('Spotify')),
+              DropdownMenuItem(
+                value: Link.typeYoutubeOriginal,
+                child: Text('YouTube Original'),
               ),
-              const SizedBox(height: MonoPulseSpacing.lg),
-              CustomTextField(
-                label: 'URL',
-                controller: urlController,
+              DropdownMenuItem(
+                value: Link.typeYoutubeCover,
+                child: Text('YouTube Cover'),
               ),
+              DropdownMenuItem(
+                value: Link.typeTabs,
+                child: Text('Tabs/Chords'),
+              ),
+              DropdownMenuItem(value: Link.typeDrums, child: Text('Drums')),
+              DropdownMenuItem(value: Link.typeOther, child: Text('Other')),
             ],
+            onChanged: (value) => _type = value!,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            CustomButton(
-              onPressed: () {
-                if (urlController.text.isNotEmpty) {
-                  onAddLink(Link(type: selectedType, url: urlController.text));
-                  Navigator.pop(context);
-                }
-              },
-              label: 'Add',
-            ),
-          ],
-        );
-      },
+          const SizedBox(height: MonoPulseSpacing.lg),
+          CustomTextField(
+            label: 'URL',
+            controller: _urlController,
+            keyboardType: TextInputType.url,
+            errorText: _error,
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        CustomButton(onPressed: _add, label: 'Add'),
+      ],
     );
   }
 }
@@ -188,9 +231,8 @@ class _LinkChip extends StatelessWidget {
         webOnlyWindowName: '_blank',
       );
     } else if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not open: $url')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not open: $url')));
     }
   }
 

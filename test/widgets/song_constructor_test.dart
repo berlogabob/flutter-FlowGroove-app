@@ -1,3 +1,4 @@
+import 'package:flowgroove/screens/songs/models/song_form_data.dart';
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/screens/songs/components/song_constructor/song_constructor.dart';
 import 'package:flowgroove/screens/songs/components/song_constructor/widgets/pill_view.dart';
@@ -6,51 +7,28 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('SongConstructor', () {
-    testWidgets('displays initial sections in collapsed state', (tester) async {
-      final sections = [
-        Section(id: '1', name: 'Intro'),
-        Section(id: '2', name: 'Verse', duration: 2),
-      ];
-
+    testWidgets('is only the list: no header, preview or Auto button', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: SongConstructor(initialSections: sections)),
+          home: Scaffold(
+            body: SongConstructor(
+              initialSections: [
+                Section(id: '1', name: 'Intro'),
+                Section(id: '2', name: 'Verse', duration: 2),
+              ],
+            ),
+          ),
         ),
       );
 
-      expect(find.text('Song Structure'), findsOneWidget);
-      // In collapsed state, sections are shown as pills
-      expect(find.byType(PillView), findsOneWidget);
-    });
-
-    testWidgets('displays title and expand button', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: SongConstructor(initialSections: [])),
-        ),
-      );
-
-      expect(find.text('Song Structure'), findsOneWidget);
-      // Initially collapsed: arrow rotated -90deg (uses keyboard_arrow_down)
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
-    });
-
-    testWidgets('expand button toggles expanded state', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: SongConstructor(initialSections: [])),
-        ),
-      );
-
-      // Initially collapsed - arrow points right (rotated -90deg)
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
-
-      // Tap to expand
-      await expandSongConstructor(tester);
-
-      // Now expanded - arrow points down (same icon, different rotation)
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      expect(find.text('Intro'), findsOneWidget);
+      expect(find.text('Verse'), findsOneWidget);
       expect(find.text('Add Section'), findsOneWidget);
+      expect(find.text('Song Structure'), findsNothing);
+      expect(find.byType(PillView), findsNothing);
+      expect(find.text('Auto'), findsNothing);
     });
 
     testWidgets('displays empty state message when no sections', (
@@ -61,9 +39,6 @@ void main() {
           home: Scaffold(body: SongConstructor(initialSections: [])),
         ),
       );
-
-      // Expand to see empty state
-      await expandSongConstructor(tester);
 
       expect(find.text('No sections yet'), findsOneWidget);
     });
@@ -80,9 +55,6 @@ void main() {
           home: Scaffold(body: SongConstructor(initialSections: sections)),
         ),
       );
-
-      // Expand
-      await expandSongConstructor(tester);
 
       expect(find.text('Intro'), findsOneWidget);
       expect(find.text('Verse'), findsOneWidget);
@@ -102,9 +74,6 @@ void main() {
           ),
         ),
       );
-
-      // Expand
-      await expandSongConstructor(tester);
 
       // Tap Add Section - opens dialog
       await tester.tap(
@@ -137,9 +106,6 @@ void main() {
           ),
         ),
       );
-
-      // Expand
-      await expandSongConstructor(tester);
 
       // Tap on section card to edit
       await tester.tap(find.text('Intro').hitTestable());
@@ -178,9 +144,6 @@ void main() {
         ),
       );
 
-      // Expand
-      await expandSongConstructor(tester);
-
       // Tap delete button
       await tester.tap(find.byKey(const Key('section_delete_1')).hitTestable());
       await tester.pumpAndSettle();
@@ -204,38 +167,106 @@ void main() {
       expect(capturedSections!.first.name, equals('Intro'));
     });
 
-    testWidgets('auto-generate creates sections', (tester) async {
-      final sections = [Section(id: '1', name: 'Intro')];
-
-      List<Section>? capturedSections;
-
+    testWidgets('two deleted sections come back in any order', (tester) async {
+      List<Section>? kept;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: SongConstructor(
-              initialSections: sections,
-              onChange: (sections) => capturedSections = sections,
+              initialSections: [
+                Section(id: '1', name: 'Intro'),
+                Section(id: '2', name: 'Verse'),
+              ],
+              onChange: (sections) => kept = sections,
             ),
           ),
         ),
       );
+      await tester.tap(find.byKey(const Key('section_delete_2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('section_delete_1')));
+      await tester.pumpAndSettle();
+      expect(kept, isEmpty);
 
-      // Expand to show auto-generate button
-      await expandSongConstructor(tester);
-
-      // Tap Auto-Generate
-      await tester.tap(
-        find.byKey(const Key('song_constructor_auto_generate')).hitTestable(),
-      );
-      await tester.pump();
-
-      expect(capturedSections, isNotNull);
-      // Auto-generate creates 3-7 sections
-      expect(capturedSections!.length, greaterThanOrEqualTo(3));
-      expect(capturedSections!.length, lessThanOrEqualTo(7));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(kept!.map((s) => s.id), ['1', '2']);
     });
 
-    testWidgets('pill view shows in collapsed state', (tester) async {
+    testWidgets('of two old sections with one id only one is deleted', (
+      tester,
+    ) async {
+      List<Section>? kept;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SongConstructor(
+              initialSections: [
+                Section(id: '1', name: 'Intro'),
+                Section(id: '1', name: 'Verse'),
+              ],
+              onChange: (sections) => kept = sections,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('section_delete_1')).last);
+      await tester.pumpAndSettle();
+      expect(kept!.map((s) => s.name), ['Intro']);
+    });
+
+    testWidgets('a swipe left deletes with Undo, a swipe right edits', (
+      tester,
+    ) async {
+      List<Section>? kept;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SongConstructor(
+              initialSections: [
+                Section(id: '1', name: 'Intro'),
+                Section(id: '2', name: 'Verse'),
+              ],
+              onChange: (sections) => kept = sections,
+            ),
+          ),
+        ),
+      );
+      await tester.drag(find.text('Intro'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(kept!.map((s) => s.id), ['2']);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(kept!.map((s) => s.id), ['1', '2']);
+      expect(find.text('Intro'), findsOneWidget);
+
+      await tester.drag(find.text('Verse'), const Offset(600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Section'), findsOneWidget);
+      expect(kept, hasLength(2));
+    });
+
+    testWidgets('Undo after the form is closed does no harm', (tester) async {
+      Widget app(Widget body) => MaterialApp(home: Scaffold(body: body));
+      await tester.pumpWidget(
+        app(
+          SongConstructor(
+            initialSections: [Section(id: '1', name: 'Intro')],
+          ),
+        ),
+      );
+      await tester.drag(find.text('Intro'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(app(const SizedBox()));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the preview draws a block for every section', (tester) async {
       final sections = [
         Section(id: '1', name: 'Intro', colorValue: 0xFFFF5350),
         Section(id: '2', name: 'Verse', duration: 2, colorValue: 0xFF66BB6A),
@@ -243,12 +274,14 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: SongConstructor(initialSections: sections)),
+          home: Scaffold(body: PillView(sections: sections)),
         ),
       );
 
-      // Find the pill container
-      expect(find.byType(Container), findsWidgets);
+      expect(
+        tester.widgetList<Expanded>(find.byType(Expanded)).map((e) => e.flex),
+        [1, 2],
+      );
     });
 
     testWidgets(
@@ -271,18 +304,15 @@ void main() {
           ),
         );
 
-        // First build: no sections yet -> empty placeholder in the pill view.
-        expect(find.text('No structure yet'), findsOneWidget);
+        // First build: no sections yet -> the empty message.
+        expect(find.text('No sections yet'), findsOneWidget);
 
         // Sections arrive one frame later.
         hostKey.currentState!.loadSections();
         await tester.pump();
 
         // The map must reflect the loaded sections, not the empty snapshot.
-        expect(find.text('No structure yet'), findsNothing);
-
-        // And the real section names render once expanded.
-        await expandSongConstructor(tester);
+        expect(find.text('No sections yet'), findsNothing);
         expect(find.text('Intro'), findsOneWidget);
         expect(find.text('Chorus'), findsOneWidget);
       },
@@ -294,44 +324,46 @@ void main() {
       // A parent rebuild that re-supplies the same sections (by id) must not
       // clobber edits the user just made inside the constructor.
       final hostKey = GlobalKey<_DeferredSectionsHostState>();
-      final sections = [Section(id: '1', name: 'Intro')];
+      final sections = [
+        Section(id: '1', name: 'Intro'),
+        Section(id: '2', name: 'Verse'),
+      ];
       await tester.pumpWidget(
         _DeferredSectionsHost(key: hostKey, deferredSections: sections),
       );
       hostKey.currentState!.loadSections();
       await tester.pump();
 
-      await expandSongConstructor(tester);
       expect(find.text('Intro'), findsOneWidget);
+
+      // The user's edit: swipe Verse away.
+      await tester.drag(find.text('Verse'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Verse'), findsNothing);
 
       // Parent rebuilds with an id-equal list (e.g. unrelated form keystroke).
       hostKey.currentState!.rebuildWithEqualList();
       await tester.pump();
 
       expect(find.text('Intro'), findsOneWidget);
+      expect(find.text('Verse'), findsNothing);
     });
   });
 
   group('SongFormData with sections integration', () {
     test('setSections updates form data', () {
-      // This would be better in an integration test file
-      // Included here for completeness
-      final sections = [
+      final form = SongFormData();
+      form.setSections([
         Section(id: '1', name: 'Intro'),
         Section(id: '2', name: 'Verse'),
-      ];
+      ]);
+      final sections = form.sections;
 
       expect(sections.length, equals(2));
       expect(sections[0].name, equals('Intro'));
       expect(sections[1].name, equals('Verse'));
     });
   });
-}
-
-Future<void> expandSongConstructor(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.keyboard_arrow_down).hitTestable());
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 250));
 }
 
 /// Host that mimics the add/edit song screen: sections are absent on the first

@@ -6,7 +6,7 @@
   "modal": "sheet",
   "body": [
     {
-      "t": "sheet",
+      "t": "sheet", "close": false,
       "c": [
         {
           "t": "row",

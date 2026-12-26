@@ -35,7 +35,7 @@ and the backing always play from one clock, so they stay in time.
   - **Song** plays on through the following sections to the end of the song.
     The highlighted pad follows the section being played.
 - **Quantize** — when a tapped pad starts:
-  - **Beat** on the next beat, **Bar** on the next bar.
+  - **Bar** on the next bar.
   - **Block** after the section that is playing has finished, so the next block
     starts exactly where the previous one ends. With nothing playing it starts
     at the next bar.

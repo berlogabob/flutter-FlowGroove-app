@@ -12,7 +12,9 @@ import 'package:flutter/foundation.dart'
         LicenseRegistry,
         kDebugMode,
         kIsWeb,
-        kReleaseMode;
+        kReleaseMode,
+        visibleForTesting;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -27,17 +29,21 @@ import 'providers/auth/auth_provider.dart';
 import 'providers/data/data_providers.dart';
 import 'providers/keep_screen_on_provider.dart';
 import 'providers/metronome_runtime_providers.dart';
+import 'providers/output_delay_provider.dart';
 import 'providers/practice_stats_provider.dart';
 import 'providers/theme_mode_provider.dart';
 import 'repositories/metronome_session_repository.dart';
 import 'router/app_router.dart';
 import 'screens/songs/components/song_constructor/core/theme/section_color_manager.dart';
+import 'screens/update_required_screen.dart';
 import 'services/analytics_service.dart';
 import 'services/crash_reporting.dart';
 import 'services/metronome_preferences.dart';
 import 'theme/mono_pulse_theme.dart';
 import 'utils/adaptive_text_scale.dart';
 import 'utils/app_locales.dart';
+import 'utils/reload_page_stub.dart'
+    if (dart.library.js_interop) 'utils/reload_page_web.dart';
 import 'utils/responsive_breakpoints.dart';
 import 'utils/snackbar.dart';
 import 'widgets/config_error_widget.dart';
@@ -66,6 +72,8 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
       ),
     ),
   );
+
+  LicenseRegistry.addLicense(fontLicenses);
 
   // debugPrint still emits in release builds; silence the app's ~250 log
   // call sites globally instead of guarding each one.
@@ -127,12 +135,8 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
     );
   };
 
-  // Initialize Hive for offline caching
-  await Hive.initFlutter();
-  await Hive.openBox<dynamic>(MetronomeSessionRepository.boxName);
-  await Hive.openBox<dynamic>('metronome_presets_v1');
-  MetronomeSessionRepository.storageReady = true;
-  MetronomePreferences.storageReady = true;
+  await openLocalHistory();
+  await MetronomePreferences.open();
 
   // Section colors chosen by the user, needed by the first song drawn.
   await SectionColorManager.load();
@@ -145,7 +149,7 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
   } on ConfigValidationException catch (e) {
     debugPrint('❌ Configuration validation failed: ${e.message}');
     // Run error app with validation error
-    runApp(ConfigErrorApp(exception: e));
+    runApp(ConfigErrorApp(exception: e, onRetry: kIsWeb ? reloadPage : main));
     return;
   }
 
@@ -181,6 +185,15 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
     runApp(const FirebaseErrorApp());
     return;
   }
+
+  // Before anything starts analytics: a signed-out visitor who came by an event
+  // link is not tracked. The router keeps this up to date afterwards.
+  await AnalyticsService.onLocation(
+    Uri.tryParse(WidgetsBinding.instance.platformDispatcher.defaultRouteName)
+            ?.path ??
+        '',
+    signedIn: FirebaseAuth.instance.currentUser != null,
+  );
 
   // Crashlytics on Android/iOS; collection follows the analytics consent
   // switch (applied by analyticsConsentProvider) and is off in debug builds.
@@ -239,6 +252,10 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
   // Apply the global "share usage analytics" preference (default on). Same
   // lazy-provider-construction pattern as keepScreenOnProvider above.
   rootContainer.read(analyticsConsentProvider);
+
+  // The click allows for headphones that sound late: load their delay, and
+  // follow the output.
+  unawaited(rootContainer.read(outputDelayProvider.notifier).start());
 
   // Pre-initialize audio engine for instant first beat (deferred to avoid blocking startup)
   if (!kIsWeb) {
@@ -319,6 +336,33 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
   );
 }
 
+/// The licences of the bundled fonts, for the licences page.
+@visibleForTesting
+Stream<LicenseEntry> fontLicenses() async* {
+  for (final (font, file) in const [
+    ('Marcellus', 'OFL-marcellus'),
+    ('Roboto', 'LICENSE-roboto'),
+    ('Source Serif 4', 'OFL-sourceserif4'),
+  ]) {
+    yield LicenseEntryWithLineBreaks([
+      font,
+    ], await rootBundle.loadString('assets/fonts/$file.txt'));
+  }
+}
+
+/// Opens the box with practice sessions from old app versions. Without it the
+/// app still starts: only their upload waits for a later launch.
+@visibleForTesting
+Future<void> openLocalHistory() async {
+  try {
+    await Hive.initFlutter();
+    await Hive.openBox<dynamic>(MetronomeSessionRepository.boxName);
+    MetronomeSessionRepository.storageReady = true;
+  } catch (e) {
+    debugPrint('Local practice history is not available: $e');
+  }
+}
+
 class FlowGrooveApp extends ConsumerWidget {
   const FlowGrooveApp({super.key});
 
@@ -377,7 +421,7 @@ class FlowGrooveApp extends ConsumerWidget {
             return _withDesktopWiki(child ?? const SizedBox.shrink());
           },
         );
-        return AdaptiveTextScale(child: app);
+        return AdaptiveTextScale(child: UpdateGate(child: app));
       },
     );
   }
@@ -412,9 +456,14 @@ Widget _withDesktopWiki(Widget app) {
 
 /// Error app displayed when configuration validation fails
 class ConfigErrorApp extends StatelessWidget {
-  const ConfigErrorApp({required this.exception, super.key});
+  const ConfigErrorApp({
+    required this.exception,
+    required this.onRetry,
+    super.key,
+  });
 
   final ConfigValidationException exception;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -424,14 +473,7 @@ class ConfigErrorApp extends StatelessWidget {
       theme: MonoPulseTheme.theme,
       darkTheme: MonoPulseTheme.theme,
       themeMode: ThemeMode.dark,
-      home: ConfigErrorWidget(
-        exception: exception,
-        onRetry: () {
-          // Reload the app
-          // Note: This is a simple reload - in production you might want more sophisticated handling
-          debugPrint('Retry requested - reloading app');
-        },
-      ),
+      home: ConfigErrorWidget(exception: exception, onRetry: onRetry),
     );
   }
 }

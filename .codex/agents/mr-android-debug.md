@@ -88,7 +88,7 @@ R (in flutter run terminal)
 adb logcat
 
 # Filter by app package
-adb logcat --pid=$(adb shell pidof -s com.berlogabob.repsync)
+adb logcat --pid=$(adb shell pidof -s com.flowgroove.app)
 
 # Filter by priority (E=Error, W=Warning, I=Info, D=Debug, V=Verbose)
 adb logcat *:E
@@ -156,7 +156,7 @@ adb shell wm density reset
 ### Haptic Feedback Testing
 ```bash
 # Check vibration permission
-adb shell dumpsys package com.berlogabob.repsync | grep -A 5 "VIBRATE"
+adb shell dumpsys package com.flowgroove.app | grep -A 5 "VIBRATE"
 
 # Test vibration manually via app
 # Trigger haptic in app and observe:
@@ -192,23 +192,23 @@ adb shell setprop persist.sys.orientation.portrait false
 flutter pub global run devtools
 
 # Check memory usage
-adb shell dumpsys meminfo com.berlogabob.repsync
+adb shell dumpsys meminfo com.flowgroove.app
 
 # Real-time memory monitoring
-watch -n 1 'adb shell dumpsys meminfo com.berlogabob.repsync | grep TOTAL'
+watch -n 1 'adb shell dumpsys meminfo com.flowgroove.app | grep TOTAL'
 
 # Profile GPU rendering
 adb shell dumpsys SurfaceFlinger --latency-clear
 adb shell dumpsys SurfaceFlinger --latency
 
 # Check for jank
-adb shell dumpsys gfxinfo com.berlogabob.repsync
+adb shell dumpsys gfxinfo com.flowgroove.app
 
 # CPU profiling via Flutter DevTools
 # Open DevTools -> Performance tab -> Record
 
 # Battery impact
-adb shell dumpsys batterystats --checkin com.berlogabob.repsync
+adb shell dumpsys batterystats --checkin com.flowgroove.app
 adb shell dumpsys batterystats --reset
 ```
 

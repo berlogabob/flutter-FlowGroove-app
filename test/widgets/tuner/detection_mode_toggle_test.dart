@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flowgroove/models/instrument.dart';
@@ -25,6 +26,27 @@ void main() {
       ),
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
+  });
+
+  testWidgets('a screen reader hears which pill is chosen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const Scaffold(body: Center(child: DetectionModeToggle())),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Auto')),
+      isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Manual')),
+      isSemantics(isButton: true, isSelected: false, hasTapAction: true),
+    );
     semantics.dispose();
   });
 
@@ -130,7 +152,7 @@ class _Microphone implements AudioInput {
   @override
   Future<Stream<Uint8List>> start() async {
     isRecording = true;
-    return const Stream.empty();
+    return StreamController<Uint8List>().stream;
   }
 
   @override

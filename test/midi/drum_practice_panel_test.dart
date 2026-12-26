@@ -26,12 +26,17 @@ class _Player implements DrumPlayer {
   @override
   bool playing = false;
   double? loadedBpm;
+  bool failStart = false;
   @override
   Stream<int> get stepStream => const Stream.empty();
   @override
   Future<void> load(MidiPattern p, double bpm) async => loadedBpm = bpm;
   @override
-  Future<void> start() async => playing = true;
+  Future<void> start() async {
+    if (failStart) throw StateError('no audio');
+    playing = true;
+  }
+
   @override
   Future<void> stop() async => playing = false;
   @override
@@ -220,6 +225,33 @@ void main() {
     },
   );
 
+  testWidgets('a pattern that fails to start says why', (tester) async {
+    repo.entries.add(
+      SongLabEntry(
+        id: 'midi',
+        songId: song.id,
+        type: LabEntryType.midi,
+        title: 'midi entry',
+        authorId: 'user-1',
+        createdAt: DateTime(2024),
+        updatedAt: DateTime(2024),
+        midi: pattern.toJson(),
+      ),
+    );
+    player.failStart = true;
+    await pump(
+      tester,
+      const Scaffold(body: DrumPracticePanel(songId: 'song-1')),
+    );
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Could not play the drum pattern.'),
+      findsOneWidget,
+    );
+    expect(find.text('Play'), findsOneWidget);
+  });
+
   testWidgets('Sync with click defaults on and updates provider state', (
     tester,
   ) async {
@@ -354,7 +386,7 @@ void main() {
         await tester.ensureVisible(find.text('Import .mid'));
         await tester.tap(find.text('Import .mid'));
         await tester.pumpAndSettle();
-        expect(find.text('Truncated MIDI data'), findsOneWidget);
+        expect(find.text('Not a valid MIDI file'), findsOneWidget);
         expect(repo.saved, hasLength(1));
         expect(tester.takeException(), isNull);
       },

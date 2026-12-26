@@ -1,18 +1,16 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/audio_region.dart';
 import '../../services/audio/audio_analysis.dart';
-import '../../services/audio/song_structure.dart'
-    show SongStructure, analyseStructure;
+import '../../services/audio/audio_scan.dart';
+import '../../services/audio/song_structure.dart' show SongStructure;
 import '../../theme/mono_pulse_theme.dart';
 import '../../widgets/app_sheet.dart';
 
-SongStructure? analyseStructureRequest((Int16List, AudioGrid) request) =>
-    _songStructure(request.$1, request.$2);
-
+/// Cuts a recording into regions, or finds its tempo grid. The recording is
+/// scanned once, off the screen's thread; the controls only pick from that.
 Future<Object?> showAutoSliceSheet(
   BuildContext context, {
   required AudioGrid? grid,
@@ -30,29 +28,36 @@ Future<Object?> showAutoSliceSheet(
   var foundCuts = 0;
   var parts = true;
   SongStructure? structure;
-  Future<Int16List?>? structureFuture;
+  List<double>? envelope;
   ({double bpm, int firstDownbeatMs})? suggestion;
-  final pcmFuture = ensurePcm().then((pcm) {
-    if (pcm != null && pcm.isNotEmpty) {
-      suggestion = estimateGrid(pcm, 22050, hintBpm: songBpm());
-    }
+  final pcmFuture = ensurePcm();
+  final tempoScan = pcmFuture.then((pcm) async {
+    if (pcm == null || pcm.isEmpty) return pcm;
+    final scan = await audioScan.tempo(pcm, hintBpm: songBpm());
+    (suggestion, envelope) = (scan.tempo, scan.envelope);
     return pcm;
   });
+  Future<Int16List?>? sectionScan;
   final result = await showAppSheet<Object>(
     context: context,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, sheetSetState) => FutureBuilder<Int16List?>(
-        future: mode == 3 && grid != null
-            ? structureFuture ??= pcmFuture.then((pcm) async {
-                if (pcm != null && pcm.isNotEmpty) {
-                  structure = await compute(analyseStructureRequest, (
-                    pcm,
-                    grid,
-                  ));
+        future: mode != 3
+            ? tempoScan
+            : sectionScan ??= pcmFuture.then((pcm) async {
+                if (pcm == null || pcm.isEmpty) return pcm;
+                if (grid != null) {
+                  structure = await audioScan.structure(pcm, grid);
+                } else {
+                  final cuts = await audioScan.sections(pcm);
+                  found = cuts;
+                  foundCuts = suggestedSectionCuts(
+                    cuts,
+                    songSections: songSections(),
+                  );
                 }
                 return pcm;
-              })
-            : pcmFuture,
+              }),
         builder: (context, snapshot) {
           final loading = snapshot.connectionState != ConnectionState.done;
           final pcm = snapshot.data;
@@ -71,20 +76,13 @@ Future<Object?> showAutoSliceSheet(
                       endMs: section.endMs,
                     ),
                 ];
-          if (mode == 3 && grid == null && hasPcm && found == null) {
-            found = sectionCuts(pcm, 22050, grid: grid);
-            foundCuts = suggestedSectionCuts(
-              found!,
-              songSections: songSections(),
-            );
-          }
           final cuts = mode == 1 && grid != null
               ? gridCuts(grid, everyBars: everyBars, durationMs: durationMs())
               : mode == 3 && found != null
               ? topSectionCuts(found!, foundCuts)
-              : mode == 2 && hasPcm
-              ? detectOnsets(
-                      pcm,
+              : mode == 2 && envelope != null
+              ? onsetsIn(
+                      envelope!,
                       22050,
                       sensitivity: sensitivity,
                       minGapMs: 250,
@@ -258,14 +256,3 @@ Future<Object?> showAutoSliceSheet(
 }
 
 int _none() => 0;
-
-/// The Song Map's structure of [pcm] (22.05 kHz) on [grid], its phrases
-/// counted from where the band comes in after an opening in free time.
-// Here at the end: a line added above the sheet's dialogs unlinks their spec.
-SongStructure? _songStructure(Int16List pcm, AudioGrid grid) =>
-    analyseStructure(
-      pcm,
-      22050,
-      grid,
-      entryMs: freeTimeEntryMs(pcm, 22050, grid),
-    );

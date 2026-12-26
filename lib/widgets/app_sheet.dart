@@ -13,6 +13,10 @@ abstract interface class SheetWithClose {}
 /// Beside the handle is a Close button. [showClose] is false for content that
 /// has one and cannot say so as a [SheetWithClose]. Content that passes
 /// [showDragHandle] false draws [SheetHandle] itself.
+///
+/// A drag closes a sheet without asking its `PopScope`. Content that holds
+/// unsaved work passes [enableDrag] false: then only a swipe on the handle
+/// closes it, and that one asks.
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -20,6 +24,7 @@ Future<T?> showAppSheet<T>({
   bool useSafeArea = true,
   bool showDragHandle = true,
   bool showClose = true,
+  bool enableDrag = true,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   // A root sheet no longer leaves with the page that opened it (browser back,
@@ -44,6 +49,7 @@ Future<T?> showAppSheet<T>({
     useRootNavigator: true,
     isScrollControlled: isScrollControlled,
     useSafeArea: useSafeArea,
+    enableDrag: enableDrag,
     // The handle is drawn here, to share its row with the Close button.
     showDragHandle: false,
     builder: (sheetContext) {
@@ -57,7 +63,18 @@ Future<T?> showAppSheet<T>({
             padding: const EdgeInsets.only(top: kMinInteractiveDimension),
             child: content,
           ),
-          SheetHandle(showClose: showClose && content is! SheetWithClose),
+          GestureDetector(
+            onVerticalDragEnd: enableDrag
+                ? null
+                : (drag) {
+                    if ((drag.primaryVelocity ?? 0) > 0) {
+                      Navigator.maybePop(sheetContext);
+                    }
+                  },
+            child: SheetHandle(
+              showClose: showClose && content is! SheetWithClose,
+            ),
+          ),
         ],
       );
     },

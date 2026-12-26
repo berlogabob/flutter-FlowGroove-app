@@ -110,6 +110,46 @@ describe("ensureCanonicalSong callable", function () {
     );
   });
 
+  it("gives one entry to people who add one recording at the same moment", async () => {
+    // The titles differ, so only the id says that it is the same recording.
+    const added = await Promise.all(
+      ["Song", "Song (Live)", "Song - Remastered"].map((title) =>
+        callEnsure({ title, artist: "Artist", isrc: "USRC17607839" })),
+    );
+
+    assert.equal(await canonicalSongCount(), 1);
+    assert.equal(new Set(added.map((song) => song.canonicalSongId)).size, 1);
+  });
+
+  for (const [field, stored, sent] of [
+    ["isrc", "USRC17607839", " us-rc1-76-07839 "],
+    ["isrc", "US-RC1-76-07839", "USRC17607839"],
+    ["musicBrainzId", "550e8400-e29b-41d4-a716-446655440000",
+      "550E8400-E29B-41D4-A716-446655440000"],
+    ["spotifyId", "4uLU6hMCjMI75M1A2tKUQC",
+      "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc"],
+  ]) {
+    it(`knows ${stored} written as ${sent}`, async () => {
+      await seedCanonicalSong("known", { [field]: stored });
+      const song = await callEnsure({
+        title: "Different", artist: "Different", [field]: sent,
+      });
+      assert.equal(song.canonicalSongId, "known");
+    });
+  }
+
+  it("stores external ids in one spelling", async () => {
+    const { canonicalSongId } = await callEnsure({
+      title: "Song",
+      artist: "Artist",
+      isrc: "us-rc1-76-07839",
+      spotifyId: "spotify:track:4uLU6hMCjMI75M1A2tKUQC",
+    });
+    const doc = await db.collection("canonical_songs").doc(canonicalSongId).get();
+    assert.equal(doc.data().isrc, "USRC17607839");
+    assert.equal(doc.data().spotifyId, "4uLU6hMCjMI75M1A2tKUQC");
+  });
+
   it("ignores a non-active canonical when deduping by external id", async () => {
     // Prod shape: an orphaned pre-Unicode-fix artifact shared MBID edf8d9b5 with
     // the real canonical, so every ensure for that recording threw. Retiring the

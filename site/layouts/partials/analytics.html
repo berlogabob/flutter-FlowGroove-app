@@ -1,50 +1,99 @@
-{{- /* layouts/partials/analytics.html - GA4 and Microsoft Clarity */ -}}
-
-<!-- Google Analytics 4 -->
-{{- with .Site.Params.analytics.ga4_id -}}
-<script async src="https://www.googletagmanager.com/gtag/js?id={{ . }}"></script>
+{{- /* layouts/partials/analytics.html - GA4 and Microsoft Clarity, only after "Yes" */ -}}
+{{- $ga := .Site.Params.analytics.ga4_id -}}
+{{- $clarity := .Site.Params.analytics.clarity_id -}}
+{{- if or $ga $clarity }}
 <script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', '{{ . }}', {
-    'send_page_view': true,
-    'anonymize_ip': true
-  });
-  
-  // Custom event: Ko-fi button click
-  function trackKofiClick() {
-    gtag('event', 'kofi_click', {
-      'event_category': 'engagement',
-      'event_label': 'support_dev'
-    });
-  }
-  
-  // Custom event: Demo trial
-  function trackDemoClick() {
-    gtag('event', 'demo_trial', {
-      'event_category': 'conversion',
-      'event_label': 'try_demo'
-    });
-  }
-  
-  // Custom event: FAQ expand
-  function trackFAQClick(question) {
-    gtag('event', 'faq_expand', {
-      'event_category': 'engagement',
-      'event_label': question
-    });
-  }
-</script>
-{{- end -}}
+(function () {
+  // Theme pages include this partial twice.
+  if (window.fgConsent) return;
+  window.fgConsent = true;
+  var ga = '{{ $ga }}', clarityId = '{{ $clarity }}', key = 'fg-consent';
+  var loaded = false, banner = null;
 
-<!-- Microsoft Clarity -->
-{{- with .Site.Params.analytics.clarity_id -}}
-<script type="text/javascript">
-  (function(c,l,a,r,i,t,y){
-    c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-    t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-    y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-  })(window, document, "clarity", "script", '{{ . }}');
+  function choice() {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function add(src) {
+    var script = document.createElement('script');
+    script.async = true;
+    script.src = src;
+    document.head.appendChild(script);
+  }
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    if (ga) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', ga, { send_page_view: true, anonymize_ip: true });
+      window.trackFAQClick = function (question) {
+        window.gtag('event', 'faq_expand', { event_category: 'engagement', event_label: question });
+      };
+      add('https://www.googletagmanager.com/gtag/js?id=' + ga);
+    }
+    if (clarityId) {
+      window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+      window.clarity('consent');
+      add('https://www.clarity.ms/tag/' + clarityId);
+    }
+  }
+  // Removes the statistics cookies of this site, also those set before we asked.
+  function forget() {
+    var parent = '.' + location.hostname.split('.').slice(-2).join('.');
+    document.cookie.split(';').forEach(function (cookie) {
+      var name = cookie.split('=')[0].trim();
+      if (!/^_(ga|gid|gat|cl)/.test(name)) return;
+      var gone = name + '=; max-age=0; path=/';
+      document.cookie = gone;
+      document.cookie = gone + '; domain=' + location.hostname;
+      document.cookie = gone + '; domain=' + parent;
+    });
+  }
+  function choose(value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+    banner.remove();
+    banner = null;
+    if (value === 'yes') return load();
+    forget();
+    // Scripts that already run stop only with a new page.
+    if (loaded) location.reload();
+  }
+  function element(tag, parent, text) {
+    var node = document.createElement(tag);
+    if (text) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+  function ask() {
+    if (banner) return;
+    banner = element('div', document.body);
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-label', 'Cookie choice');
+    banner.setAttribute('style', 'position:fixed;left:0;right:0;bottom:0;z-index:1000;padding:1rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:center;background:var(--paper);color:var(--ink);border-top:1px solid var(--ink)');
+    var text = element('p', banner, 'May we count visits and record how pages are used? We would use Google Analytics and Microsoft Clarity, which records clicks and scrolling and sets cookies. Neither is loaded unless you say yes. ');
+    text.setAttribute('style', 'margin:0;max-width:44rem');
+    element('a', text, 'Privacy').setAttribute('href', '{{ "privacy/" | relURL }}');
+    ['Yes', 'No'].forEach(function (label) {
+      var button = element('button', banner, label);
+      button.setAttribute('type', 'button');
+      button.setAttribute('class', 'button');
+      button.addEventListener('click', function () { choose(label.toLowerCase()); });
+    });
+  }
+
+  if (choice() === 'yes') load();
+  document.addEventListener('DOMContentLoaded', function () {
+    var footer = document.querySelector('.footer-legal');
+    if (footer) {
+      var again = element('button', footer, 'Cookie choice');
+      again.setAttribute('type', 'button');
+      again.setAttribute('style', 'margin-left:.75rem;background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer');
+      again.addEventListener('click', ask);
+    }
+    var saved = choice();
+    if (saved !== 'yes' && saved !== 'no') ask();
+  });
+})();
 </script>
 {{- end -}}

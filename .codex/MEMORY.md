@@ -46,7 +46,7 @@ This is the distilled memory bank for active sequential work. Use it before `PLA
 - `ConnectivityService` no longer owns a hard dependency on `Connectivity()`. Use `connectivityClientProvider` overrides with a local fake client in tests.
 - `OfflineIndicator` only renders when `offlineProvider == true`; widget tests must override provider state explicitly instead of assuming an offline default.
 - `MetronomeNotifier` no longer constructs audio, haptics, or wakelock services directly. Use `metronomeAudioClientProvider`, `metronomeHapticsProvider`, and `wakelockProvider` overrides in fast tests.
-- Canonical metronome BPM contract is `10-260` across notifier logic and user-facing metronome inputs.
+- Canonical metronome BPM contract is `1-400` (`MetronomeTempoRange`) across notifier logic and user-facing metronome inputs.
 - `MetronomeState.copyWith` now supports explicit `null` clearing for `loadedSong` and `loadedSetlist`; use that path instead of assuming nullable fields can be cleared with the old `??` semantics.
 
 ## Durable Working Rules

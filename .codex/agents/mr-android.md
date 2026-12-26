@@ -38,7 +38,7 @@ You are MrAndroid. Specialize in Android platform debugging.
 ### Logs Snippet
 ```
 E/AndroidRuntime: FATAL EXCEPTION: main
-Process: com.berlogabob.repsync, PID: 12345
+Process: com.flowgroove.app, PID: 12345
 java.lang.NullPointerException: Attempt to invoke virtual method 'void android.widget.TextView.setText(java.lang.CharSequence)' on a null object reference
 ```
 

@@ -13,4 +13,15 @@ void main() {
       AudioRoute.speaker,
     ); // safe default
   });
+
+  test('reads the name of an output, and the plain route of before', () {
+    expect(
+      AudioRouteMonitor.parseOutput({'route': 'bluetooth', 'name': 'Buds'}),
+      (route: AudioRoute.bluetooth, name: 'Buds'),
+    );
+    expect(AudioRouteMonitor.parseOutput('wired'), (
+      route: AudioRoute.wired,
+      name: '',
+    ));
+  });
 }

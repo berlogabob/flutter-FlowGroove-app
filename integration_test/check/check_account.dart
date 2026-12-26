@@ -9,6 +9,7 @@ import 'package:flowgroove/screens/auth/register_screen.dart';
 import 'package:flowgroove/screens/home_screen.dart';
 import 'package:flowgroove/screens/login_screen.dart';
 import 'package:flowgroove/screens/profile_screen.dart';
+import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -100,7 +101,7 @@ void registerAccountChecks() {
       await scrollTo(tester, find.text('Sign Out'), find.byType(ProfileScreen), 'Sign Out button');
       await tapOn(tester, find.text('Sign Out'), 'Sign Out button');
       await see(tester, find.byType(AlertDialog), 'confirmation dialog');
-      await tapOn(tester, find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(TextButton, 'Sign Out')), 'Sign Out in the dialog');
+      await tapOn(tester, find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(CustomButton, 'Sign Out')), 'Sign Out in the dialog');
       await see(tester, find.byType(LoginScreen), 'login screen after signing out');
       if (FirebaseAuth.instance.currentUser != null) {
         fail('expected no signed-in user after Sign Out; observed ${FirebaseAuth.instance.currentUser?.email}');

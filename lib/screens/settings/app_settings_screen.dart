@@ -3,18 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../providers/analytics_consent_provider.dart';
 import '../../providers/haptics_provider.dart';
 import '../../providers/keep_screen_on_provider.dart';
+import '../../providers/output_delay_provider.dart';
 import '../../providers/theme_mode_provider.dart';
 import '../../services/telegram_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/app_version.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
+import '../../widgets/metronome/delay_sheet.dart';
 import '../../widgets/metronome/reliability_sheet.dart';
 import '../../widgets/support_sheet.dart';
 import '../../widgets/unified_item/setlist_card_actions.dart';
@@ -38,8 +39,6 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
   bool? _ignoringBatteryOptimizations;
   bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  static const _latencyKey = 'metronome_latency_offset_ms';
-  int _latencyMs = 0;
   String _version = 'Loading...';
 
   @override
@@ -47,11 +46,6 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadBatteryState();
-    SharedPreferences.getInstance().then((prefs) {
-      if (mounted) {
-        setState(() => _latencyMs = prefs.getInt(_latencyKey) ?? 0);
-      }
-    });
     loadAppVersionString().then((v) {
       if (mounted) setState(() => _version = v);
     });
@@ -109,17 +103,11 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
     }
   }
 
-  Future<void> _setLatency(int ms) async {
-    final clamped = ms.clamp(-200, 500);
-    setState(() => _latencyMs = clamped);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_latencyKey, clamped);
-  }
-
   @override
   Widget build(BuildContext context) {
     final keepScreenOn = ref.watch(keepScreenOnProvider);
     final haptics = ref.watch(hapticsEnabledProvider);
+    final delayMs = ref.watch(outputDelayProvider).delayMs;
     final analyticsConsent = ref.watch(analyticsConsentProvider);
     final themeMode = ref.watch(themeModeProvider);
 
@@ -251,41 +239,38 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
             ]),
             const SizedBox(height: MonoPulseSpacing.lg),
             _section(context, 'Advanced', [
-              ListTile(
-                leading: const Icon(
-                  Icons.battery_charging_full,
-                  color: MonoPulseColors.accentOrange,
+              if (_isAndroid)
+                ListTile(
+                  leading: const Icon(
+                    Icons.battery_charging_full,
+                    color: MonoPulseColors.accentOrange,
+                  ),
+                  title: const Text('Keep timing reliable'),
+                  subtitle: const Text('Phone battery setup and manual steps'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showReliabilitySheet(context),
                 ),
-                title: const Text('Keep timing reliable'),
-                subtitle: const Text('Phone battery setup and manual steps'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showReliabilitySheet(context),
-              ),
               ListTile(
                 leading: const Icon(
                   Icons.timer_outlined,
                   color: MonoPulseColors.accentOrange,
                 ),
-                title: const Text('Audio latency offset'),
+                title: const Text('Sound delay'),
                 subtitle: const Text(
                   'Shift the metronome click if your audio route lags',
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      tooltip: 'Decrease latency',
-                      icon: const Icon(Icons.remove),
-                      onPressed: () => _setLatency(_latencyMs - 10),
+                    Text(
+                      '$delayMs ms',
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    Text('$_latencyMs ms'),
-                    IconButton(
-                      tooltip: 'Increase latency',
-                      icon: const Icon(Icons.add),
-                      onPressed: () => _setLatency(_latencyMs + 10),
-                    ),
+                    const SizedBox(width: MonoPulseSpacing.sm),
+                    const Icon(Icons.chevron_right),
                   ],
                 ),
+                onTap: () => showDelaySheet(context),
               ),
               if (_isAndroid)
                 ListTile(

@@ -14,17 +14,28 @@ const db = admin.firestore();
 // Build a gen-2 CallableRequest ({ data, auth }); omit auth for unauthenticated.
 const req = (uid, token) => (uid ? { auth: { uid, token: token || {} } } : {});
 
-function build() {
+function build({ fileError, audioError, onDeleteUser } = {}) {
   const deletedUsers = [];
   const deletedFiles = [];
   const deletedPrefixes = [];
-  const fakeAuth = { deleteUser: async (uid) => deletedUsers.push(uid) };
+  const fakeAuth = {
+    deleteUser: async (uid) => {
+      if (onDeleteUser) await onDeleteUser(uid);
+      deletedUsers.push(uid);
+    },
+  };
   const fakeBucket = {
     name: "test-bucket",
     file: (p) => ({
-      delete: async () => deletedFiles.push(p),
+      delete: async () => {
+        if (fileError) throw fileError;
+        deletedFiles.push(p);
+      },
     }),
-    deleteFiles: async ({ prefix }) => deletedPrefixes.push(prefix),
+    deleteFiles: async ({ prefix }) => {
+      if (audioError) throw audioError;
+      deletedPrefixes.push(prefix);
+    },
   };
   return {
     fn: functionsTest.wrap(
@@ -37,7 +48,7 @@ function build() {
 }
 
 async function clearAll() {
-  for (const c of ["users", "bands"]) {
+  for (const c of ["users", "bands", "joinAttempts", "telegramLinkTokens"]) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map((d) => db.recursiveDelete(d.ref)));
   }
@@ -69,6 +80,8 @@ describe("deleteAccount callable", function () {
     await db.collection("users").doc("u1").set({ name: "A" });
     await db.collection("users").doc("u1").collection("songs").doc("s1").set({ t: 1 });
     await db.collection("users").doc("u1").collection("setlists").doc("l1").set({ t: 1 });
+    await db.doc("telegramLinkTokens/mine").set({ uid: "u1" });
+    await db.doc("telegramLinkTokens/theirs").set({ uid: "u2" });
     const { fn, deletedUsers, deletedFiles, deletedPrefixes } = build();
 
     const result = await fn(req("u1"));
@@ -80,6 +93,8 @@ describe("deleteAccount callable", function () {
     assert.equal(songs.empty, true);
     assert.deepEqual(deletedUsers, ["u1"]);
     assert.deepEqual(deletedFiles, ["profile_pictures/u1.jpg"]);
+    assert.equal((await db.doc("telegramLinkTokens/mine").get()).exists, false);
+    assert.equal((await db.doc("telegramLinkTokens/theirs").get()).exists, true);
   });
 
   it("removes owned personal event grants, guest invites and shares on account deletion", async () => {
@@ -108,6 +123,53 @@ describe("deleteAccount callable", function () {
 
     // Only the personal prefix — band audio survives its members leaving.
     assert.deepEqual(deletedPrefixes, ["lab_audio/user/u1/"]);
+  });
+
+  it("deletes an account that never had a profile picture", async () => {
+    const { fn, deletedUsers } = build({ fileError: Object.assign(new Error("none"), { code: 404 }) });
+    assert.deepEqual(await fn(req("u1")), { ok: true });
+    assert.deepEqual(deletedUsers, ["u1"]);
+  });
+
+  for (const which of ["fileError", "audioError"]) {
+    it(`keeps the account and its data for another try when files stay behind (${which})`, async () => {
+      await db.doc("users/u1").set({ name: "A" });
+      const { fn, deletedUsers } = build({ [which]: Object.assign(new Error("down"), { code: 503 }) });
+      const logged = [];
+      const original = console.error;
+      console.error = (...args) => logged.push(args.join(" "));
+      try {
+        await assert.rejects(() => fn(req("u1")), (e) => e.code === "unavailable");
+      } finally {
+        console.error = original;
+      }
+      assert.ok(logged.some((line) => line.includes("u1") && line.includes("down")));
+      assert.deepEqual(deletedUsers, []);
+      assert.equal((await db.doc("users/u1").get()).exists, true);
+
+      assert.deepEqual(await build().fn(req("u1")), { ok: true });
+      assert.equal((await db.doc("users/u1").get()).exists, false);
+    });
+  }
+
+  it("deletes the wrong-code count and the former band roles", async () => {
+    const { joinAttemptRef } = require("../src/bands");
+    await db.doc("users/u1/formerBands/b1").set({ role: "viewer" });
+    await joinAttemptRef("uid:u1").set({ count: 2, resetAt: Date.now() + 1000 });
+    await joinAttemptRef("uid:u2").set({ count: 2, resetAt: Date.now() + 1000 });
+
+    await build().fn(req("u1"));
+
+    assert.equal((await db.doc("users/u1/formerBands/b1").get()).exists, false);
+    assert.equal((await joinAttemptRef("uid:u1").get()).exists, false);
+    assert.equal((await joinAttemptRef("uid:u2").get()).exists, true);
+  });
+
+  it("removes a profile that another device wrote back meanwhile", async () => {
+    await db.doc("users/u1").set({ name: "A" });
+    const { fn } = build({ onDeleteUser: (uid) => db.doc(`users/${uid}`).set({ name: "A" }) });
+    await fn(req("u1"));
+    assert.equal((await db.doc("users/u1").get()).exists, false);
   });
 
   it("dissolves a band where the leaver was the only member", async () => {
@@ -264,5 +326,24 @@ describe("deleteAccount callable", function () {
     assert.deepEqual(band.memberUids, ["u2"]);
     assert.deepEqual(band.adminUids, ["u2"]);
     assert.deepEqual(band.editorUids, ["u3"]);
+  });
+
+  it("removes the leaver's own tuner presets and keeps the band's", async () => {
+    const presets = {
+      mine: { ownerId: "u1", scope: "personal" },
+      mySong: { ownerId: "u1", scope: "song", songId: "s1" },
+      band: { ownerId: "u1", scope: "band", bandId: "b1" },
+      bandSong: { ownerId: "u1", scope: "song", songId: "s1", bandId: "b1" },
+      other: { ownerId: "u2", scope: "personal" },
+    };
+    for (const [id, data] of Object.entries(presets)) {
+      await db.doc(`tunerPresets/${id}`).set(data);
+    }
+
+    await build().fn(req("u1"));
+
+    const left = (await db.collection("tunerPresets").get()).docs.map((d) => d.id);
+    assert.deepEqual(left.sort(), ["band", "bandSong", "other"]);
+    await Promise.all(left.map((id) => db.doc(`tunerPresets/${id}`).delete()));
   });
 });

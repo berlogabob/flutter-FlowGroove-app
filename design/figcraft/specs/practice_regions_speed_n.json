@@ -1,7 +1,7 @@
 {
   "name": "Practice regions: Speed N%",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/practice_regions_screen.dart:2987",
+  "source": "lib/screens/practice_regions/click_sync.dart:187",
   "slot": 0,
   "modal": "sheet",
   "body": [

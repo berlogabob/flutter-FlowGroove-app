@@ -13,8 +13,8 @@ Test FTP deployment to stable environment (flowgroove.app)
 ### Prerequisites
 - FTP credentials in `.env` file:
   ```bash
-  FTP_HOST=194.39.124.68
-  FTP_USER=sounding
+  FTP_HOST=<ftp_host>
+  FTP_USER=<ftp_user>
   FTP_PASS=<your_password>
   FTP_DIR=flowgroove.app
   ```
@@ -109,7 +109,7 @@ open https://<username>.github.io/flutter_repsync_app/
 
 ---
 
-## 3.8 Android Release Test (`make release`)
+## 3.8 Android Release Test (`make build-android`)
 
 ### Purpose
 Build and validate Android APK
@@ -121,8 +121,9 @@ Build and validate Android APK
 
 ### Test Procedure
 ```bash
-# 1. Build Android release APK
-make release
+# 1. Build Android release APK. Do not use `make release` here: it also
+#    bumps the version, commits, tags, pushes and creates a GitHub release.
+make build-android
 
 # 2. Verify APK created
 ls -la build/app/outputs/flutter-apk/app-release.apk

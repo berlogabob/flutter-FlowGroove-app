@@ -4,9 +4,13 @@ import 'package:firebase_auth/firebase_auth.dart' show UserInfo;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flowgroove/models/band.dart';
+import 'package:flowgroove/models/event_kit.dart';
+import 'package:flowgroove/models/instrument.dart';
+import 'package:flowgroove/models/live_transport.dart';
 import 'package:flowgroove/models/section_span.dart';
 import 'package:flowgroove/models/canonical_song.dart';
 import 'package:flowgroove/models/section.dart';
+import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/repositories/canonical_song_repository.dart';
 import 'package:flowgroove/models/live_session.dart';
 import 'package:flowgroove/models/metronome_state.dart';
@@ -22,6 +26,10 @@ import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/backing_transport_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/drum_practice_provider.dart';
+import 'package:flowgroove/repositories/live_session_repository.dart';
+import 'package:flowgroove/repositories/metronome_session_repository.dart';
+import 'package:flowgroove/repositories/setlist_repository.dart';
+import 'package:flowgroove/services/audio/engine/latency_calibration.dart';
 import 'package:flowgroove/services/audio/midi/drum_map.dart';
 import 'package:flowgroove/services/audio/midi/drum_player.dart';
 import 'package:flowgroove/providers/data/midi_song_provider.dart';
@@ -31,6 +39,8 @@ import 'package:flowgroove/providers/haptics_provider.dart';
 import 'package:flowgroove/providers/homework_provider.dart';
 import 'package:flowgroove/providers/keep_screen_on_provider.dart';
 import 'package:flowgroove/providers/live_session_providers.dart';
+import 'package:flowgroove/providers/metronome_runtime_providers.dart';
+import 'package:flowgroove/providers/output_delay_provider.dart';
 import 'package:flowgroove/providers/practice_stats_provider.dart';
 import 'package:flowgroove/providers/theme_mode_provider.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
@@ -38,8 +48,11 @@ import 'package:flowgroove/repositories/song_repository.dart';
 import 'package:flowgroove/repositories/firestore_lab_repository.dart';
 import 'package:flowgroove/services/band_function_service.dart';
 import 'package:flowgroove/services/connectivity_service.dart';
+import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/idea_recorder.dart';
 import 'package:flowgroove/services/last_practice_context.dart';
+import 'package:flowgroove/services/save_state.dart';
+import 'package:flowgroove/services/server_clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +61,7 @@ import 'package:mockito/mockito.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/metronome_test_runtime.dart';
 import '../helpers/mocks.dart';
 import '../helpers/mocks.mocks.dart';
 import '../helpers/routed_test_harness.dart';
@@ -417,7 +431,379 @@ const _liveNow = BandLiveSession(
   isHost: false,
 );
 
+/// A tuning of the user's own.
+const kRenderOwnTuning = Tuning(
+  id: 'mine',
+  name: 'My Open G',
+  notes: ['D2', 'G2', 'D3', 'G3', 'B3', 'D4'],
+);
+
+/// The gig of the event kit pages.
+final kRenderFriday = Setlist(
+  id: 'setlist1',
+  bandId: 'band1',
+  name: 'Friday Night',
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+  eventKit: const EventKit(
+    stage: {
+      'back-center': [StagePlacement(kind: 'equipment', label: 'Drums')],
+      'mid-left': [StagePlacement(kind: 'member', label: 'Alex', icon: '🎸')],
+      'mid-right': [StagePlacement(kind: 'member', label: 'Sam', icon: '🎸')],
+      'front-center': [
+        StagePlacement(kind: 'member', label: 'Maya', icon: '🎤'),
+      ],
+    },
+    people: [
+      EventPerson(
+        id: 'jordan',
+        name: 'Jordan Lee',
+        role: 'sound_engineer',
+        access: {
+          'eventInfo': 'view',
+          'runningOrder': 'view',
+          'stage': 'edit',
+          'rider': 'view',
+        },
+      ),
+      EventPerson(id: 'taylor', name: 'Taylor Reed', role: 'photographer'),
+    ],
+    rider: [
+      RiderItem(label: 'Vocal microphones', qty: 3),
+      RiderItem(label: 'XLR cables', qty: 4),
+    ],
+  ),
+);
+
+/// A band editor on the event kit page, and what the server answers.
+List<Object> _eventKitEditor() {
+  final user = MockUser();
+  when(user.uid).thenReturn('test-user-id');
+  return [
+    currentUserProvider.overrideWithValue(AsyncData(user)),
+    canEditBandProvider('band1').overrideWith((ref) => true),
+    bandsProvider.overrideWith(
+      (ref) => Stream.value([
+        _frameBand('band1', 'Test Band', people: ['Maya Lee']),
+      ]),
+    ),
+    bandSongsProvider('band1').overrideWith(
+      (ref) => Stream.value([
+        for (final (id, title, artist) in [
+          ('w', 'Wonderwall', 'Oasis'),
+          ('v', 'Valerie', 'Amy Winehouse'),
+          ('s', 'Seven Nation Army', 'The White Stripes'),
+        ])
+          MockDataHelper.createMockSong(id: id, title: title, artist: artist),
+      ]),
+    ),
+    eventShareServiceProvider.overrideWithValue(
+      EventShareService(
+        invoker: (name, _) async => name == 'createEventShare'
+            ? {'token': 'Xk29fQ7bLm4RwZ8nTc5VhY3s'}
+            : {
+                'suggestionCandidates': [
+                  {'id': 'w'},
+                  {'id': 'v'},
+                ],
+              },
+      ),
+    ),
+  ];
+}
+
+/// The clock of the live follower pages, moved only by their openers.
+int renderLiveNow = 0;
+
+/// Longer than a host may be silent.
+const kRenderHostLost = Duration(minutes: 3, seconds: 1);
+
+const _liveSections = [
+  ('i', 'Intro', 4, '[Am] [F]'),
+  ('v', 'Verse', 8, '[C]Streetlights on the [G]avenue'),
+  (
+    'c',
+    'Chorus',
+    8,
+    '[Am]Hold on [F]to the sound [C]we [G]made\n'
+        '[Am]Every night [F]a new [C]parade\n'
+        '[Am]Turn it up [F]and let [C]it play[G]\n'
+        '[F]We were [G]born [C]for yesterday',
+  ),
+  (
+    'v2',
+    'Verse 2',
+    8,
+    '[C]Streetlights [G]on the avenue\n[Am]Waiting for [F]the night to start',
+  ),
+  ('c2', 'Chorus', 8, '[Am]Hold on [F]to the sound [C]we [G]made'),
+  ('o', 'Outro', 4, '[Am] [F]'),
+];
+
+/// The follower page in bar 17 of a song, or of a jam. The clock answers in
+/// [roundTrip] ms, or not at all when that is null; the opener moves it on by
+/// [later].
+List<Object> _live({
+  bool jam = false,
+  int? roundTrip = 0,
+  bool offline = false,
+  bool hostGone = false,
+  Duration later = Duration.zero,
+}) {
+  final runtime = MetronomeTestRuntime();
+  addTearDown(runtime.dispose);
+  if (jam) SharedPreferences.setMockInitialValues({'live_jam_role': 'Drums'});
+  const start = 1000000;
+  final bpm = jam ? 96.0 : 120.0;
+  // Eight samples of the clock and the opener's jump still come.
+  renderLiveNow =
+      start +
+      (66 * 60000 / bpm).ceil() +
+      100 -
+      8 * (roundTrip ?? 0) -
+      later.inMilliseconds;
+  final spans = <SectionSpan>[];
+  for (final (id, _, bars, _) in _liveSections) {
+    spans.add(
+      SectionSpan(
+        sectionId: id,
+        startBar: spans.isEmpty ? 0 : spans.last.startBar + spans.last.bars,
+        bars: bars,
+      ),
+    );
+  }
+  final user = MockUser();
+  when(user.uid).thenReturn('test-user-id');
+  final auth = MockFirebaseAuth();
+  when(auth.currentUser).thenReturn(user);
+  return [
+    ...runtime.overrides,
+    metronomeProvider.overrideWith(MetronomeNotifier.new),
+    firebaseAuthProvider.overrideWith((ref) => auth),
+    offlineProvider.overrideWith((ref) => offline),
+    liveSessionRepositoryProvider.overrideWithValue(_RenderLiveRepository()),
+    livePlayersProvider('s1').overrideWith(
+      (ref) => Stream.value(const [
+        LivePlayer(uid: 'p1', name: 'Newcomer', role: 'Vocals'),
+        LivePlayer(uid: 'test-user-id', name: 'Drummer', role: 'Drums'),
+      ]),
+    ),
+    serverClockProvider.overrideWithValue(
+      ServerClock(
+        fetchServerMs: () async {
+          if (roundTrip == null) throw StateError('no answer');
+          renderLiveNow += roundTrip ~/ 2;
+          final server = renderLiveNow;
+          renderLiveNow += roundTrip - roundTrip ~/ 2;
+          return server;
+        },
+        now: () => renderLiveNow,
+      ),
+    ),
+    liveSessionProvider('s1').overrideWith(
+      (ref) => Stream.value(
+        LiveSession(
+          id: 's1',
+          hostUid: 'host',
+          hostName: 'Organizer',
+          hostRole: jam ? 'Keys' : '',
+          status: 'live',
+          heartbeatMs: hostGone
+              ? renderLiveNow - LiveSession.staleAfter.inMilliseconds - 1
+              : renderLiveNow,
+          song: LiveSong(
+            title: jam ? '' : 'Hold On',
+            artist: '',
+            bpm: bpm,
+            beatsPerBar: 4,
+            sections: [
+              if (!jam)
+                for (final (id, name, _, chart) in _liveSections)
+                  Section(id: id, name: name, chordChart: chart),
+            ],
+            spans: jam ? const [] : spans,
+          ),
+          transport: LiveTransport(
+            playing: true,
+            bpm: bpm,
+            beatsPerBar: 4,
+            anchorBar: 0,
+            anchorServerMs: start,
+            playingId: jam ? null : 'c',
+          ),
+        ),
+      ),
+    ),
+  ];
+}
+
+class _RenderLiveRepository extends Fake implements LiveSessionRepository {
+  @override
+  Future<void> setPlayer(
+    String id, {
+    required String uid,
+    required String name,
+    required String role,
+  }) async {}
+
+  @override
+  Future<void> removePlayer(String id, String uid) async {}
+}
+
+/// The save banner in one of its two states.
+class _RenderSaves extends Saves {
+  _RenderSaves(this._state);
+
+  final SavesState _state;
+
+  @override
+  SavesState build() => _state;
+
+  @override
+  bool canRetry(UnsavedText item) => true;
+}
+
+class _RefusingSetlistRepository extends Fake implements SetlistRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw StateError('refused: ${invocation.memberName}');
+}
+
+/// The tuner in one drawn state.
+class _TunerIn extends TunerNotifier {
+  _TunerIn(this._state);
+
+  final TunerState _state;
+
+  @override
+  TunerState build() => _state;
+
+  @override
+  Future<void> stopAll() async {}
+}
+
+/// What the click of the Sound delay sheet plays on; an opener makes it tick.
+late FakeMetronomePlaybackClient renderDelayClick;
+
+/// The Sound delay sheet with wireless headphones on.
+List<Object> _soundDelay({int ms = 0, bool isWeb = false}) {
+  renderDelayClick = FakeMetronomePlaybackClient();
+  return [
+    metronomePlaybackClientProvider.overrideWithValue(renderDelayClick),
+    outputDelayProvider.overrideWith(
+      () => _RenderOutputDelay(ms, isWeb: isWeb),
+    ),
+  ];
+}
+
+class _RenderOutputDelay extends OutputDelayNotifier {
+  _RenderOutputDelay(this._ms, {required super.isWeb});
+
+  final int _ms;
+
+  @override
+  OutputDelay build() => (
+    output: (
+      route: AudioRoute.bluetooth,
+      name: isWeb ? '' : 'Travel Headphones',
+    ),
+    delayMs: _ms,
+  );
+}
+
+class _PlayingMetronome extends MetronomeNotifier {
+  @override
+  MetronomeState build() => MetronomeState.initial().copyWith(isPlaying: true);
+}
+
 final Map<String, List<Object> Function()> kKeyOverrides = {
+  'delay_sheet': _soundDelay,
+  'delay_sheet_testing': _soundDelay,
+  'delay_sheet_done': _soundDelay,
+  'delay_sheet_click': () => _soundDelay(ms: 240),
+  'delay_sheet_busy': () => [
+    ..._soundDelay(ms: 240),
+    metronomeProvider.overrideWith(_PlayingMetronome.new),
+  ],
+  'delay_sheet_web': () => _soundDelay(isWeb: true),
+  'live_follow': _live,
+  'live_follow_nearly': () => _live(roundTrip: 120),
+  'live_follow_out': () => _live(roundTrip: null),
+  'live_follow_reconnecting': () => _live(offline: true),
+  'live_follow_host_offline': () => _live(later: kRenderHostLost),
+  'live_follow_host_offline_stopped': () => _live(hostGone: true),
+  'live_follow_jam_reconnecting': () => _live(jam: true, offline: true),
+  'live_follow_jam_host_offline': () =>
+      _live(jam: true, later: kRenderHostLost),
+  'songs_list_waiting': () => [
+    ...kKeyOverrides['songs_list']!(),
+    savesProvider.overrideWith(
+      () => _RenderSaves(const SavesState(waiting: {'save1'})),
+    ),
+  ],
+  'songs_list_not_saved': () => [
+    ...kKeyOverrides['songs_list']!(),
+    savesProvider.overrideWith(
+      () => _RenderSaves(
+        const SavesState(
+          refused: [
+            UnsavedText(
+              id: 'save1',
+              what: 'Event kit "Friday Night"',
+              text: 'Drums',
+            ),
+          ],
+        ),
+      ),
+    ),
+  ],
+  'event_kit_editor_new_link': _eventKitEditor,
+  'event_kit_editor_not_saved': () => [
+    ..._eventKitEditor(),
+    setlistRepositoryProvider.overrideWithValue(_RefusingSetlistRepository()),
+  ],
+  'tuner_microphone_stopped': () => [
+    tunerProvider.overrideWith(
+      () => _TunerIn(
+        const TunerState(
+          errorMessage: 'The microphone stopped. Tap Listen to try again.',
+        ),
+      ),
+    ),
+  ],
+  'tuner_manual': () => [
+    tunerProvider.overrideWith(
+      () => _TunerIn(
+        const TunerState(
+          detectionMode: DetectionMode.manual,
+          manualTargetStringIndex: 0,
+          selectedTuning: Tuning(
+            id: 'standard',
+            name: 'Standard',
+            notes: ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'],
+          ),
+        ),
+      ),
+    ),
+  ],
+  'create_setlist_start_time': () => kKeyOverrides['create_setlist']!(),
+  'create_setlist_no_date': () => kKeyOverrides['create_setlist']!(),
+  'rehearsal_detail_cancelled': () => _rehearsalOverrides(
+    Rehearsal(
+      id: _weekend.id,
+      bandId: _weekend.bandId,
+      createdBy: _weekend.createdBy,
+      title: _weekend.title,
+      location: _weekend.location,
+      notes: _weekend.notes,
+      status: Rehearsal.statusCancelled,
+      requiredMemberUids: _weekend.requiredMemberUids,
+      candidateSlots: _weekend.candidateSlots,
+      createdAt: _weekend.createdAt,
+      updatedAt: _weekend.updatedAt,
+    ),
+    _rehearsalMembers,
+  ),
   // The frame shows a practised week: 1h 24m over 5 sessions, a 3-day streak.
   'home': () => [
     practiceStatsProvider.overrideWith(
@@ -618,9 +1004,8 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
   // "Same as last time" offers to repeat (UX audit P1-7).
   'rehearsal_new': () => [
     ...kKeyOverrides['rehearsal_edit']!(),
-    bandRehearsalsProvider(
-      'band1',
-    ).overrideWith((ref) => Stream.value([_thursdayRehearsal])),
+    bandRehearsalsProvider('band1')
+        .overrideWith((ref) => Stream.value([_thursdayRehearsal])),
   ],
   'rehearsal_edit': () => _rehearsalOverrides(
     _thursdayRehearsal,
@@ -670,9 +1055,8 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
   ],
   // The band setlist page shows the requests inbox: a band with none shows nothing.
   'band_setlist_view': () => [
-    setlistSuggestionsProvider(
-      ('band1', 'setlist1'),
-    ).overrideWith((ref) => Stream.value(const [])),
+    setlistSuggestionsProvider(('band1', 'setlist1'))
+        .overrideWith((ref) => Stream.value(const [])),
   ],
   'band_setlist_view_live': () => [
     ...kKeyOverrides['band_setlist_view']!(),
@@ -721,6 +1105,15 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
       ),
     ];
   },
+  // Nothing to continue: the drawn page has no "Continue" card.
+  'practice_unreadable': () => [
+    for (final override in kKeyOverrides['practice']!())
+      if ((override as dynamic).origin != lastPracticeContextProvider) override,
+    lastPracticeContextProvider.overrideWith((ref) async => null),
+    metronomeSessionRepositoryProvider.overrideWithValue(
+      MetronomeSessionRepository()..unreadableCount = 2,
+    ),
+  ],
   'practice': () => [
     lastPracticeContextProvider.overrideWith(
       (ref) async => LastPracticeContext(
@@ -766,6 +1159,15 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
     ),
   ],
   'recorder': () => [
+    // Record is offered to someone who is signed in.
+    ..._profileOverrides(),
+    firebaseAuthProvider.overrideWith((ref) {
+      final user = MockUser();
+      when(user.uid).thenReturn('test-user-id');
+      final auth = MockFirebaseAuth();
+      when(auth.currentUser).thenReturn(user);
+      return auth;
+    }),
     labEntriesProvider((ideaInboxSongId, null)).overrideWith(
       (ref) => Stream.value([
         _recording(

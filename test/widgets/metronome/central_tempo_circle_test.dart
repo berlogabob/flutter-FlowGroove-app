@@ -222,4 +222,42 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('a drag on through the gap stays at the end of the range', (
+    tester,
+  ) async {
+    await pumpDial(tester);
+    int bpm() => container.read(metronomeProvider).bpm;
+    final rect = tester.getRect(find.byKey(const Key('tempo-dial')));
+    Offset at(double angle) =>
+        rect.center +
+        Offset(math.cos(angle), math.sin(angle)) * (rect.width / 2 - 20);
+    const step = math.pi / 12;
+    const top =
+        TempoDialScale.startAngle + TempoDialScale.sweepAngle; // 400 BPM
+
+    container.read(metronomeProvider.notifier).setBpm(390);
+    await tester.pump();
+    final up = await tester.startGesture(globalPointFor(tester, 390));
+    // Through the gap and most of the way round the scale again.
+    for (var i = 0; i <= 18; i++) {
+      await up.moveTo(at(top + i * step));
+      expect(bpm(), 400, reason: 'step $i');
+    }
+    // Back the same way: the knob follows the finger again.
+    for (var i = 18; i >= -4; i--) {
+      await up.moveTo(at(top + i * step));
+    }
+    expect(bpm(), closeTo(320, 1));
+    await up.up();
+
+    container.read(metronomeProvider.notifier).setBpm(10);
+    await tester.pump();
+    final down = await tester.startGesture(globalPointFor(tester, 10));
+    for (var i = 0; i <= 12; i++) {
+      await down.moveTo(at(TempoDialScale.startAngle - i * step));
+    }
+    expect(bpm(), 1);
+    await down.up();
+  });
 }

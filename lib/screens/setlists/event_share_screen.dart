@@ -2,10 +2,14 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../models/api_error.dart';
 import '../../models/event_access.dart';
+import '../../models/event_kit.dart';
 import '../../models/setlist.dart';
+import '../../models/setlist_break_type.dart';
+import '../../models/song.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../services/analytics_service.dart';
@@ -18,6 +22,8 @@ import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_sheet.dart';
+import '../../widgets/chord_chart_view.dart';
+import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
@@ -51,66 +57,51 @@ class EventShareScreen extends ConsumerStatefulWidget {
   ConsumerState<EventShareScreen> createState() => _EventShareScreenState();
 }
 
+String _breakLabel(Map<String, dynamic> item) => SetlistBreakType.labelFor(
+  item['breakType'] as String?,
+  item['breakLabel'] as String?,
+);
+
 class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   EventView? _view;
   String? _error;
   bool _loading = true;
   bool _canRetry = false;
 
+  /// The guest agreed to tie this link to their account.
+  bool _claimAgreed = false;
+
+  /// The last suggestion that could not be sent, for a page whose link ended.
+  String _unsent = '';
+
+  /// The newest load decides what is shown.
+  int _loads = 0;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // The link may have ended while the page was in the background.
+    _lifecycle = AppLifecycleListener(onShow: _load);
     if (widget.token != null && widget.token!.isNotEmpty) {
       AnalyticsService.logEventLinkOpened();
     }
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final view = await ref
-          .read(eventShareServiceProvider)
-          .getEventView(
-            token: widget.token,
-            bandId: widget.bandId,
-            ownerUid: widget.ownerUid,
-            setlistId: widget.setlistId,
-          );
-      if (!mounted) return;
-      setState(() {
-        _view = view;
-        _loading = false;
-      });
-    } catch (e, stack) {
-      CrashReporting.record(e, stack);
-      if (!mounted) return;
-      // What the server says when it refuses the link itself; see
-      // functions/src/events.js. Anything else may work on a second try.
-      final refused =
-          e is FirebaseFunctionsException &&
-          const {
-            'permission-denied',
-            'not-found',
-            'invalid-argument',
-          }.contains(e.code);
-      setState(() {
-        _canRetry = !refused;
-        _error = refused
-            ? 'This link is not valid any more. Ask the band for a new one.'
-            : 'Could not open this event. Check your internet connection and try again.';
-        _loading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   /// Via the app's own auth provider, not FirebaseAuth.instance: this page is
   /// the one screen reachable with no Firebase session at all, and reaching for
   /// the singleton in build() throws when there is no app.
   bool get _signedIn => ref.watch(currentUserProvider).value != null;
+
+  static bool _isOwner(String? uid, String? ownerUid, String? bandId) =>
+      uid != null && bandId == null && uid == ownerUid;
 
   /// Stash the token, then send them to login. `_afterLoginSuccess` claims it
   /// and opens the event — the same shape the band invite code already uses.
@@ -122,36 +113,92 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     context.go('/login');
   }
 
+  /// Opens the sheet again with what was typed until it is sent or cancelled.
   Future<void> _suggest() async {
-    final view = _view;
-    if (view == null) return;
-    final result = await showAppSheet<_SuggestionDraft>(
-      context: context,
-      builder: (_) => _SuggestSheet(view: view),
-    );
-    if (result == null ||
-        (result.proposal == null && result.text.trim().isEmpty)) {
-      return;
+    _SuggestionDraft? draft;
+    String? error;
+    while (true) {
+      final view = _view;
+      if (!mounted || view == null) return;
+      draft = await showAppSheet<_SuggestionDraft>(
+        context: context,
+        builder: (_) => _SuggestSheet(view: view, draft: draft, error: error),
+      );
+      if (draft == null ||
+          (draft.proposal == null && draft.text.trim().isEmpty)) {
+        return;
+      }
+      try {
+        await _send(draft);
+        if (mounted) showAppSnackBar(context, 'Sent to the band. Thanks!');
+        return;
+      } catch (e, stack) {
+        error = userMessage(e, what: 'Could not send that:', stackTrace: stack);
+        if (!mounted) return;
+        _unsent = draft.text;
+        await _load();
+      }
     }
+  }
+
+  Future<void> _send(_SuggestionDraft draft) async {
+    await ref
+        .read(eventShareServiceProvider)
+        .submitSuggestion(
+          token: widget.token,
+          bandId: widget.bandId,
+          ownerUid: widget.ownerUid,
+          setlistId: widget.setlistId,
+          type: draft.proposal?['kind'] as String? ?? 'note',
+          text: draft.text,
+          proposal: draft.proposal,
+        );
+    await AnalyticsService.logEventSuggestionSubmitted();
+  }
+
+  /// Reads the event again. Until the answer comes the page stays as it is.
+  Future<void> _load() async {
+    final load = ++_loads;
+    setState(() {
+      _loading = _view == null;
+      _error = null;
+    });
     try {
-      await ref
+      final view = await ref
           .read(eventShareServiceProvider)
-          .submitSuggestion(
+          .getEventView(
             token: widget.token,
             bandId: widget.bandId,
             ownerUid: widget.ownerUid,
             setlistId: widget.setlistId,
-            type: result.proposal?['kind'] as String? ?? 'note',
-            text: result.text,
-            proposal: result.proposal,
           );
-      await AnalyticsService.logEventSuggestionSubmitted();
-      if (mounted) showAppSnackBar(context, 'Sent to the band. Thanks!');
-    } catch (e) {
-      if (mounted) await _load();
-      if (mounted) {
-        showAppSnackBar(context, 'Could not send that: please try again.');
-      }
+      if (!mounted || load != _loads) return;
+      setState(() {
+        _view = view;
+        _loading = false;
+      });
+    } catch (e, stack) {
+      CrashReporting.record(e, stack);
+      if (!mounted || load != _loads) return;
+      // What the server says when it refuses the link itself; see
+      // functions/src/events.js. Anything else may work on a second try.
+      final refused =
+          e is FirebaseFunctionsException &&
+          const {
+            'permission-denied',
+            'not-found',
+            'invalid-argument',
+          }.contains(e.code);
+      setState(() {
+        if (refused) _view = null;
+        _canRetry = !refused;
+        _error = refused
+            ? 'This link is not valid any more. Ask the band for a new one.'
+            : _view != null
+            ? 'Could not load the latest version. This page may be out of date.'
+            : 'Could not open this event. Check your internet connection and try again.';
+        _loading = false;
+      });
     }
   }
 
@@ -161,9 +208,12 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     final uid = ref.read(currentUserProvider).value?.uid;
     final Setlist setlist;
     try {
-      // The owner's own link is not an invitation: claiming it would put the
-      // owner in the guest's place on the roster.
-      if (widget.token != null && !_isOwner(uid, ownerUid, bandId)) {
+      // A link is an invitation for a guest: the owner and the band only look
+      // at it, and a guest is asked before it is tied to their account.
+      if (widget.token != null &&
+          !_isOwner(uid, ownerUid, bandId) &&
+          !await _isBandMember(bandId)) {
+        if (!mounted || !await _agreesToClaim(view)) return;
         final claimed = await ref
             .read(eventShareServiceProvider)
             .claimShare(widget.token!);
@@ -201,8 +251,34 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     if (mounted) await _load();
   }
 
-  static bool _isOwner(String? uid, String? ownerUid, String? bandId) =>
-      uid != null && bandId == null && uid == ownerUid;
+  /// False when it cannot be told; the server never ties a link to a member.
+  Future<bool> _isBandMember(String? bandId) async {
+    if (bandId == null) return false;
+    // Listened to while waiting, as in [_storedSetlist].
+    final keepAlive = ref.listenManual(bandsProvider, (_, _) {});
+    try {
+      return isEventGuestOf(await ref.read(bandsProvider.future), bandId) ==
+          false;
+    } catch (_) {
+      return false;
+    } finally {
+      keepAlive.close();
+    }
+  }
+
+  Future<bool> _agreesToClaim(EventView view) async {
+    if (_claimAgreed) return true;
+    final name = view.viewerName;
+    return _claimAgreed = await ConfirmationDialog.showConfirmDialog(
+      context,
+      title: 'Use this link with your account?',
+      message:
+          'This link was made for ${name.isEmpty ? 'one guest' : name}. If you '
+          'go on, it belongs to your account and nobody else can use it to '
+          'edit.',
+      confirmLabel: 'Use my account',
+    );
+  }
 
   /// The owner's own copy of the event.
   ///
@@ -246,6 +322,11 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
                   onRetry: _load,
                   showRetry: _canRetry,
                 ),
+                if (_unsent.isNotEmpty) ...[
+                  const SizedBox(height: MonoPulseSpacing.md),
+                  const Text('Your suggestion was not sent:'),
+                  SelectableText(_unsent),
+                ],
                 const SizedBox(height: MonoPulseSpacing.md),
                 CustomButton(
                   label: 'Open FlowGroove',
@@ -302,7 +383,7 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
         child: ListView(
           padding: const EdgeInsets.all(MonoPulseSpacing.lg),
           children: [
-            if (view.copyNote case final note?)
+            if (_error ?? view.copyNote case final note?)
               Padding(
                 padding: const EdgeInsets.only(bottom: MonoPulseSpacing.md),
                 child: ErrorBanner(
@@ -427,8 +508,12 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   ];
 
   List<Widget> _runningOrder(EventView view) {
-    final byId = {for (final s in view.songs) s['id'] as String? ?? '': s};
-    final detailed = view.canSee(EventArea.songDetail);
+    // A song played twice arrives twice, in playing order: each time has its
+    // own key and tempo.
+    final copies = <String, List<Map<String, dynamic>>>{};
+    for (final s in view.songs) {
+      (copies[s['id'] as String? ?? ''] ??= []).add(s);
+    }
     var n = 0;
     return [
       _title('Running order'),
@@ -437,41 +522,92 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.sm),
             child: Text(
-              '— ${(item['breakLabel'] as String? ?? 'Break').toUpperCase()} —',
+              '— ${_breakLabel(item).toUpperCase()} —',
               style: MonoPulseTypography.labelSmall.copyWith(
                 color: context.mp.textSecondary,
               ),
             ),
           )
-        else
-          Builder(
-            builder: (context) {
-              final song = byId[item['songId'] as String? ?? ''];
-              if (song == null) return const SizedBox.shrink();
-              n++;
-              // Key and BPM appear only when songDetail was granted — a client
-              // asked for their first dance, not a transposition.
-              final meta = detailed
-                  ? [
-                      if (song['ourKey'] != null) '${song['ourKey']}',
-                      if (song['ourBPM'] != null) '${song['ourBPM']} BPM',
-                    ].join(' · ')
-                  : '';
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Text('$n', style: MonoPulseTypography.bodySmall),
-                title: Text('${song['title']}'),
-                subtitle: Text(
-                  [
-                    song['artist'],
-                    if (meta.isNotEmpty) meta,
-                  ].where((s) => s != null && '$s'.isNotEmpty).join(' · '),
-                ),
-              );
-            },
+        else if (copies[item['songId'] as String? ?? ''] case final left?)
+          _songTile(
+            view,
+            '${item['id']}',
+            ++n,
+            left.length > 1 ? left.removeAt(0) : left.first,
           ),
+      if (view.songsTruncated)
+        Text(
+          'The list is cut. Ask the band for the rest of the songs.',
+          style: MonoPulseTypography.bodySmall.copyWith(
+            color: context.mp.textSecondary,
+          ),
+        ),
       const SizedBox(height: MonoPulseSpacing.lg),
+    ];
+  }
+
+  /// Key, BPM and the chart appear only when songDetail was granted: a client
+  /// asked for their first dance, not a transposition.
+  Widget _songTile(
+    EventView view,
+    String itemId,
+    int number,
+    Map<String, dynamic> map,
+  ) {
+    final detailed = view.canSee(EventArea.songDetail);
+    final leading = Text('$number', style: MonoPulseTypography.bodySmall);
+    final title = Text('${map['title']}');
+    final subtitle = Text(
+      [
+        map['artist'],
+        if (detailed) map['ourKey'],
+        if (detailed && map['ourBPM'] != null) '${map['ourBPM']} BPM',
+      ].where((s) => s != null && '$s'.isNotEmpty).join(' · '),
+    );
+    final chart = detailed ? _chart(songFromEventView(map)) : const <Widget>[];
+    if (chart.isEmpty) {
+      return ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: leading,
+        title: title,
+        subtitle: subtitle,
+      );
+    }
+    return ExpansionTile(
+      key: PageStorageKey('song-$itemId'),
+      initiallyExpanded: true,
+      dense: true,
+      tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      leading: leading,
+      title: title,
+      subtitle: subtitle,
+      children: chart,
+    );
+  }
+
+  List<Widget> _chart(Song song) {
+    final notes = song.notes?.trim() ?? '';
+    return [
+      if (notes.isNotEmpty) Text(notes, style: MonoPulseTypography.bodySmall),
+      for (final section in song.sections)
+        if ((section.chordChart?.trim() ?? '', section.notes.trim())
+            case (final chart, final words)
+            when chart.isNotEmpty || words.isNotEmpty) ...[
+          const SizedBox(height: MonoPulseSpacing.sm),
+          Text(section.name, style: MonoPulseTypography.labelMedium),
+          if (chart.isNotEmpty)
+            ChordChartView(
+              chart: chart,
+              lyricStyle: MonoPulseTypography.bodyMedium,
+              lineSpacing: MonoPulseSpacing.xs,
+            ),
+          if (words.isNotEmpty)
+            Text(words, style: MonoPulseTypography.bodyMedium),
+        ],
     ];
   }
 
@@ -481,8 +617,8 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
       if (entry.value is List && (entry.value as List).isNotEmpty)
         _row(
           Icons.grid_view_outlined,
-          '${entry.key}: '
-          '${(entry.value as List).map((p) => (p as Map)['label']).join(', ')}',
+          '${stageZoneLabel(entry.key)}: ${[for (final p in entry.value as List)
+            if (p is Map) StagePlacement.fromJson(Map<String, dynamic>.from(p)).displayLabel].join(', ')}',
         ),
     const SizedBox(height: MonoPulseSpacing.lg),
   ];
@@ -519,11 +655,11 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     ),
   );
 
+  /// A date picked without a time is stored as midnight.
   static String _formatDate(DateTime d) {
     final local = d.toLocal();
-    final hh = local.hour.toString().padLeft(2, '0');
-    final mm = local.minute.toString().padLeft(2, '0');
-    return '${local.day}/${local.month}/${local.year} at $hh:$mm';
+    return DateFormat(local.hasStartTime ? 'd MMM yyyy, HH:mm' : 'd MMM yyyy')
+        .format(local);
   }
 }
 
@@ -534,21 +670,50 @@ class _SuggestionDraft {
 }
 
 class _SuggestSheet extends StatefulWidget {
-  const _SuggestSheet({required this.view});
+  const _SuggestSheet({required this.view, this.draft, this.error});
   final EventView view;
+
+  /// What could not be sent, to go on with, and why.
+  final _SuggestionDraft? draft;
+  final String? error;
 
   @override
   State<_SuggestSheet> createState() => _SuggestSheetState();
 }
 
 class _SuggestSheetState extends State<_SuggestSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.draft?.text);
   String? _selectedItemId;
   String? _selectedSongId;
   String _kind = 'note';
   late final List<Map<String, dynamic>> _items = [
     ...?widget.view.runningOrderItems,
   ];
+
+  /// Takes over the choices of the draft that the event still offers.
+  @override
+  void initState() {
+    super.initState();
+    final proposal = widget.draft?.proposal;
+    if (proposal == null || !_orderReady) return;
+    _kind = proposal['kind'] as String;
+    _selectedItemId =
+        _items
+                .where((item) => item['id'] == proposal['itemId'])
+                .firstOrNull?['id']
+            as String?;
+    _selectedSongId =
+        widget.view.suggestionCandidates
+                .where((song) => song['id'] == proposal['songId'])
+                .firstOrNull?['id']
+            as String?;
+    if (proposal['itemIds'] case final List<dynamic> order
+        when proposal['baseFingerprint'] == widget.view.baseFingerprint) {
+      _items.sort(
+        (a, b) => order.indexOf(a['id']).compareTo(order.indexOf(b['id'])),
+      );
+    }
+  }
 
   bool get _orderReady =>
       widget.view.canSee(EventArea.runningOrder) &&
@@ -592,6 +757,10 @@ class _SuggestSheetState extends State<_SuggestSheet> {
                   : 'Ask the band about a change. The band decides — nothing changes automatically.',
               style: MonoPulseTypography.bodySmall,
             ),
+            if (widget.error case final error?) ...[
+              const SizedBox(height: MonoPulseSpacing.sm),
+              ErrorBanner(message: error, style: ErrorBannerStyle.inline),
+            ],
             if (_orderReady) ...[
               const SizedBox(height: MonoPulseSpacing.md),
               LabeledField(
@@ -662,7 +831,7 @@ class _SuggestSheetState extends State<_SuggestSheet> {
                         key: ValueKey(item['id']),
                         title: Text(
                           item['type'] == 'break'
-                              ? '— ${item['breakLabel'] as String? ?? 'Break'} —'
+                              ? '— ${_breakLabel(item)} —'
                               : _titleFor(item),
                         ),
                         leading: const Icon(Icons.drag_handle),

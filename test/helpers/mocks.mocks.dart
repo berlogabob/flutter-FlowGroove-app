@@ -9,22 +9,17 @@ import 'dart:convert' as _i9;
 import 'dart:typed_data' as _i8;
 
 import 'package:cloud_firestore/cloud_firestore.dart' as _i4;
-import 'package:connectivity_plus/connectivity_plus.dart' as _i11;
-import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart'
-    as _i12;
 import 'package:firebase_auth/firebase_auth.dart' as _i3;
 import 'package:firebase_core/firebase_core.dart' as _i2;
-import 'package:flowgroove/models/band.dart' as _i16;
-import 'package:flowgroove/models/setlist.dart' as _i17;
-import 'package:flowgroove/models/song.dart' as _i15;
-import 'package:flowgroove/models/user.dart' as _i18;
-import 'package:flowgroove/services/cache_service.dart' as _i19;
-import 'package:flowgroove/services/firestore_service.dart' as _i14;
-import 'package:hive/hive.dart' as _i10;
+import 'package:flowgroove/models/band.dart' as _i12;
+import 'package:flowgroove/models/setlist.dart' as _i13;
+import 'package:flowgroove/models/song.dart' as _i11;
+import 'package:flowgroove/models/user.dart' as _i14;
+import 'package:flowgroove/services/cache_service.dart' as _i15;
+import 'package:flowgroove/services/firestore_service.dart' as _i10;
 import 'package:http/http.dart' as _i6;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i7;
-import 'package:printing/src/printing.dart' as _i13;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -186,12 +181,10 @@ class MockFirebaseAuth extends _i1.Mock implements _i3.FirebaseAuth {
   }
 
   @override
-  _i2.FirebaseApp get app =>
-      (super.noSuchMethod(
-            Invocation.getter(#app),
-            returnValue: _FakeFirebaseApp_0(this, Invocation.getter(#app)),
-          )
-          as _i2.FirebaseApp);
+  _i2.FirebaseApp get app => (super.noSuchMethod(
+    Invocation.getter(#app),
+    returnValue: _FakeFirebaseApp_0(this, Invocation.getter(#app)),
+  ) as _i2.FirebaseApp);
 
   @override
   set app(_i2.FirebaseApp? value) => super.noSuchMethod(
@@ -212,172 +205,142 @@ class MockFirebaseAuth extends _i1.Mock implements _i3.FirebaseAuth {
   );
 
   @override
-  Map<dynamic, dynamic> get pluginConstants =>
-      (super.noSuchMethod(
-            Invocation.getter(#pluginConstants),
-            returnValue: <dynamic, dynamic>{},
-          )
-          as Map<dynamic, dynamic>);
+  Map<dynamic, dynamic> get pluginConstants => (super.noSuchMethod(
+    Invocation.getter(#pluginConstants),
+    returnValue: <dynamic, dynamic>{},
+  ) as Map<dynamic, dynamic>);
 
   @override
   _i5.Future<void> useAuthEmulator(
     String? host,
     int? port, {
     bool? automaticHostMapping = true,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #useAuthEmulator,
-              [host, port],
-              {#automaticHostMapping: automaticHostMapping},
-            ),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #useAuthEmulator,
+      [host, port],
+      {#automaticHostMapping: automaticHostMapping},
+    ),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> applyActionCode(String? code) =>
-      (super.noSuchMethod(
-            Invocation.method(#applyActionCode, [code]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> applyActionCode(String? code) => (super.noSuchMethod(
+    Invocation.method(#applyActionCode, [code]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<_i3.ActionCodeInfo> checkActionCode(String? code) =>
       (super.noSuchMethod(
+        Invocation.method(#checkActionCode, [code]),
+        returnValue: _i5.Future<_i3.ActionCodeInfo>.value(
+          _FakeActionCodeInfo_1(
+            this,
             Invocation.method(#checkActionCode, [code]),
-            returnValue: _i5.Future<_i3.ActionCodeInfo>.value(
-              _FakeActionCodeInfo_1(
-                this,
-                Invocation.method(#checkActionCode, [code]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.ActionCodeInfo>);
+          ),
+        ),
+      ) as _i5.Future<_i3.ActionCodeInfo>);
 
   @override
   _i5.Future<void> confirmPasswordReset({
     required String? code,
     required String? newPassword,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#confirmPasswordReset, [], {
-              #code: code,
-              #newPassword: newPassword,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#confirmPasswordReset, [], {
+      #code: code,
+      #newPassword: newPassword,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<_i3.UserCredential> createUserWithEmailAndPassword({
     required String? email,
     required String? password,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#createUserWithEmailAndPassword, [], {
-              #email: email,
-              #password: password,
-            }),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#createUserWithEmailAndPassword, [], {
-                  #email: email,
-                  #password: password,
-                }),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#createUserWithEmailAndPassword, [], {
+      #email: email,
+      #password: password,
+    }),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#createUserWithEmailAndPassword, [], {
+          #email: email,
+          #password: password,
+        }),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
-  _i5.Future<_i3.UserCredential> getRedirectResult() =>
-      (super.noSuchMethod(
-            Invocation.method(#getRedirectResult, []),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#getRedirectResult, []),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  _i5.Future<_i3.UserCredential> getRedirectResult() => (super.noSuchMethod(
+    Invocation.method(#getRedirectResult, []),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(this, Invocation.method(#getRedirectResult, [])),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
-  bool isSignInWithEmailLink(String? emailLink) =>
-      (super.noSuchMethod(
-            Invocation.method(#isSignInWithEmailLink, [emailLink]),
-            returnValue: false,
-          )
-          as bool);
+  bool isSignInWithEmailLink(String? emailLink) => (super.noSuchMethod(
+    Invocation.method(#isSignInWithEmailLink, [emailLink]),
+    returnValue: false,
+  ) as bool);
 
   @override
-  _i5.Stream<_i3.User?> authStateChanges() =>
-      (super.noSuchMethod(
-            Invocation.method(#authStateChanges, []),
-            returnValue: _i5.Stream<_i3.User?>.empty(),
-          )
-          as _i5.Stream<_i3.User?>);
+  _i5.Stream<_i3.User?> authStateChanges() => (super.noSuchMethod(
+    Invocation.method(#authStateChanges, []),
+    returnValue: _i5.Stream<_i3.User?>.empty(),
+  ) as _i5.Stream<_i3.User?>);
 
   @override
-  _i5.Stream<_i3.User?> idTokenChanges() =>
-      (super.noSuchMethod(
-            Invocation.method(#idTokenChanges, []),
-            returnValue: _i5.Stream<_i3.User?>.empty(),
-          )
-          as _i5.Stream<_i3.User?>);
+  _i5.Stream<_i3.User?> idTokenChanges() => (super.noSuchMethod(
+    Invocation.method(#idTokenChanges, []),
+    returnValue: _i5.Stream<_i3.User?>.empty(),
+  ) as _i5.Stream<_i3.User?>);
 
   @override
-  _i5.Stream<_i3.User?> userChanges() =>
-      (super.noSuchMethod(
-            Invocation.method(#userChanges, []),
-            returnValue: _i5.Stream<_i3.User?>.empty(),
-          )
-          as _i5.Stream<_i3.User?>);
+  _i5.Stream<_i3.User?> userChanges() => (super.noSuchMethod(
+    Invocation.method(#userChanges, []),
+    returnValue: _i5.Stream<_i3.User?>.empty(),
+  ) as _i5.Stream<_i3.User?>);
 
   @override
   _i5.Future<void> sendPasswordResetEmail({
     required String? email,
     _i3.ActionCodeSettings? actionCodeSettings,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#sendPasswordResetEmail, [], {
-              #email: email,
-              #actionCodeSettings: actionCodeSettings,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#sendPasswordResetEmail, [], {
+      #email: email,
+      #actionCodeSettings: actionCodeSettings,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> sendSignInLinkToEmail({
     required String? email,
     required _i3.ActionCodeSettings? actionCodeSettings,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#sendSignInLinkToEmail, [], {
-              #email: email,
-              #actionCodeSettings: actionCodeSettings,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#sendSignInLinkToEmail, [], {
+      #email: email,
+      #actionCodeSettings: actionCodeSettings,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> setLanguageCode(String? languageCode) =>
-      (super.noSuchMethod(
-            Invocation.method(#setLanguageCode, [languageCode]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> setLanguageCode(String? languageCode) => (super.noSuchMethod(
+    Invocation.method(#setLanguageCode, [languageCode]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> setSettings({
@@ -387,184 +350,158 @@ class MockFirebaseAuth extends _i1.Mock implements _i3.FirebaseAuth {
     String? phoneNumber,
     String? smsCode,
     bool? forceRecaptchaFlow,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#setSettings, [], {
-              #appVerificationDisabledForTesting:
-                  appVerificationDisabledForTesting,
-              #userAccessGroup: userAccessGroup,
-              #migrateCurrentUser: migrateCurrentUser,
-              #phoneNumber: phoneNumber,
-              #smsCode: smsCode,
-              #forceRecaptchaFlow: forceRecaptchaFlow,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#setSettings, [], {
+      #appVerificationDisabledForTesting: appVerificationDisabledForTesting,
+      #userAccessGroup: userAccessGroup,
+      #migrateCurrentUser: migrateCurrentUser,
+      #phoneNumber: phoneNumber,
+      #smsCode: smsCode,
+      #forceRecaptchaFlow: forceRecaptchaFlow,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> setPersistence(_i3.Persistence? persistence) =>
       (super.noSuchMethod(
-            Invocation.method(#setPersistence, [persistence]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#setPersistence, [persistence]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<_i3.UserCredential> signInAnonymously() =>
-      (super.noSuchMethod(
-            Invocation.method(#signInAnonymously, []),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#signInAnonymously, []),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  _i5.Future<_i3.UserCredential> signInAnonymously() => (super.noSuchMethod(
+    Invocation.method(#signInAnonymously, []),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(this, Invocation.method(#signInAnonymously, [])),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> signInWithCredential(
     _i3.AuthCredential? credential,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#signInWithCredential, [credential]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#signInWithCredential, [credential]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#signInWithCredential, [credential]),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#signInWithCredential, [credential]),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> signInWithCustomToken(String? token) =>
       (super.noSuchMethod(
+        Invocation.method(#signInWithCustomToken, [token]),
+        returnValue: _i5.Future<_i3.UserCredential>.value(
+          _FakeUserCredential_2(
+            this,
             Invocation.method(#signInWithCustomToken, [token]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#signInWithCustomToken, [token]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+          ),
+        ),
+      ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> signInWithEmailAndPassword({
     required String? email,
     required String? password,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#signInWithEmailAndPassword, [], {
-              #email: email,
-              #password: password,
-            }),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#signInWithEmailAndPassword, [], {
-                  #email: email,
-                  #password: password,
-                }),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#signInWithEmailAndPassword, [], {
+      #email: email,
+      #password: password,
+    }),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#signInWithEmailAndPassword, [], {
+          #email: email,
+          #password: password,
+        }),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> signInWithEmailLink({
     required String? email,
     required String? emailLink,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#signInWithEmailLink, [], {
-              #email: email,
-              #emailLink: emailLink,
-            }),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#signInWithEmailLink, [], {
-                  #email: email,
-                  #emailLink: emailLink,
-                }),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#signInWithEmailLink, [], {
+      #email: email,
+      #emailLink: emailLink,
+    }),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#signInWithEmailLink, [], {
+          #email: email,
+          #emailLink: emailLink,
+        }),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> signInWithProvider(
     _i3.AuthProvider? provider,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#signInWithProvider, [provider]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#signInWithProvider, [provider]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#signInWithProvider, [provider]),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#signInWithProvider, [provider]),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.ConfirmationResult> signInWithPhoneNumber(
     String? phoneNumber, [
     _i3.RecaptchaVerifier? verifier,
-  ]) =>
-      (super.noSuchMethod(
-            Invocation.method(#signInWithPhoneNumber, [phoneNumber, verifier]),
-            returnValue: _i5.Future<_i3.ConfirmationResult>.value(
-              _FakeConfirmationResult_3(
-                this,
-                Invocation.method(#signInWithPhoneNumber, [
-                  phoneNumber,
-                  verifier,
-                ]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.ConfirmationResult>);
+  ]) => (super.noSuchMethod(
+    Invocation.method(#signInWithPhoneNumber, [phoneNumber, verifier]),
+    returnValue: _i5.Future<_i3.ConfirmationResult>.value(
+      _FakeConfirmationResult_3(
+        this,
+        Invocation.method(#signInWithPhoneNumber, [phoneNumber, verifier]),
+      ),
+    ),
+  ) as _i5.Future<_i3.ConfirmationResult>);
 
   @override
   _i5.Future<_i3.UserCredential> signInWithPopup(_i3.AuthProvider? provider) =>
       (super.noSuchMethod(
+        Invocation.method(#signInWithPopup, [provider]),
+        returnValue: _i5.Future<_i3.UserCredential>.value(
+          _FakeUserCredential_2(
+            this,
             Invocation.method(#signInWithPopup, [provider]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#signInWithPopup, [provider]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+          ),
+        ),
+      ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<void> signInWithRedirect(_i3.AuthProvider? provider) =>
       (super.noSuchMethod(
-            Invocation.method(#signInWithRedirect, [provider]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#signInWithRedirect, [provider]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<String> verifyPasswordResetCode(String? code) =>
       (super.noSuchMethod(
+        Invocation.method(#verifyPasswordResetCode, [code]),
+        returnValue: _i5.Future<String>.value(
+          _i7.dummyValue<String>(
+            this,
             Invocation.method(#verifyPasswordResetCode, [code]),
-            returnValue: _i5.Future<String>.value(
-              _i7.dummyValue<String>(
-                this,
-                Invocation.method(#verifyPasswordResetCode, [code]),
-              ),
-            ),
-          )
-          as _i5.Future<String>);
+          ),
+        ),
+      ) as _i5.Future<String>);
 
   @override
   _i5.Future<void> verifyPhoneNumber({
@@ -578,80 +515,67 @@ class MockFirebaseAuth extends _i1.Mock implements _i3.FirebaseAuth {
     Duration? timeout = const Duration(seconds: 30),
     int? forceResendingToken,
     _i3.MultiFactorSession? multiFactorSession,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#verifyPhoneNumber, [], {
-              #phoneNumber: phoneNumber,
-              #multiFactorInfo: multiFactorInfo,
-              #verificationCompleted: verificationCompleted,
-              #verificationFailed: verificationFailed,
-              #codeSent: codeSent,
-              #codeAutoRetrievalTimeout: codeAutoRetrievalTimeout,
-              #autoRetrievedSmsCodeForTesting: autoRetrievedSmsCodeForTesting,
-              #timeout: timeout,
-              #forceResendingToken: forceResendingToken,
-              #multiFactorSession: multiFactorSession,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#verifyPhoneNumber, [], {
+      #phoneNumber: phoneNumber,
+      #multiFactorInfo: multiFactorInfo,
+      #verificationCompleted: verificationCompleted,
+      #verificationFailed: verificationFailed,
+      #codeSent: codeSent,
+      #codeAutoRetrievalTimeout: codeAutoRetrievalTimeout,
+      #autoRetrievedSmsCodeForTesting: autoRetrievedSmsCodeForTesting,
+      #timeout: timeout,
+      #forceResendingToken: forceResendingToken,
+      #multiFactorSession: multiFactorSession,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> revokeTokenWithAuthorizationCode(
     String? authorizationCode,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#revokeTokenWithAuthorizationCode, [
-              authorizationCode,
-            ]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#revokeTokenWithAuthorizationCode, [authorizationCode]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> revokeAccessToken(String? accessToken) =>
       (super.noSuchMethod(
-            Invocation.method(#revokeAccessToken, [accessToken]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#revokeAccessToken, [accessToken]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> signOut() =>
-      (super.noSuchMethod(
-            Invocation.method(#signOut, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> signOut() => (super.noSuchMethod(
+    Invocation.method(#signOut, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> initializeRecaptchaConfig() =>
-      (super.noSuchMethod(
-            Invocation.method(#initializeRecaptchaConfig, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> initializeRecaptchaConfig() => (super.noSuchMethod(
+    Invocation.method(#initializeRecaptchaConfig, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<_i3.PasswordValidationStatus> validatePassword(
     _i3.FirebaseAuth? auth,
     String? password,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#validatePassword, [auth, password]),
-            returnValue: _i5.Future<_i3.PasswordValidationStatus>.value(
-              _FakePasswordValidationStatus_4(
-                this,
-                Invocation.method(#validatePassword, [auth, password]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.PasswordValidationStatus>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#validatePassword, [auth, password]),
+    returnValue: _i5.Future<_i3.PasswordValidationStatus>.value(
+      _FakePasswordValidationStatus_4(
+        this,
+        Invocation.method(#validatePassword, [auth, password]),
+      ),
+    ),
+  ) as _i5.Future<_i3.PasswordValidationStatus>);
 }
 
 /// A class which mocks [User].
@@ -673,292 +597,237 @@ class MockUser extends _i1.Mock implements _i3.User {
           as bool);
 
   @override
-  _i3.UserMetadata get metadata =>
-      (super.noSuchMethod(
-            Invocation.getter(#metadata),
-            returnValue: _FakeUserMetadata_5(
-              this,
-              Invocation.getter(#metadata),
-            ),
-          )
-          as _i3.UserMetadata);
+  _i3.UserMetadata get metadata => (super.noSuchMethod(
+    Invocation.getter(#metadata),
+    returnValue: _FakeUserMetadata_5(this, Invocation.getter(#metadata)),
+  ) as _i3.UserMetadata);
 
   @override
-  List<_i3.UserInfo> get providerData =>
-      (super.noSuchMethod(
-            Invocation.getter(#providerData),
-            returnValue: <_i3.UserInfo>[],
-          )
-          as List<_i3.UserInfo>);
+  List<_i3.UserInfo> get providerData => (super.noSuchMethod(
+    Invocation.getter(#providerData),
+    returnValue: <_i3.UserInfo>[],
+  ) as List<_i3.UserInfo>);
 
   @override
-  String get uid =>
-      (super.noSuchMethod(
-            Invocation.getter(#uid),
-            returnValue: _i7.dummyValue<String>(this, Invocation.getter(#uid)),
-          )
-          as String);
+  String get uid => (super.noSuchMethod(
+    Invocation.getter(#uid),
+    returnValue: _i7.dummyValue<String>(this, Invocation.getter(#uid)),
+  ) as String);
 
   @override
-  _i3.MultiFactor get multiFactor =>
-      (super.noSuchMethod(
-            Invocation.getter(#multiFactor),
-            returnValue: _FakeMultiFactor_6(
-              this,
-              Invocation.getter(#multiFactor),
-            ),
-          )
-          as _i3.MultiFactor);
+  _i3.MultiFactor get multiFactor => (super.noSuchMethod(
+    Invocation.getter(#multiFactor),
+    returnValue: _FakeMultiFactor_6(this, Invocation.getter(#multiFactor)),
+  ) as _i3.MultiFactor);
 
   @override
-  _i5.Future<void> delete() =>
-      (super.noSuchMethod(
-            Invocation.method(#delete, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> delete() => (super.noSuchMethod(
+    Invocation.method(#delete, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<String?> getIdToken([bool? forceRefresh = false]) =>
       (super.noSuchMethod(
-            Invocation.method(#getIdToken, [forceRefresh]),
-            returnValue: _i5.Future<String?>.value(),
-          )
-          as _i5.Future<String?>);
+        Invocation.method(#getIdToken, [forceRefresh]),
+        returnValue: _i5.Future<String?>.value(),
+      ) as _i5.Future<String?>);
 
   @override
   _i5.Future<_i3.IdTokenResult> getIdTokenResult([
     bool? forceRefresh = false,
-  ]) =>
-      (super.noSuchMethod(
-            Invocation.method(#getIdTokenResult, [forceRefresh]),
-            returnValue: _i5.Future<_i3.IdTokenResult>.value(
-              _FakeIdTokenResult_7(
-                this,
-                Invocation.method(#getIdTokenResult, [forceRefresh]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.IdTokenResult>);
+  ]) => (super.noSuchMethod(
+    Invocation.method(#getIdTokenResult, [forceRefresh]),
+    returnValue: _i5.Future<_i3.IdTokenResult>.value(
+      _FakeIdTokenResult_7(
+        this,
+        Invocation.method(#getIdTokenResult, [forceRefresh]),
+      ),
+    ),
+  ) as _i5.Future<_i3.IdTokenResult>);
 
   @override
   _i5.Future<_i3.UserCredential> linkWithCredential(
     _i3.AuthCredential? credential,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#linkWithCredential, [credential]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#linkWithCredential, [credential]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#linkWithCredential, [credential]),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#linkWithCredential, [credential]),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> linkWithProvider(_i3.AuthProvider? provider) =>
       (super.noSuchMethod(
+        Invocation.method(#linkWithProvider, [provider]),
+        returnValue: _i5.Future<_i3.UserCredential>.value(
+          _FakeUserCredential_2(
+            this,
             Invocation.method(#linkWithProvider, [provider]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#linkWithProvider, [provider]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+          ),
+        ),
+      ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> reauthenticateWithProvider(
     _i3.AuthProvider? provider,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#reauthenticateWithProvider, [provider]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#reauthenticateWithProvider, [provider]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#reauthenticateWithProvider, [provider]),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#reauthenticateWithProvider, [provider]),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<_i3.UserCredential> reauthenticateWithPopup(
     _i3.AuthProvider? provider,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#reauthenticateWithPopup, [provider]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#reauthenticateWithPopup, [provider]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#reauthenticateWithPopup, [provider]),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#reauthenticateWithPopup, [provider]),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<void> reauthenticateWithRedirect(_i3.AuthProvider? provider) =>
       (super.noSuchMethod(
-            Invocation.method(#reauthenticateWithRedirect, [provider]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#reauthenticateWithRedirect, [provider]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<_i3.UserCredential> linkWithPopup(_i3.AuthProvider? provider) =>
       (super.noSuchMethod(
+        Invocation.method(#linkWithPopup, [provider]),
+        returnValue: _i5.Future<_i3.UserCredential>.value(
+          _FakeUserCredential_2(
+            this,
             Invocation.method(#linkWithPopup, [provider]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#linkWithPopup, [provider]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+          ),
+        ),
+      ) as _i5.Future<_i3.UserCredential>);
 
   @override
   _i5.Future<void> linkWithRedirect(_i3.AuthProvider? provider) =>
       (super.noSuchMethod(
-            Invocation.method(#linkWithRedirect, [provider]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#linkWithRedirect, [provider]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<_i3.ConfirmationResult> linkWithPhoneNumber(
     String? phoneNumber, [
     _i3.RecaptchaVerifier? verifier,
-  ]) =>
-      (super.noSuchMethod(
-            Invocation.method(#linkWithPhoneNumber, [phoneNumber, verifier]),
-            returnValue: _i5.Future<_i3.ConfirmationResult>.value(
-              _FakeConfirmationResult_3(
-                this,
-                Invocation.method(#linkWithPhoneNumber, [
-                  phoneNumber,
-                  verifier,
-                ]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.ConfirmationResult>);
+  ]) => (super.noSuchMethod(
+    Invocation.method(#linkWithPhoneNumber, [phoneNumber, verifier]),
+    returnValue: _i5.Future<_i3.ConfirmationResult>.value(
+      _FakeConfirmationResult_3(
+        this,
+        Invocation.method(#linkWithPhoneNumber, [phoneNumber, verifier]),
+      ),
+    ),
+  ) as _i5.Future<_i3.ConfirmationResult>);
 
   @override
   _i5.Future<_i3.UserCredential> reauthenticateWithCredential(
     _i3.AuthCredential? credential,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#reauthenticateWithCredential, [credential]),
-            returnValue: _i5.Future<_i3.UserCredential>.value(
-              _FakeUserCredential_2(
-                this,
-                Invocation.method(#reauthenticateWithCredential, [credential]),
-              ),
-            ),
-          )
-          as _i5.Future<_i3.UserCredential>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#reauthenticateWithCredential, [credential]),
+    returnValue: _i5.Future<_i3.UserCredential>.value(
+      _FakeUserCredential_2(
+        this,
+        Invocation.method(#reauthenticateWithCredential, [credential]),
+      ),
+    ),
+  ) as _i5.Future<_i3.UserCredential>);
 
   @override
-  _i5.Future<void> reload() =>
-      (super.noSuchMethod(
-            Invocation.method(#reload, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> reload() => (super.noSuchMethod(
+    Invocation.method(#reload, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> sendEmailVerification([
     _i3.ActionCodeSettings? actionCodeSettings,
-  ]) =>
-      (super.noSuchMethod(
-            Invocation.method(#sendEmailVerification, [actionCodeSettings]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  ]) => (super.noSuchMethod(
+    Invocation.method(#sendEmailVerification, [actionCodeSettings]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i5.Future<_i3.User> unlink(String? providerId) =>
-      (super.noSuchMethod(
-            Invocation.method(#unlink, [providerId]),
-            returnValue: _i5.Future<_i3.User>.value(
-              _FakeUser_8(this, Invocation.method(#unlink, [providerId])),
-            ),
-          )
-          as _i5.Future<_i3.User>);
+  _i5.Future<_i3.User> unlink(String? providerId) => (super.noSuchMethod(
+    Invocation.method(#unlink, [providerId]),
+    returnValue: _i5.Future<_i3.User>.value(
+      _FakeUser_8(this, Invocation.method(#unlink, [providerId])),
+    ),
+  ) as _i5.Future<_i3.User>);
 
   @override
-  _i5.Future<void> updatePassword(String? newPassword) =>
-      (super.noSuchMethod(
-            Invocation.method(#updatePassword, [newPassword]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> updatePassword(String? newPassword) => (super.noSuchMethod(
+    Invocation.method(#updatePassword, [newPassword]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> updatePhoneNumber(
     _i3.PhoneAuthCredential? phoneCredential,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#updatePhoneNumber, [phoneCredential]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#updatePhoneNumber, [phoneCredential]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> updateDisplayName(String? displayName) =>
       (super.noSuchMethod(
-            Invocation.method(#updateDisplayName, [displayName]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#updateDisplayName, [displayName]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> updatePhotoURL(String? photoURL) =>
-      (super.noSuchMethod(
-            Invocation.method(#updatePhotoURL, [photoURL]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> updatePhotoURL(String? photoURL) => (super.noSuchMethod(
+    Invocation.method(#updatePhotoURL, [photoURL]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> updateProfile({String? displayName, String? photoURL}) =>
       (super.noSuchMethod(
-            Invocation.method(#updateProfile, [], {
-              #displayName: displayName,
-              #photoURL: photoURL,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#updateProfile, [], {
+          #displayName: displayName,
+          #photoURL: photoURL,
+        }),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> verifyBeforeUpdateEmail(
     String? newEmail, [
     _i3.ActionCodeSettings? actionCodeSettings,
-  ]) =>
-      (super.noSuchMethod(
-            Invocation.method(#verifyBeforeUpdateEmail, [
-              newEmail,
-              actionCodeSettings,
-            ]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  ]) => (super.noSuchMethod(
+    Invocation.method(#verifyBeforeUpdateEmail, [newEmail, actionCodeSettings]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 }
 
 /// A class which mocks [UserCredential].
@@ -979,31 +848,22 @@ class MockFirebaseFirestore extends _i1.Mock implements _i4.FirebaseFirestore {
   }
 
   @override
-  _i2.FirebaseApp get app =>
-      (super.noSuchMethod(
-            Invocation.getter(#app),
-            returnValue: _FakeFirebaseApp_0(this, Invocation.getter(#app)),
-          )
-          as _i2.FirebaseApp);
+  _i2.FirebaseApp get app => (super.noSuchMethod(
+    Invocation.getter(#app),
+    returnValue: _FakeFirebaseApp_0(this, Invocation.getter(#app)),
+  ) as _i2.FirebaseApp);
 
   @override
-  String get databaseId =>
-      (super.noSuchMethod(
-            Invocation.getter(#databaseId),
-            returnValue: _i7.dummyValue<String>(
-              this,
-              Invocation.getter(#databaseId),
-            ),
-          )
-          as String);
+  String get databaseId => (super.noSuchMethod(
+    Invocation.getter(#databaseId),
+    returnValue: _i7.dummyValue<String>(this, Invocation.getter(#databaseId)),
+  ) as String);
 
   @override
-  _i4.Settings get settings =>
-      (super.noSuchMethod(
-            Invocation.getter(#settings),
-            returnValue: _FakeSettings_9(this, Invocation.getter(#settings)),
-          )
-          as _i4.Settings);
+  _i4.Settings get settings => (super.noSuchMethod(
+    Invocation.getter(#settings),
+    returnValue: _FakeSettings_9(this, Invocation.getter(#settings)),
+  ) as _i4.Settings);
 
   @override
   set app(_i2.FirebaseApp? value) => super.noSuchMethod(
@@ -1024,56 +884,43 @@ class MockFirebaseFirestore extends _i1.Mock implements _i4.FirebaseFirestore {
   );
 
   @override
-  Map<dynamic, dynamic> get pluginConstants =>
-      (super.noSuchMethod(
-            Invocation.getter(#pluginConstants),
-            returnValue: <dynamic, dynamic>{},
-          )
-          as Map<dynamic, dynamic>);
+  Map<dynamic, dynamic> get pluginConstants => (super.noSuchMethod(
+    Invocation.getter(#pluginConstants),
+    returnValue: <dynamic, dynamic>{},
+  ) as Map<dynamic, dynamic>);
 
   @override
   _i4.CollectionReference<Map<String, dynamic>> collection(
     String? collectionPath,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#collection, [collectionPath]),
-            returnValue: _FakeCollectionReference_10<Map<String, dynamic>>(
-              this,
-              Invocation.method(#collection, [collectionPath]),
-            ),
-          )
-          as _i4.CollectionReference<Map<String, dynamic>>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#collection, [collectionPath]),
+    returnValue: _FakeCollectionReference_10<Map<String, dynamic>>(
+      this,
+      Invocation.method(#collection, [collectionPath]),
+    ),
+  ) as _i4.CollectionReference<Map<String, dynamic>>);
 
   @override
-  _i4.WriteBatch batch() =>
-      (super.noSuchMethod(
-            Invocation.method(#batch, []),
-            returnValue: _FakeWriteBatch_11(
-              this,
-              Invocation.method(#batch, []),
-            ),
-          )
-          as _i4.WriteBatch);
+  _i4.WriteBatch batch() => (super.noSuchMethod(
+    Invocation.method(#batch, []),
+    returnValue: _FakeWriteBatch_11(this, Invocation.method(#batch, [])),
+  ) as _i4.WriteBatch);
 
   @override
-  _i5.Future<void> clearPersistence() =>
-      (super.noSuchMethod(
-            Invocation.method(#clearPersistence, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> clearPersistence() => (super.noSuchMethod(
+    Invocation.method(#clearPersistence, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i4.LoadBundleTask loadBundle(_i8.Uint8List? bundle) =>
-      (super.noSuchMethod(
-            Invocation.method(#loadBundle, [bundle]),
-            returnValue: _FakeLoadBundleTask_12(
-              this,
-              Invocation.method(#loadBundle, [bundle]),
-            ),
-          )
-          as _i4.LoadBundleTask);
+  _i4.LoadBundleTask loadBundle(_i8.Uint8List? bundle) => (super.noSuchMethod(
+    Invocation.method(#loadBundle, [bundle]),
+    returnValue: _FakeLoadBundleTask_12(
+      this,
+      Invocation.method(#loadBundle, [bundle]),
+    ),
+  ) as _i4.LoadBundleTask);
 
   @override
   void useFirestoreEmulator(
@@ -1096,175 +943,146 @@ class MockFirebaseFirestore extends _i1.Mock implements _i4.FirebaseFirestore {
     _i4.GetOptions? options = const _i4.GetOptions(),
     required _i4.FromFirestore<T>? fromFirestore,
     required _i4.ToFirestore<T>? toFirestore,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #namedQueryWithConverterGet,
-              [name],
-              {
-                #options: options,
-                #fromFirestore: fromFirestore,
-                #toFirestore: toFirestore,
-              },
-            ),
-            returnValue: _i5.Future<_i4.QuerySnapshot<T>>.value(
-              _FakeQuerySnapshot_13<T>(
-                this,
-                Invocation.method(
-                  #namedQueryWithConverterGet,
-                  [name],
-                  {
-                    #options: options,
-                    #fromFirestore: fromFirestore,
-                    #toFirestore: toFirestore,
-                  },
-                ),
-              ),
-            ),
-          )
-          as _i5.Future<_i4.QuerySnapshot<T>>);
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #namedQueryWithConverterGet,
+      [name],
+      {
+        #options: options,
+        #fromFirestore: fromFirestore,
+        #toFirestore: toFirestore,
+      },
+    ),
+    returnValue: _i5.Future<_i4.QuerySnapshot<T>>.value(
+      _FakeQuerySnapshot_13<T>(
+        this,
+        Invocation.method(
+          #namedQueryWithConverterGet,
+          [name],
+          {
+            #options: options,
+            #fromFirestore: fromFirestore,
+            #toFirestore: toFirestore,
+          },
+        ),
+      ),
+    ),
+  ) as _i5.Future<_i4.QuerySnapshot<T>>);
 
   @override
   _i5.Future<_i4.QuerySnapshot<Map<String, dynamic>>> namedQueryGet(
     String? name, {
     _i4.GetOptions? options = const _i4.GetOptions(),
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#namedQueryGet, [name], {#options: options}),
-            returnValue:
-                _i5.Future<_i4.QuerySnapshot<Map<String, dynamic>>>.value(
-                  _FakeQuerySnapshot_13<Map<String, dynamic>>(
-                    this,
-                    Invocation.method(
-                      #namedQueryGet,
-                      [name],
-                      {#options: options},
-                    ),
-                  ),
-                ),
-          )
-          as _i5.Future<_i4.QuerySnapshot<Map<String, dynamic>>>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#namedQueryGet, [name], {#options: options}),
+    returnValue: _i5.Future<_i4.QuerySnapshot<Map<String, dynamic>>>.value(
+      _FakeQuerySnapshot_13<Map<String, dynamic>>(
+        this,
+        Invocation.method(#namedQueryGet, [name], {#options: options}),
+      ),
+    ),
+  ) as _i5.Future<_i4.QuerySnapshot<Map<String, dynamic>>>);
 
   @override
   _i4.Query<Map<String, dynamic>> collectionGroup(String? collectionPath) =>
       (super.noSuchMethod(
-            Invocation.method(#collectionGroup, [collectionPath]),
-            returnValue: _FakeQuery_14<Map<String, dynamic>>(
-              this,
-              Invocation.method(#collectionGroup, [collectionPath]),
-            ),
-          )
-          as _i4.Query<Map<String, dynamic>>);
+        Invocation.method(#collectionGroup, [collectionPath]),
+        returnValue: _FakeQuery_14<Map<String, dynamic>>(
+          this,
+          Invocation.method(#collectionGroup, [collectionPath]),
+        ),
+      ) as _i4.Query<Map<String, dynamic>>);
 
   @override
-  _i5.Future<void> disableNetwork() =>
-      (super.noSuchMethod(
-            Invocation.method(#disableNetwork, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> disableNetwork() => (super.noSuchMethod(
+    Invocation.method(#disableNetwork, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i4.DocumentReference<Map<String, dynamic>> doc(String? documentPath) =>
       (super.noSuchMethod(
-            Invocation.method(#doc, [documentPath]),
-            returnValue: _FakeDocumentReference_15<Map<String, dynamic>>(
-              this,
-              Invocation.method(#doc, [documentPath]),
-            ),
-          )
-          as _i4.DocumentReference<Map<String, dynamic>>);
+        Invocation.method(#doc, [documentPath]),
+        returnValue: _FakeDocumentReference_15<Map<String, dynamic>>(
+          this,
+          Invocation.method(#doc, [documentPath]),
+        ),
+      ) as _i4.DocumentReference<Map<String, dynamic>>);
 
   @override
-  _i5.Future<void> enableNetwork() =>
-      (super.noSuchMethod(
-            Invocation.method(#enableNetwork, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> enableNetwork() => (super.noSuchMethod(
+    Invocation.method(#enableNetwork, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i5.Stream<void> snapshotsInSync() =>
-      (super.noSuchMethod(
-            Invocation.method(#snapshotsInSync, []),
-            returnValue: _i5.Stream<void>.empty(),
-          )
-          as _i5.Stream<void>);
+  _i5.Stream<void> snapshotsInSync() => (super.noSuchMethod(
+    Invocation.method(#snapshotsInSync, []),
+    returnValue: _i5.Stream<void>.empty(),
+  ) as _i5.Stream<void>);
 
   @override
   _i5.Future<T> runTransaction<T>(
     _i4.TransactionHandler<T>? transactionHandler, {
     Duration? timeout = const Duration(seconds: 30),
     int? maxAttempts = 5,
-  }) =>
-      (super.noSuchMethod(
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #runTransaction,
+      [transactionHandler],
+      {#timeout: timeout, #maxAttempts: maxAttempts},
+    ),
+    returnValue:
+        _i7.ifNotNull(
+          _i7.dummyValueOrNull<T>(
+            this,
             Invocation.method(
               #runTransaction,
               [transactionHandler],
               {#timeout: timeout, #maxAttempts: maxAttempts},
             ),
-            returnValue:
-                _i7.ifNotNull(
-                  _i7.dummyValueOrNull<T>(
-                    this,
-                    Invocation.method(
-                      #runTransaction,
-                      [transactionHandler],
-                      {#timeout: timeout, #maxAttempts: maxAttempts},
-                    ),
-                  ),
-                  (T v) => _i5.Future<T>.value(v),
-                ) ??
-                _FakeFuture_16<T>(
-                  this,
-                  Invocation.method(
-                    #runTransaction,
-                    [transactionHandler],
-                    {#timeout: timeout, #maxAttempts: maxAttempts},
-                  ),
-                ),
-          )
-          as _i5.Future<T>);
+          ),
+          (T v) => _i5.Future<T>.value(v),
+        ) ??
+        _FakeFuture_16<T>(
+          this,
+          Invocation.method(
+            #runTransaction,
+            [transactionHandler],
+            {#timeout: timeout, #maxAttempts: maxAttempts},
+          ),
+        ),
+  ) as _i5.Future<T>);
 
   @override
-  _i5.Future<void> terminate() =>
-      (super.noSuchMethod(
-            Invocation.method(#terminate, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> terminate() => (super.noSuchMethod(
+    Invocation.method(#terminate, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> waitForPendingWrites() =>
-      (super.noSuchMethod(
-            Invocation.method(#waitForPendingWrites, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> waitForPendingWrites() => (super.noSuchMethod(
+    Invocation.method(#waitForPendingWrites, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i4.PipelineSource pipeline() =>
-      (super.noSuchMethod(
-            Invocation.method(#pipeline, []),
-            returnValue: _FakePipelineSource_17(
-              this,
-              Invocation.method(#pipeline, []),
-            ),
-          )
-          as _i4.PipelineSource);
+  _i4.PipelineSource pipeline() => (super.noSuchMethod(
+    Invocation.method(#pipeline, []),
+    returnValue: _FakePipelineSource_17(this, Invocation.method(#pipeline, [])),
+  ) as _i4.PipelineSource);
 
   @override
   _i5.Future<void> setIndexConfigurationFromJSON(String? json) =>
       (super.noSuchMethod(
-            Invocation.method(#setIndexConfigurationFromJSON, [json]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#setIndexConfigurationFromJSON, [json]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 }
 
 /// A class which mocks [CollectionReference].
@@ -1277,237 +1095,182 @@ class MockCollectionReference<T extends Object?> extends _i1.Mock
   }
 
   @override
-  String get id =>
-      (super.noSuchMethod(
-            Invocation.getter(#id),
-            returnValue: _i7.dummyValue<String>(this, Invocation.getter(#id)),
-          )
-          as String);
+  String get id => (super.noSuchMethod(
+    Invocation.getter(#id),
+    returnValue: _i7.dummyValue<String>(this, Invocation.getter(#id)),
+  ) as String);
 
   @override
-  String get path =>
-      (super.noSuchMethod(
-            Invocation.getter(#path),
-            returnValue: _i7.dummyValue<String>(this, Invocation.getter(#path)),
-          )
-          as String);
+  String get path => (super.noSuchMethod(
+    Invocation.getter(#path),
+    returnValue: _i7.dummyValue<String>(this, Invocation.getter(#path)),
+  ) as String);
 
   @override
-  _i4.FirebaseFirestore get firestore =>
-      (super.noSuchMethod(
-            Invocation.getter(#firestore),
-            returnValue: _FakeFirebaseFirestore_18(
-              this,
-              Invocation.getter(#firestore),
-            ),
-          )
-          as _i4.FirebaseFirestore);
+  _i4.FirebaseFirestore get firestore => (super.noSuchMethod(
+    Invocation.getter(#firestore),
+    returnValue: _FakeFirebaseFirestore_18(this, Invocation.getter(#firestore)),
+  ) as _i4.FirebaseFirestore);
 
   @override
-  Map<String, dynamic> get parameters =>
-      (super.noSuchMethod(
-            Invocation.getter(#parameters),
-            returnValue: <String, dynamic>{},
-          )
-          as Map<String, dynamic>);
+  Map<String, dynamic> get parameters => (super.noSuchMethod(
+    Invocation.getter(#parameters),
+    returnValue: <String, dynamic>{},
+  ) as Map<String, dynamic>);
 
   @override
-  _i5.Future<_i4.DocumentReference<T>> add(T? data) =>
-      (super.noSuchMethod(
-            Invocation.method(#add, [data]),
-            returnValue: _i5.Future<_i4.DocumentReference<T>>.value(
-              _FakeDocumentReference_15<T>(
-                this,
-                Invocation.method(#add, [data]),
-              ),
-            ),
-          )
-          as _i5.Future<_i4.DocumentReference<T>>);
+  _i5.Future<_i4.DocumentReference<T>> add(T? data) => (super.noSuchMethod(
+    Invocation.method(#add, [data]),
+    returnValue: _i5.Future<_i4.DocumentReference<T>>.value(
+      _FakeDocumentReference_15<T>(this, Invocation.method(#add, [data])),
+    ),
+  ) as _i5.Future<_i4.DocumentReference<T>>);
 
   @override
-  _i4.DocumentReference<T> doc([String? path]) =>
-      (super.noSuchMethod(
-            Invocation.method(#doc, [path]),
-            returnValue: _FakeDocumentReference_15<T>(
-              this,
-              Invocation.method(#doc, [path]),
-            ),
-          )
-          as _i4.DocumentReference<T>);
+  _i4.DocumentReference<T> doc([String? path]) => (super.noSuchMethod(
+    Invocation.method(#doc, [path]),
+    returnValue: _FakeDocumentReference_15<T>(
+      this,
+      Invocation.method(#doc, [path]),
+    ),
+  ) as _i4.DocumentReference<T>);
 
   @override
   _i4.CollectionReference<R> withConverter<R extends Object?>({
     required _i4.FromFirestore<R>? fromFirestore,
     required _i4.ToFirestore<R>? toFirestore,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#withConverter, [], {
-              #fromFirestore: fromFirestore,
-              #toFirestore: toFirestore,
-            }),
-            returnValue: _FakeCollectionReference_10<R>(
-              this,
-              Invocation.method(#withConverter, [], {
-                #fromFirestore: fromFirestore,
-                #toFirestore: toFirestore,
-              }),
-            ),
-          )
-          as _i4.CollectionReference<R>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#withConverter, [], {
+      #fromFirestore: fromFirestore,
+      #toFirestore: toFirestore,
+    }),
+    returnValue: _FakeCollectionReference_10<R>(
+      this,
+      Invocation.method(#withConverter, [], {
+        #fromFirestore: fromFirestore,
+        #toFirestore: toFirestore,
+      }),
+    ),
+  ) as _i4.CollectionReference<R>);
 
   @override
   _i4.Query<T> endAtDocument(_i4.DocumentSnapshot<Object?>? documentSnapshot) =>
       (super.noSuchMethod(
-            Invocation.method(#endAtDocument, [documentSnapshot]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#endAtDocument, [documentSnapshot]),
-            ),
-          )
-          as _i4.Query<T>);
+        Invocation.method(#endAtDocument, [documentSnapshot]),
+        returnValue: _FakeQuery_14<T>(
+          this,
+          Invocation.method(#endAtDocument, [documentSnapshot]),
+        ),
+      ) as _i4.Query<T>);
 
   @override
-  _i4.Query<T> endAt(Iterable<Object?>? values) =>
-      (super.noSuchMethod(
-            Invocation.method(#endAt, [values]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#endAt, [values]),
-            ),
-          )
-          as _i4.Query<T>);
+  _i4.Query<T> endAt(Iterable<Object?>? values) => (super.noSuchMethod(
+    Invocation.method(#endAt, [values]),
+    returnValue: _FakeQuery_14<T>(this, Invocation.method(#endAt, [values])),
+  ) as _i4.Query<T>);
 
   @override
   _i4.Query<T> endBeforeDocument(
     _i4.DocumentSnapshot<Object?>? documentSnapshot,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#endBeforeDocument, [documentSnapshot]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#endBeforeDocument, [documentSnapshot]),
-            ),
-          )
-          as _i4.Query<T>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#endBeforeDocument, [documentSnapshot]),
+    returnValue: _FakeQuery_14<T>(
+      this,
+      Invocation.method(#endBeforeDocument, [documentSnapshot]),
+    ),
+  ) as _i4.Query<T>);
 
   @override
-  _i4.Query<T> endBefore(Iterable<Object?>? values) =>
-      (super.noSuchMethod(
-            Invocation.method(#endBefore, [values]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#endBefore, [values]),
-            ),
-          )
-          as _i4.Query<T>);
+  _i4.Query<T> endBefore(Iterable<Object?>? values) => (super.noSuchMethod(
+    Invocation.method(#endBefore, [values]),
+    returnValue: _FakeQuery_14<T>(
+      this,
+      Invocation.method(#endBefore, [values]),
+    ),
+  ) as _i4.Query<T>);
 
   @override
   _i5.Future<_i4.QuerySnapshot<T>> get([_i4.GetOptions? options]) =>
       (super.noSuchMethod(
-            Invocation.method(#get, [options]),
-            returnValue: _i5.Future<_i4.QuerySnapshot<T>>.value(
-              _FakeQuerySnapshot_13<T>(
-                this,
-                Invocation.method(#get, [options]),
-              ),
-            ),
-          )
-          as _i5.Future<_i4.QuerySnapshot<T>>);
+        Invocation.method(#get, [options]),
+        returnValue: _i5.Future<_i4.QuerySnapshot<T>>.value(
+          _FakeQuerySnapshot_13<T>(this, Invocation.method(#get, [options])),
+        ),
+      ) as _i5.Future<_i4.QuerySnapshot<T>>);
 
   @override
-  _i4.Query<T> limit(int? limit) =>
-      (super.noSuchMethod(
-            Invocation.method(#limit, [limit]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#limit, [limit]),
-            ),
-          )
-          as _i4.Query<T>);
+  _i4.Query<T> limit(int? limit) => (super.noSuchMethod(
+    Invocation.method(#limit, [limit]),
+    returnValue: _FakeQuery_14<T>(this, Invocation.method(#limit, [limit])),
+  ) as _i4.Query<T>);
 
   @override
-  _i4.Query<T> limitToLast(int? limit) =>
-      (super.noSuchMethod(
-            Invocation.method(#limitToLast, [limit]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#limitToLast, [limit]),
-            ),
-          )
-          as _i4.Query<T>);
+  _i4.Query<T> limitToLast(int? limit) => (super.noSuchMethod(
+    Invocation.method(#limitToLast, [limit]),
+    returnValue: _FakeQuery_14<T>(
+      this,
+      Invocation.method(#limitToLast, [limit]),
+    ),
+  ) as _i4.Query<T>);
 
   @override
   _i5.Stream<_i4.QuerySnapshot<T>> snapshots({
     bool? includeMetadataChanges = false,
     _i4.ListenSource? source = _i4.ListenSource.defaultSource,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#snapshots, [], {
-              #includeMetadataChanges: includeMetadataChanges,
-              #source: source,
-            }),
-            returnValue: _i5.Stream<_i4.QuerySnapshot<T>>.empty(),
-          )
-          as _i5.Stream<_i4.QuerySnapshot<T>>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#snapshots, [], {
+      #includeMetadataChanges: includeMetadataChanges,
+      #source: source,
+    }),
+    returnValue: _i5.Stream<_i4.QuerySnapshot<T>>.empty(),
+  ) as _i5.Stream<_i4.QuerySnapshot<T>>);
 
   @override
   _i4.Query<T> orderBy(Object? field, {bool? descending = false}) =>
       (super.noSuchMethod(
-            Invocation.method(#orderBy, [field], {#descending: descending}),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#orderBy, [field], {#descending: descending}),
-            ),
-          )
-          as _i4.Query<T>);
+        Invocation.method(#orderBy, [field], {#descending: descending}),
+        returnValue: _FakeQuery_14<T>(
+          this,
+          Invocation.method(#orderBy, [field], {#descending: descending}),
+        ),
+      ) as _i4.Query<T>);
 
   @override
   _i4.Query<T> startAfterDocument(
     _i4.DocumentSnapshot<Object?>? documentSnapshot,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#startAfterDocument, [documentSnapshot]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#startAfterDocument, [documentSnapshot]),
-            ),
-          )
-          as _i4.Query<T>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#startAfterDocument, [documentSnapshot]),
+    returnValue: _FakeQuery_14<T>(
+      this,
+      Invocation.method(#startAfterDocument, [documentSnapshot]),
+    ),
+  ) as _i4.Query<T>);
 
   @override
-  _i4.Query<T> startAfter(Iterable<Object?>? values) =>
-      (super.noSuchMethod(
-            Invocation.method(#startAfter, [values]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#startAfter, [values]),
-            ),
-          )
-          as _i4.Query<T>);
+  _i4.Query<T> startAfter(Iterable<Object?>? values) => (super.noSuchMethod(
+    Invocation.method(#startAfter, [values]),
+    returnValue: _FakeQuery_14<T>(
+      this,
+      Invocation.method(#startAfter, [values]),
+    ),
+  ) as _i4.Query<T>);
 
   @override
   _i4.Query<T> startAtDocument(
     _i4.DocumentSnapshot<Object?>? documentSnapshot,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#startAtDocument, [documentSnapshot]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#startAtDocument, [documentSnapshot]),
-            ),
-          )
-          as _i4.Query<T>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#startAtDocument, [documentSnapshot]),
+    returnValue: _FakeQuery_14<T>(
+      this,
+      Invocation.method(#startAtDocument, [documentSnapshot]),
+    ),
+  ) as _i4.Query<T>);
 
   @override
-  _i4.Query<T> startAt(Iterable<Object?>? values) =>
-      (super.noSuchMethod(
-            Invocation.method(#startAt, [values]),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(#startAt, [values]),
-            ),
-          )
-          as _i4.Query<T>);
+  _i4.Query<T> startAt(Iterable<Object?>? values) => (super.noSuchMethod(
+    Invocation.method(#startAt, [values]),
+    returnValue: _FakeQuery_14<T>(this, Invocation.method(#startAt, [values])),
+  ) as _i4.Query<T>);
 
   @override
   _i4.Query<T> where(
@@ -1523,58 +1286,51 @@ class MockCollectionReference<T extends Object?> extends _i1.Mock
     Iterable<Object?>? whereIn,
     Iterable<Object?>? whereNotIn,
     bool? isNull,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #where,
-              [field],
-              {
-                #isEqualTo: isEqualTo,
-                #isNotEqualTo: isNotEqualTo,
-                #isLessThan: isLessThan,
-                #isLessThanOrEqualTo: isLessThanOrEqualTo,
-                #isGreaterThan: isGreaterThan,
-                #isGreaterThanOrEqualTo: isGreaterThanOrEqualTo,
-                #arrayContains: arrayContains,
-                #arrayContainsAny: arrayContainsAny,
-                #whereIn: whereIn,
-                #whereNotIn: whereNotIn,
-                #isNull: isNull,
-              },
-            ),
-            returnValue: _FakeQuery_14<T>(
-              this,
-              Invocation.method(
-                #where,
-                [field],
-                {
-                  #isEqualTo: isEqualTo,
-                  #isNotEqualTo: isNotEqualTo,
-                  #isLessThan: isLessThan,
-                  #isLessThanOrEqualTo: isLessThanOrEqualTo,
-                  #isGreaterThan: isGreaterThan,
-                  #isGreaterThanOrEqualTo: isGreaterThanOrEqualTo,
-                  #arrayContains: arrayContains,
-                  #arrayContainsAny: arrayContainsAny,
-                  #whereIn: whereIn,
-                  #whereNotIn: whereNotIn,
-                  #isNull: isNull,
-                },
-              ),
-            ),
-          )
-          as _i4.Query<T>);
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #where,
+      [field],
+      {
+        #isEqualTo: isEqualTo,
+        #isNotEqualTo: isNotEqualTo,
+        #isLessThan: isLessThan,
+        #isLessThanOrEqualTo: isLessThanOrEqualTo,
+        #isGreaterThan: isGreaterThan,
+        #isGreaterThanOrEqualTo: isGreaterThanOrEqualTo,
+        #arrayContains: arrayContains,
+        #arrayContainsAny: arrayContainsAny,
+        #whereIn: whereIn,
+        #whereNotIn: whereNotIn,
+        #isNull: isNull,
+      },
+    ),
+    returnValue: _FakeQuery_14<T>(
+      this,
+      Invocation.method(
+        #where,
+        [field],
+        {
+          #isEqualTo: isEqualTo,
+          #isNotEqualTo: isNotEqualTo,
+          #isLessThan: isLessThan,
+          #isLessThanOrEqualTo: isLessThanOrEqualTo,
+          #isGreaterThan: isGreaterThan,
+          #isGreaterThanOrEqualTo: isGreaterThanOrEqualTo,
+          #arrayContains: arrayContains,
+          #arrayContainsAny: arrayContainsAny,
+          #whereIn: whereIn,
+          #whereNotIn: whereNotIn,
+          #isNull: isNull,
+        },
+      ),
+    ),
+  ) as _i4.Query<T>);
 
   @override
-  _i4.AggregateQuery count() =>
-      (super.noSuchMethod(
-            Invocation.method(#count, []),
-            returnValue: _FakeAggregateQuery_19(
-              this,
-              Invocation.method(#count, []),
-            ),
-          )
-          as _i4.AggregateQuery);
+  _i4.AggregateQuery count() => (super.noSuchMethod(
+    Invocation.method(#count, []),
+    returnValue: _FakeAggregateQuery_19(this, Invocation.method(#count, [])),
+  ) as _i4.AggregateQuery);
 
   @override
   _i4.AggregateQuery aggregate(
@@ -1608,77 +1364,75 @@ class MockCollectionReference<T extends Object?> extends _i1.Mock
     _i4.AggregateField? aggregateField28,
     _i4.AggregateField? aggregateField29,
     _i4.AggregateField? aggregateField30,
-  ]) =>
-      (super.noSuchMethod(
-            Invocation.method(#aggregate, [
-              aggregateField1,
-              aggregateField2,
-              aggregateField3,
-              aggregateField4,
-              aggregateField5,
-              aggregateField6,
-              aggregateField7,
-              aggregateField8,
-              aggregateField9,
-              aggregateField10,
-              aggregateField11,
-              aggregateField12,
-              aggregateField13,
-              aggregateField14,
-              aggregateField15,
-              aggregateField16,
-              aggregateField17,
-              aggregateField18,
-              aggregateField19,
-              aggregateField20,
-              aggregateField21,
-              aggregateField22,
-              aggregateField23,
-              aggregateField24,
-              aggregateField25,
-              aggregateField26,
-              aggregateField27,
-              aggregateField28,
-              aggregateField29,
-              aggregateField30,
-            ]),
-            returnValue: _FakeAggregateQuery_19(
-              this,
-              Invocation.method(#aggregate, [
-                aggregateField1,
-                aggregateField2,
-                aggregateField3,
-                aggregateField4,
-                aggregateField5,
-                aggregateField6,
-                aggregateField7,
-                aggregateField8,
-                aggregateField9,
-                aggregateField10,
-                aggregateField11,
-                aggregateField12,
-                aggregateField13,
-                aggregateField14,
-                aggregateField15,
-                aggregateField16,
-                aggregateField17,
-                aggregateField18,
-                aggregateField19,
-                aggregateField20,
-                aggregateField21,
-                aggregateField22,
-                aggregateField23,
-                aggregateField24,
-                aggregateField25,
-                aggregateField26,
-                aggregateField27,
-                aggregateField28,
-                aggregateField29,
-                aggregateField30,
-              ]),
-            ),
-          )
-          as _i4.AggregateQuery);
+  ]) => (super.noSuchMethod(
+    Invocation.method(#aggregate, [
+      aggregateField1,
+      aggregateField2,
+      aggregateField3,
+      aggregateField4,
+      aggregateField5,
+      aggregateField6,
+      aggregateField7,
+      aggregateField8,
+      aggregateField9,
+      aggregateField10,
+      aggregateField11,
+      aggregateField12,
+      aggregateField13,
+      aggregateField14,
+      aggregateField15,
+      aggregateField16,
+      aggregateField17,
+      aggregateField18,
+      aggregateField19,
+      aggregateField20,
+      aggregateField21,
+      aggregateField22,
+      aggregateField23,
+      aggregateField24,
+      aggregateField25,
+      aggregateField26,
+      aggregateField27,
+      aggregateField28,
+      aggregateField29,
+      aggregateField30,
+    ]),
+    returnValue: _FakeAggregateQuery_19(
+      this,
+      Invocation.method(#aggregate, [
+        aggregateField1,
+        aggregateField2,
+        aggregateField3,
+        aggregateField4,
+        aggregateField5,
+        aggregateField6,
+        aggregateField7,
+        aggregateField8,
+        aggregateField9,
+        aggregateField10,
+        aggregateField11,
+        aggregateField12,
+        aggregateField13,
+        aggregateField14,
+        aggregateField15,
+        aggregateField16,
+        aggregateField17,
+        aggregateField18,
+        aggregateField19,
+        aggregateField20,
+        aggregateField21,
+        aggregateField22,
+        aggregateField23,
+        aggregateField24,
+        aggregateField25,
+        aggregateField26,
+        aggregateField27,
+        aggregateField28,
+        aggregateField29,
+        aggregateField30,
+      ]),
+    ),
+  ) as _i4.AggregateQuery);
 }
 
 /// A class which mocks [DocumentReference].
@@ -1691,129 +1445,103 @@ class MockDocumentReference<T extends Object?> extends _i1.Mock
   }
 
   @override
-  _i4.FirebaseFirestore get firestore =>
-      (super.noSuchMethod(
-            Invocation.getter(#firestore),
-            returnValue: _FakeFirebaseFirestore_18(
-              this,
-              Invocation.getter(#firestore),
-            ),
-          )
-          as _i4.FirebaseFirestore);
+  _i4.FirebaseFirestore get firestore => (super.noSuchMethod(
+    Invocation.getter(#firestore),
+    returnValue: _FakeFirebaseFirestore_18(this, Invocation.getter(#firestore)),
+  ) as _i4.FirebaseFirestore);
 
   @override
-  String get id =>
-      (super.noSuchMethod(
-            Invocation.getter(#id),
-            returnValue: _i7.dummyValue<String>(this, Invocation.getter(#id)),
-          )
-          as String);
+  String get id => (super.noSuchMethod(
+    Invocation.getter(#id),
+    returnValue: _i7.dummyValue<String>(this, Invocation.getter(#id)),
+  ) as String);
 
   @override
-  _i4.CollectionReference<T> get parent =>
-      (super.noSuchMethod(
-            Invocation.getter(#parent),
-            returnValue: _FakeCollectionReference_10<T>(
-              this,
-              Invocation.getter(#parent),
-            ),
-          )
-          as _i4.CollectionReference<T>);
+  _i4.CollectionReference<T> get parent => (super.noSuchMethod(
+    Invocation.getter(#parent),
+    returnValue: _FakeCollectionReference_10<T>(
+      this,
+      Invocation.getter(#parent),
+    ),
+  ) as _i4.CollectionReference<T>);
 
   @override
-  String get path =>
-      (super.noSuchMethod(
-            Invocation.getter(#path),
-            returnValue: _i7.dummyValue<String>(this, Invocation.getter(#path)),
-          )
-          as String);
+  String get path => (super.noSuchMethod(
+    Invocation.getter(#path),
+    returnValue: _i7.dummyValue<String>(this, Invocation.getter(#path)),
+  ) as String);
 
   @override
   _i4.CollectionReference<Map<String, dynamic>> collection(
     String? collectionPath,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(#collection, [collectionPath]),
-            returnValue: _FakeCollectionReference_10<Map<String, dynamic>>(
-              this,
-              Invocation.method(#collection, [collectionPath]),
-            ),
-          )
-          as _i4.CollectionReference<Map<String, dynamic>>);
+  ) => (super.noSuchMethod(
+    Invocation.method(#collection, [collectionPath]),
+    returnValue: _FakeCollectionReference_10<Map<String, dynamic>>(
+      this,
+      Invocation.method(#collection, [collectionPath]),
+    ),
+  ) as _i4.CollectionReference<Map<String, dynamic>>);
 
   @override
-  _i5.Future<void> delete() =>
-      (super.noSuchMethod(
-            Invocation.method(#delete, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> delete() => (super.noSuchMethod(
+    Invocation.method(#delete, []),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> update(Map<Object, Object?>? data) =>
-      (super.noSuchMethod(
-            Invocation.method(#update, [data]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> update(Map<Object, Object?>? data) => (super.noSuchMethod(
+    Invocation.method(#update, [data]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<_i4.DocumentSnapshot<T>> get([_i4.GetOptions? options]) =>
       (super.noSuchMethod(
-            Invocation.method(#get, [options]),
-            returnValue: _i5.Future<_i4.DocumentSnapshot<T>>.value(
-              _FakeDocumentSnapshot_20<T>(
-                this,
-                Invocation.method(#get, [options]),
-              ),
-            ),
-          )
-          as _i5.Future<_i4.DocumentSnapshot<T>>);
+        Invocation.method(#get, [options]),
+        returnValue: _i5.Future<_i4.DocumentSnapshot<T>>.value(
+          _FakeDocumentSnapshot_20<T>(this, Invocation.method(#get, [options])),
+        ),
+      ) as _i5.Future<_i4.DocumentSnapshot<T>>);
 
   @override
   _i5.Stream<_i4.DocumentSnapshot<T>> snapshots({
     bool? includeMetadataChanges = false,
     _i4.ListenSource? source = _i4.ListenSource.defaultSource,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#snapshots, [], {
-              #includeMetadataChanges: includeMetadataChanges,
-              #source: source,
-            }),
-            returnValue: _i5.Stream<_i4.DocumentSnapshot<T>>.empty(),
-          )
-          as _i5.Stream<_i4.DocumentSnapshot<T>>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#snapshots, [], {
+      #includeMetadataChanges: includeMetadataChanges,
+      #source: source,
+    }),
+    returnValue: _i5.Stream<_i4.DocumentSnapshot<T>>.empty(),
+  ) as _i5.Stream<_i4.DocumentSnapshot<T>>);
 
   @override
   _i5.Future<void> set(T? data, [_i4.SetOptions? options]) =>
       (super.noSuchMethod(
-            Invocation.method(#set, [data, options]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#set, [data, options]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i4.DocumentReference<R> withConverter<R>({
     required _i4.FromFirestore<R>? fromFirestore,
     required _i4.ToFirestore<R>? toFirestore,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#withConverter, [], {
-              #fromFirestore: fromFirestore,
-              #toFirestore: toFirestore,
-            }),
-            returnValue: _FakeDocumentReference_15<R>(
-              this,
-              Invocation.method(#withConverter, [], {
-                #fromFirestore: fromFirestore,
-                #toFirestore: toFirestore,
-              }),
-            ),
-          )
-          as _i4.DocumentReference<R>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#withConverter, [], {
+      #fromFirestore: fromFirestore,
+      #toFirestore: toFirestore,
+    }),
+    returnValue: _FakeDocumentReference_15<R>(
+      this,
+      Invocation.method(#withConverter, [], {
+        #fromFirestore: fromFirestore,
+        #toFirestore: toFirestore,
+      }),
+    ),
+  ) as _i4.DocumentReference<R>);
 }
 
 /// A class which mocks [QuerySnapshot].
@@ -1826,31 +1554,22 @@ class MockQuerySnapshot<T extends Object?> extends _i1.Mock
   }
 
   @override
-  List<_i4.QueryDocumentSnapshot<T>> get docs =>
-      (super.noSuchMethod(
-            Invocation.getter(#docs),
-            returnValue: <_i4.QueryDocumentSnapshot<T>>[],
-          )
-          as List<_i4.QueryDocumentSnapshot<T>>);
+  List<_i4.QueryDocumentSnapshot<T>> get docs => (super.noSuchMethod(
+    Invocation.getter(#docs),
+    returnValue: <_i4.QueryDocumentSnapshot<T>>[],
+  ) as List<_i4.QueryDocumentSnapshot<T>>);
 
   @override
-  List<_i4.DocumentChange<T>> get docChanges =>
-      (super.noSuchMethod(
-            Invocation.getter(#docChanges),
-            returnValue: <_i4.DocumentChange<T>>[],
-          )
-          as List<_i4.DocumentChange<T>>);
+  List<_i4.DocumentChange<T>> get docChanges => (super.noSuchMethod(
+    Invocation.getter(#docChanges),
+    returnValue: <_i4.DocumentChange<T>>[],
+  ) as List<_i4.DocumentChange<T>>);
 
   @override
-  _i4.SnapshotMetadata get metadata =>
-      (super.noSuchMethod(
-            Invocation.getter(#metadata),
-            returnValue: _FakeSnapshotMetadata_21(
-              this,
-              Invocation.getter(#metadata),
-            ),
-          )
-          as _i4.SnapshotMetadata);
+  _i4.SnapshotMetadata get metadata => (super.noSuchMethod(
+    Invocation.getter(#metadata),
+    returnValue: _FakeSnapshotMetadata_21(this, Invocation.getter(#metadata)),
+  ) as _i4.SnapshotMetadata);
 
   @override
   int get size =>
@@ -1867,34 +1586,25 @@ class MockDocumentSnapshot<T extends Object?> extends _i1.Mock
   }
 
   @override
-  String get id =>
-      (super.noSuchMethod(
-            Invocation.getter(#id),
-            returnValue: _i7.dummyValue<String>(this, Invocation.getter(#id)),
-          )
-          as String);
+  String get id => (super.noSuchMethod(
+    Invocation.getter(#id),
+    returnValue: _i7.dummyValue<String>(this, Invocation.getter(#id)),
+  ) as String);
 
   @override
-  _i4.DocumentReference<T> get reference =>
-      (super.noSuchMethod(
-            Invocation.getter(#reference),
-            returnValue: _FakeDocumentReference_15<T>(
-              this,
-              Invocation.getter(#reference),
-            ),
-          )
-          as _i4.DocumentReference<T>);
+  _i4.DocumentReference<T> get reference => (super.noSuchMethod(
+    Invocation.getter(#reference),
+    returnValue: _FakeDocumentReference_15<T>(
+      this,
+      Invocation.getter(#reference),
+    ),
+  ) as _i4.DocumentReference<T>);
 
   @override
-  _i4.SnapshotMetadata get metadata =>
-      (super.noSuchMethod(
-            Invocation.getter(#metadata),
-            returnValue: _FakeSnapshotMetadata_21(
-              this,
-              Invocation.getter(#metadata),
-            ),
-          )
-          as _i4.SnapshotMetadata);
+  _i4.SnapshotMetadata get metadata => (super.noSuchMethod(
+    Invocation.getter(#metadata),
+    returnValue: _FakeSnapshotMetadata_21(this, Invocation.getter(#metadata)),
+  ) as _i4.SnapshotMetadata);
 
   @override
   bool get exists =>
@@ -1910,47 +1620,6 @@ class MockDocumentSnapshot<T extends Object?> extends _i1.Mock
       super.noSuchMethod(Invocation.method(#[], [field]));
 }
 
-/// A class which mocks [WriteBatch].
-///
-/// See the documentation for Mockito's code generation for more information.
-class MockWriteBatch extends _i1.Mock implements _i4.WriteBatch {
-  MockWriteBatch() {
-    _i1.throwOnMissingStub(this);
-  }
-
-  @override
-  _i5.Future<void> commit() =>
-      (super.noSuchMethod(
-            Invocation.method(#commit, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  void delete(_i4.DocumentReference<Object?>? document) => super.noSuchMethod(
-    Invocation.method(#delete, [document]),
-    returnValueForMissingStub: null,
-  );
-
-  @override
-  void set<T>(
-    _i4.DocumentReference<T>? document,
-    T? data, [
-    _i4.SetOptions? options,
-  ]) => super.noSuchMethod(
-    Invocation.method(#set, [document, data, options]),
-    returnValueForMissingStub: null,
-  );
-
-  @override
-  void update<T>(_i4.DocumentReference<T>? document, T? data) =>
-      super.noSuchMethod(
-        Invocation.method(#update, [document, data]),
-        returnValueForMissingStub: null,
-      );
-}
-
 /// A class which mocks [Client].
 ///
 /// See the documentation for Mockito's code generation for more information.
@@ -1962,28 +1631,26 @@ class MockClient extends _i1.Mock implements _i6.Client {
   @override
   _i5.Future<_i6.Response> head(Uri? url, {Map<String, String>? headers}) =>
       (super.noSuchMethod(
+        Invocation.method(#head, [url], {#headers: headers}),
+        returnValue: _i5.Future<_i6.Response>.value(
+          _FakeResponse_22(
+            this,
             Invocation.method(#head, [url], {#headers: headers}),
-            returnValue: _i5.Future<_i6.Response>.value(
-              _FakeResponse_22(
-                this,
-                Invocation.method(#head, [url], {#headers: headers}),
-              ),
-            ),
-          )
-          as _i5.Future<_i6.Response>);
+          ),
+        ),
+      ) as _i5.Future<_i6.Response>);
 
   @override
   _i5.Future<_i6.Response> get(Uri? url, {Map<String, String>? headers}) =>
       (super.noSuchMethod(
+        Invocation.method(#get, [url], {#headers: headers}),
+        returnValue: _i5.Future<_i6.Response>.value(
+          _FakeResponse_22(
+            this,
             Invocation.method(#get, [url], {#headers: headers}),
-            returnValue: _i5.Future<_i6.Response>.value(
-              _FakeResponse_22(
-                this,
-                Invocation.method(#get, [url], {#headers: headers}),
-              ),
-            ),
-          )
-          as _i5.Future<_i6.Response>);
+          ),
+        ),
+      ) as _i5.Future<_i6.Response>);
 
   @override
   _i5.Future<_i6.Response> post(
@@ -1991,25 +1658,23 @@ class MockClient extends _i1.Mock implements _i6.Client {
     Map<String, String>? headers,
     Object? body,
     _i9.Encoding? encoding,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #post,
-              [url],
-              {#headers: headers, #body: body, #encoding: encoding},
-            ),
-            returnValue: _i5.Future<_i6.Response>.value(
-              _FakeResponse_22(
-                this,
-                Invocation.method(
-                  #post,
-                  [url],
-                  {#headers: headers, #body: body, #encoding: encoding},
-                ),
-              ),
-            ),
-          )
-          as _i5.Future<_i6.Response>);
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #post,
+      [url],
+      {#headers: headers, #body: body, #encoding: encoding},
+    ),
+    returnValue: _i5.Future<_i6.Response>.value(
+      _FakeResponse_22(
+        this,
+        Invocation.method(
+          #post,
+          [url],
+          {#headers: headers, #body: body, #encoding: encoding},
+        ),
+      ),
+    ),
+  ) as _i5.Future<_i6.Response>);
 
   @override
   _i5.Future<_i6.Response> put(
@@ -2017,25 +1682,23 @@ class MockClient extends _i1.Mock implements _i6.Client {
     Map<String, String>? headers,
     Object? body,
     _i9.Encoding? encoding,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #put,
-              [url],
-              {#headers: headers, #body: body, #encoding: encoding},
-            ),
-            returnValue: _i5.Future<_i6.Response>.value(
-              _FakeResponse_22(
-                this,
-                Invocation.method(
-                  #put,
-                  [url],
-                  {#headers: headers, #body: body, #encoding: encoding},
-                ),
-              ),
-            ),
-          )
-          as _i5.Future<_i6.Response>);
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #put,
+      [url],
+      {#headers: headers, #body: body, #encoding: encoding},
+    ),
+    returnValue: _i5.Future<_i6.Response>.value(
+      _FakeResponse_22(
+        this,
+        Invocation.method(
+          #put,
+          [url],
+          {#headers: headers, #body: body, #encoding: encoding},
+        ),
+      ),
+    ),
+  ) as _i5.Future<_i6.Response>);
 
   @override
   _i5.Future<_i6.Response> patch(
@@ -2043,25 +1706,23 @@ class MockClient extends _i1.Mock implements _i6.Client {
     Map<String, String>? headers,
     Object? body,
     _i9.Encoding? encoding,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #patch,
-              [url],
-              {#headers: headers, #body: body, #encoding: encoding},
-            ),
-            returnValue: _i5.Future<_i6.Response>.value(
-              _FakeResponse_22(
-                this,
-                Invocation.method(
-                  #patch,
-                  [url],
-                  {#headers: headers, #body: body, #encoding: encoding},
-                ),
-              ),
-            ),
-          )
-          as _i5.Future<_i6.Response>);
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #patch,
+      [url],
+      {#headers: headers, #body: body, #encoding: encoding},
+    ),
+    returnValue: _i5.Future<_i6.Response>.value(
+      _FakeResponse_22(
+        this,
+        Invocation.method(
+          #patch,
+          [url],
+          {#headers: headers, #body: body, #encoding: encoding},
+        ),
+      ),
+    ),
+  ) as _i5.Future<_i6.Response>);
 
   @override
   _i5.Future<_i6.Response> delete(
@@ -2069,62 +1730,53 @@ class MockClient extends _i1.Mock implements _i6.Client {
     Map<String, String>? headers,
     Object? body,
     _i9.Encoding? encoding,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #delete,
-              [url],
-              {#headers: headers, #body: body, #encoding: encoding},
-            ),
-            returnValue: _i5.Future<_i6.Response>.value(
-              _FakeResponse_22(
-                this,
-                Invocation.method(
-                  #delete,
-                  [url],
-                  {#headers: headers, #body: body, #encoding: encoding},
-                ),
-              ),
-            ),
-          )
-          as _i5.Future<_i6.Response>);
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #delete,
+      [url],
+      {#headers: headers, #body: body, #encoding: encoding},
+    ),
+    returnValue: _i5.Future<_i6.Response>.value(
+      _FakeResponse_22(
+        this,
+        Invocation.method(
+          #delete,
+          [url],
+          {#headers: headers, #body: body, #encoding: encoding},
+        ),
+      ),
+    ),
+  ) as _i5.Future<_i6.Response>);
 
   @override
   _i5.Future<String> read(Uri? url, {Map<String, String>? headers}) =>
       (super.noSuchMethod(
+        Invocation.method(#read, [url], {#headers: headers}),
+        returnValue: _i5.Future<String>.value(
+          _i7.dummyValue<String>(
+            this,
             Invocation.method(#read, [url], {#headers: headers}),
-            returnValue: _i5.Future<String>.value(
-              _i7.dummyValue<String>(
-                this,
-                Invocation.method(#read, [url], {#headers: headers}),
-              ),
-            ),
-          )
-          as _i5.Future<String>);
+          ),
+        ),
+      ) as _i5.Future<String>);
 
   @override
   _i5.Future<_i8.Uint8List> readBytes(
     Uri? url, {
     Map<String, String>? headers,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#readBytes, [url], {#headers: headers}),
-            returnValue: _i5.Future<_i8.Uint8List>.value(_i8.Uint8List(0)),
-          )
-          as _i5.Future<_i8.Uint8List>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#readBytes, [url], {#headers: headers}),
+    returnValue: _i5.Future<_i8.Uint8List>.value(_i8.Uint8List(0)),
+  ) as _i5.Future<_i8.Uint8List>);
 
   @override
   _i5.Future<_i6.StreamedResponse> send(_i6.BaseRequest? request) =>
       (super.noSuchMethod(
-            Invocation.method(#send, [request]),
-            returnValue: _i5.Future<_i6.StreamedResponse>.value(
-              _FakeStreamedResponse_23(
-                this,
-                Invocation.method(#send, [request]),
-              ),
-            ),
-          )
-          as _i5.Future<_i6.StreamedResponse>);
+        Invocation.method(#send, [request]),
+        returnValue: _i5.Future<_i6.StreamedResponse>.value(
+          _FakeStreamedResponse_23(this, Invocation.method(#send, [request])),
+        ),
+      ) as _i5.Future<_i6.StreamedResponse>);
 
   @override
   void close() => super.noSuchMethod(
@@ -2133,328 +1785,75 @@ class MockClient extends _i1.Mock implements _i6.Client {
   );
 }
 
-/// A class which mocks [Box].
-///
-/// See the documentation for Mockito's code generation for more information.
-class MockBox<E> extends _i1.Mock implements _i10.Box<E> {
-  MockBox() {
-    _i1.throwOnMissingStub(this);
-  }
-
-  @override
-  Iterable<E> get values =>
-      (super.noSuchMethod(Invocation.getter(#values), returnValue: <E>[])
-          as Iterable<E>);
-
-  @override
-  String get name =>
-      (super.noSuchMethod(
-            Invocation.getter(#name),
-            returnValue: _i7.dummyValue<String>(this, Invocation.getter(#name)),
-          )
-          as String);
-
-  @override
-  bool get isOpen =>
-      (super.noSuchMethod(Invocation.getter(#isOpen), returnValue: false)
-          as bool);
-
-  @override
-  bool get lazy =>
-      (super.noSuchMethod(Invocation.getter(#lazy), returnValue: false)
-          as bool);
-
-  @override
-  Iterable<dynamic> get keys =>
-      (super.noSuchMethod(Invocation.getter(#keys), returnValue: <dynamic>[])
-          as Iterable<dynamic>);
-
-  @override
-  int get length =>
-      (super.noSuchMethod(Invocation.getter(#length), returnValue: 0) as int);
-
-  @override
-  bool get isEmpty =>
-      (super.noSuchMethod(Invocation.getter(#isEmpty), returnValue: false)
-          as bool);
-
-  @override
-  bool get isNotEmpty =>
-      (super.noSuchMethod(Invocation.getter(#isNotEmpty), returnValue: false)
-          as bool);
-
-  @override
-  Iterable<E> valuesBetween({dynamic startKey, dynamic endKey}) =>
-      (super.noSuchMethod(
-            Invocation.method(#valuesBetween, [], {
-              #startKey: startKey,
-              #endKey: endKey,
-            }),
-            returnValue: <E>[],
-          )
-          as Iterable<E>);
-
-  @override
-  E? getAt(int? index) =>
-      (super.noSuchMethod(Invocation.method(#getAt, [index])) as E?);
-
-  @override
-  Map<dynamic, E> toMap() =>
-      (super.noSuchMethod(
-            Invocation.method(#toMap, []),
-            returnValue: <dynamic, E>{},
-          )
-          as Map<dynamic, E>);
-
-  @override
-  dynamic keyAt(int? index) =>
-      super.noSuchMethod(Invocation.method(#keyAt, [index]));
-
-  @override
-  _i5.Stream<_i10.BoxEvent> watch({dynamic key}) =>
-      (super.noSuchMethod(
-            Invocation.method(#watch, [], {#key: key}),
-            returnValue: _i5.Stream<_i10.BoxEvent>.empty(),
-          )
-          as _i5.Stream<_i10.BoxEvent>);
-
-  @override
-  bool containsKey(dynamic key) =>
-      (super.noSuchMethod(
-            Invocation.method(#containsKey, [key]),
-            returnValue: false,
-          )
-          as bool);
-
-  @override
-  _i5.Future<void> put(dynamic key, E? value) =>
-      (super.noSuchMethod(
-            Invocation.method(#put, [key, value]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<void> putAt(int? index, E? value) =>
-      (super.noSuchMethod(
-            Invocation.method(#putAt, [index, value]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<void> putAll(Map<dynamic, E>? entries) =>
-      (super.noSuchMethod(
-            Invocation.method(#putAll, [entries]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<int> add(E? value) =>
-      (super.noSuchMethod(
-            Invocation.method(#add, [value]),
-            returnValue: _i5.Future<int>.value(0),
-          )
-          as _i5.Future<int>);
-
-  @override
-  _i5.Future<Iterable<int>> addAll(Iterable<E>? values) =>
-      (super.noSuchMethod(
-            Invocation.method(#addAll, [values]),
-            returnValue: _i5.Future<Iterable<int>>.value(<int>[]),
-          )
-          as _i5.Future<Iterable<int>>);
-
-  @override
-  _i5.Future<void> delete(dynamic key) =>
-      (super.noSuchMethod(
-            Invocation.method(#delete, [key]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<void> deleteAt(int? index) =>
-      (super.noSuchMethod(
-            Invocation.method(#deleteAt, [index]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<void> deleteAll(Iterable<dynamic>? keys) =>
-      (super.noSuchMethod(
-            Invocation.method(#deleteAll, [keys]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<void> compact() =>
-      (super.noSuchMethod(
-            Invocation.method(#compact, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<int> clear() =>
-      (super.noSuchMethod(
-            Invocation.method(#clear, []),
-            returnValue: _i5.Future<int>.value(0),
-          )
-          as _i5.Future<int>);
-
-  @override
-  _i5.Future<void> close() =>
-      (super.noSuchMethod(
-            Invocation.method(#close, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<void> deleteFromDisk() =>
-      (super.noSuchMethod(
-            Invocation.method(#deleteFromDisk, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<void> flush() =>
-      (super.noSuchMethod(
-            Invocation.method(#flush, []),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-}
-
-/// A class which mocks [Connectivity].
-///
-/// See the documentation for Mockito's code generation for more information.
-class MockConnectivity extends _i1.Mock implements _i11.Connectivity {
-  MockConnectivity() {
-    _i1.throwOnMissingStub(this);
-  }
-
-  @override
-  _i5.Stream<List<_i12.ConnectivityResult>> get onConnectivityChanged =>
-      (super.noSuchMethod(
-            Invocation.getter(#onConnectivityChanged),
-            returnValue: _i5.Stream<List<_i12.ConnectivityResult>>.empty(),
-          )
-          as _i5.Stream<List<_i12.ConnectivityResult>>);
-
-  @override
-  _i5.Future<List<_i12.ConnectivityResult>> checkConnectivity() =>
-      (super.noSuchMethod(
-            Invocation.method(#checkConnectivity, []),
-            returnValue: _i5.Future<List<_i12.ConnectivityResult>>.value(
-              <_i12.ConnectivityResult>[],
-            ),
-          )
-          as _i5.Future<List<_i12.ConnectivityResult>>);
-}
-
-/// A class which mocks [Printing].
-///
-/// See the documentation for Mockito's code generation for more information.
-class MockPrinting extends _i1.Mock implements _i13.Printing {
-  MockPrinting() {
-    _i1.throwOnMissingStub(this);
-  }
-}
-
 /// A class which mocks [FirestoreService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockFirestoreService extends _i1.Mock implements _i14.FirestoreService {
+class MockFirestoreService extends _i1.Mock implements _i10.FirestoreService {
   MockFirestoreService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i5.Future<void> saveSong(_i15.Song? song, {String? uid}) =>
+  _i5.Future<void> saveSong(_i11.Song? song, {String? uid}) =>
       (super.noSuchMethod(
-            Invocation.method(#saveSong, [song], {#uid: uid}),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#saveSong, [song], {#uid: uid}),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> deleteSong(String? songId, {String? uid}) =>
       (super.noSuchMethod(
-            Invocation.method(#deleteSong, [songId], {#uid: uid}),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#deleteSong, [songId], {#uid: uid}),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> updateSong(_i15.Song? song, {String? uid}) =>
+  _i5.Future<void> updateSong(_i11.Song? song, {String? uid}) =>
       (super.noSuchMethod(
-            Invocation.method(#updateSong, [song], {#uid: uid}),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#updateSong, [song], {#uid: uid}),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Stream<List<_i15.Song>> watchSongs(String? uid) =>
-      (super.noSuchMethod(
-            Invocation.method(#watchSongs, [uid]),
-            returnValue: _i5.Stream<List<_i15.Song>>.empty(),
-          )
-          as _i5.Stream<List<_i15.Song>>);
+  _i5.Stream<List<_i11.Song>> watchSongs(String? uid) => (super.noSuchMethod(
+    Invocation.method(#watchSongs, [uid]),
+    returnValue: _i5.Stream<List<_i11.Song>>.empty(),
+  ) as _i5.Stream<List<_i11.Song>>);
 
   @override
-  _i5.Future<void> saveBand(_i16.Band? band, {String? uid}) =>
+  _i5.Future<void> saveBand(_i12.Band? band, {String? uid}) =>
       (super.noSuchMethod(
-            Invocation.method(#saveBand, [band], {#uid: uid}),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#saveBand, [band], {#uid: uid}),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> saveSetlist(_i17.Setlist? setlist, {String? uid}) =>
+  _i5.Future<void> saveSetlist(_i13.Setlist? setlist, {String? uid}) =>
       (super.noSuchMethod(
-            Invocation.method(#saveSetlist, [setlist], {#uid: uid}),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#saveSetlist, [setlist], {#uid: uid}),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> deleteSetlist(String? setlistId, {String? uid}) =>
       (super.noSuchMethod(
-            Invocation.method(#deleteSetlist, [setlistId], {#uid: uid}),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#deleteSetlist, [setlistId], {#uid: uid}),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> saveBandSetlist(_i17.Setlist? setlist, String? bandId) =>
+  _i5.Future<void> saveBandSetlist(_i13.Setlist? setlist, String? bandId) =>
       (super.noSuchMethod(
-            Invocation.method(#saveBandSetlist, [setlist, bandId]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#saveBandSetlist, [setlist, bandId]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> updateEventKitArea({
@@ -2463,23 +1862,21 @@ class MockFirestoreService extends _i1.Mock implements _i14.FirestoreService {
     required Object? value,
     String? bandId,
     String? uid,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#updateEventKitArea, [], {
-              #setlistId: setlistId,
-              #area: area,
-              #value: value,
-              #bandId: bandId,
-              #uid: uid,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#updateEventKitArea, [], {
+      #setlistId: setlistId,
+      #area: area,
+      #value: value,
+      #bandId: bandId,
+      #uid: uid,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> restoreSetlist(
-    _i17.Setlist? setlist, {
+    _i13.Setlist? setlist, {
     String? bandId,
     String? uid,
   }) => (super.noSuchMethod(
@@ -2491,25 +1888,22 @@ class MockFirestoreService extends _i1.Mock implements _i14.FirestoreService {
   @override
   _i5.Future<void> deleteBandSetlist(String? bandId, String? setlistId) =>
       (super.noSuchMethod(
-            Invocation.method(#deleteBandSetlist, [bandId, setlistId]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#deleteBandSetlist, [bandId, setlistId]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> saveBandToGlobal(_i16.Band? band) =>
-      (super.noSuchMethod(
-            Invocation.method(#saveBandToGlobal, [band]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> saveBandToGlobal(_i12.Band? band) => (super.noSuchMethod(
+    Invocation.method(#saveBandToGlobal, [band]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> saveBandEdit(
-    _i16.Band? edited, {
-    required _i16.Band? original,
+    _i12.Band? edited, {
+    required _i12.Band? original,
     String? uid,
   }) => (super.noSuchMethod(
     Invocation.method(
@@ -2522,134 +1916,103 @@ class MockFirestoreService extends _i1.Mock implements _i14.FirestoreService {
   ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> saveBandBatch(_i16.Band? band, {String? uid}) =>
+  _i5.Future<void> saveBandBatch(_i12.Band? band, {String? uid}) =>
       (super.noSuchMethod(
-            Invocation.method(#saveBandBatch, [band], {#uid: uid}),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#saveBandBatch, [band], {#uid: uid}),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> addSongToBand({
-    required _i15.Song? song,
+    required _i11.Song? song,
     required String? bandId,
     String? contributorId,
     String? contributorName,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#addSongToBand, [], {
-              #song: song,
-              #bandId: bandId,
-              #contributorId: contributorId,
-              #contributorName: contributorName,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#addSongToBand, [], {
+      #song: song,
+      #bandId: bandId,
+      #contributorId: contributorId,
+      #contributorName: contributorName,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 
   @override
   _i5.Future<void> addSongToBandById(String? songId, String? bandId) =>
       (super.noSuchMethod(
-            Invocation.method(#addSongToBandById, [songId, bandId]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#addSongToBandById, [songId, bandId]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> saveBandSong(_i15.Song? song, String? bandId) =>
+  _i5.Future<void> saveBandSong(_i11.Song? song, String? bandId) =>
       (super.noSuchMethod(
-            Invocation.method(#saveBandSong, [song, bandId]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#saveBandSong, [song, bandId]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Stream<List<_i15.Song>> watchBandSongs(String? bandId) =>
+  _i5.Stream<List<_i11.Song>> watchBandSongs(String? bandId) =>
       (super.noSuchMethod(
-            Invocation.method(#watchBandSongs, [bandId]),
-            returnValue: _i5.Stream<List<_i15.Song>>.empty(),
-          )
-          as _i5.Stream<List<_i15.Song>>);
+        Invocation.method(#watchBandSongs, [bandId]),
+        returnValue: _i5.Stream<List<_i11.Song>>.empty(),
+      ) as _i5.Stream<List<_i11.Song>>);
 
   @override
   _i5.Future<void> deleteBandSong(String? bandId, String? songId) =>
       (super.noSuchMethod(
-            Invocation.method(#deleteBandSong, [bandId, songId]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#deleteBandSong, [bandId, songId]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> updateBandSong(_i15.Song? song, String? bandId) =>
+  _i5.Future<void> updateBandSong(_i11.Song? song, String? bandId) =>
       (super.noSuchMethod(
-            Invocation.method(#updateBandSong, [song, bandId]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+        Invocation.method(#updateBandSong, [song, bandId]),
+        returnValue: _i5.Future<void>.value(),
+        returnValueForMissingStub: _i5.Future<void>.value(),
+      ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> saveUser(_i18.AppUser? user) =>
-      (super.noSuchMethod(
-            Invocation.method(#saveUser, [user]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<_i18.AppUser?> loadUser(String? uid) =>
-      (super.noSuchMethod(
-            Invocation.method(#loadUser, [uid]),
-            returnValue: _i5.Future<_i18.AppUser?>.value(),
-          )
-          as _i5.Future<_i18.AppUser?>);
+  _i5.Future<_i14.AppUser?> loadUser(String? uid) => (super.noSuchMethod(
+    Invocation.method(#loadUser, [uid]),
+    returnValue: _i5.Future<_i14.AppUser?>.value(),
+  ) as _i5.Future<_i14.AppUser?>);
 
   @override
   _i5.Future<void> updateUserProfile({
     required String? uid,
     String? displayName,
     String? photoURL,
-  }) =>
-      (super.noSuchMethod(
-            Invocation.method(#updateUserProfile, [], {
-              #uid: uid,
-              #displayName: displayName,
-              #photoURL: photoURL,
-            }),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
-
-  @override
-  _i5.Future<Map<String, int>> getTagCloud({String? uid}) =>
-      (super.noSuchMethod(
-            Invocation.method(#getTagCloud, [], {#uid: uid}),
-            returnValue: _i5.Future<Map<String, int>>.value(<String, int>{}),
-          )
-          as _i5.Future<Map<String, int>>);
+  }) => (super.noSuchMethod(
+    Invocation.method(#updateUserProfile, [], {
+      #uid: uid,
+      #displayName: displayName,
+      #photoURL: photoURL,
+    }),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 }
 
 /// A class which mocks [CacheService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCacheService extends _i1.Mock implements _i19.CacheService {
+class MockCacheService extends _i1.Mock implements _i15.CacheService {
   MockCacheService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i5.Future<void> clearAllUserCache(String? uid) =>
-      (super.noSuchMethod(
-            Invocation.method(#clearAllUserCache, [uid]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
-          )
-          as _i5.Future<void>);
+  _i5.Future<void> clearAllUserCache(String? uid) => (super.noSuchMethod(
+    Invocation.method(#clearAllUserCache, [uid]),
+    returnValue: _i5.Future<void>.value(),
+    returnValueForMissingStub: _i5.Future<void>.value(),
+  ) as _i5.Future<void>);
 }

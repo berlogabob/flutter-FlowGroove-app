@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/mono_pulse_theme.dart';
@@ -173,7 +175,11 @@ class DashboardGrid extends StatelessWidget {
     return [
       _buildSectionTitle(context, 'Quick Actions', breakpoint),
       const SizedBox(height: MonoPulseSpacing.md),
-      _buildResponsiveQuickActionsGrid(breakpoint, columnsFor ?? breakpoint),
+      _buildResponsiveQuickActionsGrid(
+        context,
+        breakpoint,
+        columnsFor ?? breakpoint,
+      ),
     ];
   }
 
@@ -186,10 +192,13 @@ class DashboardGrid extends StatelessWidget {
     return [
       _buildSectionTitle(context, 'Tools', breakpoint),
       const SizedBox(height: MonoPulseSpacing.md),
-      _buildResponsiveToolsGrid(breakpoint, maxWidth),
+      _buildResponsiveToolsGrid(context, breakpoint, maxWidth),
       if (fullWidthTool != null) ...[
         const SizedBox(height: MonoPulseSpacing.md),
-        SizedBox(height: _tileHeight(breakpoint), child: fullWidthTool),
+        SizedBox(
+          height: _tileHeight(context, breakpoint),
+          child: fullWidthTool,
+        ),
       ],
     ];
   }
@@ -242,11 +251,20 @@ class DashboardGrid extends StatelessWidget {
     ScreenBreakpoint.desktop => 108,
   };
 
-  double _tileHeight(ScreenBreakpoint breakpoint) => switch (breakpoint) {
-    ScreenBreakpoint.mobile => 56,
-    ScreenBreakpoint.tablet => 60,
-    ScreenBreakpoint.desktop => 64,
-  };
+  // Grows with large system text, so that a two-line label is never cut.
+  double _tileHeight(BuildContext context, ScreenBreakpoint breakpoint) => max(
+    switch (breakpoint) {
+      ScreenBreakpoint.mobile => 56,
+      ScreenBreakpoint.tablet => 60,
+      ScreenBreakpoint.desktop => 64,
+    },
+    // Two label lines, the tile's vertical padding and its border.
+    MediaQuery.textScalerOf(context)
+                .scale(ResponsiveSizes.buttonFontSize(breakpoint)) *
+            1.2 *
+            2 +
+        MonoPulseSpacing.md,
+  );
 
   Widget _buildResponsiveStatisticsGrid(ScreenBreakpoint breakpoint) {
     // Always 3 columns for statistics (Songs, Bands, Setlists in 1 row)
@@ -258,6 +276,7 @@ class DashboardGrid extends StatelessWidget {
   }
 
   Widget _buildResponsiveQuickActionsGrid(
+    BuildContext context,
     ScreenBreakpoint breakpoint,
     ScreenBreakpoint columnsFor,
   ) {
@@ -266,11 +285,12 @@ class DashboardGrid extends StatelessWidget {
     return _buildFixedGrid(
       children: quickActions,
       crossAxisCount: crossAxisCount,
-      cellHeight: _tileHeight(breakpoint),
+      cellHeight: _tileHeight(context, breakpoint),
     );
   }
 
   Widget _buildResponsiveToolsGrid(
+    BuildContext context,
     ScreenBreakpoint breakpoint,
     double maxWidth,
   ) {
@@ -281,7 +301,7 @@ class DashboardGrid extends StatelessWidget {
     return _buildFixedGrid(
       children: tools,
       crossAxisCount: crossAxisCount,
-      cellHeight: _tileHeight(breakpoint),
+      cellHeight: _tileHeight(context, breakpoint),
     );
   }
 

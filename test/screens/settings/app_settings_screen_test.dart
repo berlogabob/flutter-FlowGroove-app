@@ -1,6 +1,7 @@
 import 'package:flowgroove/providers/analytics_consent_provider.dart';
 import 'package:flowgroove/providers/haptics_provider.dart';
 import 'package:flowgroove/providers/keep_screen_on_provider.dart';
+import 'package:flowgroove/providers/output_delay_provider.dart';
 import 'package:flowgroove/providers/theme_mode_provider.dart';
 import 'package:flowgroove/screens/settings/app_settings_screen.dart';
 import 'package:flutter/services.dart';
@@ -64,6 +65,46 @@ void main() {
     expect(find.text('Keep timing reliable'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  testWidgets('the Android battery setup row is only on Android', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.scrollUntilVisible(
+      find.text('Sound delay'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Keep timing reliable'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  Future<void> toDelay(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text('Sound delay'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Sound delay'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the Sound delay row shows the delay and opens its test', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    await container.read(outputDelayProvider.notifier).set(40);
+    await toDelay(tester);
+    expect(find.text('40 ms'), findsOneWidget);
+    // The sheet is the one place that changes it.
+    expect(find.byIcon(Icons.add), findsNothing);
+    expect(find.byIcon(Icons.remove), findsNothing);
+
+    await tester.tap(find.text('Sound delay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start the test'), findsOneWidget);
+    expect(find.text('Output: Speaker'), findsOneWidget);
+    expect(find.byType(Slider), findsOneWidget);
+  }, variant: TargetPlatformVariant.all());
+
   group('AppSettingsScreen (#129)', () {
     testWidgets('shows all v1 settings rows', (tester) async {
       await pump(tester);
@@ -91,11 +132,11 @@ void main() {
       );
       expect(find.text('AI access (MCP)'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Audio latency offset'),
+        find.text('Sound delay'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Audio latency offset'), findsOneWidget);
+      expect(find.text('Sound delay'), findsOneWidget);
     });
 
     testWidgets('haptics switch flips the global provider', (tester) async {
@@ -172,27 +213,6 @@ void main() {
       await tester.tap(back);
       await tester.pumpAndSettle();
       expect(find.text('home-screen'), findsOneWidget);
-    });
-
-    testWidgets('latency stepper adjusts and clamps', (tester) async {
-      await pump(tester);
-      await tester.scrollUntilVisible(
-        find.byIcon(Icons.add),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(find.byIcon(Icons.add));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pumpAndSettle();
-      expect(find.text('10 ms'), findsOneWidget);
-
-      await tester.ensureVisible(find.byIcon(Icons.remove));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.remove));
-      await tester.pumpAndSettle();
-      expect(find.text('0 ms'), findsOneWidget);
     });
   });
 }

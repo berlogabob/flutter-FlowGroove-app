@@ -77,4 +77,32 @@ void main() {
     expect(tester.getSemantics(purple.first), isSemantics(isSelected: true));
     semantics.dispose();
   });
+
+  testWidgets('the colour sliders say what they change', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ColorPickerDialog(
+            sectionName: 'Solo',
+            initialColor: Color(0xFF00FF00),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Wheel'));
+    await tester.pumpAndSettle();
+    for (final (name, value) in [
+      ('Hue', '120 degrees'),
+      ('Saturation', '100%'),
+      ('Brightness', '100%'),
+    ]) {
+      expect(find.text(name), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text(name)),
+        isSemantics(label: name, value: value, isSlider: true),
+      );
+    }
+    semantics.dispose();
+  });
 }

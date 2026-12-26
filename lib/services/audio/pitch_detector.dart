@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
 import 'pitch_analysis.dart';
+import 'pitch_worker.dart' if (dart.library.js_interop) 'pitch_worker_web.dart';
 
 enum TunerPermissionState {
   notRequested,
@@ -198,11 +199,13 @@ class RecordAudioInput implements AudioInput {
 
 /// Cross-platform microphone pitch detector with serialized frame analysis.
 class PitchDetector {
-  PitchDetector({this._audioInput});
+  PitchDetector({this._audioInput, this._startWorker = PitchWorker.new});
   static const int bufferSize = 4096;
   static const int hopSize = 1024;
 
   AudioInput? _audioInput;
+  final PitchWorker Function() _startWorker;
+  PitchWorker? _worker;
   final List<int> _pendingBytes = <int>[];
   final List<double> _recentFrequencies = <double>[];
 
@@ -226,8 +229,10 @@ class PitchDetector {
 
   AudioInput get _input => _audioInput ??= RecordAudioInput();
 
-  void Function(double frequency)? onPitchDetected;
   ValueChanged<PitchSample>? onSample;
+
+  /// The microphone stream ended without [stopListening] being called.
+  VoidCallback? onStreamEnded;
 
   bool get isListening => _isListening;
   int get sampleRate => _input.sampleRate;
@@ -297,7 +302,11 @@ class PitchDetector {
             force: true,
           );
         },
-        onDone: () => _isListening = false,
+        onDone: () async {
+          // The recorder still counts as recording and would refuse a start.
+          await stopListening();
+          onStreamEnded?.call();
+        },
         cancelOnError: false,
       );
     } catch (_) {
@@ -334,13 +343,18 @@ class PitchDetector {
   }
 
   Future<void> _analyse(Uint8List frame) async {
-    final map = await compute(analysePitchFrame, <String, Object?>{
+    final worker = _worker ??= _startWorker();
+    final map = await worker.analyse(<String, Object?>{
       'bytes': frame,
       'sampleRate': sampleRate,
       'noiseFloorDb': _noiseFloorDb,
       'minFrequency': _minFrequency,
       'maxFrequency': _maxFrequency,
     });
+    if (map == null) {
+      if (identical(_worker, worker)) _worker = null;
+      return;
+    }
     if (!_isListening) return;
 
     final analysis = PitchAnalysisResult.fromMap(map);
@@ -378,18 +392,16 @@ class PitchDetector {
     if (_recentFrequencies.length > 5) _recentFrequencies.removeAt(0);
     final sorted = [..._recentFrequencies]..sort();
     final frequency = sorted[sorted.length ~/ 2];
-    final sample = PitchSample(
-      signalState: analysis.confidence >= 0.8
-          ? TunerSignalState.detected
-          : TunerSignalState.unstable,
-      frequencyHz: frequency,
-      confidence: analysis.confidence,
-      rmsDb: analysis.rmsDb,
+    _emit(
+      PitchSample(
+        signalState: analysis.confidence >= 0.8
+            ? TunerSignalState.detected
+            : TunerSignalState.unstable,
+        frequencyHz: frequency,
+        confidence: analysis.confidence,
+        rmsDb: analysis.rmsDb,
+      ),
     );
-    _emit(sample);
-    if (sample.signalState == TunerSignalState.detected) {
-      onPitchDetected?.call(frequency);
-    }
   }
 
   void _emit(PitchSample sample, {bool force = false}) {
@@ -402,36 +414,10 @@ class PitchDetector {
     onSample?.call(sample);
   }
 
-  Future<double> detectPitchFromBuffer(Uint8List pcmData) async {
-    if (pcmData.isEmpty) return 0;
-    final result = PitchAnalysisResult.fromMap(
-      analysePitchFrame(<String, Object?>{
-        'bytes': pcmData,
-        'sampleRate': sampleRate,
-        'noiseFloorDb': -100.0,
-        'minFrequency': 35.0,
-        'maxFrequency': 2100.0,
-      }),
-    );
-    return result.frequencyHz ?? 0;
-  }
-
-  @Deprecated('Use detectPitchFromBuffer instead')
-  Future<double> detectPitch(List<int> pcmData) {
-    return detectPitchFromBuffer(Uint8List.fromList(pcmData));
-  }
-
-  List<double> pcm16ToDouble(Uint8List pcmData) {
-    final result = <double>[];
-    final data = ByteData.sublistView(pcmData);
-    for (var offset = 0; offset + 1 < pcmData.length; offset += 2) {
-      result.add(data.getInt16(offset, Endian.little) / 32768.0);
-    }
-    return result;
-  }
-
   Future<void> stopListening() async {
     _generation++;
+    _worker?.close();
+    _worker = null;
     final input = _audioInput;
     if (!_isListening && (input == null || !input.isRecording)) return;
     _isListening = false;

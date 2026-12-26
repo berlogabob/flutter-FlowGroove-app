@@ -24,7 +24,7 @@
         var params = new URLSearchParams(window.location.search);
         var code = params.get('code') || '';
         var target =
-          'https://app.flowgroove.app/#/main/join-band?code=' + encodeURIComponent(code);
+          'https://app.flowgroove.app/#/join?code=' + encodeURIComponent(code);
         window.location.replace(target);
       })();
     </script>
@@ -38,7 +38,7 @@
         var params = new URLSearchParams(window.location.search);
         var code = params.get('code') || '';
         document.getElementById('fallback').href =
-          'https://app.flowgroove.app/#/main/join-band?code=' + encodeURIComponent(code);
+          'https://app.flowgroove.app/#/join?code=' + encodeURIComponent(code);
       })();
     </script>
   </body>

@@ -84,16 +84,18 @@ class BackingMixer(val sampleRate: Int) {
         barStarts: DoubleArray? = null
     ) {
         require(stems.all { (key, pcm) -> (channels[key] ?: 1) in 1..2 && pcm.size % (channels[key] ?: 1) == 0 })
-        this.channels = channels.toMap()
         validateGrid(ticksPerBar, intervalMicros)
         require(renderBpm.isFinite() && renderBpm > 0) { "Invalid renderBpm" }
+        val bars = barStarts?.let { SongBars(it) }
+        // Nothing is refused from here on: a refused load leaves the old one whole.
+        this.channels = channels.toMap()
         this.stems = stems.toMap()
         gains.clear()
         stems.keys.forEach { gains[it] = Gain() }
         this.renderBpm = renderBpm
         renderTicks = ticksPerBar
         renderInterval = intervalMicros
-        songBars = barStarts?.let { SongBars(it) }
+        songBars = bars
         commands.clear()
         playing = null
         epoch = null
@@ -137,6 +139,11 @@ class BackingMixer(val sampleRate: Int) {
         epoch = null
         interval = null
         nextFrame = null
+    }
+
+    /** The engine moved its bars a little to stay on a shared beat; the pads go on. */
+    fun moveEpoch(frames: Long) {
+        epoch = epoch?.plus(frames)
     }
 
     fun setGain(stem: String, gain: Double) {

@@ -7,6 +7,11 @@ import 'soloud_host.dart';
 
 /// Click-free reference tone generator backed by SoLoud's native oscillator.
 class ToneGenerator {
+  ToneGenerator({@visibleForTesting SoLoud? soloud}) : _injected = soloud;
+
+  final SoLoud? _injected;
+  SoLoud get _soloud => _injected ?? SoLoud.instance;
+
   AudioSource? _source;
   SoundHandle? _handle;
   double _currentVolume = 0.5;
@@ -18,17 +23,22 @@ class ToneGenerator {
 
   Future<void> _ensureInitialized() => SoLoudHost.ensureInit();
 
+  Future<AudioSource>? _loading;
+
   Future<AudioSource> _ensureSource() async {
     await _ensureInitialized();
-    final existing = _source;
-    if (existing != null) return existing;
-    final source = await SoLoud.instance.loadWaveform(
-      WaveForm.sin,
-      false,
-      1,
-      0,
-    );
-    _source = source;
+    // Callers that arrive during a load share that one load.
+    return _source ??
+        await (_loading ??= _loadSource().whenComplete(() => _loading = null));
+  }
+
+  Future<AudioSource> _loadSource() async {
+    final source = await _soloud.loadWaveform(WaveForm.sin, false, 1, 0);
+    if (_disposed) {
+      await _soloud.disposeSource(source);
+    } else {
+      _source = source;
+    }
     return source;
   }
 
@@ -40,11 +50,11 @@ class ToneGenerator {
 
     final source = await _ensureSource();
     if (operationId != _operationId) return;
-    SoLoud.instance.setWaveformFreq(source, _currentFrequency);
+    _soloud.setWaveformFreq(source, _currentFrequency);
 
     final existing = _handle;
     if (existing != null) {
-      SoLoud.instance.fadeVolume(
+      _soloud.fadeVolume(
         existing,
         _currentVolume,
         const Duration(milliseconds: 20),
@@ -52,13 +62,13 @@ class ToneGenerator {
       return;
     }
 
-    final handle = SoLoud.instance.play(source, volume: 0, looping: true);
+    final handle = _soloud.play(source, volume: 0, looping: true);
     if (operationId != _operationId) {
-      await SoLoud.instance.stop(handle);
+      await _soloud.stop(handle);
       return;
     }
     _handle = handle;
-    SoLoud.instance.fadeVolume(
+    _soloud.fadeVolume(
       handle,
       _currentVolume,
       const Duration(milliseconds: 20),
@@ -66,16 +76,16 @@ class ToneGenerator {
   }
 
   Future<void> stopTone() async {
-    final operationId = ++_operationId;
+    ++_operationId;
     final handle = _handle;
     _handle = null;
-    if (handle == null || !SoLoud.instance.isInitialized) return;
+    if (handle == null || !_soloud.isInitialized) return;
 
     try {
-      SoLoud.instance.fadeVolume(handle, 0, const Duration(milliseconds: 25));
+      _soloud.fadeVolume(handle, 0, const Duration(milliseconds: 25));
       await Future<void>.delayed(const Duration(milliseconds: 30));
-      if (operationId <= _operationId && SoLoud.instance.isInitialized) {
-        await SoLoud.instance.stop(handle);
+      if (_soloud.isInitialized) {
+        await _soloud.stop(handle);
       }
     } catch (error) {
       debugPrint('Error stopping tuner tone: $error');
@@ -85,8 +95,8 @@ class ToneGenerator {
   void setVolume(double volume) {
     _currentVolume = volume.clamp(0.0, 1.0);
     final handle = _handle;
-    if (handle != null && SoLoud.instance.isInitialized) {
-      SoLoud.instance.fadeVolume(
+    if (handle != null && _soloud.isInitialized) {
+      _soloud.fadeVolume(
         handle,
         _currentVolume,
         const Duration(milliseconds: 20),
@@ -97,8 +107,8 @@ class ToneGenerator {
   void setFrequency(double frequency) {
     _currentFrequency = frequency.clamp(20.0, 20000.0);
     final source = _source;
-    if (source != null && SoLoud.instance.isInitialized) {
-      SoLoud.instance.setWaveformFreq(source, _currentFrequency);
+    if (source != null && _soloud.isInitialized) {
+      _soloud.setWaveformFreq(source, _currentFrequency);
     }
   }
 
@@ -108,9 +118,9 @@ class ToneGenerator {
     await stopTone();
     final source = _source;
     _source = null;
-    if (source != null && SoLoud.instance.isInitialized) {
+    if (source != null && _soloud.isInitialized) {
       try {
-        await SoLoud.instance.disposeSource(source);
+        await _soloud.disposeSource(source);
       } catch (error) {
         debugPrint('Error disposing tuner oscillator: $error');
       }

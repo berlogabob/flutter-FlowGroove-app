@@ -10,6 +10,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     registerAudioChannel(flutterViewController.engine.binaryMessenger)
+    registerAudioRouteChannel(flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }

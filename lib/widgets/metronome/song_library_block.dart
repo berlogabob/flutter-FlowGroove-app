@@ -194,6 +194,7 @@ class _LoadedSongCard extends ConsumerWidget {
                 loadedSetlistSongs: setlist != null
                     ? ref.read(metronomeProvider).loadedSetlistSongs
                     : <Song>[],
+                setlistIndex: ref.read(metronomeProvider).currentSetlistIndex,
               );
 
               // Undo runs after this card is gone, when `ref` no longer works.
@@ -215,6 +216,7 @@ class _LoadedSongCard extends ConsumerWidget {
                       cachedState.setlist!,
                       availableSongs: cachedState.loadedSetlistSongs,
                       sourceBandId: cachedState.sourceBandId,
+                      startIndex: cachedState.setlistIndex,
                     );
                   } else {
                     // Reload the single song

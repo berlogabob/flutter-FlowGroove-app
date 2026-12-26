@@ -77,3 +77,7 @@ checkbox	sample data
 🔊 Amp	sample data
 🗂️ Manager	sample data
 🥁 Drums	sample data
+Every night a new parade	sample data
+Hold on to the sound we made	sample data
+Streetlights on the avenue	sample data
+Turn it up and let it play	sample data

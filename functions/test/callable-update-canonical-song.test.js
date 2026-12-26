@@ -137,6 +137,59 @@ describe("updateCanonicalSong callable", function () {
     assert.equal(data.releaseYear, 1967);
   });
 
+  it("lets whoever filled a value in correct it, and nobody else", async () => {
+    await seed("c1", { createdBy: "someone-else" });
+    await call({ canonicalSongId: "c1", fields: { baseBpm: 60 } });
+
+    const stranger = await call(
+      { canonicalSongId: "c1", fields: { baseBpm: 90 }, overwrite: true },
+      "user-2",
+    );
+    assert.deepEqual(stranger.updated, []);
+
+    const result = await call({
+      canonicalSongId: "c1", fields: { baseBpm: 120 }, overwrite: true,
+    });
+    assert.deepEqual(result.updated, ["baseBpm"]);
+    const data = (await db.collection("canonical_songs").doc("c1").get()).data();
+    assert.equal(data.baseBpm, 120);
+  });
+
+  it("keeps the right to correct a value when others fill in the rest", async () => {
+    await seed("c1", { createdBy: "someone-else" });
+    await call({ canonicalSongId: "c1", fields: { baseBpm: 60 } });
+    await call({ canonicalSongId: "c1", fields: { baseKey: "Am" } }, "user-2");
+
+    const result = await call({
+      canonicalSongId: "c1",
+      fields: { baseBpm: 120, baseKey: "C" },
+      overwrite: true,
+    });
+    assert.deepEqual(result.updated, ["baseBpm"]);
+  });
+
+  it("lets an app admin correct any value", async () => {
+    await db.collection("users").doc("boss").set({ accessRole: "admin" });
+    await seed("c1", { createdBy: "someone-else", album: "Wrong" });
+
+    const result = await call(
+      { canonicalSongId: "c1", fields: { album: "Right" }, overwrite: true },
+      "boss",
+    );
+    assert.deepEqual(result.updated, ["album"]);
+  });
+
+  it("does not give one external id to two songs", async () => {
+    await seed("c1", { createdBy: "user-1" });
+    await seed("c2", { musicBrainzId: "mb-1" });
+
+    const result = await call({
+      canonicalSongId: "c1", fields: { musicBrainzId: "MB-1", album: "A" },
+    });
+    assert.deepEqual(result.updated, ["album"]);
+    assert.ok(result.warnings.some((w) => w.startsWith("musicBrainzId belongs")));
+  });
+
   it("never writes title, artist or status", async () => {
     await seed("c1", { createdBy: "user-1" });
 
@@ -154,10 +207,10 @@ describe("updateCanonicalSong callable", function () {
   });
 });
 
-function call(payload) {
+function call(payload, uid = "user-1") {
   return wrappedUpdateCanonicalSong({
     data: payload,
-    auth: { uid: "user-1", token: {} },
+    auth: { uid, token: {} },
   });
 }
 

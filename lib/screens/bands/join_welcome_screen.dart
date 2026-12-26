@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +27,10 @@ class JoinWelcomeScreen extends ConsumerStatefulWidget {
 class _JoinWelcomeScreenState extends ConsumerState<JoinWelcomeScreen> {
   bool _loading = true;
   BandInviteInfo? _info;
-  bool _error = false;
+  String? _error;
+
+  /// False when the server refused the code itself: trying again cannot help.
+  bool _canRetry = false;
 
   @override
   void initState() {
@@ -37,7 +41,7 @@ class _JoinWelcomeScreenState extends ConsumerState<JoinWelcomeScreen> {
   Future<void> _loadInvite() async {
     setState(() {
       _loading = true;
-      _error = false;
+      _error = null;
     });
     try {
       final info = await ref
@@ -48,10 +52,19 @@ class _JoinWelcomeScreenState extends ConsumerState<JoinWelcomeScreen> {
         _info = info;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
+      final code = e is FirebaseFunctionsException ? e.code : '';
+      final refused = code == 'not-found' || code == 'invalid-argument';
       setState(() {
-        _error = true;
+        _canRetry = !refused;
+        _error = refused
+            ? 'This invite link is invalid or has expired. '
+                  'Ask the band for a new one.'
+            : code == 'resource-exhausted'
+            ? 'Too many wrong codes. Wait 15 minutes and try again.'
+            : 'Could not check this invite. Check your internet connection '
+                  'and try again.';
         _loading = false;
       });
     }
@@ -64,7 +77,7 @@ class _JoinWelcomeScreenState extends ConsumerState<JoinWelcomeScreen> {
   Future<void> _loginAndJoin() async {
     final isDemo =
         ref.read(isDemoUserProvider) ||
-        FirebaseAuth.instance.currentUser?.email == 'demo@flowgroove.app';
+        FirebaseAuth.instance.currentUser?.email == demoAccountEmail;
     if (isDemo) {
       try {
         await ref.read(appUserProvider.notifier).signOut();
@@ -88,7 +101,7 @@ class _JoinWelcomeScreenState extends ConsumerState<JoinWelcomeScreen> {
             padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
             child: _loading
                 ? const CircularProgressIndicator()
-                : _error
+                : _error != null
                 ? _buildError(context)
                 : _buildInvite(context),
           ),
@@ -165,16 +178,24 @@ class _JoinWelcomeScreenState extends ConsumerState<JoinWelcomeScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(Icons.link_off, size: 48, color: context.mp.textTertiary),
+        Icon(
+          _canRetry ? Icons.cloud_off : Icons.link_off,
+          size: 48,
+          color: context.mp.textTertiary,
+        ),
         const SizedBox(height: MonoPulseSpacing.lg),
         Text(
-          'This invite link is invalid or has expired.',
+          _error!,
           style: MonoPulseTypography.bodyLarge.copyWith(
             color: context.mp.textSecondary,
           ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: MonoPulseSpacing.xxl),
+        if (_canRetry) ...[
+          CustomButton(onPressed: _loadInvite, label: 'Try again'),
+          const SizedBox(height: MonoPulseSpacing.md),
+        ],
         CustomButton(
           onPressed: () => context.go('/login'),
           label: 'Go to app',

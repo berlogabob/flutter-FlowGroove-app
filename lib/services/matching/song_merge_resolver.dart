@@ -54,9 +54,55 @@ class SongMergeResolver {
   /// Keeper of a whole cluster: canonical-linked wins, then oldest.
   Song preferredKeeperOfMany(List<Song> songs) => songs.reduce(preferredKeeper);
 
+  /// What the merge screen starts with: for each field the [keeper], or the
+  /// first of [songs] that has a value where the keeper has none.
+  Map<ClusterField, int> defaultPicks(
+    List<Song> songs, {
+    required Song keeper,
+  }) {
+    final keeperIndex = songs.indexWhere((s) => s.id == keeper.id);
+    int best(int Function(Song) worth) {
+      var index = keeperIndex;
+      for (var i = 0; i < songs.length; i++) {
+        if (worth(songs[i]) > worth(songs[index])) index = i;
+      }
+      return index;
+    }
+
+    int filled(Object? value) =>
+        value == null || '$value'.trim().isEmpty ? 0 : 1;
+
+    return {
+      for (final field in ClusterField.values)
+        field: best(
+          (s) => switch (field) {
+            ClusterField.title => filled(s.title),
+            ClusterField.artist => filled(s.artist),
+            ClusterField.originalKey => filled(s.originalKey),
+            ClusterField.originalBpm => filled(s.originalBPM),
+            ClusterField.ourKey => filled(s.ourKey),
+            ClusterField.ourBpm => filled(s.ourBPM),
+            ClusterField.notes => filled(s.notes),
+            // Chords or section notes, then a bare structure, then beats.
+            ClusterField.arrangement =>
+              s.hasSheetContent
+                  ? 3
+                  : s.sections.isNotEmpty
+                  ? 2
+                  : s.beatModes.isNotEmpty ||
+                        s.accentBeats != 4 ||
+                        s.regularBeats != 1
+                  ? 1
+                  : 0,
+          },
+        ),
+    };
+  }
+
   /// N-way merge (#81): [picks] maps each field to an index into [songs];
-  /// unmapped fields default to the [keeper]'s value. Tags/links union
-  /// across every member; createdAt is the earliest.
+  /// unmapped fields default to the [keeper]'s value. What the matrix does not
+  /// show is filled from the other members where the keeper has nothing;
+  /// tags/links union across every member; createdAt is the earliest.
   Song mergeCluster(
     List<Song> songs, {
     required Song keeper,
@@ -66,18 +112,22 @@ class SongMergeResolver {
     Song pick(ClusterField f) =>
         picks.containsKey(f) ? songs[picks[f]!] : keeper;
 
-    var tags = keeper.tags;
-    var links = keeper.links;
+    var filled = keeper;
     var earliest = keeper.createdAt;
+    var fromMusicBrainz = keeper.isFromMusicBrainz;
     for (final s in songs) {
-      if (identical(s, keeper) || s.id == keeper.id) continue;
-      tags = _mergeTags(tags, s.tags);
-      links = _mergeLinks(links, s.links);
+      if (s.id == keeper.id) continue;
+      filled = mergeImport(filled, s);
+      fromMusicBrainz = fromMusicBrainz || s.isFromMusicBrainz;
       if (s.createdAt.isBefore(earliest)) earliest = s.createdAt;
+    }
+    // A variant of a song that this merge removes would point nowhere.
+    if (songs.any((s) => s.id == filled.variantOf)) {
+      filled = filled.copyWith(variantOf: keeper.variantOf);
     }
 
     final arrangement = pick(ClusterField.arrangement);
-    return keeper.copyWith(
+    return filled.copyWith(
       title: pick(ClusterField.title).title,
       artist: pick(ClusterField.artist).artist,
       originalKey: pick(ClusterField.originalKey).originalKey,
@@ -85,12 +135,11 @@ class SongMergeResolver {
       ourKey: pick(ClusterField.ourKey).ourKey,
       ourBPM: pick(ClusterField.ourBpm).ourBPM,
       notes: pick(ClusterField.notes).notes,
-      tags: tags,
-      links: links,
       sections: arrangement.sections,
       accentBeats: arrangement.accentBeats,
       regularBeats: arrangement.regularBeats,
       beatModes: arrangement.beatModes,
+      isFromMusicBrainz: fromMusicBrainz,
       createdAt: earliest,
       updatedAt: now ?? DateTime.now(),
     );

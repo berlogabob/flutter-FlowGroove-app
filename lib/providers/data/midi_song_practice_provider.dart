@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/midi_song.dart';
 import '../../models/section.dart';
 import '../../models/song_lab.dart';
+import '../../services/audio/midi/backing_stem_builder.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/midi_song_player.dart';
 import '../../services/audio/midi/midi_track_renderer.dart';
@@ -22,6 +23,7 @@ class MidiSongPracticeState {
     this.error,
     this.tracks = const [],
     this.playing = false,
+    this.finished = false,
     this.soloed = const {},
     this.skippedTracks = const {},
   });
@@ -30,6 +32,9 @@ class MidiSongPracticeState {
   final String? error;
   final List<MidiTrackMeta> tracks;
   final bool playing;
+
+  /// The song played to its end; Play starts it again.
+  final bool finished;
   final Set<int> soloed;
 
   /// Positions in [tracks] omitted from playback to stay within the PCM budget.
@@ -54,6 +59,7 @@ class MidiSongPracticeState {
     String? error,
     List<MidiTrackMeta>? tracks,
     bool? playing,
+    bool? finished,
     Set<int>? soloed,
     Set<int>? skippedTracks,
   }) => MidiSongPracticeState(
@@ -61,6 +67,8 @@ class MidiSongPracticeState {
     error: error,
     tracks: tracks == null ? this.tracks : List.unmodifiable(tracks),
     playing: playing ?? this.playing,
+    // Starting or stopping forgets that the song had ended.
+    finished: finished ?? (playing == null && this.finished),
     soloed: soloed == null ? this.soloed : Set.unmodifiable(soloed),
     skippedTracks: skippedTracks == null
         ? this.skippedTracks
@@ -170,16 +178,27 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
 
   bool get usesBackingTransport => _useBackingTransport;
 
+  /// A tempo change is still waiting out its debounce.
+  @visibleForTesting
+  bool get reloadPending => _debounce?.isActive ?? false;
+
   @override
   MidiSongPracticeState build() {
     _useBackingTransport = ref.watch(useBackingTransportProvider);
     if (!_useBackingTransport) {
       _player = ref.watch(midiSongPlayerProvider(entry));
+      final ended = _player.completed.listen((_) {
+        if (!_disposed && state.playing) {
+          state = state.copyWith(playing: false, finished: true);
+        }
+      });
+      ref.onDispose(() => unawaited(ended.cancel()));
     } else {
       ref.listen(backingTransportProvider, (previous, next) {
         state = state.copyWith(
           playing: next.playingId != null,
           loading: next.rendering,
+          error: next.error,
         );
       });
     }
@@ -260,7 +279,8 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     _updateTrack(index, (track) => track.copyWith(mute: mute));
   }
 
-  void setVolume(int index, double volume) {
+  /// A dragged fader passes [persist] false and saves once when it is let go.
+  void setVolume(int index, double volume, {bool persist = true}) {
     if (!volume.isFinite) {
       state = state.copyWith(error: 'Volume must be finite');
       return;
@@ -268,6 +288,7 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     _updateTrack(
       index,
       (track) => track.copyWith(volume: volume.clamp(0.0, 1.0)),
+      persist: persist,
     );
   }
 
@@ -279,7 +300,11 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     _syncGains();
   }
 
-  void _updateTrack(int index, MidiTrackMeta Function(MidiTrackMeta) update) {
+  void _updateTrack(
+    int index,
+    MidiTrackMeta Function(MidiTrackMeta) update, {
+    bool persist = true,
+  }) {
     if (index < 0 || index >= state.tracks.length) return;
     state = state.copyWith(
       tracks: [
@@ -289,7 +314,7 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
     );
     _syncGains();
     _meta = _meta!.copyWith(tracks: state.tracks);
-    unawaited(_persist(entry.copyWith(midiSong: _meta)));
+    if (persist) unawaited(_persist(entry.copyWith(midiSong: _meta)));
   }
 
   Future<void> _persist(SongLabEntry updated) async {
@@ -313,8 +338,14 @@ class MidiSongPracticeNotifier extends Notifier<MidiSongPracticeState> {
       // Per-track stems: mute, solo and volume are live gains, no re-render.
       final transport = ref.read(backingTransportProvider.notifier);
       final gains = state.gains;
+      final names = trackStemNames(_song!, state.tracks);
       for (var i = 0; i < state.tracks.length; i++) {
-        transport.setStemVolume(state.tracks[i].name, gains[i]);
+        if (names[i] case final name?) {
+          // The gain already holds mute: lift the one seeded from the file.
+          transport
+            ..muteStem(name, mute: false)
+            ..setStemVolume(name, gains[i]);
+        }
       }
       return;
     }

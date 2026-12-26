@@ -244,8 +244,40 @@ async function buildMigrationOutcome({
   return { status: "convert", librarySong, commit };
 }
 
+/** The same answer as SongDelta.compute in the app (lib/models/song_delta.dart). */
 function computeDelta({ canonical, song }) {
   const delta = {};
+
+  // The song's own text, where it has one that differs from the catalog's.
+  for (const [field, canonicalField] of [
+    ["title", "title"],
+    ["artist", "artist"],
+    ["originalKey", "baseKey"],
+    ["originalBPM", "baseBpm"],
+    ["spotifyUrl"],
+    ["deezerId"],
+    ["variantType"],
+    ["variantOf"],
+    ["defaultTuningPresetId"],
+  ]) {
+    const value = nullable(song[field]);
+    if (value === null || value === "") continue;
+    if (canonicalField && value === canonical[canonicalField]) continue;
+    delta[field] = value;
+  }
+  // Facts about the recording: only what the catalog does not know.
+  for (const [field, canonicalField] of [
+    ["album", "album"],
+    ["durationMs", "durationMs"],
+    ["isrc", "isrc"],
+    ["spotifyId", "spotifyId"],
+    ["musicbrainzId", "musicBrainzId"],
+  ]) {
+    const value = nullable(song[field]);
+    if (value !== null && nullable(canonical[canonicalField]) === null) {
+      delta[field] = value;
+    }
+  }
 
   if (nullable(song.ourKey) !== nullable(canonical.baseKey)) {
     delta.ourKey = nullable(song.ourKey);

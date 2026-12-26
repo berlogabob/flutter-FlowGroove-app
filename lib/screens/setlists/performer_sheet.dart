@@ -13,17 +13,20 @@ import '../../widgets/role_picker_widget.dart';
 
 /// What the sheet hands back. The caller owns persistence: it writes
 /// `performerIds` onto the song it opened the sheet for, keeps `kit` as the
-/// setlist's new Event Kit (the roster lives there), and adds every id in
-/// `allSongIds` to *every* song in the setlist.
+/// setlist's new Event Kit (the roster lives there), adds every id in
+/// `allSongIds` to *every* song in the setlist, and takes every id in
+/// `notAllSongIds` off every *other* song.
 typedef PerformerSheetResult = ({
   List<String> performerIds,
   EventKit kit,
   Set<String> allSongIds,
+  Set<String> notAllSongIds,
 });
 
 /// "Who plays this song": a checklist over the event roster, with inline
 /// creation of placeholder people (guests who aren't app users) and a manual
-/// link from a placeholder to a real band member.
+/// link from a placeholder to a real band member. [everySongIds] are the people
+/// who already play every song of the setlist.
 Future<PerformerSheetResult?> showPerformerSheet({
   required BuildContext context,
   required List<String> selected,
@@ -31,6 +34,7 @@ Future<PerformerSheetResult?> showPerformerSheet({
   required List<BandMember> members,
   required int songNumber,
   required String songTitle,
+  Set<String> everySongIds = const {},
 }) {
   return showAppSheet<PerformerSheetResult>(
     context: context,
@@ -40,6 +44,7 @@ Future<PerformerSheetResult?> showPerformerSheet({
       members: members,
       songNumber: songNumber,
       songTitle: songTitle,
+      everySongIds: everySongIds,
     ),
   );
 }
@@ -51,6 +56,7 @@ class _PerformerSheet extends StatefulWidget {
     required this.members,
     required this.songNumber,
     required this.songTitle,
+    required this.everySongIds,
   });
 
   final List<String> selected;
@@ -58,6 +64,7 @@ class _PerformerSheet extends StatefulWidget {
   final List<BandMember> members;
   final int songNumber;
   final String songTitle;
+  final Set<String> everySongIds;
 
   @override
   State<_PerformerSheet> createState() => _PerformerSheetState();
@@ -66,7 +73,10 @@ class _PerformerSheet extends StatefulWidget {
 class _PerformerSheetState extends State<_PerformerSheet> {
   late final Set<String> _selected = {...widget.selected};
   late EventKit _kit = widget.kit;
-  final _allSongIds = <String>{};
+  late final _allSongIds = {...widget.everySongIds};
+
+  /// Set to "Only this song" after playing every song.
+  final _notAllSongIds = <String>{};
 
   /// Everyone offered: kit roster + band members not on it yet.
   List<EventPerson> get _lineup => lineupFor(_kit, widget.members);
@@ -93,10 +103,14 @@ class _PerformerSheetState extends State<_PerformerSheet> {
     setState(() {
       if (on) {
         _allSongIds.add(person.id);
+        _notAllSongIds.remove(person.id);
         _selected.add(person.id);
         _materialise(person);
       } else {
         _allSongIds.remove(person.id);
+        if (widget.everySongIds.contains(person.id)) {
+          _notAllSongIds.add(person.id);
+        }
       }
     });
   }
@@ -249,6 +263,7 @@ class _PerformerSheetState extends State<_PerformerSheet> {
                   performerIds: _selected.toList(),
                   kit: _kit,
                   allSongIds: _allSongIds,
+                  notAllSongIds: _notAllSongIds,
                 )),
                 child: const Text('Done'),
               ),

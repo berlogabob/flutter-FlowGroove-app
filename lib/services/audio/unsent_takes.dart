@@ -110,6 +110,9 @@ class UnsentTakes extends ChangeNotifier {
   final _memory = <String, ({UnsentTake take, Uint8List bytes})>{};
   final _sending = <String>{};
 
+  /// Takes the recording sheet still holds, which are not offered yet.
+  final _live = <String>{};
+
   static Future<Directory?> _appDirectory() async => kIsWeb
       ? null
       : Directory(
@@ -138,6 +141,16 @@ class UnsentTakes extends ChangeNotifier {
     final temp = File('${file.path}.tmp');
     await temp.writeAsBytes(bytes, flush: true);
     await temp.rename(file.path);
+  }
+
+  /// A take about to be recorded, written while it comes in.
+  TakeDraft draft(UnsentTake take) {
+    _live.add(take.id);
+    return TakeDraft._(this, take);
+  }
+
+  void _offer(String id) {
+    if (_live.remove(id)) notifyListeners();
   }
 
   Future<void> keep(UnsentTake take, Uint8List bytes) async {
@@ -201,7 +214,9 @@ class UnsentTakes extends ChangeNotifier {
     } catch (e) {
       debugPrint('[UnsentTakes] list failed: $e');
     }
-    return takes.where((take) => take.uid == uid).toList()
+    return takes
+        .where((take) => take.uid == uid && !_live.contains(take.id))
+        .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
@@ -252,6 +267,67 @@ class UnsentTakes extends ChangeNotifier {
   void release(List<String> ids) {
     _sending.removeAll(ids);
     notifyListeners();
+  }
+}
+
+/// A take on its way to the disk piece by piece, so that a crash leaves
+/// everything played until then. Where there is no disk it does nothing.
+class TakeDraft {
+  TakeDraft._(this._store, this._take);
+
+  final UnsentTakes _store;
+  final UnsentTake _take;
+  Future<void> _writes = Future.value();
+  RandomAccessFile? _file;
+  bool _closed = false;
+
+  void add(Uint8List chunk) {
+    if (!_closed) _writes = _writes.then((_) => _append(chunk));
+  }
+
+  Future<void> _append(Uint8List chunk) async {
+    try {
+      final file = _file;
+      if (file != null) {
+        await file.writeFrom(chunk);
+        return;
+      }
+      final dir = await _store._disk();
+      if (dir == null) {
+        _closed = true;
+        return;
+      }
+      await dir.create(recursive: true);
+      _file = await UnsentTakes._audio(dir, _take).open(mode: FileMode.write);
+      await _file!.writeFrom(chunk);
+      await UnsentTakes._write(
+        UnsentTakes._details(dir, _take.id),
+        utf8.encode(jsonEncode(_take.toJson())),
+      );
+    } catch (e) {
+      // The recording itself goes on in memory.
+      debugPrint('[TakeDraft] not written: $e');
+      _closed = true;
+    }
+  }
+
+  /// Ends the writing. The take is offered on the Recorder page from now on,
+  /// or with [discard] deleted.
+  Future<void> close({bool discard = false}) async {
+    _closed = true;
+    await _writes;
+    try {
+      final file = _file;
+      _file = null;
+      await file?.close();
+    } catch (e) {
+      debugPrint('[TakeDraft] close failed: $e');
+    }
+    if (discard) {
+      await _store.remove(_take.id);
+    } else {
+      _store._offer(_take.id);
+    }
   }
 }
 

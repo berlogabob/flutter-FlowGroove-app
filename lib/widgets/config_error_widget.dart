@@ -17,7 +17,7 @@ class ConfigErrorWidget extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
             child: MaxWidthBox(
               child: Column(

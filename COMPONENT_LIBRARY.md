@@ -133,53 +133,6 @@ CustomTextField(
 
 `lib/widgets/app_filter_chip.dart` — filter chip with no checkmark. Selected: Stone fill, charcoal label, shallow shadow. Unselected: raised surface, default border, primary text (`unselectedBackgroundColor` overrides the fill). Selection never changes the chip's size.
 
-## AppIconButton
-
-Accessible icon button with built-in semantics and tooltip.
-
-**Location:** `lib/widgets/app_icon_button.dart`
-
-### Props
-- `icon` (IconData, required) — Icon to display
-- `label` (String, required) — Semantic label + tooltip text
-- `onPressed` (VoidCallback?) — Tap handler
-- `size` (double) — Icon size (default: MonoPulseIcons.sizeMedium = 20)
-- `color` (Color?) — Icon color (default: textSecondary)
-- `padding` (EdgeInsetsGeometry?) — Padding around icon (default: 12px all, = 48×48 min tap)
-
-### Usage
-```dart
-AppIconButton(
-  icon: Icons.edit,
-  label: 'Edit song',
-  onPressed: _handleEdit,
-)
-
-// With custom color
-AppIconButton(
-  icon: Icons.delete,
-  label: 'Delete song',
-  onPressed: _handleDelete,
-  color: MonoPulseColors.error,
-)
-
-// Larger icon for prominent actions
-AppIconButton(
-  icon: Icons.add,
-  label: 'Add new song',
-  size: MonoPulseIcons.sizeLarge, // 24px
-  onPressed: _handleAdd,
-)
-```
-
-### Accessibility
-- ✅ Semantic label for screen readers
-- ✅ Tooltip on hover/long-press
-- ✅ Minimum tap target (48×48px)
-- ✅ `enabled: false` when onPressed is null
-
----
-
 ## EmptyState
 
 Displays a message when no content is available.
@@ -421,26 +374,26 @@ Radius tokens (`MonoPulseRadius`): xsmall 4, small 8, medium 10, large 12, xlarg
 
 ## Colors
 
-Use `MonoPulseColors` for all color references. Never use `Colors.*` outside `mono_pulse_theme.dart`.
+Use `MonoPulseColors` for all color references; the values are in `lib/theme/`. Never use `Colors.*` outside `mono_pulse_theme.dart`.
 
 **Text colors:**
 ```dart
-MonoPulseColors.textPrimary       // Main text (#F5F5F5)
-MonoPulseColors.textSecondary     // Secondary (#A0A0A5)
-MonoPulseColors.textTertiary      // Tertiary (#8A8A8F)
-MonoPulseColors.textDisabled      // Disabled (#555555)
+MonoPulseColors.textPrimary       // Main text
+MonoPulseColors.textSecondary     // Secondary
+MonoPulseColors.textTertiary      // Tertiary
+MonoPulseColors.textDisabled      // Disabled
 ```
 
 **Surface colors:**
 ```dart
-MonoPulseColors.black             // #000000
-MonoPulseColors.surface           // Card background (#121212)
-MonoPulseColors.surfaceRaised     // Elevated surface (#1A1A1A)
+MonoPulseColors.black
+MonoPulseColors.surface           // Card background
+MonoPulseColors.surfaceRaised     // Elevated surface
 ```
 
 **Accent:**
 ```dart
-MonoPulseColors.accentOrange      // Primary brand (#FF5E00)
+MonoPulseColors.accentOrange      // Primary brand
 MonoPulseColors.accentOrange10    // 10% opacity overlay
 MonoPulseColors.accentOrange15    // 15% opacity
 MonoPulseColors.accentOrange20    // 20% opacity
@@ -449,12 +402,12 @@ MonoPulseColors.accentOrange30    // 30% opacity
 
 **Status:**
 ```dart
-MonoPulseColors.error             // Red (#FF2D55)
+MonoPulseColors.error             // Red
 MonoPulseColors.error10           // Error @ 10%
 MonoPulseColors.success           // Orange (same as accentOrange)
-MonoPulseColors.successGreen      // Green (#4CAF50)
-MonoPulseColors.warning           // Orange (#FF9800)
-MonoPulseColors.info              // Blue (#2196F3)
+MonoPulseColors.successGreen      // Green
+MonoPulseColors.warning           // Orange
+MonoPulseColors.info              // Blue
 ```
 
 ---

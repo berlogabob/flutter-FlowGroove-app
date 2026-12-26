@@ -60,7 +60,7 @@ class _Microphone implements AudioInput {
   @override
   Future<Stream<Uint8List>> start() async {
     isRecording = true;
-    return const Stream.empty();
+    return StreamController<Uint8List>().stream;
   }
 
   @override
@@ -86,6 +86,7 @@ class _Presets extends TunerPresetRepository {
   Future<List<TunerPreset>> loadSynced({
     String? bandId,
     String? songId,
+    void Function(TunerPresetScope scope)? onFailed,
   }) async => [
     TunerPreset(
       id: owner,

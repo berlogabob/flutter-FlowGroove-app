@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.concurrent.thread
 
 /**
  * Sync-test aid (SYNC_TEST builds only): records the first channel of the exact PCM the
@@ -15,7 +16,8 @@ class SyncCapture(
     private val sampleRate: Int,
     private val maxFrames: Long
 ) {
-    private val data = ByteArrayOutputStream()
+    // Full size from the start: growing copies megabytes on the render thread.
+    private val data = ByteArrayOutputStream((maxFrames * 2).toInt())
     private var frames = 0L
 
     /** Appends one chunk; returns true once [maxFrames] have been recorded. */
@@ -32,8 +34,13 @@ class SyncCapture(
         return frames >= maxFrames
     }
 
-    @Synchronized
+    /** Writes the file on a thread of its own: the render thread cannot wait for storage. */
     fun finish() {
+        thread(name = "FlowGrooveSyncCapture") { write() }
+    }
+
+    @Synchronized
+    private fun write() {
         val pcm = data.toByteArray()
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
         header.put("RIFF".toByteArray()).putInt(36 + pcm.size).put("WAVE".toByteArray())

@@ -42,7 +42,7 @@ Future<ProviderContainer> openAddSong(
       currentUserProvider.overrideWithValue(AsyncValue.data(user)),
       appUserProvider.overrideWith(_SignedIn.new),
       songRepositoryProvider.overrideWithValue(repo),
-      songsProvider.overrideWith((ref) => Stream.value(const [])),
+      songsProvider.overrideWith((ref) => repo.watchSongs(uid)),
       autocompleteSearchProvider.overrideWith(_NoSearch.new),
     ],
   );

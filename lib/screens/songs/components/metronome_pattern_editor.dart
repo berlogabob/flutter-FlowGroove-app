@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../models/beat_mode.dart';
 import '../../../theme/mono_pulse_theme.dart';
 
@@ -44,18 +45,6 @@ class MetronomePatternEditor extends StatelessWidget {
     if (beatIndex >= beatModes.length) return BeatMode.normal;
     if (subdivisionIndex >= beatModes[beatIndex].length) return BeatMode.normal;
     return beatModes[beatIndex][subdivisionIndex];
-  }
-
-  /// Cycle to the next BeatMode.
-  BeatMode _cycleBeatMode(BeatMode current) {
-    switch (current) {
-      case BeatMode.normal:
-        return BeatMode.accent;
-      case BeatMode.accent:
-        return BeatMode.silent;
-      case BeatMode.silent:
-        return BeatMode.normal;
-    }
   }
 
   @override
@@ -329,41 +318,47 @@ class MetronomePatternEditor extends StatelessWidget {
 
     return AspectRatio(
       aspectRatio: 1,
-      child: GestureDetector(
-        key: ValueKey('beat-mode-$beatIndex-$subdivisionIndex'),
-        onTap: () => onBeatModeChanged(
-          beatIndex,
-          subdivisionIndex,
-          _cycleBeatMode(mode),
-        ),
-        child: Container(
-          margin: const EdgeInsets.all(MonoPulseSpacing.xxs),
-          decoration: BoxDecoration(
-            color: mode == BeatMode.silent
-                ? Colors.transparent
-                : color.withValues(alpha: 0.2),
-            shape: BoxShape.circle,
-            border: hasBorder
-                ? Border.all(color: color, width: 2)
-                : Border.all(color: context.mp.borderDefault),
+      child: Semantics(
+        container: true,
+        button: true,
+        label: 'Beat ${beatIndex + 1}, subdivision ${subdivisionIndex + 1}',
+        value: mode.name.replaceRange(0, 1, mode.name[0].toUpperCase()),
+        child: GestureDetector(
+          key: ValueKey('beat-mode-$beatIndex-$subdivisionIndex'),
+          onTap: () => onBeatModeChanged(
+            beatIndex,
+            subdivisionIndex,
+            mode.next(),
           ),
-          child: Center(
-            child: icon != null
-                ? Icon(
-                    icon,
-                    color: mode == BeatMode.silent
-                        ? context.mp.textTertiary
-                        : color,
-                    size: 20,
-                  )
-                : Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
+          child: Container(
+            margin: const EdgeInsets.all(MonoPulseSpacing.xxs),
+            decoration: BoxDecoration(
+              color: mode == BeatMode.silent
+                  ? Colors.transparent
+                  : color.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
+              border: hasBorder
+                  ? Border.all(color: color, width: 2)
+                  : Border.all(color: context.mp.borderDefault),
+            ),
+            child: Center(
+              child: icon != null
+                  ? Icon(
+                      icon,
+                      color: mode == BeatMode.silent
+                          ? context.mp.textTertiary
+                          : color,
+                      size: 20,
+                    )
+                  : Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ),

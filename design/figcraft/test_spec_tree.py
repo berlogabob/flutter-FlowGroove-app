@@ -94,6 +94,12 @@ class FlattenTest(unittest.TestCase):
         flat = flatten({"body": [{"t": "input", "label": "Rename", "hint": "Name", "v": "Bridge"}]}, set())
         self.assertEqual(["Rename", "Name"], flat["texts"])
         self.assertEqual(["input"], flat["kinds"])
+
+    def test_an_input_in_error_shows_its_helper(self):
+        node = {"t": "input", "hint": "Name", "state": "error", "helper": "Too long"}
+        self.assertEqual(["Name", "Too long"], flatten({"body": [node]}, set())["texts"])
+        node["state"] = "filled"
+        self.assertEqual(["Name"], flatten({"body": [node]}, set())["texts"])
         # Only inputs: a text node's value stays.
         self.assertEqual(["Bridge"], flatten({"body": [{"t": "text", "v": "Bridge"}]}, set())["texts"])
 
@@ -112,6 +118,17 @@ class FlattenTest(unittest.TestCase):
         # Not that shape (first child is not a button): untouched.
         flat = flatten({"body": [{"t": "row", "c": [{"t": "text", "v": "X"}, choice("Mode", "Loop"), choice("Q", "Bar")]}]}, set())
         self.assertEqual(["X", "Mode", "Loop", "Q", "Bar"], flat["texts"])
+
+    def test_a_sheet_has_its_close_button_unless_the_content_draws_one(self):
+        sheet = {"t": "sheet", "c": [{"t": "text", "v": "More"}]}
+        self.assertEqual(["iconbtn"], flatten({"body": [sheet]}, set())["kinds"])
+        self.assertEqual([], flatten({"body": [dict(sheet, close=False)]}, set())["kinds"])
+
+    def test_save_banner_shows_its_actions_when_the_server_refused(self):
+        waiting = flatten({"body": [{"t": "savebanner", "v": "Not synced"}]}, set())
+        self.assertEqual((["Not synced"], []), (waiting["texts"], waiting["kinds"]))
+        refused = flatten({"body": [{"t": "savebanner", "state": "refused", "v": "Not saved"}]}, set())
+        self.assertEqual((["Not saved", "Copy", "Try again", "Delete"], ["button"]), (refused["texts"], refused["kinds"]))
 
 
 if __name__ == "__main__":

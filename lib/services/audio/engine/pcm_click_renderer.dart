@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:typed_data';
+
 import '../../../models/beat_mode.dart';
 import 'render_config.dart';
 
@@ -15,9 +16,12 @@ class PcmClickRenderer {
   /// sounds quiet). Short clicks tolerate the mild saturation this introduces.
   static const double _outputGain = 2.2;
 
+  /// Not rounded: a rounded gap adds its error at every tick.
+  double _framesPerTick(RenderConfig c) =>
+      60.0 / c.bpm.clamp(1, 600) / c.safeSubdivisions * sampleRate;
+
   int frameForTick(RenderConfig c, int tickIndex) =>
-      (tickIndex * 60.0 / c.bpm.clamp(1, 600) / c.safeSubdivisions * sampleRate)
-          .round();
+      (tickIndex * _framesPerTick(c)).round();
 
   /// Oscillator sample at [phase] radians for the given [waveType].
   double _oscillator(String waveType, double phase) {
@@ -86,16 +90,11 @@ class PcmClickRenderer {
     final out = Float32List(frameCount);
     final total = config.totalTicks;
     if (total <= 0) return out;
-    final tickFrames = frameForTick(config, 1); // interval in frames
-    if (tickFrames <= 0) return out;
+    final tickFrames = _framesPerTick(config);
 
     // Range of absolute tick indices whose mix position can land in this chunk.
-    final firstTick =
-        ((startFrame + config.latencyOffsetFrames - _voiceLen) / tickFrames)
-            .floor();
-    final lastTick =
-        ((startFrame + frameCount + config.latencyOffsetFrames) / tickFrames)
-            .ceil();
+    final firstTick = ((startFrame - _voiceLen) / tickFrames).floor();
+    final lastTick = ((startFrame + frameCount) / tickFrames).ceil();
     for (var n = max(0, firstTick); n <= lastTick; n++) {
       final beat = (n ~/ config.safeSubdivisions) % config.safeBeats;
       final sub = n % config.safeSubdivisions;
@@ -115,8 +114,7 @@ class PcmClickRenderer {
         accentEnabled: config.accentEnabled,
         subdivisionGain: config.subdivisionGain,
       );
-      final mixAt =
-          frameForTick(config, n) - config.latencyOffsetFrames - startFrame;
+      final mixAt = frameForTick(config, n) - startFrame;
       if (mixAt > frameCount) continue;
       _mixVoice(
         out,

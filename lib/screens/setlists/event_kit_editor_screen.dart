@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../models/api_error.dart';
 import '../../models/band.dart';
 import '../../models/event_access.dart';
 import '../../models/event_kit.dart';
@@ -13,8 +16,11 @@ import '../../models/setlist.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
+import '../../repositories/firestore_timeout.dart';
+import '../../repositories/setlist_repository.dart';
 import '../../services/analytics_service.dart';
 import '../../services/event_share_service.dart';
+import '../../services/save_state.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/event_share_url.dart';
 import '../../utils/member_label.dart';
@@ -26,7 +32,9 @@ import '../../widgets/app_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/share_sheet.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/confirmation_dialog.dart';
 import 'both_changed_message.dart';
@@ -67,6 +75,9 @@ class EventKitEditorScreen extends ConsumerStatefulWidget {
 
 class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   late EventKit _kit = widget.setlist.eventKit ?? const EventKit();
+
+  /// Per area: the kit before the first refused change, and the saves refused.
+  final _unsaved = <String, ({EventKit before, Set<String> ids})>{};
 
   List<BandMember> get _members {
     if (widget.bandId == null) return const [];
@@ -135,45 +146,67 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
     required EventKit before,
     required EventKit after,
   }) async {
-    try {
-      final (:value, :bothChanged) = await ref
-          .read(setlistRepositoryProvider)
-          .editEventKitArea(
+    final uid = ref.read(currentUserProvider).value?.uid;
+    final repository = ref.read(setlistRepositoryProvider);
+    final saves = ref.read(savesProvider.notifier);
+    // What was refused before goes along with this change, under its id.
+    final failed = _unsaved.remove(area);
+    final base = failed?.before ?? before;
+    final id = failed?.ids.first ?? const Uuid().v4();
+    for (final other in failed?.ids.skip(1) ?? const <String>[]) {
+      unawaited(saves.remove(UnsavedText(id: other, what: '', text: '')));
+    }
+    EventKitEditResult? stored;
+    final result = await saves.save(
+      account: uid ?? '',
+      id: id,
+      what: 'Event kit "${widget.setlist.name}"',
+      text: _areaText(area, after),
+      write: () async {
+        try {
+          stored = await repository.editEventKitArea(
             setlistId: widget.setlist.id,
             area: area,
-            before: before,
+            before: base,
             after: after,
             bandId: widget.bandId,
-            uid: widget.ownerUid ?? ref.read(currentUserProvider).value?.uid,
+            uid: widget.ownerUid ?? uid,
           );
-      if (!mounted) return;
-      // Show what is stored now, with whatever was changed here since.
-      if (value != null) {
-        _rebase(area, {area: value}, before: after, after: _kit);
-      }
-      if (bothChanged.isNotEmpty) {
-        showAppSnackBar(context, bothChangedMessage(bothChanged));
-      }
-    } catch (e, stack) {
-      // Only changes are saved, so one that was refused must not stay on
-      // screen as if stored. After a timeout it is queued: that one stays.
-      final queued = e is ApiError && e.type == ErrorType.network;
-      if (mounted && !queued) {
-        _rebase(area, _kit.toJson(), before: after, after: before);
-      }
-      // Root messenger: this autosave often completes after the editor was
-      // closed, where a context-bound snackbar would silently drop the error.
-      final message = userMessage(
-        e,
-        what: 'Could not save the event kit.',
-        stackTrace: stack,
-      );
+        } on WriteStillWaiting catch (e) {
+          unawaited(e.write.catchError((Object _) => _refused(area, id, base)));
+          rethrow;
+        } catch (_) {
+          _refused(area, id, base);
+          rethrow;
+        }
+      },
+    );
+    if (result.state != SaveState.synced) {
       if (mounted) {
-        showAppSnackBar(context, message);
+        showAppSnackBar(context, result.message);
       } else {
-        showGlobalSnackBar(message, error: true);
+        final refused = result.state == SaveState.notSaved;
+        showGlobalSnackBar(result.message, error: refused);
       }
     }
+    if (!mounted || stored == null) return;
+    final (:value, :bothChanged) = stored!;
+    // Show what is stored now, with whatever is not saved or newer here.
+    if (value != null) {
+      final shown = _unsaved[area]?.before ?? after;
+      _rebase(area, {area: value}, before: shown, after: _kit);
+    }
+    if (bothChanged.isNotEmpty) {
+      showAppSnackBar(context, bothChangedMessage(bothChanged));
+    }
+  }
+
+  /// Keeps a refused change on screen, to be saved by Retry or with the next
+  /// change of its [area].
+  void _refused(String area, String id, EventKit before) {
+    final old = _unsaved[area];
+    _unsaved[area] = (before: old?.before ?? before, ids: {...?old?.ids, id});
+    if (mounted) setState(() {});
   }
 
   /// Shows [onto] with the difference between [before] and [after] applied.
@@ -251,11 +284,11 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
     );
   }
 
-  /// Mint a link for one person and copy it.
+  /// Mint a link for one person and show it, to copy or share.
   ///
-  /// The raw token comes back exactly once — only its hash is stored — so it is
-  /// put on the clipboard immediately and shown for as long as the snackbar
-  /// lasts. Losing it just means minting another.
+  /// The raw token comes back exactly once — only its hash is stored — so the
+  /// sheet is the only place to take it from. Losing it just means minting
+  /// another.
   Future<void> _share(EventPerson person) async {
     final bandId = widget.bandId;
     if (person.access.isEmpty) {
@@ -276,15 +309,19 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
             setlistId: widget.setlist.id,
             participantId: person.id,
           );
-      final link = eventShareUrl(token);
-      await Clipboard.setData(ClipboardData(text: link));
       await AnalyticsService.logEventShareCreated();
       if (!mounted) return;
-      showAppSnackBar(
-        context,
-        'Link for ${person.name} copied — they will see '
-        '${_areaSummary(person.access)}.',
+      final summary = 'they will see ${_areaSummary(person.access)}.';
+      final copied = await showAppSheet<bool>(
+        context: context,
+        builder: (_) => _NewLinkSheet(
+          name: person.name,
+          link: eventShareUrl(token),
+          summary: summary,
+        ),
       );
+      if (copied != true || !mounted) return;
+      showAppSnackBar(context, 'Link for ${person.name} copied — $summary');
     } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
@@ -333,7 +370,7 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
+        child: _withRetry(
           padding: const EdgeInsets.all(MonoPulseSpacing.lg),
           children: [
             if (_canManageShares)
@@ -385,7 +422,9 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                   dense: true,
                   leading: const Icon(Icons.badge_outlined),
                   title: Text(p.name),
-                  onTap: widget.bandId == null ? () => _editPerson(p) : null,
+                  onTap: _canEdit(EventArea.eventInfo)
+                      ? () => _editPerson(p)
+                      : null,
                   subtitle: Text(
                     [
                       EventRole.label(p.role),
@@ -494,6 +533,35 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   }
 
   Widget _sectionTitle(String t) => SectionHeader(t);
+
+  /// The page's list, under a message with Retry while something is not saved.
+  Widget _withRetry({
+    required EdgeInsets padding,
+    required List<Widget> children,
+  }) => Column(
+    children: [
+      if (_unsaved.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.lg),
+          child: ErrorBanner(
+            message: 'Your last changes are not saved.',
+            style: ErrorBannerStyle.inline,
+            showRetry: true,
+            onRetry: () {
+              final areas = [..._unsaved.keys];
+              setState(() {
+                for (final area in areas) {
+                  _save(area, before: _kit, after: _kit);
+                }
+              });
+            },
+          ),
+        ),
+      Expanded(
+        child: ListView(padding: padding, children: children),
+      ),
+    ],
+  );
 
   /// Role cards (#54): band members + crew/guests, initials-avatar cards.
   ///
@@ -1524,7 +1592,7 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
                                 : share.name,
                           ),
                           subtitle: Text(
-                            '${share.role.isEmpty ? 'No role' : EventRole.label(share.role)} ·${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}',
+                            '${share.role.isEmpty ? 'No role' : EventRole.label(share.role)} ·${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}${_linkHistory(share)}',
                           ),
                           trailing:
                               share.state == 'active' &&
@@ -1563,32 +1631,172 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
   );
 }
 
-class _AddRiderSheet extends StatelessWidget {
+class _AddRiderSheet extends StatefulWidget {
   const _AddRiderSheet();
 
   @override
-  Widget build(BuildContext context) {
-    final controller = TextEditingController();
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(
-          left: MonoPulseSpacing.lg,
-          right: MonoPulseSpacing.lg,
-          bottom: MonoPulseSpacing.lg,
-        ),
-        child: CustomTextField(
-          label: 'Rider item (e.g. XLR cables ×4)',
-          controller: controller,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(context, v.trim()),
-        ),
-      ),
-    );
-  }
+  State<_AddRiderSheet> createState() => _AddRiderSheetState();
 }
+
+class _AddRiderSheetState extends State<_AddRiderSheet> {
+  final _label = TextEditingController();
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final label = _label.text.trim();
+    if (label.isNotEmpty) Navigator.pop(context, label);
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.only(
+      left: MonoPulseSpacing.lg,
+      right: MonoPulseSpacing.lg,
+      bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        CustomTextField(
+          label: 'Rider item (e.g. XLR cables ×4)',
+          controller: _label,
+          autofocus: true,
+          onSubmitted: (_) => _add(),
+        ),
+        const SizedBox(height: MonoPulseSpacing.lg),
+        CustomButton(onPressed: _add, label: 'Add'),
+      ],
+    ),
+  );
+}
+
+/// Who made a link and when it was last opened, as far as the server says.
+String _linkHistory(EventShareSummary share) {
+  final name = share.createdByName;
+  final by = share.createdByLeft
+      ? '${name.isEmpty ? 'someone' : name} (left the band)'
+      : name;
+  final opened = share.lastOpenedAt;
+  return [
+    if (by.isNotEmpty) '\nMade by $by',
+    if (opened != null)
+      '\nLast opened ${DateFormat('d MMM yyyy').format(opened.toLocal())}'
+    else if (share.openCount == 0)
+      '\nNot opened yet',
+  ].join();
+}
+
+/// A new link, to copy or to share. Closes with true once copied.
+class _NewLinkSheet extends StatelessWidget {
+  const _NewLinkSheet({
+    required this.name,
+    required this.link,
+    required this.summary,
+  });
+
+  final String name;
+  final String link;
+  final String summary;
+
+  Future<void> _copy(BuildContext context) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: link));
+      if (context.mounted) Navigator.pop(context, true);
+    } catch (e, stack) {
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not copy the link.', stackTrace: stack),
+      );
+    }
+  }
+
+  Future<void> _share(BuildContext context) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: link, sharePositionOrigin: shareOrigin(context)),
+      );
+    } catch (e, stack) {
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not share.', stackTrace: stack),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.only(
+      left: MonoPulseSpacing.lg,
+      right: MonoPulseSpacing.lg,
+      bottom: MonoPulseSpacing.lg,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Link for $name', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: MonoPulseSpacing.sm),
+        Text(
+          'With this link $summary The link is shown only now. If you lose '
+          'it, make a new one.',
+          style: MonoPulseTypography.bodySmall,
+        ),
+        const SizedBox(height: MonoPulseSpacing.md),
+        SelectableText(link, style: MonoPulseTypography.bodyMedium),
+        const SizedBox(height: MonoPulseSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: CustomButton(
+                onPressed: () => _copy(context),
+                icon: Icons.link,
+                label: 'Copy',
+              ),
+            ),
+            const SizedBox(width: MonoPulseSpacing.md),
+            Expanded(
+              child: CustomButton(
+                onPressed: () => _share(context),
+                icon: Icons.share,
+                label: 'Share',
+                variant: ButtonVariant.outline,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// One area as text, to copy when it could not be saved.
+String _areaText(String area, EventKit kit) => switch (area) {
+  'stage' => [
+    for (final MapEntry(:key, :value) in kit.stage.entries)
+      if (value.isNotEmpty)
+        '${stageZoneLabel(key)}: ${value.map((p) => p.displayLabel).join(', ')}',
+  ],
+  'people' => [
+    for (final p in kit.people)
+      [
+        p.name,
+        EventRole.label(p.role),
+        ?p.notes,
+      ].where((part) => part.isNotEmpty).join(' · '),
+  ],
+  _ => [
+    for (final r in kit.rider)
+      '${r.done ? '[x]' : '[ ]'} ${r.label}${r.qty != null ? ' ×${r.qty}' : ''}',
+  ],
+}.join('\n');
 
 class _SuggestionCandidatesEditor extends ConsumerStatefulWidget {
   const _SuggestionCandidatesEditor({

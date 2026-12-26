@@ -101,7 +101,7 @@
         {
           "id": "prima",
           "name": "Prima (E-E-A)",
-          "notes": ["E3", "E4", "A4"]
+          "notes": ["E4", "E4", "A4"]
         },
         {
           "id": "alternate",
@@ -239,11 +239,6 @@
           "id": "raga_bhairav",
           "name": "Raga Bhairav (Bb-D-F-Bb-D-F)",
           "notes": ["Bb1", "D2", "F2", "Bb2", "D3", "F3"]
-        },
-        {
-          "id": "standard_sitar",
-          "name": "Standard (C#-F#-G#-C#-F#-G#)",
-          "notes": ["C#2", "F#2", "G#2", "C#3", "F#3", "G#3"]
         }
       ]
     }

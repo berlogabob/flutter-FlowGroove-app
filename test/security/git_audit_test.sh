@@ -148,48 +148,49 @@ echo ""
 echo "📋 Test 6: Scanning for potential secrets in tracked files..."
 SECRET_PATTERNS_FOUND=0
 
-# Patterns to search (excluding test/example/template files and legitimate Firebase config)
-PATTERNS=(
-    "AIzaSy[A-Za-z0-9_-]{33}"  # Firebase API key pattern
-    "sk-[A-Za-z0-9]{48}"       # Generic secret key pattern
-    "ghp_[A-Za-z0-9]{36}"      # GitHub personal access token
+# Every tracked file is searched. A match fails the audit.
+# These files hold the public Firebase client keys of the app, so the Firebase
+# key pattern (and only that one) skips them.
+FIREBASE_KEY_FILES=(
+    ':!.github/workflows/pages-android.yml'
+    ':!android/app/google-services.json'
+    ':!assets/env.demo.json'
+    ':!docs/config.demo.js'
+    ':!docs/config.js'
+    ':!docs/main.dart.js'
+    ':!ios/Runner/GoogleService-Info.plist'
+    ':!lib/firebase_options.dart'
+    ':!web/config.demo.js'
 )
 
-for pattern in "${PATTERNS[@]}"; do
-    # Search in tracked files, excluding:
-    # - test/example/template files
-    # - Firebase config files (google-services.json, GoogleService-Info.plist)
-    # - docs build artifacts and compiled JS
-    # - node_modules
-    MATCHES=$(git grep -E "$pattern" -- \
-        ':!*.example' \
-        ':!*.template' \
-        ':!*.demo.js' \
-        ':!test/**' \
-        ':!*.md' \
-        ':!**/env.demo.json' \
-        ':!**/google-services.json' \
-        ':!**/GoogleService-Info.plist' \
-        ':!**/main.dart.js' \
-        ':!**/docs_build/**' \
-        ':!**/docs/**' \
-        ':!docs/app/config.js' \
-        ':!**/node_modules/**' \
-        ':!**/build/**' \
-        2>/dev/null || true)
-    if [ -n "$MATCHES" ]; then
-        echo -e "${YELLOW}⚠️  WARNING${NC}: Potential secret pattern found:"
-        echo "$MATCHES" | head -5
+# scan <pattern> [path exceptions]
+scan() {
+    local pattern="$1" matches status=0
+    shift
+    matches=$(git grep -lE "$pattern" -- . "$@") || status=$?
+    if [ "$status" -gt 1 ]; then
+        echo -e "${RED}❌ FAIL${NC}: git grep failed"
+        SECRET_PATTERNS_FOUND=1
+    elif [ -n "$matches" ]; then
+        # File names only: the log of a public CI run must not repeat the secret.
+        echo -e "${RED}❌ FAIL${NC}: Potential secret found in:"
+        echo "$matches"
         SECRET_PATTERNS_FOUND=1
     fi
-done
+}
+
+scan "AIzaSy[A-Za-z0-9_-]{33}" "${FIREBASE_KEY_FILES[@]}"
+scan "sk-[A-Za-z0-9]{48}"       # Generic secret key pattern
+scan "ghp_[A-Za-z0-9]{36}"      # GitHub personal access token
+# A server address, login or password in a template or document must be a
+# placeholder: REPLACE_ME..., <...>, your_..., a variable, or empty.
+scan '^[[:space:]]*(export )?FTP_(HOST|USER|PASS)=[^R<y$[:space:]]'
 
 if [ $SECRET_PATTERNS_FOUND -eq 0 ]; then
     echo -e "${GREEN}✅ PASS${NC}: No obvious secret patterns in tracked files"
     PASS_COUNT=$((PASS_COUNT + 1))
 else
-    echo -e "${YELLOW}⚠️  WARNING${NC}: Review potential secrets above"
-    WARN_COUNT=$((WARN_COUNT + 1))
+    FAIL_COUNT=$((FAIL_COUNT + 1))
 fi
 echo ""
 

@@ -26,6 +26,10 @@
 
 ## Release hold — решение владельца
 
+Note: the script is narrower than the text below. `scripts/activity_plan.py gate`
+blocks only on items marked `release_blocker` (and open GitHub issues with the
+`release-blocker` label), not on every open task.
+
 **Нового релиза, bump, тега или публикации нет, пока остаётся хотя бы одна открытая проблема, незавершённая задача, обязательная повторная проверка или непроверенное исправление.** Никакого молчаливого deferred/waived ради зелёного gate.
 
 Проверка `scripts/activity_plan.py gate` подключена в оба Makefile ДО рецептов/зависимостей и в release workflow ДО build/sign/publish. Пока backlog открыт, ожидается BLOCKED/ненулевой exit. Debug/local tests/build для проверки не являются публикацией; release/deploy не запускать.
@@ -54,7 +58,7 @@ OPS-LAN verified через существующий Pi studio. Один read to
 
 ## Ornith-first по LAN
 
-Переиспользовать существующий Pi provider `studio`, endpoint `http://desktop-vdsrh2e:8888/v1`, exact model `ollama/ornith-1.5:35b`. Credentials берутся только существующим клиентом; не записывать их здесь, не менять глобальную конфигурацию Hermes/Pi ради обхода auth. Не направлять Codex на Studio.
+Переиспользовать существующий Pi provider `studio`, endpoint `http://model-host:8888/v1`, exact model `ollama/ornith-1.5:35b`. Credentials берутся только существующим клиентом; не записывать их здесь, не менять глобальную конфигурацию Hermes/Pi ради обхода auth. Не направлять Codex на Studio.
 
 GET /models действительно показал эту модель. Первый chat probe: actual model совпал, 51.29 s, finish_reason=length, final пустой. Это **неуспех**, записанный в worker-preflight.json. Новая, более простая проверка и корректный reasoning/output budget обязательны до выполнения кода; план не утверждает, что рабочий агент уже готов.
 

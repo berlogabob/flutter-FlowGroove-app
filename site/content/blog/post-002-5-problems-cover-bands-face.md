@@ -34,7 +34,7 @@ FlowGroove pulls the BPM for you — type the song name and there it is. If the 
 
 "What key is this?" "I thought G." "No, F#m." *plays a chord* "...yeah, that's not it." Ten minutes of transposition and capo math later, you've lost the thread.
 
-FlowGroove detects the key the same way: type the song, get the key. The guitarist works out the capo, the keys player preps the chords, and everyone's finally on the same page.
+FlowGroove keeps the key with the song: set it once and the whole band sees it. The guitarist works out the capo, the keys player preps the chords, and everyone's finally on the same page.
 
 ---
 
@@ -60,7 +60,7 @@ Every one of these comes down to the same thing: the right tool just didn't exis
 
 - Paper setlists → digital ones
 - BPM arguments → automatic detection
-- Key confusion → key detection
+- Key confusion → one shared key per song
 - Mismatched devices → real-time sync
 - Blinding screens → dark mode
 
@@ -70,7 +70,7 @@ That's the whole reason FlowGroove exists. Not because I could build it — beca
 
 It's a free, real-time setlist sync app for cover bands. It handles all five problems above, plus a couple you haven't hit yet:
 
-- Auto BPM & key detection for any song
+- BPM lookup by song title
 - Real-time setlist sync across every device
 - Offline mode for signal-free rehearsal rooms
 - Stage-ready dark mode for gigs

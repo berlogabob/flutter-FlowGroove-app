@@ -110,16 +110,9 @@ echo "   ✅ Next session context saved to: $NEXT_SESSION_FILE"
 echo ""
 
 echo "🧹 Step 4: Cleaning temporary files..."
-CLEANED=0
-find "$PROJECT_ROOT" -name "*.bak" -type f -delete 2>/dev/null && CLEANED=1
-find "$PROJECT_ROOT" -name "*.tmp" -type f -delete 2>/dev/null && CLEANED=1
-find "$PROJECT_ROOT" -name ".DS_Store" -type f -delete 2>/dev/null && CLEANED=1
-
-if [ "$CLEANED" -eq 1 ]; then
-    echo "   ✅ Temporary files cleaned"
-else
-    echo "   ℹ️  No temporary files to clean"
-fi
+# Only Finder's own files: a .bak or .tmp may be someone's recovery copy or a write in progress.
+find "$PROJECT_ROOT" -name ".DS_Store" -type f -delete 2>/dev/null || true
+echo "   ✅ .DS_Store files cleaned"
 echo ""
 
 echo "╔═══════════════════════════════════════════════════════════╗"

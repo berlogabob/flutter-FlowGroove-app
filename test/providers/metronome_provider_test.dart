@@ -133,7 +133,7 @@ void main() {
         expect(state.accentBeats, 6);
       });
 
-      test('preserves existing beatModes when song has empty beatModes', () {
+      test('clears existing beatModes when song has empty beatModes', () {
         final container = createContainer();
 
         // First set some beatModes
@@ -152,8 +152,8 @@ void main() {
         metronome.loadSongTempo(song);
 
         final state = container.read(metronomeProvider);
-        // Should preserve existing beatModes when song has empty
-        expect(state.beatModes.isNotEmpty, isTrue);
+        // The previous song's pattern must not play in this one
+        expect(state.beatModes, isEmpty);
       });
 
       test('loads song without BPM does not change current BPM', () {
@@ -464,7 +464,7 @@ void main() {
 
         final state = container.read(metronomeProvider);
         expect(state.loadedSetlist, equals(setlist));
-        // Note: loadedSong may or may not be cleared depending on implementation
+        expect(state.loadedSong, isNull);
       });
     });
 

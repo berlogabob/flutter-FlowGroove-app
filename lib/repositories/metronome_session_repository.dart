@@ -54,6 +54,26 @@ class MetronomeSessionRepository {
     }
   }
 
+  /// Records the last [listAll] or [migrateLocalSessions] could not read.
+  /// They are left where they are.
+  int unreadableCount = 0;
+
+  List<MetronomeSession> _readable(Iterable<Map<dynamic, dynamic>> records) {
+    final sessions = <MetronomeSession>[];
+    unreadableCount = 0;
+    for (final record in records) {
+      try {
+        sessions.add(
+          MetronomeSession.fromJson(Map<String, dynamic>.from(record)),
+        );
+      } catch (error) {
+        unreadableCount++;
+        debugPrint('Unreadable practice session: $error');
+      }
+    }
+    return sessions;
+  }
+
   CollectionReference<Map<String, dynamic>>? get _sessions {
     final uid = _auth?.currentUser?.uid;
     if (uid == null) return null;
@@ -79,9 +99,7 @@ class MetronomeSessionRepository {
         .orderBy('startedAt', descending: true)
         .limit(_fetchLimit)
         .get();
-    return snapshot.docs
-        .map((doc) => MetronomeSession.fromJson(doc.data()))
-        .toList();
+    return _readable(snapshot.docs.map((doc) => doc.data()));
   }
 
   /// One-shot upload of sessions recorded before the Firestore move. Runs at
@@ -95,15 +113,12 @@ class MetronomeSessionRepository {
 
     try {
       final box = await Hive.openBox<dynamic>(boxName);
-      final local = box.values.whereType<Map<dynamic, dynamic>>().toList();
+      final local = _readable(box.values.whereType<Map<dynamic, dynamic>>());
       // Firestore batches cap at 500 writes.
       for (var i = 0; i < local.length; i += 500) {
         final chunk = local.skip(i).take(500);
         final batch = db.batch();
-        for (final value in chunk) {
-          final session = MetronomeSession.fromJson(
-            Map<String, dynamic>.from(value),
-          );
+        for (final session in chunk) {
           batch.set(
             _sessions!.doc(session.id),
             session.toJson(),

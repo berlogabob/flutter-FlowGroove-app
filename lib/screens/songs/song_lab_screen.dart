@@ -17,9 +17,12 @@ import '../../services/analytics_service.dart';
 import '../../services/audio/audio_note_edit.dart' show entryNotes;
 import '../../services/export/lab_markdown.dart';
 import '../../services/idea_recorder.dart';
+import '../../repositories/firestore_lab_repository.dart';
 import '../../services/pending_storage_deletes.dart';
+import '../../services/save_state.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/chordpro.dart';
+import '../../utils/confirmed_write.dart';
 import '../../utils/member_label.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
@@ -30,6 +33,7 @@ import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
 import '../../widgets/midi/midi_import_flow.dart';
 import '../../widgets/midi/midi_song_panel.dart';
@@ -80,6 +84,9 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
           ? ref.read(canEditProvider)
           : ref.read(canEditBandProvider(widget.bandId!)));
 
+  /// How long a delete waits for a refusal before Undo is offered.
+  static const _undoDelay = Duration(milliseconds: 500);
+
   bool _canDeleteEntry(SongLabEntry entry) {
     if (!mounted) return false;
     final user = ref.read(appUserProvider);
@@ -126,14 +133,20 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
     if (notes == null || notes.trim().isEmpty) return;
     _migrated = true;
     final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? '';
+    final repo = ref.read(labRepositoryProvider);
+    final (songId, bandId) = _key;
     final now = DateTime.now();
-    await ref
-        .read(labRepositoryProvider)
-        .saveEntry(
+    try {
+      // Imported before: an entry the user deleted stays deleted.
+      if (await repo.notesImported(songId, bandId: bandId)) return;
+      if (!_canEditNow()) return;
+      await allWrites([
+        repo.markNotesImported(songId, bandId: bandId),
+        repo.saveEntry(
           SongLabEntry(
-            id: _uuid.v4(),
-            songId: widget.song.id,
-            bandId: widget.bandId,
+            id: FirestoreLabRepository.importedNotesId,
+            songId: songId,
+            bandId: bandId,
             type: LabEntryType.note,
             title: 'Imported notes',
             body: notes,
@@ -141,52 +154,136 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
             createdAt: now,
             updatedAt: now,
           ),
-          bandId: widget.bandId,
-        );
+          bandId: bandId,
+        ),
+      ]);
+    } catch (e) {
+      // The notes stay on the song; the next visit tries again.
+      debugPrint('[Lab] notes not imported: $e');
+    }
   }
 
   Future<void> _compose(LabEntryType type, {SongLabEntry? existing}) async {
     if (!_canEditNow()) return;
-    final result = await showAppSheet<_ComposeResult>(
+    final id = _uuid.v4();
+    await showAppSheet<void>(
       context: context,
       builder: (_) => _ComposeEntrySheet(
         type: existing?.type ?? type,
         song: widget.song,
         existing: existing,
+        onSave: (result) => _saveComposed(id, type, existing, result),
       ),
     );
-    if (result == null || !mounted || !_canEditNow()) return;
+  }
 
+  /// Why the typed entry was not saved; null when it is saved or queued.
+  Future<String?> _saveComposed(
+    String id,
+    LabEntryType type,
+    SongLabEntry? existing,
+    _ComposeResult result,
+  ) async {
+    if (!_canEditNow()) return _noLongerEditable;
     final repo = ref.read(labRepositoryProvider);
+    final (songId, bandId) = _key;
+    final text = [result.title, result.body].nonNulls.join('\n');
     if (existing != null) {
       // Only the text: the entry may have changed while the sheet was open.
-      final edited = existing.copyWith(title: result.title, body: result.body);
-      await repo.saveChanges(existing, edited, bandId: widget.bandId);
-      return;
-    }
-    final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? '';
-    final now = DateTime.now();
-    await repo.saveEntry(
-      SongLabEntry(
-        id: _uuid.v4(),
-        songId: widget.song.id,
-        bandId: widget.bandId,
-        type: type,
+      final edited = existing.copyWith(
         title: result.title,
         body: result.body,
-        sectionId: result.sectionId,
-        status: switch (type) {
-          LabEntryType.decision => 'active',
-          LabEntryType.experiment => 'planned',
-          _ => null,
-        },
-        authorId: uid,
-        createdAt: now,
-        updatedAt: now,
-      ),
-      bandId: widget.bandId,
+        clearTitle: result.title == null,
+        clearBody: result.body == null,
+      );
+      return _keep(
+        id,
+        'Your Lab entry',
+        text,
+        () => repo.saveChanges(existing, edited, bandId: bandId),
+      );
+    }
+    final now = DateTime.now();
+    final entry = SongLabEntry(
+      id: id,
+      songId: songId,
+      bandId: bandId,
+      type: type,
+      title: result.title,
+      body: result.body,
+      sectionId: result.sectionId,
+      status: switch (type) {
+        LabEntryType.decision => 'active',
+        LabEntryType.experiment => 'planned',
+        _ => null,
+      },
+      authorId: ref.read(firebaseAuthProvider).currentUser?.uid ?? '',
+      createdAt: now,
+      updatedAt: now,
     );
-    unawaited(AnalyticsService.logLabEntryAdded(type: type.name));
+    final refused = await _keep(
+      id,
+      'Your Lab entry',
+      text,
+      () => repo.saveEntry(entry, bandId: bandId),
+    );
+    if (refused == null) {
+      unawaited(AnalyticsService.logLabEntryAdded(type: type.name));
+    }
+    return refused;
+  }
+
+  static const _noLongerEditable = "You can't edit this Lab now.";
+
+  /// Saves what the user typed, see [Saves.save].
+  Future<String?> _keep(
+    String id,
+    String what,
+    String text,
+    Future<void> Function() write, {
+    String? done,
+  }) async {
+    final result = await ref
+        .read(savesProvider.notifier)
+        .save(
+          account: ref.read(firebaseAuthProvider).currentUser?.uid ?? '',
+          id: id,
+          what: what,
+          text: text,
+          write: write,
+        );
+    if (result.state == SaveState.notSaved) return result.message;
+    final said = result.state == SaveState.onThisPhone ? result.message : done;
+    if (said != null && mounted) showAppSnackBar(context, said);
+    return null;
+  }
+
+  /// A change without typed text. Offline it is queued and nothing is said; a
+  /// refusal is shown with Retry.
+  Future<void> _write(String failed, Future<void> Function() write) async {
+    void report(Object error, StackTrace? stackTrace) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(error, what: failed, stackTrace: stackTrace),
+        error: true,
+        actionLabel: 'Retry',
+        onAction: () {
+          if (_canEditNow()) unawaited(_write(failed, write));
+        },
+      );
+    }
+
+    try {
+      await awaitServerAck(
+        write(),
+        onLate: (error, stackTrace) {
+          if (error != null) report(error, stackTrace);
+        },
+      );
+    } catch (error, stackTrace) {
+      report(error, stackTrace);
+    }
   }
 
   bool get _canImportMidi => canImportMidi(ref, widget.bandId);
@@ -212,26 +309,47 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
     if (!_canEditNow()) return;
     final song = widget.song;
     final result = linkToSongMap(entry.regions, song.sections, newId: _uuid.v4);
+    final songs = result.created == null
+        ? null
+        : ref.read(songRepositoryProvider);
+    final uid = ref.read(currentUserProvider).value?.uid;
+    final lab = ref.read(labRepositoryProvider);
     try {
-      if (result.created case final sections?) {
-        final updated = song.copyWith(sections: sections);
-        // On top of the stored song: a bandmate may have changed it since.
-        await ref
-            .read(songRepositoryProvider)
-            .saveSongEdit(
-              updated,
+      // Both at once: offline the first one is answered only much later.
+      final ack = await awaitServerAck(
+        allWrites([
+          if (result.created case final sections?)
+            // On top of the stored song: a bandmate may have changed it since.
+            songs!.saveSongEdit(
+              song.copyWith(sections: sections),
               original: song,
-              uid: ref.read(currentUserProvider).value?.uid,
+              uid: uid,
               bandId: widget.bandId,
-            );
-      }
-      await ref
-          .read(labRepositoryProvider)
-          .saveChanges(
+            ),
+          lab.saveChanges(
             entry,
             entry.copyWith(regions: result.regions),
             bandId: widget.bandId,
+          ),
+        ]),
+        onLate: (error, stackTrace) {
+          if (error == null || !mounted) return;
+          showAppSnackBar(
+            context,
+            userMessage(error, what: 'Could not save.', stackTrace: stackTrace),
+            error: true,
           );
+        },
+      );
+      if (ack == WriteAck.queued) {
+        if (mounted) {
+          showAppSnackBar(
+            context,
+            'Song map is saved on this phone. It will sync when you are online.',
+          );
+        }
+        return;
+      }
       if (!mounted) return;
       showAppSnackBar(
         context,
@@ -291,23 +409,46 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
       if (url != null) await pending.cancel(url);
       return;
     }
-    try {
-      await repo.deleteEntry(widget.song.id, entry.id, bandId: widget.bandId);
-    } catch (_) {
+    // Before the delete, so an emptied Lab does not import the notes again.
+    if (widget.song.notes?.trim().isNotEmpty ?? false) {
+      unawaited(
+        repo
+            .markNotesImported(widget.song.id, bandId: widget.bandId)
+            .catchError((Object _) {}),
+      );
+    }
+    void flush() {
+      if (url != null) {
+        unawaited(pending.flushAfter(url, undoGracePeriod));
+      }
+    }
+
+    Future<void> failed() async {
       if (url != null) await pending.cancel(url);
       if (mounted) {
         showAppSnackBar(context, 'Could not delete entry. Try again.');
       }
+    }
+
+    try {
+      // Undo must not wait for the server: offline it answers much later.
+      final ack = await awaitServerAck(
+        repo.deleteEntry(widget.song.id, entry.id, bandId: widget.bandId),
+        deadline: _undoDelay,
+        onLate: (error, _) => error == null ? flush() : unawaited(failed()),
+      );
+      if (ack == WriteAck.confirmed) flush();
+    } catch (_) {
+      await failed();
       return;
     }
-    if (url != null) unawaited(pending.flushAfter(url, undoGracePeriod));
     if (!mounted) return;
     Future<void> undo() async {
       if (!canRestore()) return;
       try {
         if (url != null) await pending.cancel(url);
         if (!canRestore()) return;
-        await repo.saveEntry(entry, bandId: key.$2);
+        await awaitServerAck(repo.saveEntry(entry, bandId: key.$2));
       } catch (_) {
         if (mounted) {
           showAppSnackBar(
@@ -333,30 +474,43 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
     if (!_canEditNow()) return;
     final repo = ref.read(labRepositoryProvider);
     final updated = entry.copyWith(status: status);
-    await repo.saveChanges(entry, updated, bandId: widget.bandId);
+    await _write(
+      'Could not change the status.',
+      () => repo.saveChanges(entry, updated, bandId: widget.bandId),
+    );
   }
 
   // ---- Versions (#70) ----
 
   Future<void> _saveVersion() async {
     if (!_canEditNow()) return;
-    final result = await showAppSheet<(String, String?, bool)>(
+    final (id, entryId) = (_uuid.v4(), _uuid.v4());
+    await showAppSheet<void>(
       context: context,
-      builder: (_) => const _SaveVersionSheet(),
+      builder: (_) => _SaveVersionSheet(
+        onSave: (result) => _writeVersion(id, entryId, result),
+      ),
     );
-    if (result == null || !mounted || !_canEditNow()) return;
-    final (name, notes, makeCurrent) = result;
+  }
 
+  Future<String?> _writeVersion(
+    String id,
+    String entryId,
+    (String, String?, bool) result,
+  ) async {
+    if (!_canEditNow()) return _noLongerEditable;
+    final (name, notes, makeCurrent) = result;
     final repo = ref.read(labRepositoryProvider);
+    final (songId, bandId) = _key;
     final now = DateTime.now();
     final version = SongVersion(
-      id: _uuid.v4(),
-      songId: widget.song.id,
-      bandId: widget.bandId,
+      id: id,
+      songId: songId,
+      bandId: bandId,
       name: name,
       status: makeCurrent ? 'current' : 'archived',
-      bpm: widget.song.ourBPM,
-      key: widget.song.ourKey,
+      bpm: widget.song.ourBPM ?? widget.song.originalBPM,
+      key: widget.song.ourKey ?? widget.song.originalKey,
       structureSnapshot: songMapSummary(
         widget.song.sections.map((s) => s.name).toList(),
       ),
@@ -364,35 +518,34 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
       notes: notes,
       createdAt: now,
     );
-    await repo.saveVersion(version, bandId: widget.bandId);
-    if (!_canEditNow()) return;
-    if (makeCurrent) {
-      await repo.setCurrentVersion(
-        widget.song.id,
-        version.id,
-        bandId: widget.bandId,
-      );
-    }
     // The changelog lives in the timeline (never silently overwritten).
-    if (!_canEditNow()) return;
-    final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? '';
-    await repo.saveEntry(
-      SongLabEntry(
-        id: _uuid.v4(),
-        songId: widget.song.id,
-        bandId: widget.bandId,
-        type: LabEntryType.versionChange,
-        title: 'Version: $name',
-        body: notes,
-        versionId: version.id,
-        authorId: uid,
-        createdAt: now,
-        updatedAt: now,
-      ),
-      bandId: widget.bandId,
+    final log = SongLabEntry(
+      id: entryId,
+      songId: songId,
+      bandId: bandId,
+      type: LabEntryType.versionChange,
+      title: 'Version: $name',
+      body: notes,
+      versionId: id,
+      authorId: ref.read(firebaseAuthProvider).currentUser?.uid ?? '',
+      createdAt: now,
+      updatedAt: now,
     );
-    if (!mounted) return;
-    showAppSnackBar(context, 'Version "$name" saved');
+    // A retry may run after this screen is gone; the server still checks.
+    bool allowed() => !mounted || _canEditNow();
+    return _keep(
+      id,
+      'Version "$name"',
+      [name, ?notes].join('\n'),
+      // All sent at once: offline none of them waits for another.
+      () => allWrites([
+        repo.saveVersion(version, bandId: bandId),
+        if (makeCurrent && allowed())
+          repo.setCurrentVersion(songId, id, bandId: bandId),
+        if (allowed()) repo.saveEntry(log, bandId: bandId),
+      ]),
+      done: 'Version "$name" saved',
+    );
   }
 
   Future<void> _exportMarkdown() async {
@@ -543,6 +696,12 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
                         bottom: MonoPulseSpacing.fabClearance,
                       ),
                       itemCount: visible.length,
+                      findChildIndexCallback: (key) {
+                        final i = visible.indexWhere(
+                          (e) => ValueKey(e.id) == key,
+                        );
+                        return i < 0 ? null : i;
+                      },
                       itemBuilder: (context, i) => _entryCard(visible[i]),
                     ),
             ),
@@ -628,9 +787,12 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
     final next =
         _statusOrder[(_statusOrder.indexOf(task.status) + 1) %
             _statusOrder.length];
-    return ref
-        .read(labRepositoryProvider)
-        .saveTask(task.copyWith(status: next), bandId: widget.bandId);
+    final repo = ref.read(labRepositoryProvider);
+    final updated = task.copyWith(status: next);
+    return _write(
+      'Could not change the status.',
+      () => repo.saveTask(updated, bandId: widget.bandId),
+    );
   }
 
   Widget _taskCard(SongTask t) {
@@ -656,33 +818,62 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
             if (t.dueAt != null) 'due ${t.dueAt!.day}/${t.dueAt!.month}',
           ].join(' · '),
         ),
-        // Tap the chip to cycle the status; long-press the row deletes.
-        trailing: ActionChip(
-          label: Text(t.status.name),
-          onPressed: _canEdit ? () => _cycleStatus(t) : null,
+        // Tap the chip to cycle the status.
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ActionChip(
+              label: Text(t.status.name),
+              onPressed: _canEdit ? () => _cycleStatus(t) : null,
+            ),
+            if (_canEdit)
+              IconButton(
+                tooltip: 'Delete task',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _deleteTask(t),
+              ),
+          ],
         ),
-        onLongPress: !_canEdit
-            ? null
-            : () async {
-                if (!_canEditNow()) return;
-                final repo = ref.read(labRepositoryProvider);
-                await repo.deleteTask(
-                  widget.song.id,
-                  t.id,
-                  bandId: widget.bandId,
-                );
-                if (!mounted) return;
-                showAppSnackBar(
-                  context,
-                  'Task deleted',
-                  actionLabel: 'Undo',
-                  onAction: () {
-                    if (!_canEditNow()) return;
-                    repo.saveTask(t, bandId: widget.bandId);
-                  },
-                );
-              },
+        onLongPress: !_canEdit ? null : () => _deleteTask(t),
       ),
+    );
+  }
+
+  Future<void> _deleteTask(SongTask t) async {
+    if (!_canEditNow()) return;
+    final repo = ref.read(labRepositoryProvider);
+    void failed() {
+      if (mounted) {
+        showAppSnackBar(context, 'Could not delete task. Try again.');
+      }
+    }
+
+    try {
+      await awaitServerAck(
+        repo.deleteTask(widget.song.id, t.id, bandId: widget.bandId),
+        deadline: _undoDelay,
+        onLate: (error, _) {
+          if (error != null) failed();
+        },
+      );
+    } catch (_) {
+      failed();
+      return;
+    }
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      'Task deleted',
+      actionLabel: 'Undo',
+      onAction: () {
+        if (!_canEditNow()) return;
+        unawaited(
+          _write(
+            "Couldn't restore.",
+            () => repo.saveTask(t, bandId: widget.bandId),
+          ),
+        );
+      },
     );
   }
 
@@ -705,18 +896,25 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
         : (ref.read(bandsProvider).value ?? [])
               .where((b) => b.id == widget.bandId)
               .firstOrNull;
-    final result = await showAppSheet<SongTask>(
+    await showAppSheet<void>(
       context: context,
       builder: (_) => _ComposeTaskSheet(
         songId: widget.song.id,
         bandId: widget.bandId,
         members: band?.members ?? const [],
+        onSave: (task) async {
+          if (!_canEditNow()) return _noLongerEditable;
+          final repo = ref.read(labRepositoryProvider);
+          final bandId = widget.bandId;
+          return _keep(
+            task.id,
+            'Your task',
+            task.title,
+            () => repo.saveTask(task, bandId: bandId),
+          );
+        },
       ),
     );
-    if (result == null || !mounted || !_canEditNow()) return;
-    await ref
-        .read(labRepositoryProvider)
-        .saveTask(result, bandId: widget.bandId);
   }
 
   Widget _quickAddRow() {
@@ -829,6 +1027,7 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
             user.value!.accessRole != 'demo' &&
             user.value!.uid == e.authorId);
     return Card(
+      key: ValueKey(e.id),
       margin: const EdgeInsets.symmetric(
         horizontal: MonoPulseSpacing.lg,
         vertical: MonoPulseSpacing.xs,
@@ -863,7 +1062,11 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
             if (e.body?.isNotEmpty == true)
               Text(e.body!, maxLines: 4, overflow: TextOverflow.ellipsis),
             if (e.type == LabEntryType.recording && e.attachmentIds.isNotEmpty)
-              LabAudioPlayer(url: e.attachmentIds.first),
+              // A new file gets a new player.
+              LabAudioPlayer(
+                key: ValueKey(e.attachmentIds.first),
+                url: e.attachmentIds.first,
+              ),
             Text(
               [
                 _typeLabel(e.type),
@@ -926,12 +1129,46 @@ class _ComposeResult {
   final String? sectionId;
 }
 
+/// A sheet that stays open, with everything typed, until the save worked.
+mixin _KeepsDraft<T extends StatefulWidget> on State<T> {
+  bool _saving = false;
+  String? _refused;
+
+  Future<void> _submit(Future<String?> Function() save) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final refused = await save();
+    if (!mounted) return;
+    if (refused == null) return Navigator.pop(context);
+    setState(() {
+      _saving = false;
+      _refused = refused;
+    });
+  }
+
+  Widget _refusal() => _refused == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: MonoPulseSpacing.md),
+          child: ErrorBanner(message: _refused!, style: ErrorBannerStyle.card),
+        );
+
+  Widget _saveButton(String label, VoidCallback onPressed) => CustomButton(
+    onPressed: onPressed,
+    isLoading: _saving,
+    label: _refused == null ? label : 'Retry',
+  );
+}
+
 class _ComposeEntrySheet extends StatefulWidget {
   const _ComposeEntrySheet({
     required this.type,
     required this.song,
+    required this.onSave,
     this.existing,
   });
+
+  final Future<String?> Function(_ComposeResult) onSave;
 
   final LabEntryType type;
   final Song song;
@@ -941,7 +1178,8 @@ class _ComposeEntrySheet extends StatefulWidget {
   State<_ComposeEntrySheet> createState() => _ComposeEntrySheetState();
 }
 
-class _ComposeEntrySheetState extends State<_ComposeEntrySheet> {
+class _ComposeEntrySheetState extends State<_ComposeEntrySheet>
+    with _KeepsDraft<_ComposeEntrySheet> {
   late final _title = TextEditingController(text: widget.existing?.title);
   late final _body = TextEditingController(text: widget.existing?.body);
   String? _sectionId;
@@ -1007,6 +1245,7 @@ class _ComposeEntrySheetState extends State<_ComposeEntrySheet> {
                 ),
               ),
             ],
+            _refusal(),
             const SizedBox(height: MonoPulseSpacing.lg),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -1016,16 +1255,17 @@ class _ComposeEntrySheetState extends State<_ComposeEntrySheet> {
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: MonoPulseSpacing.sm),
-                CustomButton(
-                  onPressed: () => Navigator.pop(
-                    context,
-                    _ComposeResult(
-                      _title.text.trim().isEmpty ? null : _title.text.trim(),
-                      _body.text.trim().isEmpty ? null : _body.text.trim(),
-                      _sectionId,
+                _saveButton(
+                  'Save',
+                  () => _submit(
+                    () => widget.onSave(
+                      _ComposeResult(
+                        _title.text.trim().isEmpty ? null : _title.text.trim(),
+                        _body.text.trim().isEmpty ? null : _body.text.trim(),
+                        _sectionId,
+                      ),
                     ),
                   ),
-                  label: 'Save',
                 ),
               ],
             ),
@@ -1043,8 +1283,10 @@ class _ComposeTaskSheet extends StatefulWidget {
     required this.songId,
     required this.bandId,
     required this.members,
+    required this.onSave,
   });
 
+  final Future<String?> Function(SongTask) onSave;
   final String songId;
   final String? bandId;
   final List<BandMember> members;
@@ -1053,8 +1295,10 @@ class _ComposeTaskSheet extends StatefulWidget {
   State<_ComposeTaskSheet> createState() => _ComposeTaskSheetState();
 }
 
-class _ComposeTaskSheetState extends State<_ComposeTaskSheet> {
-  static const _uuid = Uuid();
+class _ComposeTaskSheetState extends State<_ComposeTaskSheet>
+    with _KeepsDraft<_ComposeTaskSheet> {
+  /// One id per sheet: a retry writes the same task.
+  final _id = const Uuid().v4();
   final _title = TextEditingController();
   DateTime? _dueAt;
   String? _assignee;
@@ -1135,6 +1379,7 @@ class _ComposeTaskSheetState extends State<_ComposeTaskSheet> {
                 ),
               ),
             ],
+            _refusal(),
             const SizedBox(height: MonoPulseSpacing.lg),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -1144,27 +1389,27 @@ class _ComposeTaskSheetState extends State<_ComposeTaskSheet> {
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: MonoPulseSpacing.sm),
-                CustomButton(
-                  onPressed: () {
-                    final title = _title.text.trim();
-                    if (title.isEmpty) return;
-                    final now = DateTime.now();
-                    Navigator.pop(
-                      context,
-                      SongTask(
-                        id: _uuid.v4(),
-                        songId: widget.songId,
-                        bandId: widget.bandId,
-                        title: title,
-                        assignedToUserId: _assignee,
-                        dueAt: _dueAt,
-                        createdAt: now,
-                        updatedAt: now,
+                _saveButton('Add', () {
+                  final title = _title.text.trim();
+                  if (title.isEmpty) return;
+                  final now = DateTime.now();
+                  unawaited(
+                    _submit(
+                      () => widget.onSave(
+                        SongTask(
+                          id: _id,
+                          songId: widget.songId,
+                          bandId: widget.bandId,
+                          title: title,
+                          assignedToUserId: _assignee,
+                          dueAt: _dueAt,
+                          createdAt: now,
+                          updatedAt: now,
+                        ),
                       ),
-                    );
-                  },
-                  label: 'Add',
-                ),
+                    ),
+                  );
+                }),
               ],
             ),
           ],
@@ -1176,13 +1421,16 @@ class _ComposeTaskSheetState extends State<_ComposeTaskSheet> {
 
 /// Save-version sheet (#70): name, optional notes, mark-current flag.
 class _SaveVersionSheet extends StatefulWidget {
-  const _SaveVersionSheet();
+  const _SaveVersionSheet({required this.onSave});
+
+  final Future<String?> Function((String, String?, bool)) onSave;
 
   @override
   State<_SaveVersionSheet> createState() => _SaveVersionSheetState();
 }
 
-class _SaveVersionSheetState extends State<_SaveVersionSheet> {
+class _SaveVersionSheetState extends State<_SaveVersionSheet>
+    with _KeepsDraft<_SaveVersionSheet> {
   final _name = TextEditingController();
   final _notes = TextEditingController();
   bool _makeCurrent = true;
@@ -1237,6 +1485,7 @@ class _SaveVersionSheetState extends State<_SaveVersionSheet> {
               value: _makeCurrent,
               onChanged: (v) => setState(() => _makeCurrent = v),
             ),
+            _refusal(),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -1245,18 +1494,20 @@ class _SaveVersionSheetState extends State<_SaveVersionSheet> {
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: MonoPulseSpacing.sm),
-                CustomButton(
-                  onPressed: () {
-                    final name = _name.text.trim();
-                    if (name.isEmpty) return;
-                    Navigator.pop(context, (
-                      name,
-                      _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-                      _makeCurrent,
-                    ));
-                  },
-                  label: 'Save',
-                ),
+                _saveButton('Save', () {
+                  final name = _name.text.trim();
+                  if (name.isEmpty) return;
+                  final notes = _notes.text.trim();
+                  unawaited(
+                    _submit(
+                      () => widget.onSave((
+                        name,
+                        notes.isEmpty ? null : notes,
+                        _makeCurrent,
+                      )),
+                    ),
+                  );
+                }),
               ],
             ),
           ],

@@ -468,8 +468,6 @@ class SongCsvParser {
         errors,
         lineNumber,
       );
-      if (name == null) continue; // Skip empty sections
-
       final notes = _getStringValue(
         data,
         'section_${i}_notes',
@@ -489,6 +487,15 @@ class SongCsvParser {
         lineNumber,
       );
 
+      final chart = _getStringValue(
+        data,
+        'section_${i}_chart',
+        errors,
+        lineNumber,
+      );
+      // Only an empty group is skipped: rows share the file's columns.
+      if ((name ?? notes ?? durationStr ?? color ?? chart) == null) continue;
+
       int? duration;
       if (durationStr != null) {
         duration = int.tryParse(durationStr);
@@ -504,17 +511,10 @@ class SongCsvParser {
         colorValue = _parseColorValue(color, errors, lineNumber, 'section $i');
       }
 
-      final chart = _getStringValue(
-        data,
-        'section_${i}_chart',
-        errors,
-        lineNumber,
-      );
-
       sections.add(
         Section(
           id: _uuid.v4(),
-          name: name,
+          name: name ?? 'Section',
           notes: notes ?? '',
           duration: duration ?? 1,
           colorValue: colorValue,

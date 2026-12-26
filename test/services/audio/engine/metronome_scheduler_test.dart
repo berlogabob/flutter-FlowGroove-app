@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flowgroove/services/audio/engine/audio_sink.dart';
 import 'package:flowgroove/services/audio/engine/metronome_scheduler.dart';
@@ -8,8 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/fake_audio_sink.dart';
 
-RenderConfig cfg({int subdivisions = 2}) => RenderConfig(
-  bpm: 120,
+RenderConfig cfg({int bpm = 120, int subdivisions = 2}) => RenderConfig(
+  bpm: bpm,
   beats: 4,
   subdivisions: subdivisions,
   beatModes: const [],
@@ -19,8 +20,26 @@ RenderConfig cfg({int subdivisions = 2}) => RenderConfig(
   accentBeatFrequency: 2000,
   volume: 1,
   countInBars: 0,
-  latencyOffsetFrames: 0,
 );
+
+/// Keeps the frame each click began at, not the sound: 90 minutes is 1 GB.
+class _ClickFrames extends FakeAudioSink {
+  final clicks = <int>[];
+  int _quiet = 100;
+
+  @override
+  void pushFrames(Float32List pcm) {
+    for (var i = 0; i < pcm.length; i++) {
+      if (pcm[i].abs() < 0.05) {
+        _quiet++;
+        continue;
+      }
+      if (_quiet >= 100) clicks.add(pushedFrames + i);
+      _quiet = 0;
+    }
+    pushedFrames += pcm.length;
+  }
+}
 
 const int kSampleRate = 48000;
 const int kChunkFrames = 9600; // 200ms
@@ -261,4 +280,35 @@ void main() {
     expect(t.sink.recoverCount, 1);
     expect(t.sink.lastRecoverFrame, kLookaheadFrames);
   });
+
+  // The gap between clicks is no whole number of frames: 6013.6 at 44100 Hz,
+  // 6545.45 at 48000 Hz. One rounds up, the other down.
+  for (final rate in [44100, 48000]) {
+    test('90 minutes at $rate Hz lose and move no click', () async {
+      const minutes = 90;
+      const clicksPerMinute = 110 * 4;
+      final sink = _ClickFrames();
+      var nowUs = 0;
+      final s = MetronomeScheduler(
+        sink: sink,
+        renderer: PcmClickRenderer(sampleRate: rate),
+        sampleRate: rate,
+        testMode: true,
+        clockMicros: () => nowUs,
+      );
+      await s.start(cfg(bpm: 110, subdivisions: 4));
+      while (nowUs < minutes * 60000000) {
+        nowUs += 200000;
+        s.pumpForTest();
+      }
+
+      final heard = sink.clicks.where((at) => at < minutes * 60 * rate - 10);
+      expect(heard.length, minutes * clicksPerMinute);
+      for (final (n, at) in heard.indexed) {
+        // The click fades in, so it is found a few frames after it began.
+        final late = at - n * 60 * rate / clicksPerMinute;
+        if (late < -1 || late > 6) fail('click $n is $late frames late');
+      }
+    });
+  }
 }

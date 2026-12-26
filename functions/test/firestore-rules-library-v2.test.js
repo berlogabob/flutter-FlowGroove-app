@@ -139,6 +139,22 @@ describe("library v2 Firestore rules", function () {
     );
   });
 
+  it("allows a change of single fields with its history entry, as the app sends it", async () => {
+    const editorDb = authedDb("user-1");
+    const songRef = editorDb.doc("bands/band-1/songs/song-1");
+    await assertSucceeds(songRef.set(librarySong("band", "band-1")));
+    const batch = editorDb.batch();
+    batch.update(songRef, {
+      "delta.ourKey": "D",
+      "materialized.ourKey": "D",
+      latestCommitId: "commit-2",
+      rev: 1,
+      revOf: null,
+    });
+    batch.set(songRef.collection("commits").doc("commit-2"), commit("user-1"));
+    await assertSucceeds(batch.commit());
+  });
+
   it("denies band viewers and demo users from linked writes", async () => {
     const viewerDb = authedDb("user-2");
     const demoDb = authedDb("demo-user");

@@ -19,6 +19,16 @@ void main() {
       ('', 0, 0, 48, MidiRole.bass),
       ('Unknown', 0, 112, 72, MidiRole.other),
       ('', 0, 112, 72, MidiRole.other),
+      // A hint is a whole word of the name.
+      ('Rising pad', 0, 89, 72, MidiRole.synth),
+      ('Closing', 0, 112, 72, MidiRole.other),
+      ('Bassoon', 0, 70, 72, MidiRole.lead),
+      ('Backing Vocals 2', 0, 112, 72, MidiRole.vocal),
+      ('SynthBass', 0, 112, 72, MidiRole.bass),
+      ('Strings1', 0, 112, 72, MidiRole.strings),
+      ('Drumkit', 0, 112, 72, MidiRole.drums),
+      ('Percussion', 0, 112, 72, MidiRole.drums),
+      ('lead_gtr', 0, 112, 72, MidiRole.guitar),
     ];
 
     for (final (name, channel, program, maxPitch, expected) in cases) {

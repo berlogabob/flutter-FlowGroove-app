@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,10 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/live_session.dart';
 import '../../models/live_transport.dart';
 import '../../models/section.dart';
-import '../../models/time_signature.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../providers/live_session_providers.dart';
+import '../../services/connectivity_service.dart';
 import '../../services/server_clock.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/live_clock.dart';
@@ -38,19 +37,26 @@ class LiveFollowScreen extends ConsumerStatefulWidget {
   ConsumerState<LiveFollowScreen> createState() => _LiveFollowScreenState();
 }
 
-class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
+/// How the follower is connected to the session.
+enum _Link { live, reconnecting, hostOffline, ended }
+
+class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen> {
   late final ServerClock _clock;
 
   /// The shared clock's offset in use; null until it is known, and the page
   /// then runs on this device's own clock and says so.
   int? _offset;
   late final MetronomeNotifier _metronome;
-  Timer? _clickTimer;
+  late final LiveBeat _beat;
   LiveSession? _session;
-  (double, int, int, int, int)? _clickTiming;
+
+  /// The host was there while this page is open. Its beat then goes on when
+  /// it is lost; a session that was already left alone does not start again.
+  bool _heardHost = false;
   bool _click = false;
+
+  /// The click plays for this page.
+  bool _clicking = false;
   bool _showSong = false;
   Timer? _songTimer;
   Timer? _hostCheck;
@@ -60,8 +66,17 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     super.initState();
     _metronome = ref.read(metronomeProvider.notifier);
     _clock = ref.read(serverClockProvider)..addListener(_onClock);
+    _beat = LiveBeat(
+      nowMs: () => _serverNow,
+      play: (beat) {
+        _metronome.follow(beat);
+        _clicking = true;
+      },
+    );
     ref.listenManual(liveSessionProvider(widget.sessionId), (_, next) {
-      final incoming = next.asData?.value;
+      // A connection that fails, or is made again, keeps the beat it had.
+      if (next is! AsyncData<LiveSession?>) return;
+      final incoming = next.value;
       final oldIndex = _session?.setlist?.index;
       final newIndex = incoming?.setlist?.index;
       if (oldIndex != null && newIndex != null && oldIndex != newIndex) {
@@ -72,93 +87,68 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
         });
       }
       _session = incoming;
-      _syncMetronome();
+      _syncClick();
     }, fireImmediately: true);
-    _ticker = createTicker((_) {
-      if (mounted) setState(() {});
-    })..start();
-    // A host that dies sends nothing more: look again now and then, so the
-    // click stops once its heartbeat has gone stale.
+    // Stopped by the phone or the browser, not by this page: the chip says so.
+    ref.listenManual(metronomeProvider.select((s) => s.isPlaying), (_, plays) {
+      if (plays || !_clicking) return;
+      _clicking = false;
+      _beat.stop();
+      setState(() => _click = false);
+    });
+    // A host that dies sends nothing more: look again now and then. Players
+    // who are gone leave the roster the same way.
     _hostCheck = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) _syncMetronome();
+      _syncClick();
+      setState(() {});
     });
   }
-
-  /// Live by status and still heard from (see [LiveSession.hostGone]).
-  bool _hostLive(LiveSession session) =>
-      session.isLive && !session.hostGone(_serverNow);
 
   int get _serverNow => _clock.serverNow(_offset ?? 0);
 
   void _onClock() {
-    final offset = _clock.offset;
-    final used = _offset;
-    // A new offset restarts the click, so a difference that is only the
-    // inexactness of the measurement is left alone.
-    if (offset != null &&
-        (used == null || (offset - used).abs() > _clock.errorMs!)) {
-      _offset = offset;
-      _syncMetronome();
-    }
+    _offset = _clock.offset ?? _offset;
+    _syncClick();
     setState(() {});
   }
 
-  void _syncMetronome() {
-    final session = _session;
-    final transport = session?.transport;
-    if (!_click ||
-        session == null ||
-        !_hostLive(session) ||
-        transport == null ||
-        !transport.playing ||
-        transport.bpm <= 0 ||
-        transport.beatsPerBar <= 0) {
-      if (_clickTiming != null) {
-        _clickTimer?.cancel();
-        _metronome.stop();
-        _clickTiming = null;
-      }
-      return;
+  _Link _linkOf(LiveSession session, {required bool offline}) {
+    if (!session.isLive) return _Link.ended;
+    // Without a network it is not known whether the host is there.
+    if (offline || (_clock.failed && _offset != null)) {
+      return _Link.reconnecting;
     }
+    return session.hostGone(_serverNow) ? _Link.hostOffline : _Link.live;
+  }
 
-    final timing = (
-      transport.bpm,
-      transport.beatsPerBar,
-      transport.anchorBar,
-      transport.anchorServerMs,
-      _offset ?? 0,
-    );
-    if (_clickTiming == timing) return;
-    _clickTiming = timing;
-    _clickTimer?.cancel();
-    _metronome.stop();
-    _metronome.setBpm(transport.bpm.round());
-    _metronome.setTimeSignature(
-      TimeSignature(numerator: transport.beatsPerBar, denominator: 4),
-    );
-    final serverNow = _serverNow;
-    final position = livePosition(transport, serverNow);
-    final nextBar =
-        serverNow +
-        ((transport.beatsPerBar - position.beat - position.phase) *
-                60000 /
-                transport.bpm)
-            .ceil();
-    // shortcut: Timer start is accurate to ~1 frame, not sample-exact; add a scheduled start to the metronome engine if followers hear drift.
-    _clickTimer = Timer(
-      Duration(milliseconds: nextBar - serverNow),
-      _metronome.start,
-    );
+  /// Whether the host's beat runs on this page.
+  bool _plays(LiveSession session) {
+    if (!session.isLive) return false;
+    _heardHost = _heardHost || !session.hostGone(_serverNow);
+    return _heardHost && session.transport.playing && session.transport.hasBeat;
+  }
+
+  void _syncClick() {
+    final session = _session;
+    if (_click && session != null && _plays(session)) {
+      _beat.follow(session.transport);
+    } else {
+      _stopClick();
+    }
+  }
+
+  void _stopClick() {
+    _clicking = false;
+    _beat.stop();
+    _metronome.unfollow();
   }
 
   @override
   void dispose() {
-    _clickTimer?.cancel();
     _songTimer?.cancel();
     _hostCheck?.cancel();
-    if (_clickTiming != null) _metronome.stop();
+    _stopClick();
     _clock.removeListener(_onClock);
-    _ticker.dispose();
     super.dispose();
   }
 
@@ -166,6 +156,8 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   Widget build(BuildContext context) {
     final session = ref.watch(liveSessionProvider(widget.sessionId));
     return session.when(
+      skipLoadingOnReload: true,
+      skipError: true,
       loading: () => const Scaffold(body: LoadingIndicator()),
       error: (error, stack) => Scaffold(
         appBar: AppBar(),
@@ -222,14 +214,20 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   }
 
   Widget _buildSession(BuildContext context, LiveSession session) {
-    final transport = session.transport;
-    final valid = transport.bpm > 0 && transport.beatsPerBar > 0;
-    final position = valid
-        ? livePosition(transport, _serverNow)
+    final now = _serverNow;
+    final transport = session.transport.at(now);
+    final playing = _plays(session);
+    final position = playing
+        ? livePosition(transport, now)
         : (bar: transport.anchorBar, beat: 0, phase: 0.0);
-    final live = _hostLive(session);
-    final gone = session.isLive && !live;
-    final playing = live && transport.playing && valid;
+    final link = _linkOf(session, offline: ref.watch(offlineProvider));
+    final gone = link == _Link.hostOffline;
+    final beatRow = _BeatRow(
+      transport: session.transport,
+      nowMs: () => _serverNow,
+      playing: playing,
+      onBar: () => setState(() {}),
+    );
     final currentId = playing ? liveSectionAt(transport, position.bar) : null;
     final byId = {
       for (final section in session.song.sections) section.id: section,
@@ -260,7 +258,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
         ? null
         : (nextBar - position.bar).clamp(0, nextBar);
     final setlist = session.setlist;
-    final ended = session.status == 'ended' || gone;
+    final ended = link == _Link.ended || (gone && !playing);
     final jam = session.isJam;
     return Scaffold(
       appBar: AppBar(
@@ -273,9 +271,15 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
             ),
             Text(
               gone
-                  ? 'Host is offline'
+                  ? (playing
+                        ? 'Host is offline · the beat goes on'
+                        : 'Host is offline')
                   : ended
                   ? 'Host has ended'
+                  : link == _Link.reconnecting
+                  ? (playing
+                        ? 'Reconnecting · the beat goes on'
+                        : 'Reconnecting')
                   : _clock.failed
                   ? 'May be out of time · trying again'
                   : jam
@@ -290,7 +294,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
           ],
         ),
         actions: [
-          if (!ended)
+          if (link == _Link.live)
             const AppBadge.solid(
               label: 'LIVE',
               color: MonoPulseColors.accentOrange,
@@ -305,7 +309,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _beatRow(context, transport, position, playing),
+                  beatRow,
                   const SizedBox(height: MonoPulseSpacing.xxl),
                   Expanded(
                     child: SingleChildScrollView(
@@ -333,7 +337,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                           maintainSize: true,
                           child: Column(
                             children: [
-                              _beatRow(context, transport, position, playing),
+                              beatRow,
                               const SizedBox(height: MonoPulseSpacing.lg),
                               Expanded(
                                 child: LayoutBuilder(
@@ -421,7 +425,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                           maintainAnimation: true,
                           maintainSize: true,
                           child: EmptyState(
-                            icon: live
+                            icon: !ended
                                 ? Icons.hourglass_empty
                                 : Icons.stop_circle_outlined,
                             iconSize: MonoPulseSpacing.massive,
@@ -430,7 +434,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                                 ? session.song.title
                                 : gone
                                 ? 'Host is offline'
-                                : live
+                                : !ended
                                 ? 'Waiting for the host to start'
                                 : 'Session ended',
                             hint:
@@ -458,10 +462,15 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                 selected: _click,
                 onSelected: (value) {
                   setState(() => _click = value);
-                  _syncMetronome();
+                  _syncClick();
                 },
               ),
-              const Spacer(),
+              const SizedBox(width: MonoPulseSpacing.md),
+              Expanded(
+                child: _click && playing
+                    ? _syncDot(context, link)
+                    : const SizedBox.shrink(),
+              ),
               CustomButton(
                 label: 'Leave',
                 icon: Icons.logout,
@@ -475,50 +484,39 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     );
   }
 
-  Widget _beatRow(
-    BuildContext context,
-    LiveTransport transport,
-    ({int bar, int beat, double phase}) position,
-    bool playing,
-  ) {
-    final numberStyle = MonoPulseTypography.headlineLarge.copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+  /// How well the click can match the host's, as far as this device knows.
+  Widget _syncDot(BuildContext context, _Link link) {
+    final errorMs = _clock.errorMs;
+    final (color, label) = _offset == null
+        ? (MonoPulseColors.error, 'May be out of time')
+        : link == _Link.reconnecting || errorMs == null || errorMs > _goodMs
+        ? (MonoPulseColors.warning, 'Nearly in time')
+        : (MonoPulseColors.successGreen, 'In time');
     return Row(
       children: [
-        PulseDot(
-          pulse: AlwaysStoppedAnimation(position.phase),
-          isPlaying: playing,
-        ),
-        const SizedBox(width: MonoPulseSpacing.lg),
-        for (var beat = 0; beat < transport.beatsPerBar; beat++) ...[
-          Container(
-            width: MonoPulseSpacing.md,
-            height: MonoPulseSpacing.md,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: beat <= position.beat
-                  ? MonoPulseColors.accentOrange
-                  : MonoPulseColors.accentOrange15,
-              border: Border.all(color: context.mp.borderDefault),
-            ),
-          ),
-          const SizedBox(width: MonoPulseSpacing.sm),
-        ],
-        const Spacer(),
-        StableSlotText(
-          '${position.bar + 1} : ${position.beat + 1}',
-          sample: '8888 : 88',
-          style: numberStyle,
+        Container(
+          width: MonoPulseSpacing.sm,
+          height: MonoPulseSpacing.sm,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
         ),
         const SizedBox(width: MonoPulseSpacing.sm),
-        SizedBox(
-          width: MonoPulseSpacing.fabClearance,
-          child: AppBadge(label: '${transport.bpm.toStringAsFixed(0)} BPM'),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MonoPulseTypography.labelMedium.copyWith(
+              color: context.mp.textSecondary,
+            ),
+          ),
         ),
       ],
     );
   }
+
+  /// The most the shared clock may be off for "In time". It is the worst case,
+  /// half the way to the server and back; the real error is mostly far less.
+  static const _goodMs = 50;
 
   Widget _sectionCard(
     BuildContext context,
@@ -573,6 +571,116 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The beat, drawn anew on every frame while it runs. It is the only part of
+/// the page that is; [onBar] tells the page of each new bar.
+class _BeatRow extends StatefulWidget {
+  const _BeatRow({
+    required this.transport,
+    required this.nowMs,
+    required this.playing,
+    required this.onBar,
+  });
+
+  final LiveTransport transport;
+  final int Function() nowMs;
+  final bool playing;
+  final VoidCallback onBar;
+
+  @override
+  State<_BeatRow> createState() => _BeatRowState();
+}
+
+class _BeatRowState extends State<_BeatRow>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker(_onFrame);
+  (int, LiveTransport)? _bar;
+
+  (int, LiveTransport) _barNow() {
+    final now = widget.nowMs();
+    return (livePosition(widget.transport, now).bar, widget.transport.at(now));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  @override
+  void didUpdateWidget(_BeatRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _run();
+  }
+
+  void _run() {
+    // The page has just been built for this bar.
+    _bar = widget.playing ? _barNow() : null;
+    if (widget.playing == _ticker.isActive) return;
+    widget.playing ? _ticker.start() : _ticker.stop();
+  }
+
+  void _onFrame(Duration _) {
+    setState(() {});
+    final bar = _barNow();
+    if (bar == _bar) return;
+    _bar = bar;
+    widget.onBar();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = widget.nowMs();
+    final transport = widget.transport.at(now);
+    final playing = widget.playing;
+    final position = playing
+        ? livePosition(transport, now)
+        : (bar: transport.anchorBar, beat: 0, phase: 0.0);
+    final numberStyle = MonoPulseTypography.headlineLarge.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Row(
+      children: [
+        PulseDot(
+          pulse: AlwaysStoppedAnimation(position.phase),
+          isPlaying: playing,
+        ),
+        const SizedBox(width: MonoPulseSpacing.lg),
+        for (var beat = 0; beat < transport.beatsPerBar; beat++) ...[
+          Container(
+            width: MonoPulseSpacing.md,
+            height: MonoPulseSpacing.md,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: beat <= position.beat
+                  ? MonoPulseColors.accentOrange
+                  : MonoPulseColors.accentOrange15,
+              border: Border.all(color: context.mp.borderDefault),
+            ),
+          ),
+          const SizedBox(width: MonoPulseSpacing.sm),
+        ],
+        const Spacer(),
+        StableSlotText(
+          '${position.bar + 1} : ${position.beat + 1}',
+          sample: '8888 : 88',
+          style: numberStyle,
+        ),
+        const SizedBox(width: MonoPulseSpacing.sm),
+        SizedBox(
+          width: MonoPulseSpacing.fabClearance,
+          child: AppBadge(label: '${transport.bpm.toStringAsFixed(0)} BPM'),
+        ),
+      ],
     );
   }
 }

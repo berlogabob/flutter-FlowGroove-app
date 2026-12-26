@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,11 +21,12 @@ import '../../providers/metronome_runtime_providers.dart';
 import '../../providers/wakelock_provider.dart';
 import '../../repositories/metronome_session_repository.dart';
 import '../../services/analytics_service.dart';
-import '../../services/audio/audio_focus_manager.dart';
 import '../../services/last_practice_context.dart';
 import '../../services/metronome_preferences.dart';
 import '../../services/wakelock_controller.dart';
+import '../../utils/snackbar.dart';
 import '../haptics_provider.dart';
+import '../output_delay_provider.dart';
 import '../permissions_provider.dart';
 import 'metronome_queue_sync.dart';
 
@@ -46,6 +48,18 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   Timer? _debounceTimer;
   bool _debouncePending = false;
   Timer? _rampTimer;
+
+  /// The beat of a live session, from a bar line of it until Stop. Tempo and
+  /// bar changed here wait until the session takes them over.
+  SharedBeat? _sharedBeat;
+
+  /// The click is another host's. The state then stays the user's own: tempo,
+  /// bar and pattern are not touched, so there is nothing to put back or to
+  /// save by mistake.
+  bool _following = false;
+
+  /// Counts the starts, so that a late one does not touch the next.
+  int _run = 0;
   MetronomeSession? _activeSession;
   Stopwatch? _sessionStopwatch;
 
@@ -69,10 +83,64 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     ref.listen<bool>(hapticsEnabledProvider, (_, enabled) {
       if (state.hapticsEnabled != enabled) setHapticsEnabled(enabled);
     });
+    ref.listen<int>(outputDelayProvider.select((output) => output.delayMs), (
+      _,
+      delayMs,
+    ) {
+      state = state.copyWith(outputDelayMs: delayMs);
+      if (!state.isPlaying) return;
+      // On a shared beat the click itself moves: from the next bar line.
+      if (_following && _sharedBeat?.grid != null && !_joinsGrid) {
+        unawaited(_startPlaybackSafely(initialTick: -1));
+      } else {
+        unawaited(_updatePlaybackSafely());
+      }
+    });
 
-    return MetronomeState.initial().copyWith(
+    return _savedSettings().copyWith(
       hapticsEnabled: ref.read(hapticsEnabledProvider),
+      outputDelayMs: ref.read(outputDelayProvider).delayMs,
     );
+  }
+
+  /// The settings of the last visit; the defaults when there are none.
+  MetronomeState _savedSettings() {
+    final initial = MetronomeState.initial();
+    final saved = _preferences.loadManualSettings();
+    try {
+      double? number(String key) => (saved[key] as num?)?.toDouble();
+      final beats = _clampBeats(
+        number('accentBeats')?.toInt() ?? initial.accentBeats,
+      );
+      final timeSignature =
+          TimeSignature.fromString(saved['timeSignature'] as String? ?? '') ??
+          TimeSignature(
+            numerator: beats,
+            denominator: initial.timeSignature.denominator,
+          );
+      return initial.copyWith(
+        bpm: _clampBpm(number('bpm')?.toInt() ?? initial.bpm),
+        timeSignature: timeSignature,
+        accentPattern: _accentPatternFor(timeSignature),
+        accentBeats: beats,
+        regularBeats: _clampBeats(
+          number('regularBeats')?.toInt() ?? initial.regularBeats,
+        ),
+        beatModes: beatModesFromJson(saved['beatModes']),
+        waveType: saved['waveType'] as String?,
+        volume: number('volume')?.clamp(0.0, 1.0),
+        accentEnabled: saved['accentEnabled'] as bool?,
+        accentFrequency: number('accentFrequency'),
+        beatFrequency: number('beatFrequency'),
+        accentBeatFrequency: number('accentBeatFrequency'),
+        subdivisionGain: number('subdivisionGain')?.clamp(0.5, 2.0),
+        countInBars: number('countInBars')?.toInt().clamp(0, 4),
+        visualFlashEnabled: saved['visualFlashEnabled'] as bool?,
+      );
+    } catch (error) {
+      debugPrint('Metronome settings are damaged: $error');
+      return initial;
+    }
   }
 
   /// Start the metronome
@@ -82,7 +150,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     state = state.copyWith(
       isPlaying: true,
       currentBeat: -1, // Will be 0 on first tick
-      playbackPhase: state.countInBars > 0
+      playbackPhase: playbackConfig.countInBars > 0
           ? MetronomePlaybackPhase.countIn
           : MetronomePlaybackPhase.playing,
       completedBars: 0,
@@ -90,13 +158,71 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
     _startSession();
 
-    // Request audio focus for metronome playback
-    unawaited(AudioFocusManager().requestFocus());
-
     unawaited(_startPlaybackSafely(initialTick: -1));
 
     // Enable wakelock to keep screen on during practice
     unawaited(_wakelock.enable());
+  }
+
+  /// What the engine is to play now.
+  MetronomePlaybackConfig get playbackConfig =>
+      MetronomePlaybackConfig.fromState(
+        _following
+            ? state.copyWith(
+                beatModes: const [],
+                regularBeats: 1,
+                countInBars: 0,
+                volume: state.volume > 0
+                    ? state.volume
+                    : MetronomeState.initial().volume,
+              )
+            : state,
+        beat: _sharedBeat,
+      );
+
+  /// Plays [beat] of somebody else's live session with a plain click, in the
+  /// user's own sound; from then on every change of it. The user's own click
+  /// stops for it.
+  void follow(SharedBeat beat) {
+    if (_following) return shareBeat(beat);
+    stop();
+    _following = true;
+    _sharedBeat = beat;
+    start();
+  }
+
+  void unfollow() {
+    if (_following) stop();
+  }
+
+  /// Hands tempo and bar to a live session, or takes them back with null.
+  void shareBeat(SharedBeat? beat) {
+    if (!state.isPlaying || _sharedBeat == beat) return;
+    _sharedBeat = beat;
+    if (_following && !_joinsGrid) {
+      unawaited(_playbackClient.stop());
+      unawaited(_startPlaybackSafely(initialTick: -1));
+      return;
+    }
+    unawaited(_updatePlaybackSafely());
+  }
+
+  // shortcut: the iPad and Mac engine cannot join a shared grid, so there the
+  // click starts on a bar line by timer, a frame or so off, and drifts until
+  // the next change; remove when that engine joins a grid.
+  static bool get _joinsGrid =>
+      kIsWeb || defaultTargetPlatform == TargetPlatform.android;
+
+  Duration _untilSharedBar() {
+    final beat = _sharedBeat;
+    final grid = beat?.grid;
+    if (beat == null || grid == null || _joinsGrid) return Duration.zero;
+    final barMs = beat.beatsPerBar * 60000 / beat.bpm;
+    return Duration(
+      // The click leaves early by the delay, and is heard on the bar line.
+      milliseconds:
+          ((grid.startMs - state.outputDelayMs - grid.nowMs()) % barMs).ceil(),
+    );
   }
 
   /// Stop the metronome
@@ -104,19 +230,23 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     if (!state.isPlaying) return;
 
     unawaited(_playbackClient.stop());
+    _leavePlaying(MetronomeSessionCompletion.stopped);
+  }
 
+  /// Everything that ends with the click, whoever stopped it.
+  void _leavePlaying(MetronomeSessionCompletion completion) {
     state = state.copyWith(
       isPlaying: false,
       currentBeat: 0,
       playbackPhase: MetronomePlaybackPhase.stopped,
     );
-    _finishSession(MetronomeSessionCompletion.stopped);
+    _finishSession(completion);
+    _sharedBeat = null;
+    _following = false;
+    stopTempoRamp();
 
     // Apply any live setlist update that arrived while we were playing.
     _queueSync.applyPendingSyncIfAny();
-
-    // Release audio focus when metronome stops
-    unawaited(AudioFocusManager().releaseFocus());
 
     // Disable wakelock when metronome stops
     unawaited(_wakelock.disable());
@@ -128,25 +258,23 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     if (source != BpmSource.tempoRamp) stopTempoRamp();
     state = state.copyWith(bpm: clampedBpm, bpmSource: source);
     _syncPlaybackConfig();
-    _persistManualSettings();
   }
 
   void setSongGridBpm(double bpm) {
-    setBpm(bpm.round());
+    setBpm(bpm.round(), source: BpmSource.song);
     state = state.copyWith(exactBpm: bpm);
     _syncPlaybackConfig();
   }
 
   void clearSongGridBpm() {
-    if (state.exactBpm != null) setBpm(state.bpm);
+    if (state.exactBpm != null) setBpm(state.bpm, source: BpmSource.song);
   }
 
   /// Set number of BEATS (top row, first number of time signature)
   /// Examples: 4/4 → 4 beats, 2/2 → 2 beats, 6/8 → 2 beats
   /// INDEPENDENT: Does NOT affect subdivisions count
   void setAccentBeats(int count) {
-    final clampedCount = count.clamp(1, 12);
-    state = state.copyWith(accentBeats: clampedCount);
+    state = state.copyWith(accentBeats: _clampBeats(count));
     _syncPlaybackConfig();
   }
 
@@ -155,8 +283,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   /// Where H = High pitch (1760 Hz), l = Low pitch (880 Hz)
   /// INDEPENDENT: Does NOT affect beats count
   void setRegularBeats(int count) {
-    final clampedCount = count.clamp(1, 12);
-    state = state.copyWith(regularBeats: clampedCount);
+    state = state.copyWith(regularBeats: _clampBeats(count));
     _syncPlaybackConfig();
   }
 
@@ -199,17 +326,12 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       return; // At limit, don't update
     }
 
-    stopTempoRamp();
-    state = state.copyWith(bpm: newBpm, bpmSource: BpmSource.manual);
-    _syncPlaybackConfig();
+    setBpm(newBpm);
   }
 
   /// Fine adjustment for tempo (+1, +5, +10 buttons)
   void adjustTempoFine(int delta) {
-    final newBpm = _clampBpm(state.bpm + delta);
-    stopTempoRamp();
-    state = state.copyWith(bpm: newBpm, bpmSource: BpmSource.manual);
-    _syncPlaybackConfig();
+    setBpm(state.bpm + delta);
   }
 
   /// Load tempo and metronome settings from a song
@@ -232,6 +354,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void _applySongSettings(Song song, {bool resetPhase = false}) {
+    stopTempoRamp();
+
     // Load BPM from song (prefer ourBPM, fallback to originalBPM)
     final songBpm = song.ourBPM ?? song.originalBPM;
     if (songBpm != null) {
@@ -240,23 +364,22 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     }
 
     // Load metronome settings from song
+    final accentBeats = _clampBeats(song.accentBeats);
     state = state.copyWith(
-      accentBeats: song.accentBeats,
-      regularBeats: song.regularBeats,
-      beatModes: song.beatModes.isNotEmpty ? song.beatModes : state.beatModes,
+      accentBeats: accentBeats,
+      regularBeats: _clampBeats(song.regularBeats),
+      beatModes: song.beatModes,
+      // Update time signature to match loaded accentBeats
+      timeSignature: TimeSignature(
+        numerator: accentBeats,
+        denominator: state.timeSignature.denominator,
+      ),
     );
+    updateAccentPatternFromTimeSignature();
 
-    // Update time signature to match loaded accentBeats
-    final timeSignature = TimeSignature(
-      numerator: song.accentBeats,
-      denominator: state.timeSignature.denominator,
-    );
-    state = state.copyWith(timeSignature: timeSignature);
-
-    if (resetPhase && state.isPlaying) {
-      unawaited(
-        _playbackClient.resetPhase(MetronomePlaybackConfig.fromState(state)),
-      );
+    // In a live session the new song begins on everyone's next bar line.
+    if (resetPhase && state.isPlaying && _sharedBeat == null) {
+      unawaited(_playbackClient.resetPhase(playbackConfig));
     } else {
       _syncPlaybackConfig();
     }
@@ -385,6 +508,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   /// tagged with the band and shows in band mates' "Live now". Every loader
   /// sets the band again.
   void clearLoadedContent() {
+    stopTempoRamp();
     _queueSync
       ..cancelLiveSources()
       ..clearPending();
@@ -393,6 +517,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       loadedSetlist: null,
       loadedSetlistSongs: const [],
       currentSetlistIndex: 0,
+      // What is on the screen now is the user's own again.
+      bpmSource: BpmSource.manual,
     );
   }
 
@@ -532,7 +658,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     final clampedBars = bars.clamp(0, 4);
     state = state.copyWith(countInBars: clampedBars);
     _syncPlaybackConfig();
-    _persistManualSettings();
   }
 
   void setVisualFlashEnabled(bool enabled) {
@@ -541,25 +666,20 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void applyPreset(MetronomePreset preset) {
-    stopTempoRamp();
     state = state.copyWith(
-      bpm: _clampBpm(preset.bpm),
-      bpmSource: BpmSource.preset,
-      timeSignature: preset.timeSignature,
-      accentBeats: preset.timeSignature.numerator,
-      regularBeats: preset.subdivisions,
       beatModes: preset.beatModes,
-      waveType: preset.waveType,
-      accentEnabled: preset.accentEnabled,
-      volume: preset.volume.clamp(0.0, 1.0),
-      countInBars: preset.countInBars.clamp(0, 8),
-      visualFlashEnabled: preset.visualFlashEnabled,
-      hapticsEnabled: preset.hapticsEnabled,
       activePresetId: preset.id,
       activePresetName: preset.name,
     );
-    _syncPlaybackConfig();
-    unawaited(_preferences.saveLastPresetId(preset.id));
+    setBpm(preset.bpm, source: BpmSource.preset);
+    setTimeSignature(preset.timeSignature);
+    setRegularBeats(preset.subdivisions);
+    setWaveType(preset.waveType);
+    setAccentEnabled(preset.accentEnabled);
+    setVolume(preset.volume);
+    setCountInBars(preset.countInBars);
+    setVisualFlashEnabled(preset.visualFlashEnabled);
+    setHapticsEnabled(preset.hapticsEnabled);
   }
 
   void startTempoRamp(TempoRamp ramp) {
@@ -572,6 +692,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     _rampTimer?.cancel();
     if (ramp.cadence == TempoRampCadence.seconds) {
       _rampTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        // Set up before Play: it waits for the click.
+        if (!state.isPlaying) return;
         final next = _tempoRampController.onSecond(state.bpm);
         if (next != null) _applyRampBpm(next);
       });
@@ -599,17 +721,15 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
   /// Update accent pattern from time signature
   void updateAccentPatternFromTimeSignature() {
-    final ts = state.timeSignature;
-    List<bool> accentPattern;
-
-    if (ts.numerator == 6 && ts.denominator == 8) {
-      accentPattern = [true, true];
-    } else {
-      accentPattern = List.generate(ts.numerator, (index) => index == 0);
-    }
-
-    state = state.copyWith(accentPattern: accentPattern);
+    state = state.copyWith(
+      accentPattern: _accentPatternFor(state.timeSignature),
+    );
   }
+
+  List<bool> _accentPatternFor(TimeSignature ts) =>
+      ts.numerator == 6 && ts.denominator == 8
+      ? [true, true]
+      : List.generate(ts.numerator, (index) => index == 0);
 
   /// Play test sound
   Future<void> playTest() async {
@@ -642,17 +762,31 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     return MetronomeTempoRange.clamp(bpm);
   }
 
+  /// Songs can hold any number; the metronome shows and plays 1 to 12.
+  int _clampBeats(int count) => count.clamp(1, 12);
+
   Future<void> _startPlaybackSafely({required int initialTick}) async {
+    final run = ++_run;
     try {
       await _ensureNotificationPermission();
+      // Stopped, or started again, while the permission was being asked.
+      if (run != _run || !ref.mounted || !state.isPlaying) return;
+      final wait = _untilSharedBar();
+      if (wait > Duration.zero) {
+        await Future<void>.delayed(wait);
+        if (run != _run || !ref.mounted || !state.isPlaying) return;
+      }
       await _playbackClient.start(
-        MetronomePlaybackConfig.fromState(state),
+        playbackConfig,
         onTick: _handlePlaybackTick,
         onStopped: _handlePlaybackStopped,
         initialTick: initialTick,
       );
     } catch (error) {
       debugPrint('[MetronomeNotifier] Playback start failed: $error');
+      if (run != _run || !ref.mounted || !state.isPlaying) return;
+      unawaited(_playbackClient.stop().catchError((Object _) {}));
+      _handlePlaybackStopped(ClickStopReason.cannotStart);
     }
   }
 
@@ -678,13 +812,16 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
   Future<void> _updatePlaybackSafely() async {
     try {
-      await _playbackClient.update(MetronomePlaybackConfig.fromState(state));
+      await _playbackClient.update(playbackConfig);
     } catch (error) {
       debugPrint('[MetronomeNotifier] Playback update failed: $error');
     }
   }
 
+  /// Every changed setting comes through here: it is saved for the next visit
+  /// and sent to the engine.
   void _syncPlaybackConfig() {
+    _persistManualSettings();
     if (!state.isPlaying) return;
     if (_debouncePending) return;
     _debouncePending = true;
@@ -706,7 +843,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   void _handlePlaybackTick(MetronomePlaybackTick tick) {
     if (!state.isPlaying) return;
     var completedBars = state.completedBars;
-    if (tick.index == 0 && state.currentBeat > 0) {
+    // -1 is a start with no tick yet; a bar of one tick is always at 0.
+    if (tick.index == 0 && state.currentBeat >= 0) {
       completedBars++;
       final next = _tempoRampController.onBar(state.bpm);
       if (next != null) _applyRampBpm(next);
@@ -720,11 +858,22 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     );
   }
 
-  void _handlePlaybackStopped() {
-    if (!state.isPlaying) return;
-    state = state.copyWith(isPlaying: false, currentBeat: 0);
-    _finishSession(MetronomeSessionCompletion.playbackError);
-    unawaited(_wakelock.disable());
+  void _handlePlaybackStopped([ClickStopReason? reason]) {
+    if (!ref.mounted || !state.isPlaying) return;
+    _leavePlaying(MetronomeSessionCompletion.playbackError);
+    // No reason: Stop in the phone's notification, which needs no message.
+    if (reason == null) return;
+    showGlobalSnackBar(switch (reason) {
+      ClickStopReason.cannotStart => "The click couldn't start. Try again.",
+      ClickStopReason.blocked =>
+        'The sound is blocked. Allow sound, then press play.',
+      ClickStopReason.outputLost =>
+        'The sound output was lost. Press play to go on.',
+      ClickStopReason.interrupted =>
+        'Another app took the sound. Press play to go on.',
+      ClickStopReason.stoppedBySystem =>
+        'The system stopped the click. Press play to go on.',
+    }, error: true);
   }
 
   void _cleanup() {
@@ -733,7 +882,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     _rampTimer?.cancel();
     _debounceTimer = null;
     unawaited(_playbackClient.stop());
-    unawaited(AudioFocusManager().releaseFocus());
     if (!_wakelock.isDisposed && _wakelock.isEnabled) {
       unawaited(_wakelock.disable());
     }
@@ -742,7 +890,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void _startSession() {
-    final song = state.activeSong;
+    final song = _following ? null : state.activeSong;
     if (song != null) {
       unawaited(
         ref
@@ -766,12 +914,12 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     _activeSession = MetronomeSession(
       id: const Uuid().v4(),
       startedAt: DateTime.now(),
-      presetId: state.activePresetId,
-      songId: state.activeSong?.id,
-      songTitle: state.activeSong?.title,
-      setlistId: state.loadedSetlist?.id,
-      startBpm: state.bpm,
-      usedCountIn: state.countInBars > 0,
+      presetId: _following ? null : state.activePresetId,
+      songId: song?.id,
+      songTitle: song?.title,
+      setlistId: _following ? null : state.loadedSetlist?.id,
+      startBpm: playbackConfig.bpm,
+      usedCountIn: playbackConfig.countInBars > 0,
       usedTempoRamp: state.activeTempoRamp != null,
       usedTapTempo: state.bpmSource == BpmSource.tapTempo,
     );
@@ -796,7 +944,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       songTitle: session.songTitle,
       setlistId: session.setlistId,
       startBpm: session.startBpm,
-      endBpm: state.bpm,
+      endBpm: _following ? playbackConfig.bpm : state.bpm,
       elapsedSeconds: stopwatch.elapsed.inSeconds,
       barCount: state.completedBars,
       usedTapTempo: session.usedTapTempo,
@@ -817,19 +965,28 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void _persistManualSettings() {
-    // Tap tempo is as deliberate as typing a number — persist it too. Only
-    // transient sources (song load, setlist, tempo ramp) skip the prefs.
-    if (state.bpmSource != BpmSource.manual &&
-        state.bpmSource != BpmSource.tapTempo) {
-      return;
-    }
+    // The tempo and the bar of a song belong to that song; the tempo of a ramp
+    // is only passing by.
+    final ownBar =
+        state.activeSong == null &&
+        state.bpmSource != BpmSource.song &&
+        state.bpmSource != BpmSource.setlist;
     unawaited(
       _saveManualSettingsSafely(<String, dynamic>{
-        'bpm': state.bpm,
-        'accentBeats': state.accentBeats,
-        'regularBeats': state.regularBeats,
+        if (ownBar && state.bpmSource != BpmSource.tempoRamp) 'bpm': state.bpm,
+        if (ownBar) ...{
+          'timeSignature': state.timeSignature.displayName,
+          'accentBeats': state.accentBeats,
+          'regularBeats': state.regularBeats,
+          'beatModes': beatModesToJson(state.beatModes),
+        },
         'waveType': state.waveType,
         'volume': state.volume,
+        'accentEnabled': state.accentEnabled,
+        'accentFrequency': state.accentFrequency,
+        'beatFrequency': state.beatFrequency,
+        'accentBeatFrequency': state.accentBeatFrequency,
+        'subdivisionGain': state.subdivisionGain,
         'countInBars': state.countInBars,
         'hapticsEnabled': state.hapticsEnabled,
         'visualFlashEnabled': state.visualFlashEnabled,
@@ -838,7 +995,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   Future<void> _saveManualSettingsSafely(Map<String, dynamic> settings) async {
-    if (!MetronomePreferences.storageReady) return;
     try {
       await _preferences.saveManualSettings(settings);
     } catch (error) {
@@ -862,7 +1018,8 @@ Song? withFreshSections(Song active, List<Song> songs) {
   // Only a newer save: an older library snapshot must not undo the copy.
   if (fresh == null ||
       !fresh.updatedAt.isAfter(active.updatedAt) ||
-      listEquals(fresh.sections, active.sections)) {
+      // By content: two sections are == as soon as their ids are.
+      jsonEncode(fresh.sections) == jsonEncode(active.sections)) {
     return null;
   }
   return active.copyWith(sections: fresh.sections);

@@ -36,7 +36,7 @@ void main() {
     expect(controller.isActive, isFalse);
   });
 
-  test('looping ramp returns to its starting tempo', () {
+  test('looping ramp plays its target, then returns to its start', () {
     final controller = TempoRampController();
     controller.start(
       const TempoRamp(
@@ -51,7 +51,9 @@ void main() {
       ),
     );
 
-    expect(controller.onSecond(100), 100);
+    expect(controller.onSecond(100), 104);
+    expect(controller.onSecond(104), 100);
+    expect(controller.onSecond(100), 104);
     expect(controller.isActive, isTrue);
   });
 }

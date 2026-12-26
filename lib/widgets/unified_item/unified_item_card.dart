@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 
+import '../../models/setlist.dart' show GigStart;
 import '../../theme/mono_pulse_theme.dart';
 import '../band_avatar.dart';
 import 'adapters/band_item_adapter.dart';
@@ -50,63 +50,65 @@ class UnifiedItemCard<T extends UnifiedItemModel> extends StatelessWidget {
         button: onTap != null,
         label: item is SetlistItemAdapter ? 'Open setlist ${item.title}' : null,
         child: InkWell(
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.lg),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: context.mp.borderSubtle)),
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: MonoPulseSpacing.lg,
-              vertical: showCompact
-                  ? MonoPulseSpacing.sm
-                  : MonoPulseSpacing.md,
+          onTap: onTap,
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.lg),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: context.mp.borderSubtle),
+              ),
             ),
-            child: Row(
-              children: [
-                ..._leading(context),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Title deck owns the full width.
-                      Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: showCompact
-                            ? MonoPulseTypography.bodyMedium.copyWith(
-                                fontWeight: FontWeight.w500,
-                              )
-                            : MonoPulseTypography.titleMedium.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                      ),
-                      if (!showCompact && _subtitleText() != null)
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: MonoPulseSpacing.lg,
+                vertical: showCompact
+                    ? MonoPulseSpacing.sm
+                    : MonoPulseSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  ..._leading(context),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Title deck owns the full width.
                         Text(
-                          _subtitleText()!,
+                          item.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: MonoPulseTypography.bodySmall.copyWith(
-                            color: context.mp.textSecondary,
-                          ),
+                          style: showCompact
+                              ? MonoPulseTypography.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                )
+                              : MonoPulseTypography.titleMedium.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                         ),
-                      SizedBox(height: showCompact ? 0 : MonoPulseSpacing.xs),
-                      Row(
-                        children: [
-                          Expanded(child: _metaRail(context)),
-                          actions,
-                        ],
-                      ),
-                    ],
+                        if (!showCompact && _subtitleText() != null)
+                          Text(
+                            _subtitleText()!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MonoPulseTypography.bodySmall.copyWith(
+                              color: context.mp.textSecondary,
+                            ),
+                          ),
+                        SizedBox(height: showCompact ? 0 : MonoPulseSpacing.xs),
+                        Row(
+                          children: [
+                            Expanded(child: _metaRail(context)),
+                            actions,
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -224,9 +226,9 @@ class UnifiedItemCard<T extends UnifiedItemModel> extends StatelessWidget {
         [
           '$songCount ${songCount == 1 ? 'song' : 'songs'}',
           if (setlist.eventDateTime != null)
-            DateFormat.yMMMd(
+            setlist.eventDateTime!.gigText(
               Localizations.localeOf(context).toString(),
-            ).format(setlist.eventDateTime!),
+            ),
         ].join(' · '),
         style: MonoPulseTypography.bodySmall,
       );
@@ -259,7 +261,10 @@ class UnifiedItemCard<T extends UnifiedItemModel> extends StatelessWidget {
     return Tooltip(
       message: key != null ? 'Key: $key' : 'Key not set',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.sm, vertical: MonoPulseSpacing.xxs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MonoPulseSpacing.sm,
+          vertical: MonoPulseSpacing.xxs,
+        ),
         decoration: BoxDecoration(
           color: key != null
               ? MonoPulseColors.accentOrange10

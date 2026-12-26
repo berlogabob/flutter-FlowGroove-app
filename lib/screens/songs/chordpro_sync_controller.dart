@@ -80,6 +80,13 @@ class ChordProSyncController extends ChangeNotifier {
 
   String _render() => songToChordPro(_base());
 
+  /// Changes the map on top of the text typed so far. [change] gets the
+  /// sections as that text has them; find them by id, their order may be new.
+  void editMap(List<Section> Function(List<Section> sections) change) {
+    flushPending();
+    updateFromMap(change(sections));
+  }
+
   /// A structural edit from the visual map (reorder/rename/add/delete/edit) —
   /// regenerate the text immediately.
   void updateFromMap(List<Section> newSections) {
@@ -105,7 +112,11 @@ class ChordProSyncController extends ChangeNotifier {
 
   void _reparse() {
     final p = chordProToSong(_text, base: _base());
-    _sections = reconcileSections(_sections, p.sections);
+    _sections = reconcileSections(
+      _sections,
+      p.sections,
+      barsGiven: p.barsGiven,
+    );
     _adoptMeta(p.song, _text);
     notifyListeners();
   }
@@ -135,16 +146,18 @@ class ChordProSyncController extends ChangeNotifier {
 
   /// Apply pre-built [incoming] sections either replacing or appending, then
   /// re-render the text. Callers pass sections with unique ids. On [replace],
-  /// optional [meta] (title/key/tempo/time from the pasted doc) is adopted too.
+  /// and when there are no sections to add, optional [meta]
+  /// (title/key/tempo/time from the pasted doc) is adopted too.
   void applyImport(
     List<Section> incoming,
     ImportMode mode, {
     ChordProSyncMeta? meta,
   }) {
+    flushPending();
     _sections = mode == ImportMode.replace
         ? List.of(incoming)
         : [..._sections, ...incoming];
-    if (meta != null && mode == ImportMode.replace) {
+    if (meta != null && (mode == ImportMode.replace || incoming.isEmpty)) {
       _title = meta.title ?? _title;
       _artist = meta.artist ?? _artist;
       _ourKey = meta.ourKey ?? _ourKey;

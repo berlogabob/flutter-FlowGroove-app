@@ -473,6 +473,50 @@ void main() {
     },
   );
 
+  testWidgets('the list of links says who made one and when it was opened', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      personal: true,
+      ownerUid: 'u1',
+      shareService: EventShareService(
+        invoker: (name, args) async => name == 'getEventView'
+            ? {}
+            : {
+                'shares': [
+                  {
+                    ...shareRow('a', 'Ana'),
+                    'createdByName': 'Vera',
+                    'createdByLeft': true,
+                    'openCount': 3,
+                    'lastOpenedAt': '2026-12-20T12:00:00.000Z',
+                  },
+                  {
+                    ...shareRow('b', 'Bob'),
+                    'createdByName': 'Max',
+                    'createdByLeft': false,
+                    'openCount': 0,
+                    'lastOpenedAt': null,
+                  },
+                  // An older server sends neither.
+                  shareRow('c', 'Cleo'),
+                ],
+                'hasMore': false,
+                'nextCursor': null,
+              },
+      ),
+    );
+    await tester.ensureVisible(find.text('Share links inventory'));
+    await tester.tap(find.text('Share links inventory'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Made by Vera (left the band)'), findsOneWidget);
+    expect(find.textContaining('Last opened 20 Dec 2026'), findsOneWidget);
+    expect(find.textContaining('Made by Max'), findsOneWidget);
+    expect(find.textContaining('Not opened yet'), findsOneWidget);
+    expect(find.textContaining('Made by'), findsNWidgets(2));
+  });
+
   testWidgets(
     'share inventory revoke cancel failure and success isolate selected link',
     (tester) async {
@@ -606,6 +650,13 @@ void main() {
         'setlistId': 'sl1',
         'participantId': added['id'],
       });
+      expect(
+        find.text('https://flowgroove.app/event#t=personal.secret'),
+        findsOneWidget,
+      );
+      expect(find.text('Share'), findsOneWidget);
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
       expect(copiedLink, 'https://flowgroove.app/event#t=personal.secret');
       expect(analyticsEvents, [
         [
@@ -713,6 +764,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(share);
         await tester.pumpAndSettle();
+        if (scenario != 'service failure' && scenario != 'no access') {
+          await tester.tap(find.text('Copy'));
+          await tester.pumpAndSettle();
+        }
       }
       expect(creates, scenario == 'guest' || scenario == 'no access' ? 0 : 1);
       if (scenario == 'analytics failure' || scenario == 'consent off') {
@@ -723,7 +778,8 @@ void main() {
       }
       expect(
         events,
-        scenario == 'analytics failure'
+        // The link exists even when the clipboard refuses it.
+        scenario == 'analytics failure' || scenario == 'clipboard failure'
             ? [
                 [
                   {'eventName': 'event_share_created', 'parameters': null},
@@ -731,9 +787,16 @@ void main() {
               ]
             : isEmpty,
       );
-      if (scenario == 'service failure' || scenario == 'clipboard failure') {
+      if (scenario == 'service failure') {
         expect(
           find.textContaining('Could not create the link.'),
+          findsOneWidget,
+        );
+      }
+      if (scenario == 'clipboard failure') {
+        expect(find.textContaining('Could not copy the link.'), findsOneWidget);
+        expect(
+          find.text('https://flowgroove.app/event#t=private.secret'),
           findsOneWidget,
         );
       }
@@ -1193,6 +1256,74 @@ void main() {
       expect(find.text('Rider / equipment'), findsOneWidget);
       expect(find.text('Add rider item'), findsOneWidget);
       expect(find.text('Add person'), findsOneWidget);
+    });
+
+    testWidgets('the rider sheet has an Add button', (tester) async {
+      final firestore = await pump(tester);
+      await tester.scrollUntilVisible(find.text('Add rider item'), 150);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add rider item'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'XLR cables');
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      final rider = writesTo(firestore, 'rider').single! as List;
+      expect((rider.single as Map)['label'], 'XLR cables');
+    });
+
+    testWidgets('the keyboard coming up keeps the rider text', (tester) async {
+      await pump(tester);
+      await tester.scrollUntilVisible(find.text('Add rider item'), 150);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add rider item'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'XLR');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(find.text('XLR'), findsOneWidget);
+    });
+
+    testWidgets('a band person opens the edit sheet for a band editor only', (
+      tester,
+    ) async {
+      final withAna = setlist.copyWith(
+        eventKit: const EventKit(
+          // Added from "Who plays this song": no access yet.
+          people: [EventPerson(id: 'p1', name: 'Ana', role: 'Violin')],
+        ),
+      );
+      final firestore = await pump(
+        tester,
+        bandWriter: true,
+        withSetlist: withAna,
+        shareService: EventShareService(invoker: (_, _) async => {}),
+      );
+      await tester.ensureVisible(find.widgetWithText(ListTile, 'Ana'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Ana'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit crew / guest'), findsOneWidget);
+      final info = find.byKey(const ValueKey('access-eventInfo'));
+      await tester.ensureVisible(info);
+      await tester.tap(find.descendant(of: info, matching: find.text('View')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved =
+          (writesTo(firestore, 'people').single! as List).single as Map;
+      expect(saved['id'], 'p1');
+      expect(saved['access'], {'eventInfo': 'view'});
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        access: const {'eventInfo': 'view'},
+        withSetlist: withAna,
+      );
+      final row = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Ana'));
+      expect(row.onTap, isNull);
     });
 
     testWidgets('rider item toggles done and persists', (tester) async {

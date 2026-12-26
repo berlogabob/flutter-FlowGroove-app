@@ -15,6 +15,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import kotlin.math.roundToInt
 
 class MetronomeForegroundService : Service() {
 
@@ -23,9 +24,11 @@ class MetronomeForegroundService : Service() {
     private var currentBpm: Int = 0
     private var mediaSession: MediaSession? = null
     private var running = false
+    /** Playback ended, so a start command that arrives late has nothing left to show. */
+    private var ended = false
 
     /** Set by the bound Activity to forward ticks to the Flutter channel. */
-    var tickListener: ((Int) -> Unit)? = null
+    var tickListener: ((index: Int, isCountIn: Boolean) -> Unit)? = null
 
     inner class MetronomeBinder : Binder() {
         fun getService(): MetronomeForegroundService = this@MetronomeForegroundService
@@ -37,14 +40,14 @@ class MetronomeForegroundService : Service() {
         super.onCreate()
         engine = AndroidMetronomeEngine(
             context = applicationContext,
-            onTick = { index -> tickListener?.invoke(index) },
-            onStopped = {
+            onTick = { index, isCountIn -> tickListener?.invoke(index, isCountIn) },
+            onStopped = { reason ->
                 mediaSession?.release()
                 mediaSession = null
                 // Audio focus loss (a call) stops the engine without going
                 // through stopPlayback: drop the notification there too.
                 if (running) stopForegroundAndSelf()
-                stoppedListener?.invoke()
+                stoppedListener?.invoke(reason)
             }
         )
     }
@@ -55,20 +58,35 @@ class MetronomeForegroundService : Service() {
                 stopPlayback()
                 return START_NOT_STICKY
             }
-            else -> startForegroundNotification()
+            else -> {
+                startForegroundNotification()
+                if (ended) endPlayback()
+            }
         }
         return START_NOT_STICKY
     }
 
-    fun startPlayback(args: Map<*, *>) {
+    /**
+     * Throws when there is no sound output. False when the click plays but the system
+     * refused to protect it, so it may end it once the app is in the background.
+     */
+    fun startPlayback(args: Map<*, *>): Boolean {
         running = true
+        ended = false
         markRunning(applicationContext)
         currentBpm = bpmFromArgs(args)
-        startForegroundNotification()
-        engine?.start(args)
+        val protected = startForegroundNotification()
+        try {
+            checkNotNull(engine) { "Service is gone" }.start(args)
+        } catch (e: Exception) {
+            endPlayback()
+            throw e
+        }
+        return protected
     }
 
     fun updatePlayback(args: Map<*, *>) {
+        if (!running) return
         currentBpm = bpmFromArgs(args)
         engine?.update(args)
         // Refresh the notification text with the new BPM.
@@ -76,8 +94,13 @@ class MetronomeForegroundService : Service() {
             ?.notify(NOTIFICATION_ID, buildNotification())
     }
 
-    fun stopPlayback() {
-        engine?.stop(notifyFlutter = true)
+    /** [notifyFlutter] is false when Flutter itself asked: it may have started again since. */
+    fun stopPlayback(notifyFlutter: Boolean = true) {
+        engine?.stop(notifyFlutter)
+        endPlayback()
+    }
+
+    private fun endPlayback() {
         mediaSession?.release()
         mediaSession = null
         stopForegroundAndSelf()
@@ -85,6 +108,7 @@ class MetronomeForegroundService : Service() {
 
     private fun stopForegroundAndSelf() {
         running = false
+        ended = true
         markStopped(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -96,6 +120,7 @@ class MetronomeForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        if (running) stoppedListener?.invoke("stoppedBySystem")
         markStopped(applicationContext)
         mediaSession?.release()
         mediaSession = null
@@ -105,10 +130,10 @@ class MetronomeForegroundService : Service() {
         super.onDestroy()
     }
 
-    private fun startForegroundNotification() {
+    private fun startForegroundNotification(): Boolean {
         createChannel()
         val notification = buildNotification()
-        try {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -118,8 +143,10 @@ class MetronomeForegroundService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            true
         } catch (e: Exception) {
             Log.e(TAG, "startForeground failed", e)
+            false
         }
     }
 
@@ -204,13 +231,6 @@ class MetronomeForegroundService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun bpmFromArgs(args: Map<*, *>): Int {
-        // intervalMicros is per subdivision tick; bpm display is best-effort.
-        val intervalMicros = (args["intervalMicros"] as? Number)?.toLong() ?: return 0
-        if (intervalMicros <= 0) return 0
-        return Math.round(60_000_000.0 / intervalMicros).toInt()
-    }
-
     companion object {
         private const val TAG = "MetronomeFgService"
         private const val CHANNEL_ID = "metronome_playback"
@@ -219,12 +239,12 @@ class MetronomeForegroundService : Service() {
         const val ACTION_STOP = "com.flowgroove.app.METRONOME_STOP"
 
         /**
-         * Tells Flutter that playback stopped. Process-wide, not per binding:
-         * the Activity unbinds in onStop, and a stop from the notification or
+         * Tells Flutter that playback stopped, and why when nobody asked for it. Process-wide, not per binding:
+         * an Activity can be replaced while the click plays, and a stop from the notification or
          * an incoming call happens exactly then. Set and cleared by the
          * Activity with its Flutter engine. Main thread only.
          */
-        var stoppedListener: (() -> Unit)? = null
+        var stoppedListener: ((reason: String?) -> Unit)? = null
 
         private const val RUN_PREFS = "flowgroove_engine_run"
         private const val RUN_KEY = "running"
@@ -257,4 +277,9 @@ class MetronomeForegroundService : Service() {
             return cutOff
         }
     }
+}
+
+/** The tempo to show in the notification and on the lock screen; 0 when unknown. */
+internal fun bpmFromArgs(args: Map<*, *>): Int {
+    return (args["bpm"] as? Number)?.toDouble()?.roundToInt() ?: 0
 }

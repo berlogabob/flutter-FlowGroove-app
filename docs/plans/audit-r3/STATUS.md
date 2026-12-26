@@ -1,5 +1,7 @@
 # audit-r3 status (auto-generated)
 
+> **Snapshot of a finished run.** Statuses and screen details here are not current.
+
 | id | finding | title | status | attempts | secs | commit |
 |---|---|---|---|---|---|---|
 | R01 | F-004 | Chip selected color orange app-wide | pass | 1 | 236 | f4e10366 |

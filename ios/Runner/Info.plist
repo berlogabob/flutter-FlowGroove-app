@@ -40,8 +40,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>FlowGroove uses the camera when you take a profile or band photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>FlowGroove uses the microphone only for local pitch detection while the tuner is open.</string>
+	<string>FlowGroove uses the microphone to tune your instrument and to record audio you choose to save. Saved recordings are uploaded to your account or band.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FlowGroove opens your photo library when you choose a profile or band photo.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

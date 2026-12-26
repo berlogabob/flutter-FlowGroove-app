@@ -1,5 +1,8 @@
 # HANDOFF
 
+> **Historical (April 2026).** Kept as a record; it does not describe the current
+> code, branch or plan. The current rules are in the root `AGENTS.md`.
+
 ## Current handoff — 2026-10-24
 
 Read `docs/plans/systemic-ux/PLAN.md`, `activity.json`, `HISTORY.md`, then BASELINE.md
@@ -92,9 +95,9 @@ bundle — Dart tree-shook it because nothing called it), and a guest's view die
 
 ### Also, unrelated to the feature
 
-Tonight-of-the-gig data work on the **Flor+** band: 5 songs added, lyrics scraped for 9,
-key/BPM derived where possible, artist unified to "Flor Damico", setlist built and
-reordered for the Sputnik Bar gig.
+Tonight-of-the-gig data work on a client band: 5 songs added, lyrics scraped for 9,
+key/BPM derived where possible, artist name unified, setlist built and reordered for
+the gig.
 
 ---
 
@@ -180,4 +183,4 @@ Luna lane authorized: Hermes CLI gpt-6-luna per-call, fix/luna-ux isolated workt
 
 Luna pilot verified: UX-002-R draft 35.040 s, UX-008-R draft 75.644 s; exact same Hermes session resumed. Assigned file calls only; both reports pending parent review in fix/luna-ux, no production changes. Personal memory excluded, no global config changed. Parent now owns timed-out Homework slice. See PARALLEL-LANES.md; full checks/Graphify batched at integration points, targeted tests retained.
 
-Queue owner: native supervisor 748ba92c74d8, every 3m, script-gated; instructions ~/MyHermes/FlowGrooveStatus/QUEUE-SUPERVISOR.md. Foreground must not compete for leased files or start duplicate workers. UX-009-I Luna CLI disconnected: retain lease and inspect gateway session local-9e1843ff439773d2b421186920ec607d6c4e9732aec159ebf453a8a830d43e66 before redispatch, never resend work. Current reports/reviews/next ready steps must be advanced by controller, not wait for chat. Status job stays 10m. Release hold unchanged.
+Queue owner: native supervisor 748ba92c74d8, every 3m, script-gated; instructions <checkpoints>/FlowGrooveStatus/QUEUE-SUPERVISOR.md. Foreground must not compete for leased files or start duplicate workers. UX-009-I Luna CLI disconnected: retain lease and inspect gateway session local-9e1843ff439773d2b421186920ec607d6c4e9732aec159ebf453a8a830d43e66 before redispatch, never resend work. Current reports/reviews/next ready steps must be advanced by controller, not wait for chat. Status job stays 10m. Release hold unchanged.

@@ -515,12 +515,25 @@ class FirestoreSetlistRepository implements SetlistRepository {
           });
           return all;
         })
-        // A non-member reaching this gets permission-denied. An empty inbox is
-        // the honest answer rather than an error banner over a screen whose
-        // real content loaded fine.
-        .handleError((Object error, StackTrace stackTrace) {
-          debugPrint('❌ suggestions stream error: $error');
-        });
+        .transform(
+          StreamTransformer.fromHandlers(
+            handleError: (error, stackTrace, sink) {
+              debugPrint('❌ suggestions stream error: $error');
+              // A non-member reaching this gets permission-denied. An empty
+              // inbox is the honest answer rather than an error banner over a
+              // screen whose real content loaded fine.
+              if (error is FirebaseException &&
+                  error.code == 'permission-denied') {
+                sink.add(const []);
+              } else {
+                sink.addError(
+                  ApiError.fromException(error, stackTrace: stackTrace),
+                  stackTrace,
+                );
+              }
+            },
+          ),
+        );
   }
 
   Stream<List<Setlist>> _withInitialTimeout(Stream<List<Setlist>> source) {

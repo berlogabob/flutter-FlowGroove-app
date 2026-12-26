@@ -13,6 +13,7 @@ library;
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import 'soloud_host.dart';
@@ -81,8 +82,8 @@ class MetronomeAudioEngine {
     await SoLoudHost.ensureInit();
 
     // Pre-generate PCM samples at init time — zero allocation during playback.
-    _accentSample = _generateClickWav(accentFrequency);
-    _regularSample = _generateClickWav(regularFrequency);
+    _accentSample = generateClickWav(accentFrequency);
+    _regularSample = generateClickWav(regularFrequency);
 
     // Load pre-generated samples into SoLoud as audio sources.
     _accentSource = await SoLoud.instance.loadMem(
@@ -134,7 +135,8 @@ class MetronomeAudioEngine {
   /// The triangle wave formula used here is the standard:
   ///   tri(t) = 2 * |2 * (t - floor(t)) - 1| - 1
   /// which produces a proper bipolar triangle wave in [-1, 1].
-  Uint8List _generateClickWav(double frequency) {
+  @visibleForTesting
+  Uint8List generateClickWav(double frequency) {
     final numSamples = (_sampleRate * _clickDuration).round();
     final samples = Float32List(numSamples);
 

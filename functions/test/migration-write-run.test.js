@@ -3,6 +3,7 @@ const admin = require("firebase-admin");
 const { runDryRun } = require("../scripts/library-migration-dry-run");
 const {
   parseArgs,
+  computeDelta,
   runWriteRun,
 } = require("../scripts/library-migration-write-run");
 
@@ -115,6 +116,25 @@ describe("library migration write run", function () {
     assert.equal(commitData.authorId, "migration:library-v2");
     assert.equal(commitData.canonicalSongId, "canonical-mb");
     assert.deepEqual(commitData.delta, data.delta);
+  });
+
+  it("keeps in the delta all that the app keeps there", () => {
+    const own = {
+      title: "Mine", artist: "Me", originalKey: "A", originalBPM: 99,
+      spotifyUrl: "https://x", deezerId: "7", variantType: "live",
+      variantOf: "s0", defaultTuningPresetId: "drop-d",
+    };
+    const delta = computeDelta({
+      canonical: { title: "Song", artist: "Artist", baseKey: "G", album: "Known" },
+      song: { ...own, album: "Other", isrc: "USRC17607839", ourKey: "G", notes: "" },
+    });
+    assert.deepEqual(delta, { ...own, isrc: "USRC17607839" });
+
+    const same = { title: "Song", artist: "Artist" };
+    assert.deepEqual(
+      computeDelta({ canonical: same, song: { ...same, spotifyUrl: "", variantOf: null } }),
+      {},
+    );
   });
 
   it("sets band ownership metadata for band song conversions", async () => {

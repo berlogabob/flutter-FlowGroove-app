@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,7 +77,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   /// that window would persist songIds: [] and wipe the setlist (#80).
   bool _songsLoaded = true;
 
-  bool get _isEditing => widget.setlist != null;
+  bool get _isEditing => _opened != null;
 
   /// Band scope is *derived*, not just taken from the caller: a setlist that
   /// carries a bandId is a band setlist, and saving one into the personal
@@ -87,7 +89,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       _effectiveBandId != null;
 
   String? get _effectiveBandId {
-    final rawBandId = _isEditing ? widget.setlist!.bandId : widget.bandId;
+    final rawBandId = _isEditing ? _opened!.bandId : widget.bandId;
     final bandId = rawBandId?.trim();
     return bandId == null || bandId.isEmpty ? null : bandId;
   }
@@ -110,6 +112,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   }
 
   void _markAsChanged() {
+    _edits++;
     if (!_hasUnsavedChanges) {
       setState(() => _hasUnsavedChanges = true);
     }
@@ -133,26 +136,23 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       // disappear the moment the song list arrived.
       _selectedItems = List<SetlistItem>.from(setlist.effectiveItems);
       _songsLoaded = setlist.effectiveItems.isEmpty;
-      _loadSongsForEditing(setlist);
+      _loadSongsForEditing();
     }
   }
 
-  Future<void> _loadSongsForEditing(Setlist setlist) async {
-    List<Song> allSongs;
+  Future<void> _loadSongsForEditing() async {
+    final List<Song> songs;
     try {
-      allSongs = await _fetchAvailableSongs();
+      songs = await _fetchAvailableSongs();
     } catch (_) {
-      allSongs = [];
+      // A failed load never counts as "loaded empty". The page shows Retry,
+      // which comes here again.
+      return;
     }
-    final songsById = <String, Song>{
-      for (final song in allSongs) song.id: song,
-    };
-    final items = setlist.effectiveItems;
     if (!mounted) return;
     setState(() {
-      _songsLoaded =
-          allSongs.isNotEmpty ||
-          items.isEmpty; // a failed load never counts as "loaded empty"
+      // An empty library is an answer too.
+      _songsLoaded = true;
       // Only the lookup used to render a row — `_selectedItems` was already
       // populated in initState and may since have been edited, so it must not
       // be reassigned here.
@@ -164,7 +164,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       // ponytail: orphan cleanup is manual-by-design here (the user removes
       // a stale row via the same swipe-to-delete flow as any other row);
       // server-side/automatic cleanup is out of scope.
-      _songsById = songsById;
+      _songsById = {..._songsById, for (final song in songs) song.id: song};
     });
   }
 
@@ -325,7 +325,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     );
     if (picked != null) {
       setState(() {
-        _eventDate = picked;
+        _eventDate = picked.withTimeOf(_eventDate);
         _markAsChanged();
       });
     }
@@ -439,18 +439,21 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       members: _bandMembers,
       songNumber: songNumber + 1,
       songTitle: _songsById[item.songId]?.title ?? 'Unavailable song',
+      everySongIds: _selectedItems
+          .where((i) => !i.isBreak)
+          .map((i) => i.performerIds.toSet())
+          .reduce((a, b) => a.intersection(b)),
     );
     if (result == null || !mounted) return;
     setState(() {
       _eventKit = result.kit;
       _selectedItems[index] = item.copyWith(performerIds: result.performerIds);
-      if (result.allSongIds.isNotEmpty) {
-        for (var i = 0; i < _selectedItems.length; i++) {
-          final other = _selectedItems[i];
-          if (other.isBreak) continue;
-          final ids = {...other.performerIds, ...result.allSongIds};
-          _selectedItems[i] = other.copyWith(performerIds: ids.toList());
-        }
+      for (var i = 0; i < _selectedItems.length; i++) {
+        final other = _selectedItems[i];
+        if (other.isBreak) continue;
+        final ids = {...other.performerIds, ...result.allSongIds};
+        if (i != index) ids.removeAll(result.notAllSongIds);
+        _selectedItems[i] = other.copyWith(performerIds: ids.toList());
       }
       _markAsChanged();
     });
@@ -490,7 +493,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
 
     // What the user left alone is passed on exactly as stored: a tidied-up copy
     // would count as a change and be saved over a bandmate's.
-    final storedItems = widget.setlist?.effectiveItems ?? const [];
+    final storedItems = _opened?.effectiveItems ?? const [];
     final itemsUntouched = jsonEquals(
       [for (final item in _selectedItems) item.toJson()],
       [for (final item in storedItems) item.toJson()],
@@ -506,25 +509,24 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     final setlist = Setlist(
       id: _setlistId,
       bandId: bandId ?? '',
-      name: _typed(_nameController, widget.setlist?.name) ?? '',
-      description: _typed(_descriptionController, widget.setlist?.description),
+      name: _typed(_nameController, _opened?.name) ?? '',
+      description: _typed(_descriptionController, _opened?.description),
       eventDateTime: _eventDate,
-      eventLocation: _typed(
-        _eventLocationController,
-        widget.setlist?.eventLocation,
-      ),
+      eventLocation: _typed(_eventLocationController, _opened?.eventLocation),
       songIds: items
           .where((item) => !item.isBreak && item.songId.isNotEmpty)
           .map((item) => item.songId)
           .toList(),
       items: items,
-      totalDuration: widget.setlist?.totalDuration,
-      assignments: widget.setlist?.assignments ?? const {},
+      totalDuration: _opened?.totalDuration,
+      assignments: _opened?.assignments ?? const {},
       eventKit: _eventKit,
-      createdAt: _isEditing ? widget.setlist!.createdAt : DateTime.now(),
+      createdAt: _isEditing ? _opened!.createdAt : DateTime.now(),
       updatedAt: DateTime.now(),
     );
 
+    // The form stays open to changes while the save is on its way.
+    final edits = _edits;
     setState(() => _isSaving = true);
     try {
       // Also watches a save that hangs, and keeps the text of a refused one.
@@ -557,19 +559,20 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         ref.invalidate(setlistsProvider);
       }
 
-      // Show snackbar
       final synced = result.state == SaveState.synced;
-      showAppSnackBar(context, '${result.message}${synced ? _mergeNote : ''}');
+      // Said once more when the form stays open.
+      final said = '${result.message}${synced ? _mergeNote : ''}';
+      showAppSnackBar(context, said);
 
-      // Clear unsaved changes flag after successful save
-      setState(() => _hasUnsavedChanges = false);
+      // What was changed after the save began is not in it.
+      setState(() => _hasUnsavedChanges = _edits != edits);
 
       // Small delay to allow provider to refresh before navigating back
       await Future<void>.delayed(const Duration(milliseconds: 300));
 
-      if (mounted) {
-        Navigator.pop(context);
-      }
+      // A change made after the save began, also in this last moment, keeps
+      // the form open with it.
+      if (mounted) _closeOrGoOn(setlist, said, changed: _edits != edits);
     } catch (error) {
       // Not the server's answer, which [Saves] reports: something went wrong
       // around the save. The form stays open with everything in it, and
@@ -599,14 +602,125 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   // Not disposed with the Break sheet, which still draws it while closing.
   final _breakLabelController = TextEditingController();
 
+  /// What the form's changes are measured against: the setlist it opened with,
+  /// or the one it saved last when the user went on editing.
+  late Setlist? _opened = widget.setlist;
+
+  /// Counts the changes, to see those made while a save was on its way.
+  int _edits = 0;
+
+  /// After a save: closes the form, unless the user [changed] more meanwhile
+  /// or has a sheet or dialog open on it.
+  void _closeOrGoOn(Setlist saved, String said, {required bool changed}) {
+    if (!changed && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() => _opened = saved);
+    if (changed) {
+      showAppSnackBar(
+        context,
+        '$said\nSave again to keep your latest changes.',
+      );
+    }
+  }
+
+  /// Undo of a removed row; the list may be shorter now, or the form closed.
+  void _putBack(int index, SetlistItem item) {
+    if (!mounted) return;
+    setState(() {
+      _selectedItems.insert(min(index, _selectedItems.length), item);
+      _markAsChanged();
+    });
+  }
+
+  void _retrySongs() {
+    final bandId = _effectiveBandId;
+    if (bandId == null) {
+      ref.invalidate(songsProvider);
+    } else {
+      ref.invalidate(bandSongsProvider(bandId));
+    }
+    _loadSongsForEditing();
+  }
+
+  Future<void> _pickTime() async {
+    final day = _eventDate!;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: day.hasStartTime
+          ? TimeOfDay.fromDateTime(day)
+          : const TimeOfDay(hour: 19, minute: 0),
+      helpText: 'Start time',
+    );
+    if (picked == null) return;
+    setState(() {
+      _eventDate = day.startingAt(picked.hour, picked.minute);
+      _markAsChanged();
+    });
+  }
+
+  void _clearTime() {
+    setState(() {
+      _eventDate = DateUtils.dateOnly(_eventDate!);
+      _markAsChanged();
+    });
+  }
+
+  /// One row of the event details: the day or the start time.
+  Widget _whenTile({
+    required IconData icon,
+    required String title,
+    required String? value,
+    required String hint,
+    required String clearTooltip,
+    required VoidCallback? onTap,
+    required VoidCallback onClear,
+  }) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: context.mp.surfaceRaised,
+        borderRadius: BorderRadius.circular(MonoPulseRadius.large),
+      ),
+      child: Icon(icon, color: context.mp.textSecondary),
+    ),
+    title: Text(
+      title,
+      style: MonoPulseTypography.bodySmall.copyWith(
+        color: context.mp.textSecondary,
+      ),
+    ),
+    subtitle: Text(
+      value ?? hint,
+      style: MonoPulseTypography.bodyLarge.copyWith(
+        color: value != null ? context.mp.textPrimary : context.mp.textTertiary,
+      ),
+    ),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (value != null)
+          IconButton(
+            tooltip: clearTooltip,
+            icon: Icon(Icons.clear, color: context.mp.textSecondary),
+            onPressed: onClear,
+          ),
+        Icon(Icons.chevron_right, color: context.mp.textSecondary),
+      ],
+    ),
+    onTap: onTap,
+  );
+
   /// The newest stored copy of the setlist being edited, from the live list
   /// the app already holds; the copy this form opened with when there is none.
   Setlist? _latestStored(String? bandId) {
     final saved = bandId != null
         ? ref.read(bandSetlistsProvider(bandId)).value
         : ref.read(setlistsProvider).value;
-    return saved?.where((s) => s.id == _setlistId).firstOrNull ??
-        widget.setlist;
+    return saved?.where((s) => s.id == _setlistId).firstOrNull ?? _opened;
   }
 
   /// Writes the form. Of an edit only what differs from the copy this form
@@ -624,7 +738,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     required String uid,
   }) {
     final service = ref.read(firestoreProvider);
-    final original = widget.setlist;
+    final original = _opened;
     final latest = _latestStored(bandId);
     _mergeNote = _noteFor(original, latest, bandId);
     // Only an edit of a setlist that is still there is saved by field; a new
@@ -675,8 +789,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   static String _textToKeep(Setlist setlist) => [
     setlist.name,
     ?setlist.description,
-    if (setlist.eventDateTime case final date?)
-      DateFormat('d MMM yyyy, HH:mm').format(date),
+    ?setlist.eventDateTime?.gigText(),
     ?setlist.eventLocation,
     for (final item in setlist.effectiveItems)
       if (item.isBreak)
@@ -740,7 +853,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
   /// is kept.
   List<EventPerson>? _rosterToSave(String? bandId) {
     final before = {
-      for (final p in widget.setlist?.eventKit?.people ?? const <EventPerson>[])
+      for (final p in _opened?.eventKit?.people ?? const <EventPerson>[])
         p.id: p.toJson().toString(),
     };
     final touched = [
@@ -846,59 +959,29 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                   ),
                   if (_showEventDetails) ...[
                     const SizedBox(height: MonoPulseSpacing.sm),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: context.mp.surfaceRaised,
-                          borderRadius: BorderRadius.circular(
-                            MonoPulseRadius.large,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.calendar_today,
-                          color: context.mp.textSecondary,
-                        ),
-                      ),
-                      title: Text(
-                        'Event Date',
-                        style: MonoPulseTypography.bodySmall.copyWith(
-                          color: context.mp.textSecondary,
-                        ),
-                      ),
-                      subtitle: Text(
-                        _eventDate != null
-                            ? DateFormat.yMMMd(
-                                Localizations.localeOf(context).toString(),
-                              ).format(_eventDate!)
-                            : 'Tap to select date',
-                        style: MonoPulseTypography.bodyLarge.copyWith(
-                          color: _eventDate != null
-                              ? context.mp.textPrimary
-                              : context.mp.textTertiary,
-                        ),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_eventDate != null)
-                            IconButton(
-                              tooltip: 'Clear date',
-                              icon: Icon(
-                                Icons.clear,
-                                color: context.mp.textSecondary,
-                              ),
-                              onPressed: _clearDate,
-                            ),
-                          Icon(
-                            Icons.chevron_right,
-                            color: context.mp.textSecondary,
-                          ),
-                        ],
-                      ),
+                    _whenTile(
+                      icon: Icons.calendar_today,
+                      title: 'Event Date',
+                      value: _eventDate == null
+                          ? null
+                          : DateFormat.yMMMd(
+                              Localizations.localeOf(context).toString(),
+                            ).format(_eventDate!),
+                      hint: 'Tap to select date',
+                      clearTooltip: 'Clear date',
                       onTap: _pickDate,
+                      onClear: _clearDate,
+                    ),
+                    _whenTile(
+                      icon: Icons.schedule,
+                      title: 'Start Time',
+                      value: _eventDate?.startTimeText,
+                      hint: _eventDate == null
+                          ? 'Select a date first'
+                          : 'Tap to select time',
+                      clearTooltip: 'Clear time',
+                      onTap: _eventDate == null ? null : _pickTime,
+                      onClear: _clearTime,
                     ),
                     const SizedBox(height: MonoPulseSpacing.lg),
                     CustomTextField(
@@ -953,16 +1036,18 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                   if (availableSongsAsync.hasError) ...[
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Band songs could not be loaded.',
-                            style: TextStyle(color: MonoPulseColors.error),
+                            _effectiveBandId == null
+                                ? 'Songs could not be loaded.'
+                                : 'Band songs could not be loaded.',
+                            style: MonoPulseTypography.bodyMedium.copyWith(
+                              color: MonoPulseColors.error,
+                            ),
                           ),
                         ),
                         TextButton(
-                          onPressed: () => ref.invalidate(
-                            bandSongsProvider(_effectiveBandId!),
-                          ),
+                          onPressed: _retrySongs,
                           child: const Text('Retry'),
                         ),
                       ],
@@ -1042,10 +1127,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                                   'Removed break',
                                   actionLabel: 'Undo',
                                   analyticsAction: 'setlist_break_removed',
-                                  onAction: () => setState(() {
-                                    _selectedItems.insert(index, removed);
-                                    _markAsChanged();
-                                  }),
+                                  onAction: () => _putBack(index, removed),
                                 );
                               },
                               child: InkWell(
@@ -1108,12 +1190,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                                 'Removed "${removedSong?.title ?? 'Unavailable song'}"',
                                 actionLabel: 'Undo',
                                 analyticsAction: 'song_removed',
-                                onAction: () {
-                                  setState(() {
-                                    _selectedItems.insert(index, removedItem);
-                                    _markAsChanged();
-                                  });
-                                },
+                                onAction: () => _putBack(index, removedItem),
                               );
                             },
                             child: SetlistSongRow(

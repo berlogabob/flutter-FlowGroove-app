@@ -21,7 +21,7 @@ P30 Chrome as host; A24 Chrome and Mac Chrome as followers, signed in as demo.
 ## Open
 - **Wiki on flowgroove.app:** needs a Hugo deploy (`make deploy-hugo`, via fedora because FTP hangs from the Mac). The user runs it.
 - **Board:** #237 (slice 1) and #238 (slice 2) are in Needs Check, waiting for the user to mark them Done.
-- **Slice 2** merged into second01 as #241 (2026-12-08), not released yet. `setEventLive` and `getEventView` are deployed to prod. The P30 device test passed.
+- **Slice 2** merged into second01 as #241 (2026-12-08), released in 0.39.0. `setEventLive` and `getEventView` are deployed to prod. The P30 device test passed.
   - Q3 changed from the plan: the host keeps playing across next/previous, so the follower click keeps following.
   - UX gaps: no next-song control on the launchpad (only Concert Mode); a song with no MIDI backing hides the launchpad, so LIVE/End disappear. Tracked in #243 (done 2026-12-08: PR #248, released in 0.39.0+2385).
   - Event link: the `setEventLive` callable writes the server-only `eventPublication/live`; `getEventView` returns `liveSessionId` only while the session is live.

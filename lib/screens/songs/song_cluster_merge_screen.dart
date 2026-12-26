@@ -25,9 +25,10 @@ class _SongClusterMergeScreenState extends State<SongClusterMergeScreen> {
   late final int _keeperIndex = widget.songs.indexWhere(
     (s) => s.id == _keeper.id,
   );
-  late final Map<ClusterField, int> _picks = {
-    for (final f in ClusterField.values) f: _keeperIndex,
-  };
+  late final Map<ClusterField, int> _picks = _resolver.defaultPicks(
+    widget.songs,
+    keeper: _keeper,
+  );
 
   static const _fieldLabels = <ClusterField, String>{
     ClusterField.title: 'Title',

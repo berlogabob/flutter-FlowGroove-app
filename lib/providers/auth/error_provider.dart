@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../models/api_error.dart';
 
@@ -125,33 +124,4 @@ class ErrorStateNotifier extends _$ErrorStateNotifier {
   List<Map<String, dynamic>> exportErrorHistory() {
     return state.errorHistory.map((e) => e.toJson()).toList();
   }
-}
-
-/// Extension on [WidgetRef] for convenient error handling.
-extension ErrorHandlingExtension on WidgetRef {
-  /// Handles an error using the [ErrorStateNotifier].
-  void handleError(ApiError error) {
-    read(errorStateProvider.notifier).handleError(error);
-  }
-
-  /// Handles an exception using the [ErrorStateNotifier].
-  void handleException(Object exception, {StackTrace? stackTrace}) {
-    read(
-      errorStateProvider.notifier,
-    ).handleException(exception, stackTrace: stackTrace);
-  }
-
-  /// Clears the current error.
-  void clearError() {
-    read(errorStateProvider.notifier).clearError();
-  }
-
-  /// Watches the current error state.
-  ErrorState get errorState => watch(errorStateProvider);
-
-  /// Gets the current error, if any.
-  ApiError? get currentError => errorState.error;
-
-  /// Checks if there is a current error.
-  bool get hasError => errorState.hasError;
 }

@@ -69,4 +69,16 @@ void main() {
     expect(container.read(metronomeProvider).isPlaying, isFalse);
     expect(container.read(metronomeProvider).bpm, 120);
   });
+
+  testWidgets('a plus typed with Shift raises by 1', (tester) async {
+    final container = await pump(tester);
+    int bpm() => container.read(metronomeProvider).bpm;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+    expect(bpm(), 121);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadAdd);
+    expect(bpm(), 122);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  });
 }

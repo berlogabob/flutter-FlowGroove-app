@@ -141,6 +141,43 @@ void main() {
     final testDate = DateTime(2024, 5, 10, 18);
     final testSongIds = ['song-1', 'song-2', 'song-3'];
 
+    group('start time of a gig', () {
+      final day = DateTime(2027, 6, 12);
+
+      Setlist reopened(DateTime date) => Setlist.fromJson(
+        Setlist(
+          id: 'sl',
+          bandId: '',
+          name: 'Gig',
+          eventDateTime: date,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ).toJson(),
+      );
+
+      test('a day alone shows no time, wherever it is shown', () {
+        final gig = reopened(day);
+        expect(gig.eventDateTime!.hasStartTime, isFalse);
+        expect(gig.eventDateTime!.gigText(), 'Jun 12, 2027');
+        expect(gig.formattedEventDate, '12.06.2027');
+      });
+
+      test('a start time is kept in the one field older versions read', () {
+        final gig = reopened(day.startingAt(19, 30));
+        expect(gig.toJson()['eventDateTime'], '2027-06-12T19:30:00.000');
+        expect(gig.eventDateTime!.gigText(), 'Jun 12, 2027, 19:30');
+        expect(gig.formattedEventDate, '12.06.2027 19:30');
+      });
+
+      test('a start at midnight is not the same as no time', () {
+        final gig = reopened(day.startingAt(0, 0));
+        expect(gig.eventDateTime!.hasStartTime, isTrue);
+        expect(gig.eventDateTime!.startTimeText, '00:00');
+        final moved = DateTime(2027, 6, 13).withTimeOf(gig.eventDateTime);
+        expect(moved.startTimeText, '00:00');
+      });
+    });
+
     group('Constructor', () {
       test('creates Setlist with required fields', () {
         final setlist = Setlist(

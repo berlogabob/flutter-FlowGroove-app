@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/api_error.dart';
@@ -15,9 +14,43 @@ import '../repositories/firestore_setlist_repository.dart';
 import '../repositories/firestore_song_repository.dart';
 import '../repositories/setlist_repository.dart';
 import '../repositories/song_repository.dart';
+import '../utils/confirmed_write.dart';
 
 /// Timeout duration for Firestore operations (10 seconds).
 const _firestoreTimeout = Duration(seconds: 10);
+
+/// Puts back a setlist that was just deleted (the Undo on a swipe-delete).
+///
+/// A normal save drops `eventKit` on purpose (see [Setlist.toJsonForSave]),
+/// so restoring with a save alone brought the setlist back without its stage
+/// plot, rider and people. The kit goes back area by area, through the same
+/// dotted-path writes its editor uses.
+///
+/// All writes are queued at once: offline none of them is answered, and
+/// waiting for the first would leave the kit unwritten.
+Future<void> restoreSetlistIn(
+  SetlistRepository setlists,
+  Setlist setlist, {
+  String? bandId,
+  String? uid,
+}) {
+  final kit = setlist.eventKit;
+  final json = kit == null || kit.isEmpty ? null : kit.toJson();
+  return allWrites([
+    bandId != null
+        ? setlists.saveBandSetlist(setlist, bandId)
+        : setlists.saveSetlist(setlist, uid: uid),
+    if (json != null)
+      for (final area in const ['stage', 'rider', 'people'])
+        setlists.updateEventKitArea(
+          setlistId: setlist.id,
+          area: area,
+          value: json[area],
+          bandId: bandId,
+          uid: uid,
+        ),
+  ]);
+}
 
 /// Firestore service for handling all database operations.
 ///
@@ -27,22 +60,9 @@ const _firestoreTimeout = Duration(seconds: 10);
 /// All methods throw [ApiError] exceptions for proper error handling.
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   final SongRepository _songRepository = FirestoreSongRepository();
   final SetlistRepository _setlistRepository = FirestoreSetlistRepository();
   final BandRepository _bandRepository = FirestoreBandRepository();
-
-  /// Helper method to get current user UID.
-  /// Throws [ApiError] if not authenticated.
-  String get _currentUserId {
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw ApiError.auth(
-        message: 'Authentication required. Please sign in to continue.',
-      );
-    }
-    return user.uid;
-  }
 
   // ============================================================
   // Song Operations (Personal)
@@ -125,35 +145,9 @@ class FirestoreService {
     );
   }
 
-  /// Puts back a setlist that was just deleted (the Undo on a swipe-delete).
-  ///
-  /// A normal save drops `eventKit` on purpose (see [Setlist.toJsonForSave]),
-  /// so restoring with [saveSetlist] alone brought the setlist back without its
-  /// stage plot, rider and people. The kit goes back area by area, through the
-  /// same dotted-path writes its editor uses.
-  Future<void> restoreSetlist(
-    Setlist setlist, {
-    String? bandId,
-    String? uid,
-  }) async {
-    if (bandId != null) {
-      await saveBandSetlist(setlist, bandId);
-    } else {
-      await saveSetlist(setlist, uid: uid);
-    }
-    final kit = setlist.eventKit;
-    if (kit == null || kit.isEmpty) return;
-    final json = kit.toJson();
-    for (final area in const ['stage', 'rider', 'people']) {
-      await updateEventKitArea(
-        setlistId: setlist.id,
-        area: area,
-        value: json[area],
-        bandId: bandId,
-        uid: uid,
-      );
-    }
-  }
+  /// Puts back a setlist that was just deleted, see [restoreSetlistIn].
+  Future<void> restoreSetlist(Setlist setlist, {String? bandId, String? uid}) =>
+      restoreSetlistIn(_setlistRepository, setlist, bandId: bandId, uid: uid);
 
   /// Deletes a setlist from a band's shared collection.
   Future<void> deleteBandSetlist(String bandId, String setlistId) async {
@@ -226,7 +220,7 @@ class FirestoreService {
 
   /// Deletes a song from a band's collection.
   Future<void> deleteBandSong(String bandId, String songId) async {
-    await _songRepository.deleteBandSong(bandId, songId);
+    await awaitServerAck(_songRepository.deleteBandSong(bandId, songId));
   }
 
   /// Updates a song in a band's collection.
@@ -237,36 +231,6 @@ class FirestoreService {
   // ============================================================
   // User Operations
   // ============================================================
-
-  /// Saves user profile data to Firestore.
-  Future<void> saveUser(AppUser user) async {
-    try {
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .set(user.toJson())
-          .timeout(_firestoreTimeout);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint('⏱️ TIMEOUT: saveUser timed out for user ${user.uid}');
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
-    } on FirebaseException catch (e, stackTrace) {
-      if (e.code == 'permission-denied') {
-        throw ApiError.permission(
-          message: 'You do not have permission to save your profile.',
-          exception: e,
-          stackTrace: stackTrace,
-        );
-      }
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    } catch (e, stackTrace) {
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    }
-  }
 
   /// Loads user profile from Firestore.
   Future<AppUser?> loadUser(String uid) async {
@@ -327,49 +291,6 @@ class FirestoreService {
         );
       }
       throw ApiError.fromException(e, stackTrace: stackTrace);
-    } catch (e, stackTrace) {
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    }
-  }
-
-  /// Gets all tags used by the user with their counts (tag cloud).
-  ///
-  /// Returns a map of tag to count, sorted by count descending.
-  Future<Map<String, int>> getTagCloud({String? uid}) async {
-    try {
-      final userId = uid ?? _currentUserId;
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('songs')
-          .get()
-          .timeout(_firestoreTimeout);
-
-      final tagCounts = <String, int>{};
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final tags = data['tags'] as List<dynamic>?;
-        if (tags != null) {
-          for (final tag in tags) {
-            final tagStr = (tag as String).toLowerCase();
-            tagCounts[tagStr] = (tagCounts[tagStr] ?? 0) + 1;
-          }
-        }
-      }
-
-      // Sort by count descending
-      final sortedTags = tagCounts.entries.toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-
-      return Map.fromEntries(sortedTags);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint('⏱️ TIMEOUT: getTagCloud timed out for user $uid');
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
     } catch (e, stackTrace) {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }

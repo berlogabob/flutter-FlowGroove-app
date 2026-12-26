@@ -583,15 +583,14 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       return null;
     }
 
-    // Get songs for comparison
-    List<Song> songsToCheck;
-    if (bandId != null) {
-      // Get band's songs from repository
-      songsToCheck = await songRepo.getBandSongs(bandId);
-    } else {
-      // Get user's personal songs
-      songsToCheck = await songRepo.getSongs(uid);
-    }
+    // The list on this phone first: without a network the server never answers.
+    final onPhone = bandId != null ? bandSongsProvider(bandId) : songsProvider;
+    final songsToCheck =
+        (ref.exists(onPhone) ? ref.read(onPhone).value : null) ??
+        await (bandId != null
+                ? songRepo.getBandSongs(bandId)
+                : songRepo.getSongs(uid))
+            .timeout(const Duration(seconds: 3));
 
     // Check each song for similarity
     for (final song in songsToCheck) {
@@ -731,9 +730,9 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
   /// Whether [song] is linked to the catalog.
   ///
-  /// A linked song is saved after a read from the server, and updated in a
-  /// transaction. Neither works from the offline queue, so a network error
-  /// there means the edit is not stored anywhere: a failure, not "queued".
+  /// A linked song is saved on top of the catalog's values. A network error
+  /// there means they are not on this phone, so the edit is not stored
+  /// anywhere: a failure, not "queued".
   bool _isLinked(Song song) => (song.canonicalSongId ?? '').isNotEmpty;
 
   /// The song form's own fields, as `Song.toJson` names them.
@@ -861,23 +860,24 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   Future<bool> _write(_SongSave save, Song song) async {
     final _SongSave(:repo, :uid, :bandId, :isEditing, :existing) = save;
     try {
+      final Future<void> write;
       if (isEditing && existing != null) {
-        await repo.saveSongEdit(
+        write = repo.saveSongEdit(
           song,
           original: save.session.latest(existing),
           uid: uid,
           bandId: bandId,
         );
       } else if (bandId != null) {
-        await (isEditing
+        write = isEditing
             ? repo.updateBandSong(song, bandId)
-            : repo.saveBandSong(song, bandId));
+            : repo.saveBandSong(song, bandId);
       } else {
-        await (isEditing
+        write = isEditing
             ? repo.updateSong(song, uid: uid)
-            : repo.saveSong(song, uid: uid));
+            : repo.saveSong(song, uid: uid);
       }
-      return false;
+      return await awaitServerAck(write) == WriteAck.queued;
     } catch (e, stackTrace) {
       final error = e is ApiError
           ? e

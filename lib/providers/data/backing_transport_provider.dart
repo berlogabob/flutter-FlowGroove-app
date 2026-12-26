@@ -3,7 +3,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, debugPrint, defaultTargetPlatform, kDebugMode, kIsWeb;
+    show
+        TargetPlatform,
+        debugPrint,
+        defaultTargetPlatform,
+        kDebugMode,
+        kIsWeb,
+        visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/audio_region.dart';
@@ -15,8 +21,10 @@ import '../../models/song_lab.dart';
 import '../../services/audio/audio_analysis.dart' show songOnClick;
 import '../../services/audio/backing_engine.dart';
 import '../../services/audio/backing_engine_factory.dart';
+import '../../services/audio/click/contract.dart';
 import '../../services/audio/midi/backing_stem_builder.dart';
 import '../../services/audio/midi/diagnostic_stem.dart';
+import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/drum_loop_renderer.dart';
 import '../../services/audio/midi/drum_samples.dart';
 import '../../services/audio/seq/sequencer_backing_engine.dart';
@@ -26,6 +34,7 @@ import '../../utils/bar_math.dart';
 import '../../utils/pad_state.dart';
 import '../../utils/play_mode.dart';
 import '../../utils/quantize.dart';
+import '../../utils/user_message.dart';
 import '../metronome_runtime_providers.dart';
 import '../sequencer_providers.dart';
 import 'drum_practice_provider.dart';
@@ -40,11 +49,13 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
     return engine;
   }
   BackingWebHooks? hooks;
+  WebAudioLookaheadPlaybackClient? webClick;
   if (kIsWeb) {
     final client = ref.read(metronomePlaybackClientProvider);
     final audio = ref.read(metronomeAudioClientProvider);
     if (client is WebAudioLookaheadPlaybackClient &&
         audio is WebAudioMetronomeAudioClient) {
+      webClick = client;
       hooks = (
         context: audio.audioContextForBacking(),
         barTimeSeconds: client.barTimeSeconds,
@@ -55,6 +66,9 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
     }
   }
   final engine = createBackingEngine(hooks: hooks);
+  // The click starts at once: a pad on its first bar cannot wait for the
+  // engine's next look at the clock.
+  if (engine is WebBackingScheduler) webClick?.onGridMoved = engine.pump;
   ref.onDispose(() => unawaited(engine.dispose()));
   return engine;
 });
@@ -110,6 +124,7 @@ class BackingTransportState {
     this.queuedId,
     this.queuedAtBar,
     this.rendering = false,
+    this.error,
     this.mode = PlayMode.loop,
     this.quantize = Quantize.bar,
     this.songBar = 0,
@@ -120,6 +135,10 @@ class BackingTransportState {
   final String? queuedId;
   final int? queuedAtBar;
   final bool rendering;
+
+  /// Why the last render failed, for the person; the next tap on a pad tries
+  /// again.
+  final String? error;
   final PlayMode mode;
   final Quantize quantize;
 
@@ -138,6 +157,7 @@ class BackingTransportState {
     Object? queuedId = _unchanged,
     Object? queuedAtBar = _unchanged,
     bool? rendering,
+    Object? error = _unchanged,
     PlayMode? mode,
     Quantize? quantize,
     int? songBar,
@@ -153,6 +173,7 @@ class BackingTransportState {
         ? this.queuedAtBar
         : queuedAtBar as int?,
     rendering: rendering ?? this.rendering,
+    error: identical(error, _unchanged) ? this.error : error as String?,
     mode: mode ?? this.mode,
     quantize: quantize ?? this.quantize,
     songBar: songBar ?? this.songBar,
@@ -174,6 +195,13 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   String? _solo;
   String? _resumeId;
   Future<void> _engineWork = Future.value();
+
+  /// The render that failed last, for the next tap to try again.
+  Future<void> Function(int generation)? _failed;
+
+  /// A tempo change is still waiting out its debounce.
+  @visibleForTesting
+  bool get renderPending => _debounce?.isActive ?? false;
 
   @override
   BackingTransportState build() {
@@ -210,9 +238,9 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         final generation = _beginRender();
         _debounce = Timer(const Duration(milliseconds: 300), () async {
           try {
-            await _render(generation);
+            await _prepare(generation, _render);
           } catch (_) {
-            // Keep launches disabled until a successful attach or tempo change.
+            // The state says why.
           }
         });
       }
@@ -237,8 +265,10 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _debounce?.cancel();
     _commands.clear();
     _playing = null;
+    _failed = null;
     state = state.copyWith(
       rendering: true,
+      error: null,
       playingId: null,
       queuedId: null,
       queuedAtBar: null,
@@ -246,6 +276,53 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     unawaited(_serialize(_engine.clear));
     return ++_generation;
   }
+
+  /// Runs [render]. One that fails frees the pads and says why.
+  Future<void> _prepare(
+    int generation,
+    Future<void> Function(int generation) render,
+  ) async {
+    try {
+      await render(generation);
+    } on _Superseded {
+      return;
+    } catch (error, stack) {
+      // A newer render has taken over: how this one ended does not matter.
+      if (!ref.mounted || generation != _generation) return;
+      _failed = render;
+      state = state.copyWith(
+        rendering: false,
+        error: userMessage(
+          error,
+          what: 'Could not prepare the backing.',
+          stackTrace: stack,
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  /// The bars of the click, by its own rule: stems on any other grid are not
+  /// heard. [songBpm] is the tempo of a song the click follows.
+  ({double bpm, int ticks, int interval}) _clickGrid([double? songBpm]) {
+    final metro = ref.read(metronomeProvider);
+    final bpm = songBpm ?? metro.exactBpm ?? metro.bpm.toDouble();
+    final click = MetronomePlaybackConfig.fromState(
+      metro.copyWith(exactBpm: bpm),
+    );
+    return (
+      bpm: bpm,
+      ticks: click.totalTicks,
+      interval: click.interval.inMicroseconds,
+    );
+  }
+
+  /// For a long render: lets the screen draw, and ends a render that a newer
+  /// one has replaced.
+  Future<void> Function() _giveWay(int generation) => () async {
+    await Future<void>.delayed(Duration.zero);
+    if (!ref.mounted || generation != _generation) throw const _Superseded();
+  };
 
   void _clearPattern() {
     if (ref.exists(drumPracticeProvider)) {
@@ -257,18 +334,25 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _entry = null;
     _resumeId = null;
     _muted.clear();
+    _volume.clear();
     _solo = null;
-    final generation = _beginRender();
+    await _prepare(_beginRender(), (g) => _renderPattern(pattern, bpm, g));
+  }
+
+  Future<void> _renderPattern(
+    MidiPattern pattern,
+    double bpm,
+    int generation,
+  ) async {
     final metro = ref.read(metronomeProvider);
-    final ticks = metro.beatsPerMeasure * metro.regularBeats;
-    final interval = (60000000 / metro.bpm / metro.regularBeats).round();
+    final (bpm: clickBpm, :ticks, :interval) = _clickGrid();
     final sampleRate = await _engine.engineSampleRate();
     await preloadDrumSamples();
     if (!ref.mounted || generation != _generation) return;
     final patternBars =
         pattern.bars *
         pattern.beatsPerBar *
-        metro.bpm /
+        clickBpm /
         (bpm * metro.beatsPerMeasure);
     final nearestBar = patternBars.round();
     final bars = (patternBars - nearestBar).abs() < 1e-9
@@ -283,11 +367,17 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     );
     final stems = BackingStems(
       stems: [
-        renderDrumLoop(pattern, bpm, sampleRate: sampleRate, frames: frames),
+        await renderDrumLoop(
+          pattern,
+          bpm,
+          sampleRate: sampleRate,
+          frames: frames,
+          yieldHook: _giveWay(generation),
+        ),
       ],
       names: const ['Drums'],
       sampleRate: sampleRate,
-      renderBpm: metro.bpm.toDouble(),
+      renderBpm: clickBpm,
       ticksPerBar: ticks,
       intervalMicros: interval,
     );
@@ -340,12 +430,23 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _muted.clear();
     _volume.clear();
     _solo = null;
-    final generation = _beginRender();
+    await _prepare(
+      _beginRender(),
+      (generation) => _renderAudio(audio, spans, drums, bpm, bars, generation),
+    );
+  }
+
+  Future<void> _renderAudio(
+    Int16List audio,
+    List<SectionSpan> spans,
+    MidiPattern? drums,
+    double? bpm,
+    List<int>? bars,
+    int generation,
+  ) async {
     final metro = ref.read(metronomeProvider);
     final channels = pcmChannels[audio] ?? 1;
-    final tempo = bpm ?? metro.bpm.toDouble();
-    final ticks = metro.beatsPerMeasure * metro.regularBeats;
-    final interval = (60000000 / tempo / metro.regularBeats).round();
+    final (bpm: tempo, :ticks, :interval) = _clickGrid(bpm);
     final sampleRate = await _engine.engineSampleRate();
     if (drums != null) await preloadDrumSamples();
     if (!ref.mounted || generation != _generation) return;
@@ -382,17 +483,19 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
         audio,
         if (drums != null)
           barStarts == null
-              ? renderDrumLoop(
+              ? await renderDrumLoop(
                   drums,
                   tempo,
                   sampleRate: sampleRate,
                   frames: frames,
+                  yieldHook: _giveWay(generation),
                 )
-              : renderDrumsOnBars(
+              : await renderDrumsOnBars(
                   drums,
                   barStarts,
                   sampleRate: sampleRate,
                   frames: frames,
+                  yieldHook: _giveWay(generation),
                 ),
       ],
       names: ['Song', if (drums != null) 'Drums'],
@@ -475,40 +578,29 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
           .read(metronomeProvider.notifier)
           .setBpm(entry.midiSong!.initialBpm.round());
     }
-    await _render(_beginRender());
+    await _prepare(_beginRender(), _render);
   }
 
   Future<void> _render(int generation) async {
     final entry = _entry!;
+    if (ref.read(midiSongProvider(entry)).hasError) {
+      retryMidiSong(ref.invalidate, entry);
+    }
     final song = await ref.read(midiSongProvider(entry).future);
     if (!ref.mounted || generation != _generation) return;
     if (song == null) throw StateError('No MIDI song attached');
-    final metro = ref.read(metronomeProvider);
-    final bpm = metro.bpm.toDouble();
+    final (:bpm, :ticks, :interval) = _clickGrid();
     final sampleRate = await _engine.engineSampleRate();
-    final ticks = metro.beatsPerMeasure * metro.regularBeats;
-    final interval = (60000000 / bpm / metro.regularBeats).round();
-    final Map<String, Int16List> stems;
-    try {
-      stems = await buildBackingStems(
-        song: song,
-        meta: entry.midiSong,
-        renderBpm: bpm,
-        sampleRate: sampleRate,
-        ticksPerBar: ticks,
-        intervalMicros: interval.toDouble(),
-        perTrack: true,
-        yieldHook: () async {
-          await Future<void>.delayed(Duration.zero);
-          // A newer render replaced this one: stop paying for it.
-          if (!ref.mounted || generation != _generation) {
-            throw const _Superseded();
-          }
-        },
-      );
-    } on _Superseded {
-      return;
-    }
+    final stems = await buildBackingStems(
+      song: song,
+      meta: entry.midiSong,
+      renderBpm: bpm,
+      sampleRate: sampleRate,
+      ticksPerBar: ticks,
+      intervalMicros: interval.toDouble(),
+      perTrack: true,
+      yieldHook: _giveWay(generation),
+    );
     if (!ref.mounted || generation != _generation) return;
     await _serialize(() async {
       if (!ref.mounted || generation != _generation) return;
@@ -529,17 +621,19 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     // Seed once per song: later reloads (tempo) keep the live mute state.
     if (_seededEntryId != entry.id) {
       _seededEntryId = entry.id;
+      final tracks = buildMidiSongMeta(song, previous: entry.midiSong).tracks;
+      final names = trackStemNames(song, tracks);
       _muted
         ..clear()
         ..addAll([
-          for (final track in entry.midiSong!.tracks)
-            if (track.mute && _names.contains(track.name)) track.name,
+          for (var i = 0; i < tracks.length; i++)
+            if (tracks[i].mute) ?names[i],
         ]);
       _volume
         ..clear()
         ..addEntries([
-          for (final track in entry.midiSong!.tracks)
-            if (_names.contains(track.name)) MapEntry(track.name, track.volume),
+          for (var i = 0; i < tracks.length; i++)
+            if (names[i] case final name?) MapEntry(name, tracks[i].volume),
         ]);
     }
     try {
@@ -620,21 +714,26 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   }
 
   Future<void> launchDiagnostic() async {
-    const bars = 4;
-    const id = 'sync-test';
     _clearPattern();
     _entry = null;
     _resumeId = null;
     _muted.clear();
     _solo = null;
-    final generation = _beginRender();
-    final metro = ref.read(metronomeProvider);
+    await _prepare(_beginRender(), _renderDiagnostic);
+    if (ref.mounted) await launch(_diagnosticId);
+  }
+
+  static const _diagnosticId = 'sync-test';
+
+  Future<void> _renderDiagnostic(int generation) async {
+    const bars = 4;
+    final (:bpm, :ticks, :interval) = _clickGrid();
     final sampleRate = await _engine.engineSampleRate();
     final stems = diagnosticStems(
       sampleRate: sampleRate,
-      intervalMicros: (60000000 / metro.bpm / metro.regularBeats).round(),
-      ticksPerBar: metro.beatsPerMeasure * metro.regularBeats,
-      renderBpm: metro.bpm.toDouble(),
+      intervalMicros: interval,
+      ticksPerBar: ticks,
+      renderBpm: bpm,
       bars: bars,
     );
     await _serialize(() async {
@@ -646,15 +745,25 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _applyGains();
     state = state.copyWith(
       rendering: false,
-      spans: const [SectionSpan(sectionId: id, startBar: 0, bars: bars)],
+      spans: const [
+        SectionSpan(sectionId: _diagnosticId, startBar: 0, bars: bars),
+      ],
       songBar: 0,
       mode: PlayMode.loop,
     );
-    await launch(id);
   }
 
   Future<void> launch(String sectionId) async {
     if (state.rendering) return;
+    if (_failed case final failed?) {
+      _resumeId = null;
+      try {
+        await _prepare(_beginRender(), failed);
+      } catch (_) {
+        return; // The state says why.
+      }
+      if (!ref.mounted || state.rendering) return;
+    }
     final metro = ref.read(metronomeProvider);
     if (!state.spans.any(
       (span) => span.sectionId == sectionId && span.bars > 0,

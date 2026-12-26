@@ -40,6 +40,25 @@ class AnalyticsService {
   /// can reach.
   static bool enabled = true;
 
+  /// A guest of an event link, without an account: nothing is collected,
+  /// whatever the switch says. The link open is counted by the server.
+  static bool get isGuestVisit => _guestVisit;
+  static bool _guestVisit = false;
+
+  /// Whether collection was ever switched on in this run. On the web, any call
+  /// into the SDK starts Google Analytics, so a guest must not make one.
+  static bool _sdkStarted = false;
+
+  /// Tells the service where the app is: a signed-out visitor who reaches the
+  /// event link page is a guest until someone signs in.
+  static Future<void> onLocation(String path, {required bool signedIn}) async {
+    final guest =
+        !signedIn && (_guestVisit || path == '/event' || path == '/event/');
+    if (guest == _guestVisit) return;
+    _guestVisit = guest;
+    await setAnalyticsCollectionEnabled(enabled);
+  }
+
   /// Test seam: counts every event that passed the [enabled] guard and
   /// reached (or attempted to reach) `FirebaseAnalytics`, regardless of
   /// whether the SDK call itself succeeds. Firebase isn't initialized in the
@@ -397,7 +416,7 @@ class AnalyticsService {
     String name, [
     Map<String, Object>? parameters,
   ]) async {
-    if (!enabled) return;
+    if (!enabled || _guestVisit) return;
     debugLogAttempts++;
     try {
       // GA4 takes only string and number values. A bool trips the plugin's
@@ -590,13 +609,14 @@ class AnalyticsService {
 
   /// Enable analytics collection
   static Future<void> setAnalyticsCollectionEnabled(bool enabled) async {
-    debugCollectionEnabled = enabled;
+    final on = enabled && !_guestVisit;
+    debugCollectionEnabled = on;
+    if (kIsWeb && !on && !_sdkStarted) return;
+    _sdkStarted = true;
     try {
-      await _analytics.setAnalyticsCollectionEnabled(enabled);
+      await _analytics.setAnalyticsCollectionEnabled(on);
       if (_debugMode) {
-        debugPrint(
-          '📊 Analytics collection ${enabled ? 'enabled' : 'disabled'}',
-        );
+        debugPrint('📊 Analytics collection ${on ? 'enabled' : 'disabled'}');
       }
     } catch (e) {
       _logError('setAnalyticsCollectionEnabled', e);

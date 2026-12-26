@@ -1,5 +1,8 @@
 ## ARCHITECTURE DECISION: Tuner Improvements (MVP Scope)
 
+> **Historical proposal.** The tuner was built differently: the files named here
+> (`tuner_settings_sheet.dart`, `note_scale_ruler.dart`) do not exist.
+
 ### Context Analysis
 
 **Current State:**

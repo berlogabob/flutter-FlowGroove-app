@@ -1,0 +1,65 @@
+{
+ "name": "Event kit editor: New link",
+ "page": "Sheets & Dialogs",
+ "source": "lib/screens/setlists/event_kit_editor_screen.dart:315",
+ "slot": 45,
+ "modal": "sheet",
+ "body": [
+  {
+   "t": "sheet",
+   "gap": 0,
+   "c": [
+    {
+     "t": "text",
+     "v": "Link for Jordan Lee",
+     "style": "titleLarge",
+     "color": "textPrimary"
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "text",
+     "v": "With this link they will see Event info (date, venue, call time), Running order (song titles), Stage plot (can edit), Equipment / rider. The link is shown only now. If you lose it, make a new one.",
+     "style": "bodySmall",
+     "color": "textPrimary"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "text",
+     "v": "https://flowgroove.app/event#t=Xk29fQ7bLm4RwZ8nTc5VhY3s",
+     "style": "bodyMedium",
+     "color": "textPrimary"
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "row",
+     "c": [
+      {
+       "t": "button",
+       "v": "Copy",
+       "kind": "primary",
+       "icon": "link",
+       "w": "fill"
+      },
+      {
+       "t": "button",
+       "v": "Share",
+       "kind": "secondary",
+       "icon": "share",
+       "w": "fill"
+      }
+     ],
+     "gap": 12
+    }
+   ]
+  }
+ ]
+}

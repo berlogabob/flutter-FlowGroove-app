@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -109,24 +110,46 @@ class PdfService {
     bool fitOnePage = false,
   }) async {
     unawaited(AnalyticsService.logPdfExported(itemType: 'song', itemCount: 1));
+    final bytes = await buildSongSheetBytes(
+      title,
+      sections,
+      transpose: transpose,
+      songKey: songKey,
+      bpm: bpm,
+      timeTop: timeTop,
+      fitOnePage: fitOnePage,
+    );
+    await _output(bytes, '${_fileStem(title)}_sheet.pdf');
+  }
+
+  /// The song sheet as bytes, without platform channels (see
+  /// [buildSetlistBytes]).
+  static Future<Uint8List> buildSongSheetBytes(
+    String title,
+    List<Section> sections, {
+    int transpose = 0,
+    String? songKey,
+    int? bpm,
+    int? timeTop,
+    bool fitOnePage = false,
+  }) async {
     final pdf = pw.Document();
-    final font = await PdfGoogleFonts.robotoRegular();
-    final fontBold = await PdfGoogleFonts.robotoBold();
-    final mono = await PdfGoogleFonts.robotoMonoRegular();
-    final monoBold = await PdfGoogleFonts.robotoMonoBold();
+    final font = await _roboto('Regular');
+    final fontBold = await _roboto('Bold');
+    final printed = sections.map(_printableSection).toList();
 
     final blocks = _sheetBlocks(
-      sections,
+      printed,
       transpose,
       font: font,
       fontBold: fontBold,
-      mono: mono,
-      monoBold: monoBold,
+      mono: pw.Font.courier(),
+      monoBold: pw.Font.courierBold(),
     );
     pw.Widget header() => _sheetHeader(
-      title,
-      sections,
-      songKey: songKey,
+      _printable(title),
+      printed,
+      songKey: songKey == null ? null : _printable(songKey),
       bpm: bpm,
       timeTop: timeTop,
       font: font,
@@ -159,7 +182,7 @@ class PdfService {
       );
     }
 
-    await _output(await pdf.save(), '${_fileStem(title)}_sheet.pdf');
+    return pdf.save();
   }
 
   /// [performerId] is required by [SetlistPdfLayout.performer] and ignored by
@@ -225,10 +248,10 @@ class PdfService {
     final pdf = pw.Document();
 
     // Load font that supports Cyrillic characters (Roboto)
-    final font = await PdfGoogleFonts.robotoRegular();
-    final fontBold = await PdfGoogleFonts.robotoBold();
+    final font = await _roboto('Regular');
+    final fontBold = await _roboto('Bold');
 
-    final songById = {for (final s in songs) s.id: s};
+    final songById = {for (final s in songs) s.id: _printableSong(s)};
     final items = setlist.effectiveItems;
     final lineup = peopleById(setlist.eventKit?.people ?? const []);
     final performer = performerId == null ? null : lineup[performerId];
@@ -344,13 +367,15 @@ class PdfService {
 
     // SetlistPack (#84): after the compact list, one compact sheet per song.
     if (layout == SetlistPdfLayout.pack) {
-      final mono = await PdfGoogleFonts.robotoMonoRegular();
-      final monoBold = await PdfGoogleFonts.robotoMonoBold();
+      final mono = pw.Font.courier();
+      final monoBold = pw.Font.courierBold();
       final empty = pw.Text(
         'No lyrics or chords yet.',
         style: pw.TextStyle(font: font),
       );
-      for (final song in songs) {
+      for (final item in items) {
+        final song = _asPlayed(item, songById);
+        if (song == null) continue;
         pdf.addPage(
           _onePageSheet(
             _sheetHeader(
@@ -471,6 +496,10 @@ class PdfService {
   }) {
     final orange = PdfColor.fromHex('E65100');
     final blocks = <pw.Widget>[];
+    // One look per song: fixed pitch when Courier can print all of it.
+    final fixedPitch = sections.every(
+      (s) => _isLatin1(_courierText(s.chordChart ?? '')),
+    );
     for (final section in sections) {
       final chart = section.chordChart?.trim() ?? '';
       if (chart.isEmpty && section.notes.trim().isEmpty) continue;
@@ -484,27 +513,17 @@ class PdfService {
       blocks.add(pw.SizedBox(height: 4));
 
       if (chart.isNotEmpty) {
-        for (final line in transposeChordChart(chart, transpose).split('\n')) {
-          final co = chordsOverLyrics(line);
-          if (co.chords.isNotEmpty) {
-            blocks.add(
-              pw.Text(
-                co.chords,
-                style: pw.TextStyle(
-                  font: monoBold,
-                  fontSize: 10,
-                  color: orange,
-                ),
-              ),
-            );
-          }
-          blocks.add(
-            pw.Text(
-              co.lyrics.isEmpty ? ' ' : co.lyrics,
-              style: pw.TextStyle(font: mono, fontSize: 11),
-            ),
-          );
-        }
+        blocks.addAll(
+          _chartLines(
+            transposeChordChart(chart, transpose).split('\n'),
+            fixedPitch: fixedPitch,
+            font: font,
+            fontBold: fontBold,
+            mono: mono,
+            monoBold: monoBold,
+            chordColor: orange,
+          ),
+        );
       } else {
         blocks.add(
           pw.Text(section.notes, style: pw.TextStyle(font: font, fontSize: 11)),
@@ -531,7 +550,7 @@ class PdfService {
         n = 0;
         continue;
       }
-      final song = songById[item.songId];
+      final song = _asPlayed(item, songById);
       if (song == null) continue; // skip unavailable songs in export
       n++;
       widgets.add(
@@ -722,7 +741,7 @@ class PdfService {
         n = 0;
         continue;
       }
-      final song = songById[item.songId];
+      final song = _asPlayed(item, songById);
       if (song == null) continue;
       n++;
       final mine =
@@ -805,8 +824,7 @@ class PdfService {
   /// chord progression per section. Harmony comes from [Section.chordChart]
   /// (chord tokens only, consecutive repeats collapsed); a section without
   /// bracketed chords falls back to its free-text notes ("chord progressions"
-  /// per the model docs). Key/BPM use the our→original fallback like the rest
-  /// of the app — the other layouts print blanks without it.
+  /// per the model docs).
   static pw.Page _cheatSheetPage(
     Setlist setlist,
     List<SetlistItem> items,
@@ -888,14 +906,14 @@ class PdfService {
         );
         continue;
       }
-      final song = songById[item.songId];
+      final song = _asPlayed(item, songById);
       if (song == null) continue;
       n++;
 
-      final key = (song.ourKey ?? song.originalKey)?.trim();
-      final bpm = song.ourBPM ?? song.originalBPM;
+      final key = song.ourKey;
+      final bpm = song.ourBPM;
       final meta = <String>[
-        if (key != null && key.isNotEmpty) '$key · ${keyToScale(key).quality}',
+        if (key != null) '$key · ${keyToScale(key).quality}',
         if (bpm != null) '$bpm BPM',
         '${song.accentBeats}/4',
       ].join('   ·   ');
@@ -996,10 +1014,10 @@ class PdfService {
           children: [
             for (final p in placements)
               pw.Text(
-                // No emoji here — the embedded PDF font has no emoji glyphs.
+                // Only signs Roboto has: no emoji, squares or tick boxes.
                 p.kind == 'member'
                     ? '• ${p.displayLabel}'
-                    : '▪ ${p.displayLabel}',
+                    : '– ${p.displayLabel}',
                 style: pw.TextStyle(font: font, fontSize: 9),
               ),
           ],
@@ -1114,7 +1132,7 @@ class PdfService {
             pw.SizedBox(height: 6),
             for (final r in kit.rider)
               pw.Text(
-                '${r.done ? '☑' : '☐'}  ${r.label}'
+                '${r.done ? '[x]' : '[  ]'}  ${r.label}'
                 '${r.qty != null ? '  ×${r.qty}' : ''}'
                 '${r.notes != null ? '  — ${r.notes}' : ''}',
                 style: pw.TextStyle(font: font, fontSize: 10),
@@ -1131,6 +1149,217 @@ class PdfService {
           ),
         ],
       ),
+    );
+  }
+
+  // The faces ship with the app: a PDF is often made at the venue, offline.
+  static Future<pw.Font> _roboto(String face) async =>
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-$face.ttf'));
+
+  /// Roboto has no music accidentals; it would print an empty box for them.
+  static String _printable(String text) =>
+      text.replaceAll('♯', '#').replaceAll('♭', 'b').replaceAll('♮', '');
+
+  static Section _printableSection(Section s) => Section(
+    id: s.id,
+    name: _printable(s.name),
+    notes: _printable(s.notes),
+    duration: s.duration,
+    colorValue: s.colorValue,
+    chordChart: s.chordChart == null ? null : _printable(s.chordChart!),
+  );
+
+  static Song _printableSong(Song song) => song.copyWith(
+    title: _printable(song.title),
+    artist: _printable(song.artist),
+    sections: song.sections.map(_printableSection).toList(),
+  );
+
+  /// The song of [item] as this gig plays it, null when it is unavailable.
+  /// `ourKey` and `ourBPM` are what every layout prints: the gig's own value,
+  /// else the band's, else the original one.
+  static Song? _asPlayed(SetlistItem item, Map<String, Song> songById) {
+    final song = songById[item.songId];
+    if (song == null) return null;
+    final keys = [
+      item.keyOverride,
+      song.ourKey,
+      song.originalKey,
+    ].map((key) => _printable(key ?? '').trim()).where((key) => key.isNotEmpty);
+    return song.copyWith(
+      ourKey: keys.firstOrNull,
+      ourBPM: item.bpmOverride ?? song.ourBPM ?? song.originalBPM,
+    );
+  }
+
+  /// [text] with typographic quotes and dashes as the plain signs Courier has.
+  static String _courierText(String text) => text
+      .replaceAll(RegExp('[‘’]'), "'")
+      .replaceAll(RegExp('[“”„]'), '"')
+      .replaceAll(RegExp('[–—]'), '-')
+      .replaceAll('…', '...');
+
+  static bool _isLatin1(String text) => text.runes.every((r) => r <= 0xFF);
+
+  /// Columns held together by spaces or bars: a tab line, typed-out chords.
+  static final _columns = RegExp(r'\S {2,}\S|\t|-{3,}|\|');
+
+  /// A chart as chords over lyrics. Courier (built into every PDF reader)
+  /// keeps the columns, but it only has Latin letters. Any other chart is
+  /// printed in Roboto with each chord placed over its own syllable.
+  static List<pw.Widget> _chartLines(
+    List<String> lines, {
+    required bool fixedPitch,
+    required pw.Font font,
+    required pw.Font fontBold,
+    required pw.Font mono,
+    required pw.Font monoBold,
+    required PdfColor chordColor,
+  }) {
+    final out = <pw.Widget>[];
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final plain = _courierText(line);
+      if (!fixedPitch) {
+        final next = i + 1 < lines.length ? lines[i + 1] : '';
+        List<ChordSegment>? segments;
+        if (line.contains('[')) {
+          segments = parseChordProLine(line);
+        } else if (_isTypedChordLine(line) &&
+            next.trim().isNotEmpty &&
+            !next.contains('[') &&
+            !_isTypedChordLine(next)) {
+          segments = _segmentsByColumn(line, next);
+          i++;
+        }
+        if (segments != null) {
+          out.add(_chordsOverWords(segments, font, fontBold, chordColor));
+          continue;
+        }
+        if (!_columns.hasMatch(line) || !_isLatin1(plain)) {
+          out.add(
+            pw.Text(
+              line.isEmpty ? ' ' : line,
+              style: pw.TextStyle(font: font, fontSize: 11),
+            ),
+          );
+          continue;
+        }
+      }
+      final co = chordsOverLyrics(plain);
+      if (co.chords.isNotEmpty) {
+        out.add(
+          pw.Text(
+            co.chords,
+            style: pw.TextStyle(
+              font: monoBold,
+              fontSize: 10,
+              color: chordColor,
+            ),
+          ),
+        );
+      }
+      out.add(
+        pw.Text(
+          co.lyrics.isEmpty ? ' ' : co.lyrics,
+          style: pw.TextStyle(font: mono, fontSize: 11),
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Whether [line] is only chords typed without brackets, as in `Am   F  C`.
+  static bool _isTypedChordLine(String line) {
+    final words = line.trim().split(RegExp(r'\s+'));
+    return words.every((w) => chordProgression('[$w]').isNotEmpty);
+  }
+
+  /// Gives each chord of a typed chord line the lyrics that start below it.
+  static List<ChordSegment> _segmentsByColumn(String chords, String lyrics) {
+    String cut(int from, int to) => lyrics.substring(
+      from.clamp(0, lyrics.length),
+      to.clamp(0, lyrics.length),
+    );
+    final marks = RegExp(r'\S+').allMatches(chords).toList();
+    return [
+      if (marks.first.start > 0) (chord: null, text: cut(0, marks.first.start)),
+      for (var i = 0; i < marks.length; i++)
+        (
+          chord: marks[i].group(0),
+          text: cut(
+            marks[i].start,
+            i + 1 < marks.length ? marks[i + 1].start : lyrics.length,
+          ),
+        ),
+    ];
+  }
+
+  /// One lyric line in a proportional font, each chord above the text it
+  /// precedes. Wraps between words, so a chord never leaves its syllable.
+  static pw.Widget _chordsOverWords(
+    List<ChordSegment> segments,
+    pw.Font font,
+    pw.Font fontBold,
+    PdfColor chordColor,
+  ) {
+    const size = 11.0;
+    final words = <List<pw.Widget>>[[]];
+    for (final segment in segments) {
+      final parts = RegExp(r'\s*\S+\s*|\s+')
+          .allMatches(segment.text)
+          .map((m) => m.group(0)!)
+          .toList();
+      if (parts.isEmpty) parts.add('');
+      for (var i = 0; i < parts.length; i++) {
+        final text = parts[i].trimRight();
+        final chord = i == 0 ? segment.chord ?? '' : '';
+        final spaces = parts[i].length - text.length;
+        words.last.add(
+          pw.Padding(
+            padding: pw.EdgeInsets.only(right: spaces * size / 4),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              mainAxisSize: pw.MainAxisSize.min,
+              children: [
+                pw.SizedBox(
+                  height: 12,
+                  child: chord.isEmpty
+                      ? null
+                      : pw.Padding(
+                          padding: const pw.EdgeInsets.only(right: 4),
+                          child: pw.Text(
+                            chord,
+                            style: pw.TextStyle(
+                              font: fontBold,
+                              fontSize: 10,
+                              color: chordColor,
+                            ),
+                          ),
+                        ),
+                ),
+                if (text.isNotEmpty)
+                  pw.Text(
+                    text,
+                    style: pw.TextStyle(font: font, fontSize: size),
+                  ),
+              ],
+            ),
+          ),
+        );
+        if (spaces > 0) words.add([]);
+      }
+    }
+    return pw.Wrap(
+      children: [
+        for (final word in words)
+          if (word.isNotEmpty)
+            pw.Row(
+              mainAxisSize: pw.MainAxisSize.min,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: word,
+            ),
+      ],
     );
   }
 }

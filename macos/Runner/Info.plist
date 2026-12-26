@@ -47,7 +47,7 @@
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>FlowGroove uses the microphone only for local pitch detection while the tuner is open.</string>
+	<string>FlowGroove uses the microphone to tune your instrument and to record audio you choose to save. Saved recordings are uploaded to your account or band.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

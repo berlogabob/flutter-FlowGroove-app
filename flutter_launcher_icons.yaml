@@ -11,6 +11,7 @@ flutter_launcher_icons:
   # iOS
   ios: true
   image_path_ios: "assets/logo_clean.png"
+  remove_alpha_ios: true # the App Store rejects an icon with an alpha channel
   
   # Web
   web:

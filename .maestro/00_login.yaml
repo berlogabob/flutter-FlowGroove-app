@@ -8,4 +8,4 @@ name: Login via demo account
 - extendedWaitUntil:
     visible: "(?s).*(Home|Songs|Setlists|Bands).*"
     timeout: 20000
-- takeScreenshot: audit/2026-07-18-1753/screens/android/home
+- takeScreenshot: audit/login/home

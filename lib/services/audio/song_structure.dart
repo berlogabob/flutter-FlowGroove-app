@@ -51,13 +51,25 @@ SongStructure? analyseStructure(
   // ignore: avoid_annotating_with_dynamic
   model.AudioGrid grid, {
   int? entryMs,
-}) {
+}) => analyseStructureSteps(pcm, sampleRate, grid, entryMs: entryMs).last;
+
+/// The same in steps of a few ms: the last value is the result, those before
+/// it are pauses (see `AudioScan`).
+Iterable<SongStructure?> analyseStructureSteps(
+  Int16List pcm,
+  int sampleRate,
+  // ignore: avoid_annotating_with_dynamic
+  model.AudioGrid grid, {
+  int? entryMs,
+}) sync* {
+  // What stands when there is too little to analyse.
+  yield null;
   // The non-UI interface has just these two fields; keep dynamic at this edge.
   // ignore: avoid_dynamic_calls
   final bpm = grid.bpm as double;
   // ignore: avoid_dynamic_calls
   final offsetMs = grid.offsetMs as int;
-  if (sampleRate <= 0 || !bpm.isFinite || bpm <= 0) return null;
+  if (sampleRate <= 0 || !bpm.isFinite || bpm <= 0) return;
   final bar = 240000 / bpm;
   final duration = pcm.length * 1000 / sampleRate;
   var down = offsetMs - (offsetMs / bar).floor() * bar;
@@ -68,7 +80,7 @@ SongStructure? analyseStructure(
   for (var t = down; t + 0.99 * bar <= duration; t += bar) {
     starts.add(t);
   }
-  if (starts.length < 8) return null;
+  if (starts.length < 8) return;
   // Start filter and onset buckets at the first analysed bar, as Lua does.
   final state = _Texture(sampleRate);
   final spectrum = _Spectrum(sampleRate);
@@ -93,12 +105,9 @@ SongStructure? analyseStructure(
       }
     }
     units.add((chroma: ch, timbre: tm, texture: texture));
+    yield null;
   }
-  return analyseStructureUnits(
-    units,
-    startsMs: starts,
-    endMs: duration.round(),
-  );
+  yield* _structureSteps(units, startsMs: starts, endMs: duration.round());
 }
 
 /// The bar line nearest [entryMs], counted in bars of [bar] ms from [down],
@@ -332,7 +341,11 @@ class _Spectrum {
 /// Input is copied. Exposed for the reference's known-matrix/residual checks.
 ({List<double> values, List<List<double>> vectors}) structureJacobi(
   List<List<double>> matrix,
-) {
+) => _jacobiSteps(matrix).last!;
+
+Iterable<({List<double> values, List<List<double>> vectors})?> _jacobiSteps(
+  List<List<double>> matrix,
+) sync* {
   final n = matrix.length;
   final a = [
     for (final row in matrix) [...row],
@@ -347,45 +360,55 @@ class _Spectrum {
   for (var sweep = 0; sweep < 100; sweep++) {
     var largest = 0.0;
     for (var p = 0; p < n - 1; p++) {
-      for (var q = p + 1; q < n; q++) {
-        final apq = a[p][q];
-        largest = max(largest, apq.abs());
-        if (apq.abs() <= 1e-14) continue;
-        final tau = (a[q][q] - a[p][p]) / (2 * apq);
-        final t = (tau >= 0 ? 1 : -1) / (tau.abs() + sqrt(1 + tau * tau));
-        final c = 1 / sqrt(1 + t * t);
-        final s = t * c;
-        a[p][p] -= t * apq;
-        a[q][q] += t * apq;
-        a[p][q] = 0;
-        a[q][p] = 0;
-        for (var r = 0; r < n; r++) {
-          if (r != p && r != q) {
-            final x = a[r][p];
-            final y = a[r][q];
-            a[r][p] = c * x - s * y;
-            a[p][r] = a[r][p];
-            a[r][q] = s * x + c * y;
-            a[q][r] = a[r][q];
-          }
-          final x = v[r][p];
-          final y = v[r][q];
-          v[r][p] = c * x - s * y;
-          v[r][q] = s * x + c * y;
-        }
-      }
+      largest = max(largest, _jacobiRow(a, v, p));
+      yield null;
     }
     if (largest < 1e-12) break;
     if (sweep == 99) throw StateError('Jacobi did not converge');
   }
   final order = [for (var i = 0; i < n; i++) i]
     ..sort((i, j) => a[i][i].compareTo(a[j][j]));
-  return (
+  yield (
     values: [for (final i in order) a[i][i]],
     vectors: [
       for (var i = 0; i < n; i++) [for (final j in order) v[i][j]],
     ],
   );
+}
+
+/// Turns row [p] of [a] against each row after it, and [v] along; gives the
+/// largest value it met there.
+double _jacobiRow(List<List<double>> a, List<List<double>> v, int p) {
+  final n = a.length;
+  var largest = 0.0;
+  for (var q = p + 1; q < n; q++) {
+    final apq = a[p][q];
+    largest = max(largest, apq.abs());
+    if (apq.abs() <= 1e-14) continue;
+    final tau = (a[q][q] - a[p][p]) / (2 * apq);
+    final t = (tau >= 0 ? 1 : -1) / (tau.abs() + sqrt(1 + tau * tau));
+    final c = 1 / sqrt(1 + t * t);
+    final s = t * c;
+    a[p][p] -= t * apq;
+    a[q][q] += t * apq;
+    a[p][q] = 0;
+    a[q][p] = 0;
+    for (var r = 0; r < n; r++) {
+      if (r != p && r != q) {
+        final x = a[r][p];
+        final y = a[r][q];
+        a[r][p] = c * x - s * y;
+        a[p][r] = a[r][p];
+        a[r][q] = s * x + c * y;
+        a[q][r] = a[r][q];
+      }
+      final x = v[r][p];
+      final y = v[r][q];
+      v[r][p] = c * x - s * y;
+      v[r][q] = s * x + c * y;
+    }
+  }
+  return largest;
 }
 
 ({List<int> labels, double cost}) _kmeans(List<List<double>> rows, int k) {
@@ -493,15 +516,16 @@ class _Spectrum {
   );
 }
 
-({List<double> values, List<List<double>> vectors}) _graph(
+Iterable<({List<double> values, List<List<double>> vectors})?> _graphSteps(
   List<StructureUnit> units,
-) {
+) sync* {
   final n = units.length;
   final f = _features(units);
   final ds = [
     for (var i = 0; i < n; i++)
       [for (var j = 0; j < n; j++) _distance(f.harmonic[i], f.harmonic[j]) / 2],
   ];
+  yield null;
   final kn = min(n - 1, 1 + 2 * (log(n) / ln2).ceil());
   final neighbors = <Set<int>>[];
   for (var i = 0; i < n; i++) {
@@ -525,6 +549,7 @@ class _Spectrum {
             0.0,
       ],
   ];
+  yield null;
   final filtered = [
     for (var i = 0; i < n; i++)
       [
@@ -536,6 +561,7 @@ class _Spectrum {
           ]),
       ],
   ];
+  yield null;
   final pathdist = [
     for (var i = 0; i < n - 1; i++) _distance(f.local[i], f.local[i + 1]),
   ];
@@ -564,7 +590,7 @@ class _Spectrum {
       ],
   ];
   final d = [for (final row in a) row.reduce((a, b) => a + b)];
-  return structureJacobi([
+  yield* _jacobiSteps([
     for (var i = 0; i < n; i++)
       [
         for (var j = 0; j < n; j++)
@@ -1044,7 +1070,13 @@ SongStructure analyseStructureUnits(
   List<StructureUnit> sourceUnits, {
   required List<double> startsMs,
   required int endMs,
-}) {
+}) => _structureSteps(sourceUnits, startsMs: startsMs, endMs: endMs).last!;
+
+Iterable<SongStructure?> _structureSteps(
+  List<StructureUnit> sourceUnits, {
+  required List<double> startsMs,
+  required int endMs,
+}) sync* {
   var offset = 0;
   if (sourceUnits.isNotEmpty) {
     final energy = [for (final u in sourceUnits) u.texture[1]];
@@ -1057,7 +1089,10 @@ SongStructure analyseStructureUnits(
   }
   final units = sourceUnits.sublist(offset);
   final n = units.length;
-  if (n == 0) return const SongStructure(sections: [], parts: [], levels: []);
+  if (n == 0) {
+    yield const SongStructure(sections: [], parts: [], levels: []);
+    return;
+  }
   var coarse = units;
   var stride = 1;
   while (coarse.length > 256) {
@@ -1084,13 +1119,18 @@ SongStructure analyseStructureUnits(
     stride *= 2;
   }
   if (coarse.length == 1) {
-    return SongStructure(
+    yield SongStructure(
       sections: [(startMs: 0, endMs: endMs, label: 'A', name: 'Intro')],
       parts: [(startMs: 0, endMs: endMs, sectionIndex: 0, letter: 'a')],
       levels: [],
     );
+    return;
   }
-  final eigen = _graph(coarse);
+  ({List<double> values, List<List<double>> vectors})? graph;
+  for (graph in _graphSteps(coarse)) {
+    yield null;
+  }
+  final eigen = graph!;
   final levels = <({int k, List<int> labels, List<_Segment> segments})>[];
   var chosen = 0;
   var score = double.infinity;
@@ -1116,6 +1156,7 @@ SongStructure analyseStructureUnits(
       chosen = levels.length - 1;
       score = quality;
     }
+    yield null;
   }
   final selected = levels[chosen];
   var sections = [
@@ -1183,7 +1224,7 @@ SongStructure analyseStructureUnits(
       : index >= sourceUnits.length
       ? endMs
       : startsMs[index].round();
-  return SongStructure(
+  yield SongStructure(
     sections: [
       for (final s in sections)
         (

@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../theme/mono_pulse_theme.dart';
 import 'tool_scaffold.dart';
@@ -104,53 +104,57 @@ class _ModePill extends StatelessWidget {
       duration: animationDuration,
       curve: MonoPulseAnimation.curveCustom,
       opacity: isActive ? 1.0 : 0.6,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: ToolSpacing.lg(context),
-            vertical: ToolSpacing.md(context),
-          ),
-          margin: EdgeInsets.symmetric(horizontal: ToolSpacing.sm(context)),
-          decoration: BoxDecoration(
-            color: isActive ? MonoPulseColors.stone : context.mp.surface,
-            borderRadius: BorderRadius.circular(MonoPulseRadius.large),
-            border: Border.all(
-              color: isActive
-                  ? context.mp.borderStrong
-                  : context.mp.borderSubtle,
-              width: 1.5,
+      child: Semantics(
+        button: true,
+        selected: isActive,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: ToolSpacing.lg(context),
+              vertical: ToolSpacing.md(context),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  color: isActive
-                      ? MonoPulseColors.charcoal
-                      : context.mp.textSecondary,
-                  size: 18,
-                ),
-                const SizedBox(width: MonoPulseSpacing.sm),
-              ],
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: MonoPulseTypography.labelLarge.copyWith(
-                      color: isActive
-                          ? MonoPulseColors.charcoal
-                          : context.mp.textSecondary,
-                      fontWeight: MonoPulseTypography.semibold,
+            margin: EdgeInsets.symmetric(horizontal: ToolSpacing.sm(context)),
+            decoration: BoxDecoration(
+              color: isActive ? MonoPulseColors.stone : context.mp.surface,
+              borderRadius: BorderRadius.circular(MonoPulseRadius.large),
+              border: Border.all(
+                color: isActive
+                    ? context.mp.borderStrong
+                    : context.mp.borderSubtle,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    color: isActive
+                        ? MonoPulseColors.charcoal
+                        : context.mp.textSecondary,
+                    size: 18,
+                  ),
+                  const SizedBox(width: MonoPulseSpacing.sm),
+                ],
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: MonoPulseTypography.labelLarge.copyWith(
+                        color: isActive
+                            ? MonoPulseColors.charcoal
+                            : context.mp.textSecondary,
+                        fontWeight: MonoPulseTypography.semibold,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -8,6 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/api_error.dart';
 import '../providers/auth/auth_provider.dart';
+import '../providers/permissions_provider.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -20,7 +21,10 @@ import 'songs/models/inputs/email_input.dart';
 import 'songs/models/inputs/password_input.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.forLiveSession = false});
+
+  /// Reached from a live-session link: say what signing in is for.
+  final bool forLiveSession;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -222,7 +226,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// Quick-login for demo account (read-only).
   Future<void> _loginDemo() async {
     // Demo credentials — update these when test accounts are created
-    const demoEmail = 'demo@flowgroove.app';
     const demoPassword = 'demo1234';
 
     setState(() {
@@ -233,7 +236,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final authNotifier = ref.read(appUserProvider.notifier);
       await authNotifier.signInWithEmailAndPassword(
-        email: demoEmail,
+        email: demoAccountEmail,
         password: demoPassword,
       );
 
@@ -275,7 +278,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: MonoPulseSpacing.sm),
               Text(
-                'Sign in to manage your band',
+                widget.forLiveSession
+                    ? 'Sign in to join the live session'
+                    : 'Sign in to manage your band',
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(color: context.mp.textSecondary),
                 textAlign: TextAlign.center,

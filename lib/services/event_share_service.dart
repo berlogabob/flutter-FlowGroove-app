@@ -110,6 +110,7 @@ class EventView {
     this.description,
     this.items = const [],
     this.songs = const [],
+    this.songsTruncated = false,
     this.suggestionCandidates = const [],
     this.people = const [],
     this.stage,
@@ -151,6 +152,7 @@ class EventView {
       description: map['description'] as String?,
       items: _list(map['items']),
       songs: _list(map['songs']),
+      songsTruncated: map['songsTruncated'] == true,
       suggestionCandidates: _list(map['suggestionCandidates']),
       people: _list(map['people']),
       stage: map.containsKey('stage') ? _map(map['stage']) : null,
@@ -196,6 +198,9 @@ class EventView {
 
   /// Titles only, unless `songDetail` was granted — then key/BPM/sections too.
   final List<Map<String, dynamic>> songs;
+
+  /// The event has more songs than the server sends.
+  final bool songsTruncated;
   final List<Map<String, dynamic>> suggestionCandidates;
 
   /// Names and roles of everyone on the gig. Never uids or grants.
@@ -256,6 +261,10 @@ class EventShareSummary {
     required this.createdAt,
     required this.expiresAt,
     required this.state,
+    this.createdByName = '',
+    this.createdByLeft = false,
+    this.openCount,
+    this.lastOpenedAt,
   });
 
   final String tokenId;
@@ -266,6 +275,16 @@ class EventShareSummary {
   final Map<String, String> access;
   final DateTime? createdAt;
   final DateTime? expiresAt;
+
+  /// Who made the link; empty when unknown.
+  final String createdByName;
+
+  /// That person is not in the band any more.
+  final bool createdByLeft;
+
+  /// Null when the server does not count yet.
+  final int? openCount;
+  final DateTime? lastOpenedAt;
 }
 
 class EventSharePage {
@@ -334,6 +353,16 @@ class EventSharePage {
           createdAt: date(row['createdAt']),
           expiresAt: date(row['expiresAt']),
           state: row['state'] as String,
+          createdByName: switch (row['createdByName']) {
+            final String name => name,
+            _ => '',
+          },
+          createdByLeft: row['createdByLeft'] == true,
+          openCount: switch (row['openCount']) {
+            final num count => count.toInt(),
+            _ => null,
+          },
+          lastOpenedAt: DateTime.tryParse('${row['lastOpenedAt']}'),
         ),
       );
     }

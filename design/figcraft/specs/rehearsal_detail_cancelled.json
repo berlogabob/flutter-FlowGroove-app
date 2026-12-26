@@ -1,0 +1,120 @@
+{
+ "name": "Rehearsal detail · Cancelled",
+ "page": "Bands",
+ "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart",
+ "route": "/main/bands/{band}/rehearsals/{rehearsal}",
+ "state": "the rehearsal was cancelled; its times stay readable",
+ "slot": 14,
+ "body": [
+  {
+   "t": "col",
+   "pad": 16,
+   "gap": 4,
+   "c": [
+    {
+     "t": "text",
+     "v": "Weekend rehearsal",
+     "style": "headlineSmall"
+    },
+    {
+     "t": "row",
+     "gap": 4,
+     "cross": "center",
+     "c": [
+      {
+       "t": "icon",
+       "v": "place",
+       "size": 16
+      },
+      {
+       "t": "text",
+       "v": "The Practice Room",
+       "style": "bodyMedium",
+       "w": "fill"
+      }
+     ]
+    },
+    {
+     "t": "spacer",
+     "size": 4
+    },
+    {
+     "t": "text",
+     "v": "Bring your ideas for the new setlist.",
+     "style": "bodyMedium"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "card",
+     "gap": 8,
+     "c": [
+      {
+       "t": "row",
+       "c": [
+        {
+         "t": "icon",
+         "v": "event_busy",
+         "size": 24,
+         "color": "textPrimary"
+        },
+        {
+         "t": "text",
+         "v": "Cancelled",
+         "style": "labelLarge",
+         "color": "textPrimary",
+         "w": "fill"
+        }
+       ],
+       "gap": 8,
+       "cross": "center"
+      },
+      {
+       "t": "text",
+       "v": "Sat, Jul 4 · 19:00–21:00",
+       "style": "bodyMedium",
+       "color": "textPrimary"
+      },
+      {
+       "t": "text",
+       "v": "Sun, Jul 5 · 18:00–20:00",
+       "style": "bodyMedium",
+       "color": "textPrimary"
+      }
+     ]
+    },
+    {
+     "t": "spacer",
+     "size": 24
+    },
+    {
+     "t": "row",
+     "c": [
+      {
+       "t": "button",
+       "v": "Reopen voting",
+       "kind": "secondary",
+       "icon": "event_busy"
+      }
+     ],
+     "w": "fill"
+    },
+    {
+     "t": "button",
+     "v": "Edit details",
+     "kind": "text",
+     "icon": "edit"
+    }
+   ]
+  }
+ ],
+ "bottom": [
+  {
+   "t": "actionbar",
+   "menu": true,
+   "title": "Rehearsal"
+  }
+ ]
+}

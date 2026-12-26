@@ -182,16 +182,30 @@ function grantRef(scope, setlistId, uid) {
   return setlistRef(scope, setlistId).collection("grants").doc(uid);
 }
 
+/** Returns the band, or null for a personal event. */
 async function requireScopeWriter(scope, uid) {
   if (scope.bandId) {
-    requireBandWriter(await loadBand(scope.bandId), uid);
-  } else if (uid !== scope.ownerUid) {
+    const band = await loadBand(scope.bandId);
+    requireBandWriter(band, uid);
+    return band;
+  }
+  if (uid !== scope.ownerUid) {
     throw new functions.https.HttpsError(
       "permission-denied",
       "Only the owner can manage personal event sharing.",
     );
   }
+  return null;
 }
+
+/** The owner of a personal event, or anybody in the band: never a guest. */
+function belongsToScope(scope, band, uid) {
+  if (!uid) return false;
+  return scope.ownerUid === uid || (!!band && [...(band.memberUids || []),
+    ...(band.adminUids || []), ...(band.editorUids || [])].includes(uid));
+}
+
+const fullAccess = () => Object.fromEntries(AREAS.map((a) => [a, "edit"]));
 
 function inviteRef(uid, setlistId) {
   return db.collection("users").doc(uid).collection("eventInvites").doc(setlistId);
@@ -298,24 +312,6 @@ function requireBandWriter(band, uid) {
   }
 }
 
-/**
- * Rewrite the roster and the grants it implies, never separately.
- *
- * The roster (`eventKit.people`) is display data and lives on the setlist; the
- * grants derived from it live in their own documents, out of every client's
- * reach. Keeping the two in one function is what stops them drifting.
- */
-async function writeRoster(scope, setlistId, people) {
-  const clean = people.map((p) => ({ ...p, access: sanitizeAccess(p.access) }));
-  const setlist = await loadSetlist(scope, setlistId);
-  await setlistRef(scope, setlistId).update({
-    "eventKit.people": clean,
-    updatedAt: new Date().toISOString(),
-  });
-  await writeGrants(scope, setlistId, clean, setlist);
-  return clean;
-}
-
 // ---------------------------------------------------------------------------
 // Share tokens
 // ---------------------------------------------------------------------------
@@ -333,6 +329,49 @@ function parseToken(token) {
     throw new functions.https.HttpsError("invalid-argument", "Invalid link.");
   }
   return { tokenId, secret };
+}
+
+/** Setlist ids are only unique within their band or owner. */
+function shareInScope(share, scope) {
+  return scope.bandId ?
+    share.bandId === scope.bandId :
+    !share.bandId && share.ownerUid === scope.ownerUid;
+}
+
+const claimKey = (participantId, uid) => JSON.stringify([participantId, uid]);
+
+/**
+ * Claims the band has revoked on this event: claimKey -> the share refs that
+ * say so (`revokedUid`).
+ *
+ * Clearing the uid on the roster is not enough. The roster is rewritten whole
+ * by clients, so an editor that was open during the revoke saves the old uid
+ * back, and grants follow the roster. The share document is server-only.
+ */
+async function revokedClaims(scope, setlistId, tx) {
+  // Single-field query (auto-indexed); the scope is checked in memory.
+  const query = db.collection("eventShares").where("setlistId", "==", setlistId);
+  const snap = await (tx ? tx.get(query) : query.get());
+  const out = new Map();
+  for (const doc of snap.docs) {
+    const share = doc.data();
+    if (!share.revokedUid || !shareInScope(share, scope)) continue;
+    const key = claimKey(share.participantId, share.revokedUid);
+    out.set(key, [...(out.get(key) || []), doc.ref]);
+  }
+  return out;
+}
+
+/** The person without their account link: a name on the roster, no access. */
+function unlinked(person) {
+  const { uid: _uid, ...rest } = person;
+  return rest;
+}
+
+/** `people` with every revoked claim unlinked. */
+function withoutRevoked(people, revoked) {
+  return people.map((p) =>
+    p && revoked.has(claimKey(p.id, cleanString(p.uid))) ? unlinked(p) : p);
 }
 
 /** Resolve a raw token to its share, or throw. Never leaks why it failed. */
@@ -416,7 +455,10 @@ exports.createEventShare = functions.https.onCall(async (request) => {
   return { tokenId, token: `${tokenId}.${secret}`, expiresAt };
 });
 
-/** Revoke one person's link without touching anyone else's. */
+/**
+ * Revoke one person's link without touching anyone else's. If somebody already
+ * claimed the place it opens, their access to the event ends with it.
+ */
 exports.revokeEventShare = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
   const tokenId = cleanString((request.data || {}).tokenId);
@@ -431,8 +473,33 @@ exports.revokeEventShare = functions.https.onCall(async (request) => {
   await db.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     if (!doc.exists) return;
-    await requireScopeWriter(parseScope(doc.data()), uid);
-    tx.update(ref, { revoked: true, revokedAt: new Date().toISOString() });
+    const share = doc.data();
+    const scope = parseScope(share);
+    await requireScopeWriter(scope, uid);
+    // Already done. Its place may have been claimed again through a newer link.
+    if (share.revoked) return;
+    const eventRef = setlistRef(scope, share.setlistId);
+    const event = await tx.get(eventRef);
+    const kit = (event.exists && event.data().eventKit) || {};
+    const people = Array.isArray(kit.people) ? kit.people : [];
+    const person = people.find((p) => p && p.id === share.participantId);
+    const claimedBy = person ? cleanString(person.uid) : "";
+    const now = new Date().toISOString();
+    tx.update(ref, {
+      revoked: true,
+      revokedAt: now,
+      ...(claimedBy ? { revokedUid: claimedBy } : {}),
+    });
+    if (!claimedBy) return;
+    const next = people.map((p) => (p === person ? unlinked(p) : p));
+    tx.update(eventRef, { "eventKit.people": next, updatedAt: now });
+    // The setlist trigger rewrites the grants too, but revoked must mean now.
+    // Someone who also holds another place on this event keeps that one: the
+    // trigger narrows their grant to it.
+    if (!next.some((p) => p && cleanString(p.uid) === claimedBy)) {
+      tx.delete(grantRef(scope, share.setlistId, claimedBy));
+      tx.delete(inviteRef(claimedBy, share.setlistId));
+    }
   });
   return { revoked: true };
 });
@@ -607,6 +674,20 @@ exports.setEventSuggestionCandidate = functions.https.onCall(async (request) => 
   return { published };
 });
 
+/** uid -> name for the people who made links, in the band or not any more. */
+async function creatorNames(band, uids) {
+  const names = new Map(((band && band.members) || [])
+    .filter((m) => m && m.uid && m.displayName)
+    .map((m) => [m.uid, m.displayName]));
+  const unknown = [...new Set(uids)].filter((uid) => uid && !names.has(uid));
+  const users = unknown.length ?
+    await db.getAll(...unknown.map((uid) => db.collection("users").doc(uid))) : [];
+  for (const user of users) {
+    if (user.exists) names.set(user.id, user.data().displayName || "");
+  }
+  return names;
+}
+
 exports.listEventShares = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
   const scope = parseScope(request.data);
@@ -616,7 +697,7 @@ exports.listEventShares = functions.https.onCall(async (request) => {
     throw new functions.https.HttpsError("invalid-argument", "Valid scope, setlistId, and cursor are required.");
   }
   await refuseDemo(request, "list event links");
-  await requireScopeWriter(scope, uid);
+  const band = await requireScopeWriter(scope, uid);
   const setlist = await loadSetlist(scope, setlistId);
   let query = db.collection("eventShares")
     .where(scope.bandId ? "bandId" : "ownerUid", "==", scope.bandId || scope.ownerUid)
@@ -628,6 +709,7 @@ exports.listEventShares = functions.https.onCall(async (request) => {
   const hasMore = snap.docs.length > 50;
   const docs = snap.docs.slice(0, 50);
   const people = (setlist.eventKit && setlist.eventKit.people) || [];
+  const creators = await creatorNames(band, docs.map((doc) => doc.data().createdBy));
   const shares = docs.map((doc) => {
     const data = doc.data();
     const person = people.find((p) => p && p.id === data.participantId);
@@ -636,6 +718,10 @@ exports.listEventShares = functions.https.onCall(async (request) => {
       name: person ? person.name || "" : "", role: person ? person.role || "" : "",
       access: person ? sanitizeAccess(person.access) : {}, createdAt: data.createdAt || null,
       expiresAt: data.expiresAt || null,
+      createdByName: creators.get(data.createdBy) || "",
+      // The band may want to end links of somebody who is not in it any more.
+      createdByLeft: !!data.createdBy && !belongsToScope(scope, band, data.createdBy),
+      openCount: data.openCount || 0, lastOpenedAt: data.lastOpenedAt || null,
       state: data.revoked ? "revoked" : expired ? "expired" : person ? "active" : "unavailable" };
   });
   return { shares, hasMore, nextCursor: hasMore ? docs[docs.length - 1].id : null };
@@ -690,13 +776,12 @@ async function resolveViewer({ token, bandId, ownerUid, setlistId, uid }) {
   const band = scope.bandId ? await loadBand(scope.bandId) : null;
   const setlist = await loadSetlist(scope, setlistId);
 
-  if (scope.ownerUid === uid || (band && [...(band.memberUids || []),
-    ...(band.adminUids || []), ...(band.editorUids || [])].includes(uid))) {
+  if (belongsToScope(scope, band, uid)) {
     return {
       scope,
       setlistId,
       setlist,
-      access: Object.fromEntries(AREAS.map((a) => [a, "edit"])),
+      access: fullAccess(),
       canSuggest: false,
       isMember: true,
       uid,
@@ -833,9 +918,7 @@ exports.getEventView = functions.https.onCall(async (request) => {
         performerIds: i.performerIds ?? [],
       })), baseFingerprint: fingerprint }
       : { ready: false, items: null, baseFingerprint: null };
-    const all = items
-      .filter((i) => i.type !== "break" && i.songId)
-      .map((i) => i.songId);
+    const all = items.filter((i) => i.type !== "break" && i.songId);
     // Capped and SAID so: a silently short list reads as "the band only has
     // nine songs" to whoever is holding the running order at the venue.
     const wanted = all.slice(0, MAX_EVENT_SONGS);
@@ -844,12 +927,12 @@ exports.getEventView = functions.https.onCall(async (request) => {
     // rejects an empty argument list, so guard it.
     const songsCollection = scopeRef(viewer.scope).collection("songs");
     const docs = wanted.length
-      ? await db.getAll(...wanted.map((id) => songsCollection.doc(id)))
+      ? await db.getAll(...wanted.map((i) => songsCollection.doc(i.songId)))
       : [];
     const full = canView(access, "songDetail");
     songs = docs
-      .filter((d) => d.exists)
-      .map((d) => {
+      .map((d, index) => {
+        if (!d.exists) return null;
         const s = d.data();
         const mat = s.materialized || s;
         // Titles always; the chart only for someone who plays it. A wedding
@@ -862,18 +945,24 @@ exports.getEventView = functions.https.onCall(async (request) => {
         if (!full) return base;
         return {
           ...base,
-          ourKey: mat.ourKey || null,
-          ourBPM: mat.ourBPM || null,
+          // This gig's key and tempo, as GigOverride in the app does for
+          // the band. On the song, so installed app versions show it too.
+          ourKey: wanted[index].keyOverride || mat.ourKey || null,
+          ourBPM: wanted[index].bpmOverride || mat.ourBPM || null,
           notes: mat.notes || null,
           sections: mat.sections || [],
         };
-      });
+      })
+      .filter(Boolean);
     view.items = items.map((i) => ({
       id: i.id,
       songId: i.songId || null,
       type: i.type || "song",
       breakType: i.breakType || null,
       breakLabel: i.breakLabel || null,
+      // Tells two entries of one song apart when they differ in key or tempo.
+      ...(full && i.keyOverride ? { keyOverride: i.keyOverride } : {}),
+      ...(full && i.bpmOverride ? { bpmOverride: i.bpmOverride } : {}),
     }));
     view.songs = songs;
   }
@@ -917,6 +1006,18 @@ exports.getEventView = functions.https.onCall(async (request) => {
     const session = await db.collection("liveSessions").doc(live.data().sessionId).get();
     if (session.exists && isSessionLive(session.data())) view.liveSessionId = session.id;
   }
+  // The band trying out its own link is not the guest opening it.
+  if (viewer.tokenId && !belongsToScope(viewer.scope, band, viewer.uid)) {
+    try {
+      await db.collection("eventShares").doc(viewer.tokenId).update({
+        openCount: admin.firestore.FieldValue.increment(1),
+        lastOpenedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      // The guest still gets the event when the count cannot be kept.
+      console.warn(`getEventView: open not counted: ${e.message}`);
+    }
+  }
   return view;
 });
 
@@ -930,6 +1031,9 @@ exports.getEventView = functions.https.onCall(async (request) => {
  * After this the person appears in the grant arrays, so the security rules let
  * them read the live setlist and write their own area directly, without going
  * through a callable for every keystroke.
+ *
+ * The owner and the band's own members already have the event. For them nothing
+ * is bound, so the link stays free for the guest it was made for.
  */
 exports.claimEventShare = functions.https.onCall(async (request) => {
   const uid = requireAuth(request);
@@ -938,7 +1042,7 @@ exports.claimEventShare = functions.https.onCall(async (request) => {
 
   // Read-check-write in one transaction so two people opening the same link
   // cannot both pass the "unclaimed" check (last write used to win).
-  const { share, scope, next, index, setlist } = await db.runTransaction(async (tx) => {
+  const { share, scope, next, index, setlist, belongs } = await db.runTransaction(async (tx) => {
     const share = await resolveToken(token, tx);
     const scope = parseScope(share);
     const ref = setlistRef(scope, share.setlistId);
@@ -946,8 +1050,11 @@ exports.claimEventShare = functions.https.onCall(async (request) => {
     if (!snap.exists) {
       throw new functions.https.HttpsError("not-found", "Event not found.");
     }
+    const band = scope.bandId ? (await tx.get(scopeRef(scope))).data() : null;
+    if (belongsToScope(scope, band, uid)) return { share, scope, belongs: true };
     const data = snap.data();
-    const people = (data.eventKit && data.eventKit.people) || [];
+    const revoked = await revokedClaims(scope, share.setlistId, tx);
+    const people = withoutRevoked((data.eventKit && data.eventKit.people) || [], revoked);
     const i = people.findIndex((p) => p && p.id === share.participantId);
     if (i < 0) {
       throw new functions.https.HttpsError(
@@ -962,6 +1069,10 @@ exports.claimEventShare = functions.https.onCall(async (request) => {
         "This link has already been claimed by someone else.",
       );
     }
+    // A new link given to the same person lets them back in.
+    for (const old of revoked.get(claimKey(share.participantId, uid)) || []) {
+      tx.update(old, { revokedUid: admin.firestore.FieldValue.delete() });
+    }
     const n = people.slice();
     n[i] = { ...people[i], uid };
     const clean = n.map((p) => ({ ...p, access: sanitizeAccess(p.access) }));
@@ -971,6 +1082,9 @@ exports.claimEventShare = functions.https.onCall(async (request) => {
     });
     return { share, scope, next: clean, index: i, setlist: data };
   });
+  if (belongs) {
+    return { ...scope, setlistId: share.setlistId, access: fullAccess() };
+  }
   await writeGrants(scope, share.setlistId, next, setlist);
 
   return {
@@ -1217,7 +1331,8 @@ async function syncEventGrants(scope, setlistId, { before, after }) {
     const currentPeople = current && current.eventKit && current.eventKit.people;
     if (!Array.isArray(currentPeople)) return { deleted: 0, refreshed: 0 };
     const existing = await setlistRef(scope, setlistId).collection("grants").get();
-    const granted = await writeGrants(scope, setlistId, currentPeople, current);
+    const allowed = withoutRevoked(currentPeople, await revokedClaims(scope, setlistId));
+    const granted = await writeGrants(scope, setlistId, allowed, current);
     const wanted = new Set(granted.map((p) => p.uid));
     return {
       deleted: existing.docs.filter((doc) => !wanted.has(doc.id)).length,
@@ -1282,19 +1397,29 @@ async function purgeSetlistLeftovers(scope, setlistId) {
   for (const sub of ["suggestions", "eventPublication"]) {
     await db.recursiveDelete(ref.collection(sub));
   }
-  // Single-field query (auto-indexed); the scope is checked in memory because
-  // setlist ids are only unique within their band or owner.
+  // Single-field query (auto-indexed); the scope is checked in memory.
   const shares = await db
     .collection("eventShares")
     .where("setlistId", "==", setlistId)
     .get();
-  const inScope = shares.docs.filter((doc) => {
-    const share = doc.data();
-    return scope.bandId ?
-      share.bandId === scope.bandId :
-      !share.bandId && share.ownerUid === scope.ownerUid;
-  });
+  const inScope = shares.docs.filter((doc) => shareInScope(doc.data(), scope));
   await Promise.all(inScope.map((doc) => doc.ref.delete()));
+}
+
+/**
+ * The app deletes a setlist at once and offers Undo for a few seconds after
+ * (showAppSnackBar in lib/utils/snackbar.dart; several deletes in a row queue
+ * up). Undo writes back only the setlist, so nothing around it may be cleaned
+ * up while it can still come: the delete trigger waits, then syncEventGrants
+ * checks that the setlist is still gone.
+ * An object so tests can set the wait to 0.
+ */
+const setlistPurge = { delayMs: 60 * 1000 };
+const SETLIST_TRIGGER_OPTIONS = { timeoutSeconds: 180 };
+
+async function waitOutUndo(change) {
+  if (change.after.exists) return;
+  await new Promise((resolve) => setTimeout(resolve, setlistPurge.delayMs));
 }
 
 /**
@@ -1303,10 +1428,11 @@ async function purgeSetlistLeftovers(scope, setlistId) {
  * several writers — two Dart save paths, the MCP tools, and the admin SDK — and
  * only a trigger catches all of them.
  */
-exports.onBandSetlistWritten = functionsV1.firestore
+exports.onBandSetlistWritten = functionsV1.runWith(SETLIST_TRIGGER_OPTIONS).firestore
   .document("bands/{bandId}/setlists/{setlistId}")
   .onWrite(async (change, context) => {
     const { bandId, setlistId } = context.params;
+    await waitOutUndo(change);
     const out = await syncEventGrants({ bandId }, setlistId, {
       before: change.before.exists ? change.before.data() : null,
       after: change.after.exists ? change.after.data() : null,
@@ -1319,10 +1445,11 @@ exports.onBandSetlistWritten = functionsV1.firestore
     }
   });
 
-exports.onUserSetlistWritten = functionsV1.firestore
+exports.onUserSetlistWritten = functionsV1.runWith(SETLIST_TRIGGER_OPTIONS).firestore
   .document("users/{ownerUid}/setlists/{setlistId}")
   .onWrite(async (change, context) => {
     const { ownerUid, setlistId } = context.params;
+    await waitOutUndo(change);
     const out = await syncEventGrants({ ownerUid }, setlistId, {
       before: change.before.exists ? change.before.data() : null,
       after: change.after.exists ? change.after.data() : null,
@@ -1460,6 +1587,7 @@ exports.grantedParticipants = grantedParticipants;
 exports.writeGrants = writeGrants;
 exports.loadGrant = loadGrant;
 exports.syncEventGrants = syncEventGrants;
+exports.setlistPurge = setlistPurge;
 exports.sanitizeAccess = sanitizeAccess;
 exports.AREAS = AREAS;
 exports.MAX_EVENT_SONGS = MAX_EVENT_SONGS;

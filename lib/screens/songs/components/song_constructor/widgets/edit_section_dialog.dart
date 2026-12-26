@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../models/section.dart';
 import '../../../../../theme/mono_pulse_theme.dart';
 import '../../../../../utils/snackbar.dart';
+import '../../../../../widgets/app_sheet.dart';
 import '../../../../../widgets/chord_chart_view.dart';
+import '../../../../../widgets/confirmation_dialog.dart';
 import '../../../../../widgets/app_dropdown_field.dart';
 import '../../../../../widgets/custom_button.dart';
 import '../../../../../widgets/custom_text_field.dart';
 
-/// Dialog for editing a section's name, duration, and notes.
+/// Dialog for editing a section's name, duration, and notes. It draws its own
+/// handle: show it with `showDragHandle: false`.
 class EditSectionDialog extends StatefulWidget {
   const EditSectionDialog({required this.section, super.key});
   final Section section;
@@ -21,6 +26,7 @@ class _EditSectionDialogState extends State<EditSectionDialog> {
   late TextEditingController _nameController;
   late TextEditingController _notesController;
   late TextEditingController _chordController;
+  late TextEditingController _customDurationController;
   late int _duration;
   String? _selectedTemplate;
 
@@ -33,6 +39,9 @@ class _EditSectionDialogState extends State<EditSectionDialog> {
       text: widget.section.chordChart ?? '',
     );
     _duration = widget.section.duration;
+    _customDurationController = TextEditingController(
+      text: _duration > 4 ? '$_duration' : '',
+    );
     _selectedTemplate = Section.templates.contains(widget.section.name)
         ? widget.section.name
         : null;
@@ -43,11 +52,51 @@ class _EditSectionDialogState extends State<EditSectionDialog> {
     _nameController.dispose();
     _notesController.dispose();
     _chordController.dispose();
+    _customDurationController.dispose();
     super.dispose();
+  }
+
+  bool get _changed =>
+      _nameController.text != widget.section.name ||
+      _notesController.text != widget.section.notes ||
+      _chordController.text != (widget.section.chordChart ?? '') ||
+      _duration != widget.section.duration;
+
+  Future<void> _confirmDiscard() async {
+    final discard = await ConfirmationDialog.showDeleteDialog(
+      context,
+      title: 'Discard changes?',
+      message: 'What you changed in this section is not saved yet.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+    );
+    if (discard && mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    // A tap outside, Back and Close ask the route first. A swipe down does
+    // not, so the sheet takes the drag itself while something is changed.
+    return PopScope(
+      canPop: !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmDiscard());
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: _changed ? (_) {} : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SheetHandle(),
+            Flexible(child: _content(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -131,6 +180,7 @@ class _EditSectionDialogState extends State<EditSectionDialog> {
                             ),
                             child: ElevatedButton(
                               onPressed: () {
+                                _customDurationController.clear();
                                 setState(() {
                                   _duration = i;
                                 });
@@ -152,6 +202,7 @@ class _EditSectionDialogState extends State<EditSectionDialog> {
                         // ds-allow: unchanged width of the custom-duration field, only re-indented
                         width: 60,
                         child: CustomTextField(
+                          controller: _customDurationController,
                           hint: 'Custom',
                           semanticsLabel: 'Custom',
                           keyboardType: TextInputType.number,
@@ -175,6 +226,7 @@ class _EditSectionDialogState extends State<EditSectionDialog> {
                   CustomTextField(
                     label: 'Notes (e.g., guitar chords)',
                     controller: _notesController,
+                    onChanged: (_) => setState(() {}),
                     maxLines: 3,
                     maxLength: 100,
                     hint: 'Am C G',

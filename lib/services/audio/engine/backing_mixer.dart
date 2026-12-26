@@ -4,6 +4,12 @@ import 'dart:typed_data';
 import '../../../utils/bar_math.dart';
 
 /// Mono, additive backing playback on the engine's absolute frame grid.
+///
+/// The app does not play through this class. It is the written model of the
+/// Android mixer (`BackingMixer.kt`): `test/fixtures/backing_golden.json`
+/// tests both. Its own tests alone say nothing about what a phone plays.
+/// Stereo stems, songs with bars of their own and cancelled commands exist
+/// only in the Android mixer.
 class BackingMixer {
   BackingMixer(this.sampleRate) {
     if (sampleRate <= 0) throw ArgumentError.value(sampleRate, 'sampleRate');

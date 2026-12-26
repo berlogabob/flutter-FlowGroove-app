@@ -93,6 +93,8 @@ class GridRebaseTest {
             assertEquals(now, tickFrame(anchor.gridStartTick, anchor.config, anchor.epochFrame))
             assertEquals(10L, anchor.oldGridEndTick)
             assertEquals(false, anchor.config.resetPhase)
+            // Whatever was played last, a new bar starts on beat 1.
+            assertEquals(0, listIndex(anchor.gridStartTick, anchor.config))
         }
     }
 

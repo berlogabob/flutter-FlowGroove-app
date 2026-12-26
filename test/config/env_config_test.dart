@@ -11,6 +11,8 @@
 /// Coverage Target: ≥90% for EnvConfig class
 library;
 
+import 'dart:io';
+
 import 'package:flowgroove/config/env_config.dart';
 // Import web config stub for testing
 import 'package:flowgroove/services/api/web_config.stub.dart' as web_config;
@@ -104,6 +106,24 @@ void main() {
       });
     });
 
+    group('Placeholder rule', () {
+      test('templates and empty values are placeholders', () {
+        for (final value in const [
+          '',
+          'REPLACE_ME_GET_FROM_FIREBASE_CONSOLE',
+          'your_firebase_api_key_here',
+          'YOUR_KEY',
+          'none',
+        ]) {
+          expect(EnvConfig.isPlaceholder(value), isTrue, reason: value);
+        }
+      });
+
+      test('a filled-in value is not', () {
+        expect(EnvConfig.isPlaceholder('abc123'), isFalse);
+      });
+    });
+
     group('Firebase Configuration', () {
       test('should return firebaseApiKey from getter', () {
         final config = EnvConfig();
@@ -172,6 +192,28 @@ void main() {
         expect(config.twitterApiSecret, isEmpty);
         expect(config.telegramBotToken, isEmpty);
       });
+    });
+
+    // The test run has no dart-defines, so the checks above see empty values
+    // even if a key were wired up again. The source does not depend on that.
+    test('the app reads no server secret from dart-defines', () {
+      final names = {
+        for (final file in Directory('lib').listSync(recursive: true))
+          if (file is File && file.path.endsWith('.dart'))
+            for (final m in RegExp(
+              r'''fromEnvironment\(\s*['"]([A-Z0-9_]+)''',
+            ).allMatches(file.readAsStringSync()))
+              m.group(1)!,
+      };
+      expect(names, contains('FIREBASE_API_KEY'));
+      expect(
+        names.where(
+          RegExp(
+            'SECRET|TOKEN|SPOTIFY|TWITTER|TELEGRAM|RAPIDAPI|TRACK_ANALYSIS|PROXY',
+          ).hasMatch,
+        ),
+        isEmpty,
+      );
     });
 
     group('Twitter Configuration', () {

@@ -12,16 +12,27 @@ PROJECT=repsync-app-8685c
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 CHROMEDRIVER_PORT=4444
 STARTED=()
+OWN_EMULATORS=''
+KEYBOARD=''
 cleanup() {
+  if [ -n "$KEYBOARD" ]; then
+    "$ADB" -s "$DEVICE" shell ime enable "$KEYBOARD" >/dev/null 2>&1 || true
+    "$ADB" -s "$DEVICE" shell ime set "$KEYBOARD" >/dev/null 2>&1 || true
+  fi
   for pid in "${STARTED[@]:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; done
   # the emulator jars outlive the firebase CLI and would hold the ports for the next run
-  pkill -f cloud-firestore-emulator 2>/dev/null || true; pkill -f cloud-storage-rules 2>/dev/null || true; sleep 2
+  if [ -n "$OWN_EMULATORS" ]; then
+    pkill -f cloud-firestore-emulator 2>/dev/null || true; pkill -f cloud-storage-rules 2>/dev/null || true; sleep 2
+  fi
 }
 trap cleanup EXIT
 
 # --- emulators (need JDK 21+) ---
 if ! curl -s localhost:8080 >/dev/null || ! curl -s localhost:5001 >/dev/null; then
-  pkill -f 'firebase emulators' 2>/dev/null || true; pkill -f cloud-firestore-emulator 2>/dev/null || true; sleep 2
+  if curl -s localhost:8080 >/dev/null || curl -s localhost:5001 >/dev/null; then
+    echo "check_run: emulators are partly running on 8080/5001; stop them and run again" >&2; exit 1
+  fi
+  OWN_EMULATORS=1
   export JAVA_HOME="$(/usr/libexec/java_home -v 21+)" PATH="$(/usr/libexec/java_home -v 21+)/bin:$PATH"
   mkdir -p build/check
   CONFIG=firebase.json
@@ -39,11 +50,17 @@ fi
 DEFINES=()
 case "$PLATFORM" in
   android)
-    DEVICE="${DEVICE:-XPH0219904001750}"
+    DEVICE="${DEVICE:-${ANDROID_SERIAL:?android needs a device id (adb devices) or ANDROID_SERIAL}}"
     # firebase_core rewrites localhost/127.0.0.1 to the Android emulator's 10.0.2.2, which a
     # real phone cannot reach; 0.0.0.0 is not rewritten and reaches the adb-reverse listener.
     HOST=0.0.0.0
     for port in 9099 8080 9199 5001; do "$ADB" -s "$DEVICE" reverse tcp:$port tcp:$port; done
+    # The emulator's own keyboard answers the text a check types with its older copy and
+    # undoes the typing: switch it off for the run. A real phone keeps its keyboard.
+    case "$DEVICE" in emulator-*)
+      KEYBOARD="$("$ADB" -s "$DEVICE" shell settings get secure default_input_method | tr -d '\r')"
+      case "$KEYBOARD" in */*) "$ADB" -s "$DEVICE" shell ime disable "$KEYBOARD" >/dev/null || true ;; *) KEYBOARD='' ;; esac ;;
+    esac
     # The recorder checks need the microphone; the prompt itself is a manual check (RC-05).
     # flutter drive reinstalls the app (and uninstalls it at the end), so a grant made now is lost:
     # keep granting until the fresh install has the permission.
@@ -106,3 +123,4 @@ CHECK_PLATFORM="$PLATFORM" flutter drive \
   ${DEFINES[@]+"${DEFINES[@]}"} </dev/null
 
 test -f "build/check/$PLATFORM.json" && echo "wrote build/check/$PLATFORM.json"
+scripts/check_failed.sh "build/check/$PLATFORM.json"

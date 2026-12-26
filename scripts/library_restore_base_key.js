@@ -27,7 +27,11 @@
 
 const admin = require('firebase-admin');
 
-const DEFAULT_UID = '7RPi5xPJV5XeTm0SIWubea9DVjJ3';
+const DEFAULT_UID = process.env.FLOWGROOVE_UID;
+if (!DEFAULT_UID) {
+  console.error('Set FLOWGROOVE_UID to the user id to work on.');
+  process.exit(1);
+}
 const PROJECT_ID = 'repsync-app-8685c';
 const COMMIT = process.argv.includes('--commit');
 

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -53,8 +54,8 @@ class PlatformSongEncoder implements SongEncoder {
       final bytes = await output.readAsBytes();
       return bytes.isEmpty ? null : bytes;
     } catch (e) {
-      // ignore: avoid_print
-      print('toAac failed: $e');
+      // The type only: the message can hold the path of the user's song.
+      debugPrint('toAac failed: ${e.runtimeType}');
       return null;
     } finally {
       for (final file in [input, output]) {

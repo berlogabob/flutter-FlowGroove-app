@@ -9,6 +9,7 @@ import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/data/midi_song_provider.dart';
 import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/repositories/firestore_lab_repository.dart';
+import 'package:flowgroove/widgets/app_sheet.dart';
 import 'package:flowgroove/widgets/midi/arrangement_sheet.dart';
 import 'package:flowgroove/widgets/practice/launchpad_view.dart';
 import 'package:flowgroove/widgets/practice/note_editor_sheet.dart';
@@ -271,5 +272,70 @@ void main() {
     final tracks = db.stored.midiSong!.tracks;
     expect(tracks.map((t) => t.mute), [true, true]);
     expect(tracks[0].editedNotes, [0, 240, 45, 90]);
+  });
+
+  Future<ValueNotifier<bool>> pumpLeavable(
+    WidgetTester tester,
+    FakeLabFirestore db,
+    SongLabEntry entry,
+  ) async {
+    final open = ValueNotifier(true);
+    addTearDown(open.dispose);
+    await pump(
+      tester,
+      db,
+      ValueListenableBuilder(
+        valueListenable: open,
+        builder: (_, open, _) => open
+            ? LaunchpadView(entry: entry, sections: const [])
+            : const SizedBox(),
+      ),
+    );
+    return open;
+  }
+
+  testWidgets('a mixer change is saved when the launchpad is left at once', (
+    tester,
+  ) async {
+    final entry = _entry([_bass(), _drums()]);
+    final db = FakeLabFirestore(entry);
+    final open = await pumpLeavable(tester, db, entry);
+    await tester.tap(find.byTooltip('Mute Bass'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(db.writes, isEmpty);
+    open.value = false;
+    await tester.pumpAndSettle();
+    expect(db.writes, hasLength(1));
+    expect(db.stored.midiSong!.tracks[0].mute, isTrue);
+  });
+
+  testWidgets('swiping the note editor away asks before it drops a change', (
+    tester,
+  ) async {
+    final entry = _entry([
+      _bass(notes: [0, 480, 40, 100]),
+      _drums(),
+    ]);
+    final db = FakeLabFirestore(entry);
+    await pump(tester, db, LaunchpadView(entry: entry, sections: const []));
+    await tester.tap(find.byTooltip('Edit notes of Bass'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(NoteEditorSheet);
+    await tester.tap(find.bySemanticsLabel('E2 step 6'));
+    await tester.pump();
+
+    await tester.fling(find.byType(SheetHandle), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(db.writes, isEmpty);
   });
 }

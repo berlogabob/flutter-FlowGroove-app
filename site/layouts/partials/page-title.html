@@ -1,0 +1,4 @@
+{{- /* The site name is added only when the page title does not have it yet. */ -}}
+{{- $title := .Title -}}
+{{- if not (strings.Contains .Title site.Title) -}}{{- $title = printf "%s — %s" .Title site.Title -}}{{- end -}}
+{{- return $title -}}

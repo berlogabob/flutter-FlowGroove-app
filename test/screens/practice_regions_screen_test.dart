@@ -58,6 +58,14 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
   bool playing = false;
   final calls = <String>[];
 
+  /// Calls the phone's player refuses, by name.
+  final refused = <String>{};
+  int currentIndex = 0;
+
+  void _answer(String call) {
+    if (refused.contains(call)) throw StateError('player refused $call');
+  }
+
   static const duration = Duration(seconds: 20);
 
   void emit({
@@ -71,7 +79,7 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
       bufferedPosition: loadedDuration,
       duration: reportedDuration ?? loadedDuration,
       icyMetadata: null,
-      currentIndex: 0,
+      currentIndex: currentIndex,
       androidAudioSessionId: null,
     ),
   );
@@ -82,6 +90,7 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
   @override
   Future<LoadResponse> load(LoadRequest request) async {
     loadCalls++;
+    _answer('load');
     if (loadGate case final gate?) await gate;
     var source = request.audioSourceMessage;
     if (source is ConcatenatingAudioSourceMessage) {
@@ -89,6 +98,7 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
     }
     clip = source is ClippingAudioSourceMessage ? source : null;
     calls.add(clip == null ? 'load' : 'setClip');
+    currentIndex = 0;
     final uriSource = clip?.child ?? source;
     loadedUri = uriSource is UriAudioSourceMessage ? uriSource.uri : null;
     loadedDuration = clip == null
@@ -142,7 +152,24 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
   ) async => SetSkipSilenceResponse();
 
   @override
+  Future<ConcatenatingInsertAllResponse> concatenatingInsertAll(
+    ConcatenatingInsertAllRequest request,
+  ) async {
+    _answer('queue');
+    return ConcatenatingInsertAllResponse();
+  }
+
+  @override
+  Future<ConcatenatingRemoveRangeResponse> concatenatingRemoveRange(
+    ConcatenatingRemoveRangeRequest request,
+  ) async {
+    _answer('unqueue');
+    return ConcatenatingRemoveRangeResponse();
+  }
+
+  @override
   Future<SetLoopModeResponse> setLoopMode(SetLoopModeRequest request) async {
+    _answer('loopMode');
     loopMode = request.loopMode;
     return SetLoopModeResponse();
   }
@@ -179,11 +206,16 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
 }
 
 class _FakeJustAudio extends JustAudioPlatform {
+  _FakeJustAudio({this.refused});
+
+  /// What a new player refuses, see [_FakeAudioPlayer.refused].
+  final Set<String> Function()? refused;
   final players = <String, _FakeAudioPlayer>{};
 
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async =>
-      players[request.id] = _FakeAudioPlayer(request.id);
+      players[request.id] = _FakeAudioPlayer(request.id)
+        ..refused.addAll(refused?.call() ?? const {});
 
   @override
   Future<DisposePlayerResponse> disposePlayer(
@@ -287,6 +319,7 @@ class PracticeRegionsScreenFixture {
       _fetched = [];
       _sessions = _SessionLog();
       _engine = FakeBackingEngine();
+      _offline = false;
     });
   }
 
@@ -295,6 +328,9 @@ class PracticeRegionsScreenFixture {
   late List<String> _fetched;
   late _SessionLog _sessions;
   late FakeBackingEngine _engine;
+
+  /// Every download of the recording fails while this is true.
+  bool _offline = false;
 
   // ignore: unreachable_from_main, used by song_map_keys_test.dart.
   List<SongLabEntry> get savedEntries => _repo.saved;
@@ -388,6 +424,7 @@ class PracticeRegionsScreenFixture {
           ...overrides,
           audioBytesFetcherProvider.overrideWithValue((url) async {
             _fetched.add(url);
+            if (_offline) throw const SocketException('offline');
             return bytes ?? Uint8List(0);
           }),
         ],
@@ -1833,6 +1870,32 @@ void main() {
     expect(engine.commands.last.kind, BackingKind.launch);
   });
 
+  testWidgets('drums that cannot be prepared leave a song that plays alone', (
+    tester,
+  ) async {
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.text('Click'));
+    await settleAudio(tester);
+    expect(engine.loads, hasLength(1));
+    engine.loadError = StateError('full');
+    await tester.tap(find.text('Drums'));
+    await settleAudio(tester);
+    expect(
+      find.textContaining("Couldn't start click & drums."),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Play'));
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(audio.players.values.single.playing, isTrue);
+  });
+
   testWidgets('turning click on while stopped stays stopped', (tester) async {
     PracticeRegionsScreen.decodePcm = (
       bytes, {
@@ -1883,5 +1946,271 @@ void main() {
     final launch = engine.commands.single;
     expect(launch.kind, BackingKind.launch);
     expect((launch.fromBar, launch.bars, launch.loop), (5, 5, true));
+  });
+
+  testWidgets('Play works after the Loop switch failed', (tester) async {
+    await pump(tester, _entry());
+    final player = audio.players.values.single..refused.add('loopMode');
+    await tester.tap(find.byKey(const ValueKey('loop')));
+    await settleAudio(tester);
+    expect(find.textContaining("Couldn't set the loop"), findsOneWidget);
+    player.refused.clear();
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+  });
+
+  Future<_FakeAudioPlayer> playWavLoop(WidgetTester tester) async {
+    PracticeRegionsScreen.cutLoop = (_, start, end) async =>
+        '/loops/${start}_$end.wav';
+    addTearDown(() => PracticeRegionsScreen.cutLoop = loopWav);
+    audioFileCache = (_, _) async => File('/loops/take.wav');
+    await pump(tester, _entry());
+    await tester.tap(find.byKey(const ValueKey('region-pad-verse')));
+    await settleAudio(tester);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    final player = audio.players.values.single;
+    expect(player.loadedUri, 'file:///loops/0_10000.wav');
+    expect(player.playing, isTrue);
+    return player;
+  }
+
+  testWidgets('a pad works when its loop cannot wait its turn', (tester) async {
+    final player = await playWavLoop(tester);
+    player.refused.add('queue');
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/10000_20000.wav');
+    expect(player.playing, isTrue);
+    await tester.tap(find.text('Pause'));
+    await settleAudio(tester);
+    expect(player.playing, isFalse);
+  });
+
+  testWidgets('Play loads the loop again after a switch that failed', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    player.refused.addAll(['queue', 'load']);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(find.textContaining("Couldn't set the loop"), findsOneWidget);
+    player.refused.clear();
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/10000_20000.wav');
+    expect(player.loopMode, LoopModeMessage.one);
+    expect(player.playing, isTrue);
+  });
+
+  testWidgets('a pad tapped back works when the waiting loop stays', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(find.text('Next: Chorus'), findsOneWidget);
+    player.refused.add('unqueue');
+    await tester.tap(find.byKey(const ValueKey('region-pad-verse')));
+    await settleAudio(tester);
+    expect(find.text('Looping Verse 2'), findsOneWidget);
+    expect(player.loadedUri, 'file:///loops/0_10000.wav');
+    await tester.tap(find.text('Pause'));
+    await settleAudio(tester);
+    expect(player.playing, isFalse);
+  });
+
+  testWidgets('the next loop repeats when the last one stays in the list', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    player
+      ..refused.add('unqueue')
+      ..currentIndex = 1
+      ..emit();
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/10000_20000.wav');
+    expect(player.loopMode, LoopModeMessage.one);
+    expect(player.playing, isTrue);
+    await tester.tap(find.byKey(const ValueKey('region-pad-verse')));
+    await settleAudio(tester);
+    expect(find.text('Next: Verse 2'), findsOneWidget);
+  });
+
+  testWidgets('the whole song comes back after a loop that did not load', (
+    tester,
+  ) async {
+    final player = await playWavLoop(tester);
+    player.refused.addAll(['queue', 'load']);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    player.refused.clear();
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(player.loadedUri, 'file:///loops/take.wav');
+    expect(player.loopMode, LoopModeMessage.off);
+  });
+
+  testWidgets('practice with click & drums is counted after a pad change', (
+    tester,
+  ) async {
+    PracticeRegionsScreen.minLoggedMs = 0;
+    addTearDown(() => PracticeRegionsScreen.minLoggedMs = 10000);
+    PracticeRegionsScreen.decodePcm = (
+      bytes, {
+      required sampleRate,
+      required durationMs,
+    }) async => Int16List(sampleRate * durationMs ~/ 1000);
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    for (final id in ['verse', 'chorus', 'verse']) {
+      await tester.tap(find.byKey(ValueKey('region-pad-$id')));
+      await settleAudio(tester);
+    }
+    // Off: what follows is not practice.
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(
+      [for (final session in sessions.saved) session.regionName],
+      ['Whole song', 'Verse 2', 'Chorus', 'Verse 2'],
+    );
+  });
+
+  Future<_FakeAudioPlayer> audition(WidgetTester tester) async {
+    await pump(tester, _entry());
+    await tapEdit(tester);
+    await tester.tap(find.byKey(const ValueKey('marker-handle-0')));
+    await settleAudio(tester);
+    await tester.ensureVisible(find.text('Audition'));
+    await tester.tap(find.text('Audition'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Done'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await settleAudio(tester);
+    final player = audio.players.values.single;
+    expect(player.playing, isTrue);
+    return player;
+  }
+
+  testWidgets('Play goes on after the end of an audition', (tester) async {
+    final player = await audition(tester);
+    await tester.tap(find.text('Pause'));
+    await settleAudio(tester);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    await tester.pump(const Duration(seconds: 2));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+  });
+
+  testWidgets('a pad goes on after the end of an audition', (tester) async {
+    final player = await audition(tester);
+    await tapEdit(tester); // leaves Edit
+    await tester.tap(find.byKey(const ValueKey('region-pad-chorus')));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    await settleAudio(tester);
+    expect(player.playing, isTrue);
+  });
+
+  testWidgets('Analyze works after a failed try, asked only when needed', (
+    tester,
+  ) async {
+    var decodes = 0;
+    Int16List? decoded;
+    PracticeRegionsScreen.decodePcm =
+        (bytes, {required sampleRate, required durationMs}) async {
+          decodes++;
+          return decoded;
+        };
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    await pump(tester, _entry());
+    for (var i = 1; i < 4; i++) {
+      fixture.emitPosition(i * 1000);
+      await settleAudio(tester);
+    }
+    expect(decodes, 1); // the zoom asks once, not on every frame
+    await openMore(tester, 'Analyze song');
+    await runAnalysis(tester);
+    expect(find.text('Could not analyze this song.'), findsOneWidget);
+    decoded = _clickTrack();
+    await openMore(tester, 'Analyze song');
+    await runAnalysis(tester);
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('the recording is fetched again after a failed download', (
+    tester,
+  ) async {
+    var decodes = 0;
+    PracticeRegionsScreen.decodePcm =
+        (bytes, {required sampleRate, required durationMs}) async {
+          decodes++;
+          return Int16List(sampleRate * durationMs ~/ 1000);
+        };
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    fixture._offline = true;
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    expect(find.textContaining("Couldn't start click"), findsOneWidget);
+    fixture._offline = false;
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    expect(engine.loads, hasLength(1));
+    expect(decodes, 1);
+  });
+
+  testWidgets('a recording that did not load can be loaded with Retry', (
+    tester,
+  ) async {
+    var broken = true;
+    audioFileCache = (_, _) async => null;
+    JustAudioPlatform.instance = audio = _FakeJustAudio(
+      refused: () => broken ? {'load'} : {},
+    );
+    await pump(tester, _entry());
+    FilledButton play() =>
+        tester.widget<FilledButton>(find.byKey(const ValueKey('play')));
+    expect(play().onPressed, isNull);
+    expect(find.textContaining("Couldn't load the audio."), findsOneWidget);
+
+    broken = false;
+    for (final player in audio.players.values) {
+      player.refused.clear();
+    }
+    await tester.tap(find.text('Retry'));
+    await settleAudio(tester);
+    expect(find.text('Retry'), findsNothing);
+    expect(play().onPressed, isNotNull);
+  });
+
+  testWidgets('Play asks again for a zoom wave that did not download', (
+    tester,
+  ) async {
+    var decodes = 0;
+    PracticeRegionsScreen.decodePcm =
+        (bytes, {required sampleRate, required durationMs}) async {
+          decodes++;
+          return _clickTrack();
+        };
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    fixture._offline = true;
+    await pump(tester, _entry());
+    fixture._offline = false;
+    expect(decodes, 0);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(decodes, 1);
   });
 }

@@ -194,8 +194,8 @@ class Soundex {
     final encoding = StringBuffer(firstLetter);
     String? lastCode;
 
-    for (var i = 1; i < input.length; i++) {
-      final char = input[i];
+    for (var i = 1; i < upperInput.length; i++) {
+      final char = upperInput[i];
       String? code;
 
       if ('BFPV'.contains(char)) {
@@ -228,6 +228,11 @@ class Soundex {
   /// Checks if two strings sound similar based on Soundex.
   static bool isSimilar(String s1, String s2) {
     if (s1.isEmpty || s2.isEmpty) return false;
+    // Soundex reads Latin letters only: other scripts must be the same text.
+    final latin = RegExp('[A-Za-z]');
+    if (!latin.hasMatch(s1) || !latin.hasMatch(s2)) {
+      return s1.toLowerCase() == s2.toLowerCase();
+    }
     return encode(s1) == encode(s2);
   }
 

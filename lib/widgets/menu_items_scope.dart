@@ -62,35 +62,16 @@ class MenuScopeData {
 /// bar (Back / title / Menu) and its root-mode Menu dot badge, without
 /// needing an `InheritedWidget` descendant relationship it can't have.
 ///
-/// Entries are keyed by go_router location and never removed on dispose —
-/// only overwritten by a fresh registration for that same location. This
-/// sidesteps a dispose-ordering race: branch roots are kept alive forever by
-/// `StatefulShellRoute.indexedStack` and only run `initState` once, while
-/// pushed children mount/unmount on every push/pop. If a pushed child's
-/// `dispose()` blindly cleared a single shared "current" slot, popping back
-/// to a root screen would leave the shell reading a wiped value instead of
-/// the still-mounted root screen's entry. Keying by location means each
-/// screen's last-known data is always exactly where the shell looks for it,
-/// whether that screen ever runs its lifecycle callbacks again or not.
+/// Holds the screens that are open now, in mount order. Each entry is removed by
+/// its State identity, so the order in which `StatefulShellRoute.indexedStack`
+/// disposes screens does not matter.
 class MenuScopeRegistry {
   MenuScopeRegistry._();
 
-  static final Map<String, MenuScopeData> _entries = <String, MenuScopeData>{};
-
-  /// Bumped on every publish so listeners (the shell) can rebuild without
-  /// needing to know which keys changed.
+  /// Bumped on every change so listeners (the shell) can rebuild without
+  /// needing to know which entry changed.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
-  static MenuScopeData? forLocation(String location) => _entries[location];
-
-  static void publish(String location, MenuScopeData data) {
-    _entries[location] = data;
-    revision.value++;
-  }
-
-  /// Live publishers in mount order, keyed by State identity — unlike the
-  /// location map these ARE removed on dispose, which is safe because
-  /// removal is by token, immune to indexedStack dispose-ordering.
   static final List<_StackEntry> _stack = <_StackEntry>[];
 
   static void attach(
@@ -141,10 +122,18 @@ class MenuScopeRegistry {
     return null;
   }
 
+  /// The menu of the open screen at [location]; null when none is open there.
+  @visibleForTesting
+  static MenuScopeData? forLocation(String location) {
+    for (final e in _stack.reversed) {
+      if (e.location == location) return e.data;
+    }
+    return null;
+  }
+
   /// Test hook: wipe all entries between pumps.
   @visibleForTesting
   static void reset() {
-    _entries.clear();
     _stack.clear();
     revision.value++;
   }
@@ -255,7 +244,6 @@ class _MenuScopePublisherState extends State<MenuScopePublisher> {
     // context is valid) so a cross-branch push resolves to its own menu.
     final branch = CurrentBranchScope.indexOf(context) ?? -1;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      MenuScopeRegistry.publish(location, data);
       if (mounted) MenuScopeRegistry.attach(this, location, branch, data);
     });
   }

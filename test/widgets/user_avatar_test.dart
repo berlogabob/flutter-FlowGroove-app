@@ -8,7 +8,7 @@ void main() {
 
   testWidgets('shows initials when no photoURL', (tester) async {
     await tester.pumpWidget(
-      host(const UserAvatar(photoURL: null, displayName: 'Andre Berloga')),
+      host(const UserAvatar(photoURL: null, displayName: 'Ada Example')),
     );
     expect(find.text('A'), findsOneWidget);
   });
@@ -32,7 +32,7 @@ void main() {
       host(
         const UserAvatar(
           photoURL: 'https://example.com/u1.jpg',
-          displayName: 'Andre',
+          displayName: 'Ada',
         ),
       ),
     );
@@ -54,7 +54,7 @@ void main() {
       host(
         const UserAvatar(
           photoURL: null,
-          displayName: 'Andre',
+          displayName: 'Ada',
           backgroundColor: Colors.orange,
         ),
       ),

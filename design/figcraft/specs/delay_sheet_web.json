@@ -1,0 +1,127 @@
+{
+ "name": "Sound delay: Browser",
+ "page": "Sheets & Dialogs",
+ "source": "lib/widgets/metronome/delay_sheet.dart:1",
+ "slot": 55,
+ "modal": "sheet",
+ "state": "in a browser, where the person picks the output",
+ "body": [
+  {
+   "t": "sheet",
+   "gap": 0,
+   "c": [
+    {
+     "t": "text",
+     "v": "Sound delay",
+     "style": "headlineSmall",
+     "color": "textPrimary"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "text",
+     "v": "Wireless headphones sound late. Listen and tap along for 30 seconds. The delay is kept for this output, on this device.",
+     "style": "bodyMedium",
+     "color": "textPrimary"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "segmented",
+     "items": [
+      "Speaker",
+      "Cable",
+      "Bluetooth"
+     ],
+     "sel": 2
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "button",
+     "v": "Start the test",
+     "kind": "outline",
+     "w": "fill"
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "button",
+     "v": "Tap here",
+     "kind": "primary",
+     "size": "large",
+     "w": "fill",
+     "state": "disabled"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "col",
+     "c": [
+      {
+       "t": "text",
+       "v": "Start the test, or move the slider.",
+       "style": "bodyMedium",
+       "color": "textPrimary"
+      }
+     ],
+     "h": 42
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "text",
+     "v": "0 ms",
+     "style": "bodyMedium",
+     "color": "textPrimary",
+     "align": "center"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "slider",
+     "value": 0.0,
+     "trackW": 362
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "row",
+     "c": [
+      {
+       "t": "icon",
+       "v": "circle",
+       "size": 24,
+       "color": "borderSubtle"
+      },
+      {
+       "t": "button",
+       "v": "Play the click",
+       "kind": "outline",
+       "w": "fill"
+      }
+     ],
+     "gap": 12,
+     "cross": "center",
+     "w": "fill"
+    }
+   ]
+  }
+ ]
+}

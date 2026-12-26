@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../../models/beat_mode.dart';
 
 @immutable
@@ -14,7 +15,6 @@ class RenderConfig {
     required this.accentBeatFrequency,
     required this.volume,
     required this.countInBars,
-    required this.latencyOffsetFrames,
     this.subdivisionGain = 1.4,
     this.waveType = 'sine',
   });
@@ -29,7 +29,6 @@ class RenderConfig {
   final double accentBeatFrequency; // marked-accent (cyan) pitch
   final double volume;
   final int countInBars;
-  final int latencyOffsetFrames;
   final double subdivisionGain; // relative loudness of subdivision cells
   final String waveType; // 'sine' | 'square' | 'triangle' | 'sawtooth'
 

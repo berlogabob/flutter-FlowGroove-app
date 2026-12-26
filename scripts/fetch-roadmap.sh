@@ -3,7 +3,7 @@
 # so the Hugo site can render the kanban board on-page (GitHub blocks iframing).
 # Needs `gh` authed with the `project` scope. On failure, keeps the existing
 # data file so a deploy never breaks just because the API hiccuped.
-set -e
+set -eo pipefail
 cd "$(dirname "$0")/.."
 OWNER=berlogabob
 NUMBER=8
@@ -47,7 +47,7 @@ if ! gh api graphql --paginate --slurp -f query="$QUERY" -F login="$OWNER" -F nu
         state:  (.content.state // ""),
         status: (.fieldValueByName.name // "No Status")
       }]
-    }' > "$OUT.tmp"; then
+    }' > "$OUT.tmp" || [ ! -s "$OUT.tmp" ]; then
   echo "⚠️  roadmap fetch failed — keeping existing $OUT"
   rm -f "$OUT.tmp"
   exit 0

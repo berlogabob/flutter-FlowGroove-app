@@ -1,4 +1,4 @@
-# FlowGroove - Dual Deploy Makefile
+# FlowGroove - Hugo + Flutter local builds
 # =====================================
 # Hugo Landing Page + Flutter Web App
 # Architecture: docs/ root = Hugo, docs/app/ = Flutter
@@ -6,10 +6,10 @@
 # Quick Start:
 #   make hugo-build    → Build Hugo landing page to docs/
 #   make app-build     → Build Flutter app to docs/app/
-#   make deploy-all    → Build both + deploy to GitHub Pages
+#   To publish to GitHub Pages use `make deploy-pages`.
 #   make serve         → Run Hugo local dev server
 
-.PHONY: help hugo-build app-build deploy-all serve clean clean-app
+.PHONY: help hugo-build app-build serve clean clean-app
 
 include scripts/activity-release.mk
 
@@ -26,7 +26,6 @@ help:
 	@echo ""
 	@echo "  make hugo-build    # Build Hugo landing page → docs/"
 	@echo "  make app-build     # Build Flutter app → docs/app/"
-	@echo "  make deploy-all    # Build both + deploy to GitHub Pages"
 	@echo "  make serve         # Hugo local dev server"
 	@echo ""
 	@echo "📋 Architecture:"
@@ -66,7 +65,6 @@ app-build:
 	@echo "📝 Updating version.json..."
 	@./scripts/update-version-json.sh
 	@echo ""
-	@cp web/config.demo.js web/config.js
 	@echo "🔨 Building Flutter web app..."
 	@echo "   Base href: /app/ (subfolder in docs/)"
 	@flutter build web --release --base-href "/flutter-FlowGroove-app/app/"
@@ -75,31 +73,9 @@ app-build:
 	@mkdir -p docs/app
 	@rm -rf docs/app/*
 	@cp -r build/web/* docs/app/
-	@cp web/config.js docs/app/config.js 2>/dev/null || true
+	@cp web/config.demo.js docs/app/config.js
 	@echo "✅ Flutter build complete!"
 	@echo "📊 Size: $$(du -sh docs/app/ | cut -f1)"
-	@echo ""
-
-# =============================================================================
-# DEPLOY BOTH TO GITHUB PAGES
-# =============================================================================
-
-deploy-all: hugo-build app-build
-	@echo "╔═══════════════════════════════════════════════════════════╗"
-	@echo "║         Deploying to GitHub Pages                         ║"
-	@echo "╚═══════════════════════════════════════════════════════════╝"
-	@echo ""
-	@echo "📦 Adding docs/ and version metadata to git..."
-	@git add docs/ web/version.json
-	@git commit -m "deploy: hugo landing + flutter app $$(cat web/version.json 2>/dev/null | head -1)" || echo "No changes to commit"
-	@echo ""
-	@echo "🚀 Pushing to $(CURRENT_BRANCH) branch..."
-	@git push origin $(CURRENT_BRANCH)
-	@echo ""
-	@echo "✅ Deploy complete!"
-	@echo "🌐 Landing Page: https://berlogabob.github.io/flutter-FlowGroove-app/"
-	@echo "🌐 Flutter App:  https://berlogabob.github.io/flutter-FlowGroove-app/app/"
-	@echo "⏱️  GitHub Pages build: 1-2 minutes"
 	@echo ""
 
 # =============================================================================

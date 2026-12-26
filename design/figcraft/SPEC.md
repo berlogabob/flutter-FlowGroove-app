@@ -84,7 +84,7 @@ Defaults: in a column, children fill the width; in a row, they hug.
 | `fab` | `icon`, `v` | FloatingActionButton (white, charcoal border) |
 | `chip` | `v`, `sel`, `icon` | AppFilterChip |
 | `input` | `label` (drawn above the field), `hint`, `v` (filled value), `icon`, `trail`, `lines` | CustomTextField (white fill, label above). Dropdowns use the same label through `LabeledField` and `AppDropdownField`. |
-| `tile` | `lead` (icon name, initials, or a node), `title`, `sub`, `trail` (icon name / text / node / list), `pad`, `bg` | ListTile |
+| `tile` | `lead` (icon name, initials, or a node), `title`, `sub`, `trail` (icon name / text / node / list), `pad`, `bg`, `titleStyle`, `titleColor`, `subStyle`, `subColor` | ListTile |
 | `switchrow` | `title`, `sub`, `lead`, `on` | SwitchListTile |
 | `switch` / `checkbox` | `on` | controls |
 | `tabs` | `items`, `sel` (index) | TabBar |
@@ -100,7 +100,8 @@ Defaults: in a column, children fill the width; in a row, they hug.
 | `appbar` | `v` title, `sub`, `back` (default true), `leading` icon, `actions` (icon names or nodes), `style` | AppBar, headlineLarge title |
 | `bottomnav` | `sel` (Home/Songs/Bands/Setlists/More) | AppBottomBar.nav: main shell tab bar (top-level tab screens) |
 | `actionbar` | `primary` label, `icon` | AppBottomBar.actions: pushed screens' bottom bar: Back, primary action, Menu |
-| `sheet` | `c`, `bottom` (default true) | ModalBottomSheet surface |
+| `sheet` | `c`, `bottom` (default true), `close` (default true) | ModalBottomSheet surface. The handle row has the Close button; `close: false` is for content that draws its own |
+| `savebanner` | `state` (`waiting`, `refused`), `v` | OfflineIndicator.banner: a change is on this phone only, or the server refused it (Copy, Try again, Delete) |
 | `dialog` | `title`, `icon`, `c`, `actions` | AlertDialog |
 | `navitem` | `v`, `icon`, `sel` | NavTab |
 | `segment` | `v`, `sel` | ButtonSegment |
@@ -223,7 +224,7 @@ Examples: `examples/modal_dialog.json`, `examples/modal_sheet.json`.
 - **AppFilterChip:** variant State (Default, Selected, Disabled). Unselected: raised surface, default border, primary text. Selected: stone with a charcoal label. Disabled uses 38% opacity.
 - **UserAvatar:** variant Type (Initials, Icon).
 - **Switch, Checkbox:** variant State (On, Off).
-- **CustomTextField:** the label sits above the field (`FieldLabel`, `LabeledField` for non-text inputs). Variants State (Hint, Filled, Focus, Error, Disabled) and Lines (Single, Multi). All states use a 2 px border and reserve a helper line. Typed text is charcoal on the white fill in both themes. Focus uses `accentOrange`; Error uses `error` and shows the helper text; Disabled uses 38% opacity.
+- **CustomTextField:** the label sits above the field (`FieldLabel`, `LabeledField` for non-text inputs). Variants State (Hint, Filled, Focus, Error, Disabled) and Lines (Single, Multi). All states use a 2 px border and reserve a helper line. Typed text is charcoal on the white fill in both themes. Focus uses `accentOrange`; Error uses `error` and shows the helper text (`helper` in the spec node); Disabled uses 38% opacity.
 - **Slider, LinearProgressIndicator:** variant Value, in 10% steps.
 - **Tab, ButtonSegment, NavTab:** variant State.
 - **AppBottomBar:** variant Tab includes Actions and navigation tabs in one component set. Screen footers place individual NavTab instances so each tab can carry its own prototype link.
@@ -233,7 +234,8 @@ Examples: `examples/modal_dialog.json`, `examples/modal_sheet.json`.
 - **AppBar:** variant Leading (Back, None), Actions slot.
 - **AppBottomBar.actions:** a nested Primary button.
 - **AppCard:** variant Direction, Content slot.
-- **ModalBottomSheet:** variant Docked, Content slot.
+- **ModalBottomSheet:** variant Docked, Content slot. The handle row is 48 px high and holds the Close button.
+- **OfflineIndicator:** variant Lines: Single is a change that waits for the network, Multi one that the server refused.
 - **AlertDialog:** Content and Actions slots.
 - **Song Map:** SongMapPads (`pad`), SectionBlock, PartBlock, Boundary, Playhead, Minimap, Ruler, BeatGrid,
   Breadcrumb, SongMapTransport (`transport`), SongMapOverview (`overview`), SongMapTimeline (`zoomwave`) and Key have Mode (Dark, Light) variants using the

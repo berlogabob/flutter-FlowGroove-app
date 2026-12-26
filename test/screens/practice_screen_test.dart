@@ -5,6 +5,7 @@ import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/homework_provider.dart';
 import 'package:flowgroove/providers/practice_stats_provider.dart';
+import 'package:flowgroove/repositories/metronome_session_repository.dart';
 import 'package:flowgroove/screens/practice_screen.dart';
 import 'package:flowgroove/services/connectivity_service.dart';
 import 'package:flowgroove/services/last_practice_context.dart';
@@ -408,6 +409,28 @@ void main() {
     expect(find.text('Band anthem'), findsNWidgets(2));
     expect(find.textContaining('Removed song'), findsNothing);
   });
+
+  for (final (count, text) in [
+    (0, null),
+    (1, '1 session could not be read and is not counted.'),
+    (2, '2 sessions could not be read and are not counted.'),
+  ]) {
+    testWidgets('$count unreadable sessions', (tester) async {
+      await pumpPractice(tester, [
+        practiceStatsProvider.overrideWith((ref) async => PracticeStats.empty),
+        practiceSessionsProvider.overrideWith((ref) async => []),
+        metronomeSessionRepositoryProvider.overrideWithValue(
+          MetronomeSessionRepository()..unreadableCount = count,
+        ),
+        myHomeworkProvider.overrideWith((ref) async => []),
+      ]);
+      expect(
+        find.textContaining('could not be read'),
+        findsNWidgets(count.clamp(0, 1)),
+      );
+      if (text != null) expect(find.text(text), findsOneWidget);
+    });
+  }
 
   testWidgets('failed statistics show an error at once, with a Retry', (
     tester,

@@ -87,4 +87,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the word Listen is not clipped at normal text size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tunerProvider.overrideWith(_Tuner.new)],
+        child: const MaterialApp(home: Scaffold(body: TransportBar())),
+      ),
+    );
+    final label = find.text('Listen');
+    final stack = find.ancestor(of: label, matching: find.byType(Stack)).first;
+    // The word hangs under the button, so the stack must not cut it there.
+    expect(
+      tester.getRect(label).bottom,
+      greaterThan(tester.getRect(stack).bottom),
+    );
+    expect(tester.widget<Stack>(stack).clipBehavior, Clip.none);
+  });
 }

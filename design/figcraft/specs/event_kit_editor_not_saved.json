@@ -1,0 +1,570 @@
+{
+ "name": "Event kit editor · Not saved",
+ "page": "Setlists",
+ "source": "lib/screens/setlists/event_kit_editor_screen.dart",
+ "state": "the last changes were not saved",
+ "slot": 19,
+ "bg": "black",
+ "body": [
+  {
+   "t": "row",
+   "c": [
+    {
+     "t": "icon",
+     "v": "error",
+     "size": 20,
+     "color": "error"
+    },
+    {
+     "t": "text",
+     "v": "Your last changes are not saved.",
+     "style": "bodySmall",
+     "color": "error",
+     "w": "fill"
+    },
+    {
+     "t": "button",
+     "v": "Retry",
+     "kind": "text"
+    }
+   ],
+   "gap": 8,
+   "cross": "center",
+   "pad": [
+    0,
+    16,
+    0,
+    16
+   ],
+   "w": "fill"
+  },
+  {
+   "t": "col",
+   "pad": 16,
+   "c": [
+    {
+     "t": "text",
+     "v": "Open to suggest",
+     "style": "titleMedium"
+    },
+    {
+     "t": "text",
+     "v": "2 of 50 open to suggest",
+     "style": "bodyMedium"
+    },
+    {
+     "t": "switchrow",
+     "title": "Wonderwall",
+     "sub": "Oasis",
+     "on": true
+    },
+    {
+     "t": "switchrow",
+     "title": "Valerie",
+     "sub": "Amy Winehouse",
+     "on": true
+    },
+    {
+     "t": "switchrow",
+     "title": "Seven Nation Army",
+     "sub": "The White Stripes",
+     "on": false
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "text",
+     "v": "Stage plot",
+     "style": "titleMedium"
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "text",
+     "v": "Tap a zone to place people and gear. Long-press a chip to remove it. Top row is the back of the stage.",
+     "style": "bodySmall",
+     "color": "textSecondary"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "col",
+     "gap": 2,
+     "c": [
+      {
+       "t": "row",
+       "gap": 2,
+       "c": [
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "icon",
+           "v": "add",
+           "size": 14,
+           "color": "textTertiary"
+          }
+         ]
+        },
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "row",
+           "name": "Chip",
+           "w": "hug",
+           "bg": "surfaceRaised",
+           "border": "borderDefault",
+           "radius": 10,
+           "pad": [
+            0,
+            12,
+            0,
+            12
+           ],
+           "gap": 4,
+           "cross": "center",
+           "c": [
+            {
+             "t": "text",
+             "v": "🥁",
+             "style": "labelMedium",
+             "w": "hug"
+            },
+            {
+             "t": "text",
+             "v": "Drums",
+             "style": "labelMedium",
+             "w": "hug"
+            }
+           ],
+           "h": 30
+          }
+         ]
+        },
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "icon",
+           "v": "add",
+           "size": 14,
+           "color": "textTertiary"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "row",
+       "gap": 2,
+       "c": [
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "row",
+           "name": "Chip",
+           "w": "hug",
+           "bg": "surfaceRaised",
+           "border": "borderDefault",
+           "radius": 10,
+           "pad": [
+            0,
+            12,
+            0,
+            12
+           ],
+           "gap": 4,
+           "cross": "center",
+           "c": [
+            {
+             "t": "text",
+             "v": "🎸",
+             "style": "labelMedium",
+             "w": "hug"
+            },
+            {
+             "t": "text",
+             "v": "Alex",
+             "style": "labelMedium",
+             "w": "hug"
+            }
+           ],
+           "h": 30
+          }
+         ]
+        },
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "icon",
+           "v": "add",
+           "size": 14,
+           "color": "textTertiary"
+          }
+         ]
+        },
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "row",
+           "name": "Chip",
+           "w": "hug",
+           "bg": "surfaceRaised",
+           "border": "borderDefault",
+           "radius": 10,
+           "pad": [
+            0,
+            12,
+            0,
+            12
+           ],
+           "gap": 4,
+           "cross": "center",
+           "c": [
+            {
+             "t": "text",
+             "v": "🎸",
+             "style": "labelMedium",
+             "w": "hug"
+            },
+            {
+             "t": "text",
+             "v": "Sam",
+             "style": "labelMedium",
+             "w": "hug"
+            }
+           ],
+           "h": 30
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "row",
+       "gap": 2,
+       "c": [
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "icon",
+           "v": "add",
+           "size": 14,
+           "color": "textTertiary"
+          }
+         ]
+        },
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "row",
+           "name": "Chip",
+           "w": "hug",
+           "bg": "surfaceRaised",
+           "border": "borderDefault",
+           "radius": 10,
+           "pad": [
+            0,
+            12,
+            0,
+            12
+           ],
+           "gap": 4,
+           "cross": "center",
+           "c": [
+            {
+             "t": "text",
+             "v": "🎤",
+             "style": "labelMedium",
+             "w": "hug"
+            },
+            {
+             "t": "text",
+             "v": "Maya",
+             "style": "labelMedium",
+             "w": "hug"
+            }
+           ],
+           "h": 30
+          }
+         ]
+        },
+        {
+         "t": "col",
+         "w": "fill",
+         "h": 84,
+         "pad": 4,
+         "bg": "surface",
+         "border": "borderDefault",
+         "radius": 4,
+         "c": [
+          {
+           "t": "icon",
+           "v": "add",
+           "size": 14,
+           "color": "textTertiary"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "spacer",
+     "size": 4
+    },
+    {
+     "t": "text",
+     "v": "▼ audience ▼",
+     "style": "bodySmall",
+     "color": "textSecondary",
+     "align": "center"
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "text",
+     "v": "Crew & guests",
+     "style": "titleMedium"
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "chip",
+     "v": "Share links inventory",
+     "icon": "link"
+    },
+    {
+     "t": "tile",
+     "lead": "badge_outlined",
+     "title": "Jordan Lee",
+     "sub": "Sound engineer",
+     "trail": [
+      {
+       "t": "iconbtn",
+       "v": "link",
+       "size": 18
+      },
+      {
+       "t": "iconbtn",
+       "v": "close",
+       "size": 18
+      }
+     ]
+    },
+    {
+     "t": "tile",
+     "lead": "badge_outlined",
+     "title": "Taylor Reed",
+     "sub": "Photographer",
+     "trail": [
+      {
+       "t": "iconbtn",
+       "v": "link",
+       "size": 18
+      },
+      {
+       "t": "iconbtn",
+       "v": "close",
+       "size": 18
+      }
+     ]
+    },
+    {
+     "t": "chip",
+     "v": "Add person",
+     "icon": "person_add_alt"
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "text",
+     "v": "Rider / equipment",
+     "style": "titleMedium"
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "tile",
+     "lead": {
+      "t": "checkbox",
+      "on": true
+     },
+     "title": "Vocal microphones ×3",
+     "trail": "close"
+    },
+    {
+     "t": "tile",
+     "lead": {
+      "t": "checkbox",
+      "on": false
+     },
+     "title": "XLR cables ×4",
+     "trail": "close"
+    },
+    {
+     "t": "chip",
+     "v": "Add rider item",
+     "icon": "add"
+    },
+    {
+     "t": "spacer",
+     "size": 16
+    },
+    {
+     "t": "text",
+     "v": "Role cards",
+     "style": "titleMedium"
+    },
+    {
+     "t": "spacer",
+     "size": 8
+    },
+    {
+     "t": "text",
+     "v": "Everyone involved in this event — band, crew and guests. These print in the event-guide PDF.",
+     "style": "bodySmall",
+     "color": "textSecondary"
+    },
+    {
+     "t": "spacer",
+     "size": 12
+    },
+    {
+     "t": "row",
+     "gap": 12,
+     "c": [
+      {
+       "t": "card",
+       "w": 150,
+       "pad": 12,
+       "gap": 8,
+       "cross": "center",
+       "c": [
+        {
+         "t": "avatar",
+         "v": "ML",
+         "size": 44
+        },
+        {
+         "t": "text",
+         "v": "Maya Lee",
+         "align": "center"
+        },
+        {
+         "t": "text",
+         "v": "Band",
+         "style": "bodySmall",
+         "color": "accentOrange",
+         "align": "center"
+        }
+       ]
+      },
+      {
+       "t": "card",
+       "w": 150,
+       "pad": 12,
+       "gap": 8,
+       "cross": "center",
+       "c": [
+        {
+         "t": "avatar",
+         "v": "JL",
+         "size": 44
+        },
+        {
+         "t": "text",
+         "v": "Jordan Lee",
+         "align": "center"
+        },
+        {
+         "t": "text",
+         "v": "Sound engineer",
+         "style": "bodySmall",
+         "color": "accentOrange",
+         "align": "center"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bottom": [
+  {
+   "t": "actionbar",
+   "menu": false,
+   "title": "Event kit"
+  }
+ ]
+}

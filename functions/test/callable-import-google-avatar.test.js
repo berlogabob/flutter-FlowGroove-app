@@ -31,7 +31,7 @@ function buildSubject(overrides = {}) {
     getAuth: () => overrides.auth || fakeAuth,
     getBucket: () => overrides.bucket || fakeBucket,
     fetchImpl: overrides.fetchImpl ||
-      (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) })),
+      (async () => new Response(new Uint8Array(4))),
   });
   return { fn: functionsTest.wrap(fn), saved };
 }
@@ -71,5 +71,18 @@ describe("importGoogleAvatar callable", function () {
     const doc = await db.collection("users").doc("u1").get();
     assert.equal(doc.data().photoSource, "google");
     assert.equal(doc.data().photoURL, result.photoURL);
+  });
+
+  it("refuses a picture that is too large and does not wait for ever", async () => {
+    let signal;
+    const { fn, saved } = buildSubject({
+      fetchImpl: async (_, options) => {
+        signal = options.signal;
+        return new Response(new Uint8Array(5 * 1024 * 1024 + 1));
+      },
+    });
+    await assert.rejects(() => fn({ auth: { uid: "u1" } }), /too large/);
+    assert.equal(saved.length, 0);
+    assert.ok(signal instanceof AbortSignal);
   });
 });

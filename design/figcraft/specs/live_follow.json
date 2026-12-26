@@ -8,7 +8,7 @@
   {
    "t": "appbar",
    "v": "Hold On",
-   "sub": "Live · following Andre",
+   "sub": "Live · following host",
    "actions": [
     {
      "t": "badge",
@@ -166,10 +166,39 @@
        "gap": 0,
        "c": [
         {
-         "t": "text",
-         "v": "Am        F          C        G",
-         "style": "headlineSmall",
-         "color": "accentOrange"
+         "t": "row",
+         "name": "Chords",
+         "w": "fill",
+         "c": [
+          {
+           "t": "text",
+           "v": "Am",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 73
+          },
+          {
+           "t": "text",
+           "v": "F",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 66
+          },
+          {
+           "t": "text",
+           "v": "C",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 59
+          },
+          {
+           "t": "text",
+           "v": "G",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": "hug"
+          }
+         ]
         },
         {
          "t": "text",
@@ -184,10 +213,32 @@
        "gap": 0,
        "c": [
         {
-         "t": "text",
-         "v": "Am        F          C",
-         "style": "headlineSmall",
-         "color": "accentOrange"
+         "t": "row",
+         "name": "Chords",
+         "w": "fill",
+         "c": [
+          {
+           "t": "text",
+           "v": "Am",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 73
+          },
+          {
+           "t": "text",
+           "v": "F",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 66
+          },
+          {
+           "t": "text",
+           "v": "C",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": "hug"
+          }
+         ]
         },
         {
          "t": "text",
@@ -202,10 +253,39 @@
        "gap": 0,
        "c": [
         {
-         "t": "text",
-         "v": "Am        F          C        G",
-         "style": "headlineSmall",
-         "color": "accentOrange"
+         "t": "row",
+         "name": "Chords",
+         "w": "fill",
+         "c": [
+          {
+           "t": "text",
+           "v": "Am",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 73
+          },
+          {
+           "t": "text",
+           "v": "F",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 66
+          },
+          {
+           "t": "text",
+           "v": "C",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 59
+          },
+          {
+           "t": "text",
+           "v": "G",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": "hug"
+          }
+         ]
         },
         {
          "t": "text",
@@ -220,10 +300,32 @@
        "gap": 0,
        "c": [
         {
-         "t": "text",
-         "v": "F         G          C",
-         "style": "headlineSmall",
-         "color": "accentOrange"
+         "t": "row",
+         "name": "Chords",
+         "w": "fill",
+         "c": [
+          {
+           "t": "text",
+           "v": "F",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 60
+          },
+          {
+           "t": "text",
+           "v": "G",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": 71
+          },
+          {
+           "t": "text",
+           "v": "C",
+           "style": "headlineSmall",
+           "color": "accentOrange",
+           "w": "hug"
+          }
+         ]
         },
         {
          "t": "text",
@@ -251,10 +353,25 @@
        "gap": 0,
        "c": [
         {
-         "t": "text",
-         "v": "C         G",
-         "style": "bodyMedium",
-         "color": "textTertiary"
+         "t": "row",
+         "name": "Chords",
+         "w": "fill",
+         "c": [
+          {
+           "t": "text",
+           "v": "C",
+           "style": "bodyMedium",
+           "color": "textTertiary",
+           "w": 45
+          },
+          {
+           "t": "text",
+           "v": "G",
+           "style": "bodyMedium",
+           "color": "textTertiary",
+           "w": "hug"
+          }
+         ]
         },
         {
          "t": "text",
@@ -269,10 +386,25 @@
        "gap": 0,
        "c": [
         {
-         "t": "text",
-         "v": "Am        F",
-         "style": "bodyMedium",
-         "color": "textTertiary"
+         "t": "row",
+         "name": "Chords",
+         "w": "fill",
+         "c": [
+          {
+           "t": "text",
+           "v": "Am",
+           "style": "bodyMedium",
+           "color": "textTertiary",
+           "w": 51
+          },
+          {
+           "t": "text",
+           "v": "F",
+           "style": "bodyMedium",
+           "color": "textTertiary",
+           "w": "hug"
+          }
+         ]
         },
         {
          "t": "text",
@@ -302,10 +434,31 @@
     {
      "t": "chip",
      "v": "Click",
-     "icon": "volume_up_outlined"
+     "sel": true
     },
     {
-     "t": "spacer"
+     "t": "row",
+     "c": [
+      {
+       "t": "box",
+       "w": 8,
+       "h": 8,
+       "circle": true,
+       "bg": "successGreen",
+       "name": "Sync dot"
+      },
+      {
+       "t": "text",
+       "v": "In time",
+       "style": "labelMedium",
+       "color": "textSecondary",
+       "w": "fill",
+       "maxLines": 1
+      }
+     ],
+     "gap": 8,
+     "cross": "center",
+     "w": "fill"
     },
     {
      "t": "button",

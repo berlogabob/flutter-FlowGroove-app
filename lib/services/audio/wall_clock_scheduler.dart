@@ -1,8 +1,12 @@
 import 'dart:async';
 
 class WallClockScheduler {
+  /// A test passes the [stopwatch] of its own clock.
+  WallClockScheduler({Stopwatch? stopwatch})
+    : _stopwatch = stopwatch ?? Stopwatch();
+
   Timer? _timer;
-  final Stopwatch _stopwatch = Stopwatch();
+  final Stopwatch _stopwatch;
   Duration _interval = Duration.zero;
   void Function()? _callback;
   int _tickCount = 0;
@@ -15,6 +19,10 @@ class WallClockScheduler {
   int _lastSkippedTicks = 0;
   int _skippedTickCount = 0;
 
+  /// Changes when a new timer replaces the running one, so a tick whose
+  /// callback did that does not schedule a second one.
+  int _generation = 0;
+
   int get elapsedMilliseconds => _stopwatch.elapsedMilliseconds;
   int get tickCount => _tickCount;
 
@@ -26,7 +34,8 @@ class WallClockScheduler {
   /// Total skipped ticks since [start].
   int get skippedTickCount => _skippedTickCount;
 
-  void start(Duration interval, void Function() callback) {
+  /// The first tick comes after [first], or after one [interval].
+  void start(Duration interval, void Function() callback, {Duration? first}) {
     stop();
     _interval = interval;
     _callback = callback;
@@ -37,8 +46,22 @@ class WallClockScheduler {
     _skippedTickCount = 0;
     _stopwatch.reset();
     _stopwatch.start();
-    _scheduleNext();
+    retarget(first ?? interval);
   }
+
+  /// Moves the next tick to [delay] from now; later ones follow from there.
+  void retarget(Duration delay) {
+    if (_callback == null) return;
+    _generation++;
+    _timer?.cancel();
+    _pendingSkipped = 0;
+    _nextTargetUs = _stopwatch.elapsedMicroseconds + delay.inMicroseconds;
+    _timer = Timer(delay, _onTick);
+  }
+
+  /// Time until the next tick, between two ticks.
+  Duration get untilNext =>
+      Duration(microseconds: _nextTargetUs - _stopwatch.elapsedMicroseconds);
 
   /// Swap the tick interval without resetting the running phase. The already
   /// scheduled timer fires on time; subsequent ticks use the new interval.
@@ -73,8 +96,9 @@ class WallClockScheduler {
     _lastSkippedTicks = _pendingSkipped;
     _skippedTickCount += _pendingSkipped;
     _pendingSkipped = 0;
+    final generation = _generation;
     _callback!();
-    _scheduleNext();
+    if (generation == _generation) _scheduleNext();
   }
 
   void stop() {

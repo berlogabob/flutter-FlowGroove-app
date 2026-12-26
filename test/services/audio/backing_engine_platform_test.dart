@@ -227,6 +227,18 @@ void main() {
     expect(await cache.list().toList(), isEmpty);
   });
 
+  test('the first load removes what a killed app left behind', () async {
+    final left = Directory('${cache.path}/backing_old')..createSync();
+    File('${left.path}/0.pcm').writeAsBytesSync([0, 0]);
+    final other = Directory('${cache.path}/songs')..createSync();
+    await engine.load(stems());
+    expect(left.existsSync(), isFalse);
+    expect(other.existsSync(), isTrue);
+    final paths = ((calls.single.arguments as Map)['paths'] as List)
+        .cast<String>();
+    expect(paths.every((path) => File(path).existsSync()), isTrue);
+  });
+
   test('reloading replaces files without leaving old cache entries', () async {
     await engine.load(stems());
     final firstDirectory = (await cache.list().toList()).single.path;

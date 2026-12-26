@@ -49,6 +49,10 @@ final canEditProvider = Provider<bool>((ref) {
   );
 });
 
+/// The shared demo account. Its address is known at once after sign-in, before
+/// [isDemoUserProvider] has read the user document.
+const demoAccountEmail = 'demo@flowgroove.app';
+
 /// Is the current user in demo mode?
 final isDemoUserProvider = Provider<bool>((ref) {
   final userAsync = ref.watch(appUserProvider);
@@ -58,6 +62,14 @@ final isDemoUserProvider = Provider<bool>((ref) {
     error: (_, _) => false,
   );
 });
+
+/// May the current user not join a band right now? True for the demo account,
+/// and while the user document is still loading: [isDemoUserProvider] answers
+/// false then, which would let the shared demo account into a real band.
+final joinBandBlockedProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(appUserProvider).isLoading || ref.watch(isDemoUserProvider),
+);
 
 // ============================================================
 // BAND-LEVEL PERMISSION HELPERS

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flowgroove/models/api_error.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/song_suggestion.dart';
+import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/song_form_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +52,36 @@ void main() {
 
     expect(repo.writes.single.title, 'Wonderwall');
     expect(homePage, findsOneWidget);
+  });
+
+  testWidgets('without an answer Save waits 3 seconds, then stores the song', (
+    tester,
+  ) async {
+    await openAddSong(tester, repo);
+    await type(tester);
+    repo.readGate = Completer();
+    await tester.tap(find.text('Save Song'));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    expect(repo.writes.single.title, 'Wonderwall');
+    expect(homePage, findsOneWidget);
+  });
+
+  testWidgets('the songs on this phone are checked without the server', (
+    tester,
+  ) async {
+    repo.onPhone = [stored('other')];
+    final container = await openAddSong(tester, repo);
+    container.listen(songsProvider, (_, _) {});
+    await type(tester);
+    repo.readGate = Completer();
+    await tester.tap(find.text('Save Song'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(warning, findsOneWidget);
+    expect(repo.reads, 0);
   });
 
   testWidgets('a second press during the check does nothing', (tester) async {

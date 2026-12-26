@@ -6,6 +6,7 @@ import 'package:flowgroove/providers/theme_mode_provider.dart';
 import 'package:flowgroove/screens/settings/api_access_screen.dart';
 import 'package:flowgroove/router/app_router.dart';
 import 'package:flowgroove/screens/settings/app_settings_screen.dart';
+import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,7 +66,7 @@ void registerSettingsChecks() {
     await expectSeen(tester, find.text('Check Key'), 'expected the new key "Check Key" in the list', seconds: 15);
     await tapOn(tester, find.byTooltip('Revoke'), 'Revoke button');
     await see(tester, find.text('Revoke key'), 'revoke dialog');
-    await tapOn(tester, find.widgetWithText(TextButton, 'Revoke'), 'Revoke in the dialog');
+    await tapOn(tester, find.widgetWithText(CustomButton, 'Revoke'), 'Revoke in the dialog');
     await pumpUntil(tester, () => !found(find.text('Check Key')), timeout: const Duration(seconds: 15), what: 'key to leave the list');
   });
 
@@ -96,6 +97,11 @@ void registerSettingsChecks() {
       await tapOn(tester, find.text('Save Changes'), 'Save Changes button');
       await pause(tester, 3000);
       final during = (await restDoc('users/$uid/songs/$seedSongId'))['artist'];
+      // A song is saved in a transaction, and disableNetwork() does not hold transactions back on Android:
+      // the edit is then on the server already and nothing here was offline.
+      if (during == 'Offline Artist') {
+        throw CheckSkip('the save went out although the SDK network was off; check it by hand with the connection of the device cut');
+      }
       if (during != before) fail('expected the server unchanged while offline; server has "$during"');
       final local = ((await fs.doc('users/$uid/songs/$seedSongId').get(const GetOptions(source: Source.cache))).data() ?? {})['artist'];
       if (local != 'Offline Artist') fail('expected the offline edit in the local cache; cache has "$local"; on screen: ${onScreen()}');

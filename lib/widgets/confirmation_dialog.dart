@@ -27,8 +27,8 @@ class ConfirmationDialog extends StatelessWidget {
   /// The label for the confirm button.
   final String confirmLabel;
 
-  /// The label for the cancel button.
-  final String cancelLabel;
+  /// The label for the cancel button; none for a message with one button.
+  final String? cancelLabel;
 
   /// The icon to display in the dialog.
   final IconData? icon;
@@ -39,6 +39,7 @@ class ConfirmationDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       backgroundColor: context.mp.surface,
       icon: Icon(
         icon ?? (isDestructive ? Icons.warning_amber : Icons.info_outline),
@@ -58,13 +59,14 @@ class ConfirmationDialog extends StatelessWidget {
         style: TextStyle(color: context.mp.textSecondary),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(
-            cancelLabel,
-            style: TextStyle(color: context.mp.textSecondary),
+        if (cancelLabel case final label?)
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: context.mp.textSecondary,
+            ),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(label),
           ),
-        ),
         CustomButton(
           onPressed: () => Navigator.pop(context, true),
           label: confirmLabel,
@@ -99,6 +101,7 @@ class ConfirmationDialog extends StatelessWidget {
     required String title,
     required String message,
     String confirmLabel = 'Confirm',
+    String? cancelLabel = 'Cancel',
     IconData? icon,
   }) {
     return showDialog<bool>(
@@ -107,6 +110,7 @@ class ConfirmationDialog extends StatelessWidget {
         title: title,
         message: message,
         confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
         isDestructive: false,
         icon: icon,
       ),

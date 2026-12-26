@@ -14,6 +14,7 @@ import '../../services/cache_service.dart';
 import '../../services/secure_storage_service.dart';
 import '../../utils/music_role_icon.dart';
 import '../../utils/snackbar.dart';
+import '../live_session_providers.dart';
 
 /// Provider for the FirebaseAuth instance.
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
@@ -365,6 +366,9 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
   Future<void> signOut() async {
     try {
       final auth = _readFirebaseAuthOrThrow();
+      // A hosted live session ends while this user may still write it, so that
+      // followers do not wait for it to time out.
+      await ref.read(liveHostControllerProvider.notifier).end();
       // Get current user UID before signing out
       final user = auth.currentUser;
       if (user != null) {

@@ -13,10 +13,14 @@ import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../providers/permissions_provider.dart';
+import '../../repositories/setlist_repository.dart';
 import '../../services/export/pdf_service.dart';
 import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/confirmed_write.dart';
+import '../../utils/ics_export.dart';
+import '../../utils/setlist_actions.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
@@ -137,6 +141,12 @@ class SetlistViewScreen extends ConsumerWidget {
             label: 'Export to PDF',
             onTap: () => _exportPdf(context, ref, liveSetlist),
           ),
+          if (liveSetlist.eventDateTime != null)
+            AppMenuItem(
+              icon: Icons.calendar_month,
+              label: 'Add to calendar',
+              onTap: () => _addToCalendar(context, liveSetlist),
+            ),
           if (canEdit)
             AppMenuItem(
               icon: Icons.edit_outlined,
@@ -209,6 +219,12 @@ class SetlistViewScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _addToCalendar(BuildContext context, Setlist live) async {
+    if (!await shareGigIcs(live) && context.mounted) {
+      showAppSnackBar(context, 'Could not create calendar file');
+    }
   }
 
   void _openEventKit(
@@ -463,66 +479,106 @@ class SetlistViewScreen extends ConsumerWidget {
     Setlist setlist,
     SetlistItem item,
   ) async {
-    final songs = await _resolveSongs(ref, setlist);
-    final song = songs.where((s) => s.id == item.songId).firstOrNull;
-    if (song == null || !context.mounted) return;
+    Song? song;
+    await _withSongs(context, ref, setlist, (songs) async {
+      song = songs.where((s) => s.id == item.songId).firstOrNull;
+    });
+    final found = song;
+    if (found == null || !context.mounted) return;
     final result = await showGigOverrideSheet(
       context: context,
-      song: song,
+      song: found,
       keyOverride: item.keyOverride,
       bpmOverride: item.bpmOverride,
     );
-    if (result == null) return;
+    if (result == null || !context.mounted) return;
     if (result.key == item.keyOverride && result.bpm == item.bpmOverride) {
       return;
     }
     // The setlist as it was when the sheet opened: only the difference is
     // saved, so what a bandmate did behind the sheet stays.
-    final original = setlist.copyWith(bandId: bandId);
-    try {
-      final (:saved, :bothChanged) = await ref
-          .read(setlistRepositoryProvider)
-          .saveSetlistEdit(
-            original.withItemGigOverride(
-              item.id,
-              key: result.key,
-              bpm: result.bpm,
-            ),
-            original: original,
-            uid: ref.read(currentUserProvider).value?.uid,
-          );
+    await _saveGigOverride(
+      context,
+      repository: ref.read(setlistRepositoryProvider),
+      uid: ref.read(currentUserProvider).value?.uid,
+      original: setlist.copyWith(bandId: bandId),
+      item: item,
+      songTitle: found.title,
+      key: result.key,
+      bpm: result.bpm,
+    );
+  }
+
+  /// Writes one entry's gig key and BPM and says where the change is. Undo is
+  /// the same save with the values it had before.
+  Future<void> _saveGigOverride(
+    BuildContext context, {
+    required SetlistRepository repository,
+    required String? uid,
+    required Setlist original,
+    required SetlistItem item,
+    required String songTitle,
+    required String? key,
+    required int? bpm,
+    bool isUndo = false,
+  }) async {
+    final edited = original.withItemGigOverride(item.id, key: key, bpm: bpm);
+    final write = repository.saveSetlistEdit(
+      edited,
+      original: original,
+      uid: uid,
+    );
+    final ack = await awaitSetlistWrite(
+      context,
+      write,
+      failed: 'Could not save.',
+    );
+    if (ack == null) return;
+    var bothChangedFields = const <String>{};
+    if (ack == WriteAck.confirmed) {
+      final (:saved, :bothChanged) = await write;
       if (saved.effectiveItems.every((i) => i.id != item.id)) {
         if (!context.mounted) return;
         showAppSnackBar(
           context,
-          '${song.title} was removed from the setlist meanwhile.',
+          '$songTitle was removed from the setlist meanwhile.',
         );
         return;
       }
-      unawaited(
-        AnalyticsService.logGigOverrideSet(
-          isBand: bandId != null,
-          hasKey: result.key != null,
-          hasBpm: result.bpm != null,
-        ),
-      );
-      if (!context.mounted) return;
-      showAppSnackBar(
-        context,
-        bothChanged.isNotEmpty
-            ? '${song.title}: ${bothChangedMessage(bothChanged)}'
-            : result.key == null && result.bpm == null
-            ? "${song.title}: back to the song's key and BPM"
-            : '${song.title}: key and BPM set for this gig',
-      );
-    } catch (e, stack) {
-      if (context.mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(e, what: 'Could not save.', stackTrace: stack),
-        );
-      }
+      bothChangedFields = bothChanged;
     }
+    unawaited(
+      AnalyticsService.logGigOverrideSet(
+        isBand: bandId != null,
+        hasKey: key != null,
+        hasBpm: bpm != null,
+      ),
+    );
+    if (!context.mounted) return;
+    final said = bothChangedFields.isNotEmpty
+        ? '$songTitle: ${bothChangedMessage(bothChangedFields)}'
+        : key == null && bpm == null
+        ? "$songTitle: back to the song's key and BPM"
+        : '$songTitle: key and BPM set for this gig';
+    showAppSnackBar(
+      context,
+      '$said${savedNote(ack)}',
+      actionLabel: isUndo ? null : 'Undo',
+      analyticsAction: isUndo ? null : 'gig_override',
+      onAction: isUndo
+          ? null
+          : () => _saveGigOverride(
+              context,
+              repository: repository,
+              uid: uid,
+              original: edited,
+              item: item,
+              songTitle: songTitle,
+              key: item.keyOverride,
+              bpm: item.bpmOverride,
+              isUndo: true,
+            ),
+    );
   }
 
   /// Opens the tapped song's Song Page on the Sheet tab (explicit — the
@@ -561,6 +617,25 @@ class SetlistViewScreen extends ConsumerWidget {
         .toList();
   }
 
+  Future<void> _withSongs(
+    BuildContext context,
+    WidgetRef ref,
+    Setlist setlist,
+    Future<void> Function(List<Song> songs) use,
+  ) => withSetlistSongs(
+    context,
+    load: () => _resolveSongs(ref, setlist),
+    reload: () {
+      if (bandId == null) {
+        ref.invalidate(songsProvider);
+      } else {
+        ref.invalidate(bandSongsProvider(bandId!));
+        ref.invalidate(eventGuestSongsProvider((bandId!, setlist.id)));
+      }
+    },
+    use: use,
+  );
+
   /// Mirrors `SetlistsListScreen._openInMetronome`: loads the current songs,
   /// hands them to the metronome queue, and pushes the metronome screen.
   Future<void> _openInMetronome(
@@ -568,25 +643,30 @@ class SetlistViewScreen extends ConsumerWidget {
     WidgetRef ref,
     Setlist setlist,
   ) async {
-    final songs = await _resolveSongs(ref, setlist);
-    if (!context.mounted) return;
-    final loaded = ref
-        .read(metronomeProvider.notifier)
-        .loadSetlistQueue(setlist, availableSongs: songs, sourceBandId: bandId);
-    if (!loaded) {
-      showAppSnackBar(
-        context,
-        'This setlist is empty or has unavailable songs.',
+    await _withSongs(context, ref, setlist, (songs) async {
+      if (!context.mounted) return;
+      final loaded = ref
+          .read(metronomeProvider.notifier)
+          .loadSetlistQueue(
+            setlist,
+            availableSongs: songs,
+            sourceBandId: bandId,
+          );
+      if (!loaded) {
+        showAppSnackBar(
+          context,
+          'This setlist is empty or has unavailable songs.',
+        );
+        return;
+      }
+      unawaited(
+        AnalyticsService.logSetlistPerformed(
+          isBand: bandId != null,
+          songCount: songs.length,
+        ),
       );
-      return;
-    }
-    unawaited(
-      AnalyticsService.logSetlistPerformed(
-        isBand: bandId != null,
-        songCount: songs.length,
-      ),
-    );
-    await context.pushNamed('metronome');
+      await context.pushNamed('metronome');
+    });
   }
 
   Future<void> _openConcertMode(
@@ -594,24 +674,29 @@ class SetlistViewScreen extends ConsumerWidget {
     WidgetRef ref,
     Setlist setlist,
   ) async {
-    final songs = await _resolveSongs(ref, setlist);
-    if (!context.mounted) return;
-    final loaded = ref
-        .read(metronomeProvider.notifier)
-        .loadSetlistQueue(setlist, availableSongs: songs, sourceBandId: bandId);
-    if (!loaded) {
-      showAppSnackBar(
-        context,
-        'This setlist is empty or has unavailable songs.',
+    await _withSongs(context, ref, setlist, (songs) async {
+      if (!context.mounted) return;
+      final loaded = ref
+          .read(metronomeProvider.notifier)
+          .loadSetlistQueue(
+            setlist,
+            availableSongs: songs,
+            sourceBandId: bandId,
+          );
+      if (!loaded) {
+        showAppSnackBar(
+          context,
+          'This setlist is empty or has unavailable songs.',
+        );
+        return;
+      }
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ConcertModeScreen(),
+          fullscreenDialog: true,
+        ),
       );
-      return;
-    }
-    await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const ConcertModeScreen(),
-        fullscreenDialog: true,
-      ),
-    );
+    });
   }
 
   Future<void> _share(
@@ -619,9 +704,10 @@ class SetlistViewScreen extends ConsumerWidget {
     WidgetRef ref,
     Setlist setlist,
   ) async {
-    final songs = await _resolveSongs(ref, setlist);
-    if (!context.mounted) return;
-    shareSetlistLinks(context, setlist, songs);
+    await _withSongs(context, ref, setlist, (songs) async {
+      if (!context.mounted) return;
+      shareSetlistLinks(context, setlist, songs);
+    });
   }
 
   Future<void> _exportPdf(
@@ -630,20 +716,22 @@ class SetlistViewScreen extends ConsumerWidget {
     Setlist setlist,
   ) async {
     final choice = await pickSetlistPdfExport(context, setlist);
-    if (choice == null) return;
-    try {
-      await PdfService.exportSetlist(
-        setlist,
-        await _resolveSongs(ref, setlist),
-        layout: choice.layout,
-        performerId: choice.performerId,
-      );
-    } catch (e, stack) {
-      if (!context.mounted) return;
-      showAppSnackBar(
-        context,
-        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
-      );
-    }
+    if (choice == null || !context.mounted) return;
+    await _withSongs(context, ref, setlist, (songs) async {
+      try {
+        await PdfService.exportSetlist(
+          setlist,
+          songs,
+          layout: choice.layout,
+          performerId: choice.performerId,
+        );
+      } catch (e, stack) {
+        if (!context.mounted) return;
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+        );
+      }
+    });
   }
 }

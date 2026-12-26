@@ -1,6 +1,6 @@
 # P30 walkthrough, phase 2: the real user flow
 
-2026-10-23 · device `XPH0219904001750` (Huawei P30, `com.flowgroove.app` 0.28.0/367) · HEAD `e01797d8` · read-only.
+2026-10-23 · device `<device-serial>` (Huawei P30, `com.flowgroove.app` 0.28.0/367) · HEAD `e01797d8` · read-only.
 Phase 1 covered Song → Lab → Backing → Drums → Pattern editor → Launchpad (see `../EVIDENCE.md` D01–D10). This pass covers the surfaces around it: Home, Practice, Recorder, Rehearsals, Concert Mode, Setlists, Lab tasks and Import.
 Navigation used `uiautomator` text dumps (exact UI strings below) plus screenshots in `evidence/`.
 

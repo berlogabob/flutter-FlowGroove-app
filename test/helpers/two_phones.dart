@@ -11,6 +11,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+// ignore: depend_on_referenced_packages
+import 'package:cloud_firestore_platform_interface/cloud_firestore_platform_interface.dart'
+    show FieldValuePlatform;
+// ignore: depend_on_referenced_packages, implementation_imports
+import 'package:cloud_firestore_platform_interface/src/method_channel/method_channel_field_value.dart'
+    show FieldValueType, MethodChannelFieldValue;
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/repositories/setlist_repository.dart';
 import 'package:flowgroove/services/firestore_service.dart';
@@ -121,6 +127,9 @@ class FakePhone extends Fake implements FirebaseFirestore {
       _Collection(this, collectionPath);
 
   @override
+  WriteBatch batch() => _Batch(this);
+
+  @override
   Future<T> runTransaction<T>(
     TransactionHandler<T> transactionHandler, {
     Duration timeout = const Duration(seconds: 30),
@@ -147,7 +156,9 @@ class _Collection extends Fake implements CollectionReference<Json> {
 
   @override
   DocumentReference<Json> doc([String? path]) =>
-      _Document(phone, '${this.path}/$path');
+      _Document(phone, '${this.path}/${path ?? 'auto-${_nextId++}'}');
+
+  static var _nextId = 0;
 }
 
 class _Document extends Fake implements DocumentReference<Json> {
@@ -188,10 +199,42 @@ class _Document extends Fake implements DocumentReference<Json> {
   );
 
   @override
+  Future<void> delete() => phone._write({}, (docs) => docs.remove(path));
+
+  @override
   Future<void> update(Map<Object, Object?> data) =>
       phone._write(data.cast<String, dynamic>(), (docs) {
         _update(docs, path, data.cast<String, Object?>());
       });
+}
+
+class _Batch extends Fake implements WriteBatch {
+  _Batch(this.phone);
+
+  final FakePhone phone;
+  final _writes = <void Function(Map<String, Json>)>[];
+  final _bodies = <Json>[];
+
+  @override
+  void update<T>(DocumentReference<T> document, T data) {
+    final body = data as Json;
+    _bodies.add(body);
+    _writes.add((docs) => _update(docs, document.path, body));
+  }
+
+  @override
+  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) {
+    _bodies.add(data as Json);
+    _writes.add((docs) => _set(docs, document.path, data, merge: false));
+  }
+
+  /// One entry in [FakePhone.writes]: the first document's.
+  @override
+  Future<void> commit() => phone._write(_bodies.first, (docs) {
+    for (final write in _writes) {
+      write(docs);
+    }
+  });
 }
 
 class _Transaction extends Fake implements Transaction {
@@ -301,8 +344,16 @@ void _update(Map<String, Json> docs, String path, Map<String, Object?> data) {
     }
     if (value == FieldValue.increment(1)) {
       target[parts.last] = (target[parts.last] as int? ?? 0) + 1;
+    } else if (value == FieldValue.delete()) {
+      target.remove(parts.last);
     } else if (value is FieldValue) {
-      target.remove(parts.last); // The only other one used is delete().
+      final union =
+          FieldValuePlatform.getDelegate(value) as MethodChannelFieldValue;
+      assert(union.type == FieldValueType.arrayUnion);
+      target[parts.last] = {
+        ...?target[parts.last] as List?,
+        ...union.value as List,
+      }.toList();
     } else {
       target[parts.last] = jsonDecode(jsonEncode(value));
     }
@@ -341,6 +392,18 @@ class ServiceOver extends Fake implements FirestoreService {
   @override
   Future<void> saveBandSetlist(Setlist setlist, String bandId) =>
       setlists.saveBandSetlist(setlist, bandId);
+
+  @override
+  Future<void> deleteSetlist(String setlistId, {String? uid}) =>
+      setlists.deleteSetlist(setlistId, uid: uid);
+
+  @override
+  Future<void> deleteBandSetlist(String bandId, String setlistId) =>
+      setlists.deleteBandSetlist(bandId, setlistId);
+
+  @override
+  Future<void> restoreSetlist(Setlist setlist, {String? bandId, String? uid}) =>
+      restoreSetlistIn(setlists, setlist, bandId: bandId, uid: uid);
 
   @override
   Future<void> updateEventKitArea({

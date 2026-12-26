@@ -179,7 +179,26 @@ service cloud.firestore {
       // resource is null on create — no prior document, nothing to clobber.
       return resource == null ||
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eventKit']) ||
-        touchesOnlyEventKit();
+        touchesOnlyEventKit() ||
+        sameEventKit();
+    }
+
+    /// The event kit holds the same content before and after the write. Older
+    /// app versions write `eventKit: null` for a setlist without one and fill
+    /// in the empty areas, which changes the field but loses nothing. A new
+    /// area of the event kit must be named here too.
+    function sameEventKit() {
+      return eventKitArea(request.resource.data, 'stage', {}) ==
+          eventKitArea(resource.data, 'stage', {}) &&
+        eventKitArea(request.resource.data, 'people', []) ==
+          eventKitArea(resource.data, 'people', []) &&
+        eventKitArea(request.resource.data, 'rider', []) ==
+          eventKitArea(resource.data, 'rider', []);
+    }
+
+    function eventKitArea(data, area, empty) {
+      let kit = data.get('eventKit', null);
+      return kit == null ? empty : kit.get(area, empty);
     }
 
     /// The write changes nothing outside the event kit. Keeps an area editor
@@ -198,15 +217,20 @@ service cloud.firestore {
         .affectedKeys().hasOnly([area]);
     }
 
-    /// The write changes only the event's OWN fields — never eventKit, which
-    /// carries the roster the grants are derived from. An allowlist, not a
-    /// denylist: a field added to the model later is refused until it is named
-    /// here, which is the safe direction to fail.
-    function touchesOnlyEventFields() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-        'name', 'description', 'eventDateTime', 'eventLocation',
-        'items', 'songIds', 'totalDuration', 'assignments', 'updatedAt'
-      ]);
+    /// The write changes only the event's OWN fields, and of those only the
+    /// areas granted for editing: [info] is 'eventInfo', [order] is
+    /// 'runningOrder'. Never eventKit, which carries the roster the grants are
+    /// derived from. An allowlist, not a denylist: a field added to the model
+    /// later is refused until it is named here, which is the safe direction to
+    /// fail.
+    function touchesOnlyGrantedEventFields(info, order) {
+      return (info || order) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['updatedAt']
+            .concat(info
+              ? ['name', 'description', 'eventDateTime', 'eventLocation'] : [])
+            .concat(order
+              ? ['items', 'songIds', 'totalDuration', 'assignments'] : []));
     }
 
     function isValidUserProfileCreate(userId) {
@@ -271,7 +295,12 @@ service cloud.firestore {
       match /players/{uid} {
         allow read: if isAuthenticated();
         allow create, update: if request.auth.uid == uid &&
-          request.resource.data.keys().hasOnly(['name', 'role', 'updatedAt']);
+          request.resource.data.keys().hasOnly(['name', 'role', 'updatedAt']) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() <= 200 &&
+          request.resource.data.role is string &&
+          request.resource.data.role.size() <= 40 &&
+          exists(/databases/$(database)/documents/liveSessions/$(sessionId));
         allow delete: if request.auth.uid == uid;
       }
     }
@@ -376,7 +405,8 @@ service cloud.firestore {
           isAuthenticated() &&
           isNotDemo(request.auth.uid) &&
           (isGlobalBandEditorOrAdmin(bandId) ||
-            resource.data.authorId == request.auth.uid);
+            (isGlobalBandMember(bandId) &&
+              resource.data.authorId == request.auth.uid));
       }
     }
 
@@ -434,13 +464,13 @@ service cloud.firestore {
         );
 
       // A non-member escalated to run the event itself — a manager standing in
-      // for the band on one night. Event fields only: never eventKit, which
-      // carries the roster the grants are derived from.
+      // for the band on one night. The granted event fields only: never
+      // eventKit, which carries the roster the grants are derived from.
       allow update: if isAuthenticated() &&
         isNotDemo(request.auth.uid) &&
-        (hasEventArea(bandId, setlistId, 'runningOrder', 'edit') ||
-          hasEventArea(bandId, setlistId, 'eventInfo', 'edit')) &&
-        touchesOnlyEventFields();
+        touchesOnlyGrantedEventFields(
+          hasEventArea(bandId, setlistId, 'eventInfo', 'edit'),
+          hasEventArea(bandId, setlistId, 'runningOrder', 'edit'));
 
       // Band admins can delete (non-demo only)
       allow delete: if isAuthenticated() &&
@@ -528,7 +558,9 @@ service cloud.firestore {
           isGlobalBandMember(bandId) &&
           request.auth.uid == uid;
         allow delete: if isAuthenticated() &&
-          isNotDemo(request.auth.uid) && request.auth.uid == uid;
+          isNotDemo(request.auth.uid) &&
+          isGlobalBandMember(bandId) &&
+          request.auth.uid == uid;
       }
     }
 
@@ -550,8 +582,9 @@ service cloud.firestore {
       allow update: if isAuthenticated() && isOwner(userId) &&
         isNotDemo(userId) &&
         // Prevent users from escalating their own accessRole
-        (request.resource.data.accessRole == resource.data.accessRole ||
-         request.resource.data.accessRole == 'member') &&
+        // (older profiles have no accessRole: that means 'member').
+        request.resource.data.get('accessRole', 'member') in
+          ['member', resource.data.get('accessRole', 'member')] &&
         !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(serverOwnedUserFields());
 
@@ -611,7 +644,10 @@ service cloud.firestore {
       // Setlists subcollection — owner can manage (non-demo)
       match /setlists/{setlistId} {
         allow read: if isAuthenticated() && isOwner(userId);
-        allow write, delete: if isAuthenticated() && isOwner(userId) && isNotDemo(userId);
+        // eventKitIsSafe: guests edit the event kit here too, see band setlists.
+        allow create, update: if isAuthenticated() && isOwner(userId) &&
+          isNotDemo(userId) && eventKitIsSafe();
+        allow delete: if isAuthenticated() && isOwner(userId) && isNotDemo(userId);
 
         allow update: if isAuthenticated() && isNotDemo(request.auth.uid) &&
           touchesOnlyEventKit() && (
@@ -619,9 +655,9 @@ service cloud.firestore {
             (hasPersonalEventArea(userId, setlistId, 'rider', 'edit') && touchesOnlyArea('rider'))
           );
         allow update: if isAuthenticated() && isNotDemo(request.auth.uid) &&
-          (hasPersonalEventArea(userId, setlistId, 'runningOrder', 'edit') ||
-            hasPersonalEventArea(userId, setlistId, 'eventInfo', 'edit')) &&
-          touchesOnlyEventFields();
+          touchesOnlyGrantedEventFields(
+            hasPersonalEventArea(userId, setlistId, 'eventInfo', 'edit'),
+            hasPersonalEventArea(userId, setlistId, 'runningOrder', 'edit'));
 
         match /eventPublication/{doc} {
           allow read, write: if false;
@@ -669,6 +705,13 @@ service cloud.firestore {
         allow create: if isAuthenticated() && isOwner(userId) && isNotDemo(userId);
         allow update, delete: if false;
       }
+    }
+
+    // App settings the owner changes in the console, e.g. the lowest build
+    // still allowed (appConfig/minVersion).
+    match /appConfig/{doc} {
+      allow read: if isAuthenticated();
+      allow write: if false;
     }
 
     // ============================================================

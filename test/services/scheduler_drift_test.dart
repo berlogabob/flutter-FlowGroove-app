@@ -1,66 +1,40 @@
-import 'dart:async';
-
 import 'package:flowgroove/services/audio/wall_clock_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fake_stopwatch.dart';
+
 void main() {
   group('WallClockScheduler drift test', () {
-    test('cumulative drift < 50ms over 30 seconds at 120 BPM', () async {
-      const bpm = 120;
-      const intervalMs = 60000 ~/ bpm; // 500ms
-      const expectedTickCount = 60; // 30 seconds worth of ticks at 500ms
-      const maxCumulativeDriftMs = 50;
-
-      final scheduler = WallClockScheduler();
-      final stopwatch = Stopwatch()..start();
+    testWidgets('cumulative drift < 50ms over 30 seconds at 120 BPM', (
+      tester,
+    ) async {
+      const interval = Duration(milliseconds: 500);
+      const expectedTickCount = 60; // 30 seconds
+      // The wall clock: the test clock plus the time the callbacks ate.
+      final from = tester.binding.clock.now();
+      var busy = 0;
+      int micros() =>
+          tester.binding.clock.now().difference(from).inMicroseconds + busy;
+      final scheduler = WallClockScheduler(stopwatch: FakeStopwatch(micros));
       final drifts = <int>[];
-      var tickCount = 0;
 
-      final completer = Completer<void>();
-
-      scheduler.start(const Duration(milliseconds: intervalMs), () {
-        // Wall-clock position includes ticks the scheduler skipped after
-        // event-loop stalls (skips keep phase; they don't accumulate drift).
+      scheduler.start(interval, () {
         final position = scheduler.tickCount + scheduler.skippedTickCount;
-        final expectedTime = position * intervalMs;
-        final actualTime = stopwatch.elapsedMilliseconds;
-        drifts.add(actualTime - expectedTime);
-        tickCount++;
-        if (position >= expectedTickCount) {
-          if (!completer.isCompleted) completer.complete();
-        }
+        drifts.add(micros() ~/ 1000 - position * interval.inMilliseconds);
+        // 20 ms of work in every tick: a scheduler that counted from the end
+        // of the callback would be 1.2 s late after 60 ticks.
+        busy += 20000;
       });
-
-      // Wait for all ticks with a generous timeout
-      await completer.future.timeout(
-        const Duration(seconds: 35),
-        onTimeout: () {},
-      );
-
+      while (micros() < 30000000) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       scheduler.stop();
 
-      // Calculate cumulative drift as sum of absolute per-tick drifts
-      final cumulativeDriftMs = drifts.fold<int>(0, (sum, d) => sum + d.abs());
-      final avgDrift = cumulativeDriftMs / drifts.length;
-      final maxDrift = drifts
-          .map((d) => d.abs())
-          .reduce((a, b) => a > b ? a : b);
-      final finalDrift = drifts.last.abs();
-
-      print('Ticks fired: $tickCount (skipped: ${scheduler.skippedTickCount})');
-      print('Cumulative absolute drift: ${cumulativeDriftMs}ms');
-      print('Average drift per tick: ${avgDrift.toStringAsFixed(2)}ms');
-      print('Max single-tick drift: ${maxDrift}ms');
-      print('Final tick drift: ${finalDrift}ms');
-
       expect(
-        tickCount + scheduler.skippedTickCount,
+        scheduler.tickCount + scheduler.skippedTickCount,
         greaterThanOrEqualTo(expectedTickCount - 1),
       );
-      // The WallClockScheduler is self-correcting: the final tick's drift
-      // represents the true cumulative drift (not the sum of absolute drifts).
-      // Use final tick drift as the measure of scheduler accuracy.
-      expect(finalDrift, lessThan(maxCumulativeDriftMs));
-    }, timeout: const Timeout(Duration(seconds: 40)));
+      expect(drifts.last.abs(), lessThan(50));
+    });
   });
 }

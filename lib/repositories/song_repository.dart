@@ -9,6 +9,9 @@ import '../models/song.dart';
 /// - Testability through dependency injection
 /// - Swappable data sources
 /// - Clear separation of concerns
+///
+/// Without a connection a write waits on the device and its future with it:
+/// screens wait through `awaitServerAck`, which says "queued" after 10 s.
 abstract class SongRepository {
   /// Saves a song to the user's personal collection.
   Future<void> saveSong(Song song, {String? uid});
@@ -37,8 +40,7 @@ abstract class SongRepository {
   /// stays as it is stored now, so no copy of the song is needed to save.
   ///
   /// The song is in the band [bandId], or in the library of [uid]. True when
-  /// there is no connection and the change waits on the device to be sent. A
-  /// song linked to the catalog can't wait: there it is a network error.
+  /// there is no connection and the change waits on the device to be sent.
   Future<bool> updateSongFields(
     String songId, {
     Map<String, dynamic> fields = const {},

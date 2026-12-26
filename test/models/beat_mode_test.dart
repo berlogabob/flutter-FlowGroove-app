@@ -98,25 +98,25 @@ void main() {
 
     group('BeatMode cycling', () {
       test('can cycle from normal to accent', () {
-        final nextMode = _cycleBeatMode(BeatMode.normal);
+        final nextMode = BeatMode.normal.next();
         expect(nextMode, BeatMode.accent);
       });
 
       test('can cycle from accent to silent', () {
-        final nextMode = _cycleBeatMode(BeatMode.accent);
+        final nextMode = BeatMode.accent.next();
         expect(nextMode, BeatMode.silent);
       });
 
       test('can cycle from silent to normal', () {
-        final nextMode = _cycleBeatMode(BeatMode.silent);
+        final nextMode = BeatMode.silent.next();
         expect(nextMode, BeatMode.normal);
       });
 
       test('full cycle returns to start', () {
         var mode = BeatMode.normal;
-        mode = _cycleBeatMode(mode); // accent
-        mode = _cycleBeatMode(mode); // silent
-        mode = _cycleBeatMode(mode); // normal
+        mode = mode.next(); // accent
+        mode = mode.next(); // silent
+        mode = mode.next(); // normal
         expect(mode, BeatMode.normal);
       });
     });
@@ -232,15 +232,28 @@ void main() {
       );
     });
   });
-}
 
-BeatMode _cycleBeatMode(BeatMode current) {
-  switch (current) {
-    case BeatMode.normal:
-      return BeatMode.accent;
-    case BeatMode.accent:
-      return BeatMode.silent;
-    case BeatMode.silent:
-      return BeatMode.normal;
-  }
+  group('resolveClickGain', () {
+    double gain(BeatMode mode, {bool isMainBeat = false, bool accents = true}) =>
+        resolveClickGain(
+          mode: mode,
+          isMainBeat: isMainBeat,
+          accentEnabled: accents,
+          subdivisionGain: 1.5,
+        );
+
+    test('a subdivision carries the subdivision gain', () {
+      expect(gain(BeatMode.normal), 1.5);
+    });
+
+    test('the main beat stays at 1, unless accents are off', () {
+      expect(gain(BeatMode.normal, isMainBeat: true), 1);
+      expect(gain(BeatMode.normal, isMainBeat: true, accents: false), 1.5);
+    });
+
+    test('a marked accent stays at 1 anywhere', () {
+      expect(gain(BeatMode.accent), 1);
+      expect(gain(BeatMode.accent, accents: false), 1);
+    });
+  });
 }

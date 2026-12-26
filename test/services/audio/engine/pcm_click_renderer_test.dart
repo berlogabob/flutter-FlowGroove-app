@@ -7,7 +7,6 @@ RenderConfig cfg({
   int bpm = 120,
   int beats = 4,
   int sub = 1,
-  int latency = 0,
   String wave = 'sine',
   double accentFrequency = 1600,
   double beatFrequency = 800,
@@ -24,7 +23,6 @@ RenderConfig cfg({
   accentBeatFrequency: accentBeatFrequency,
   volume: 1,
   countInBars: 0,
-  latencyOffsetFrames: latency,
   waveType: wave,
 );
 
@@ -75,19 +73,6 @@ void main() {
     },
   );
 
-  test(
-    'latency offset shifts every click earlier by exactly latencyOffsetFrames',
-    () {
-      final r = PcmClickRenderer(sampleRate: sr);
-      final c = cfg(latency: 480); // 10ms @48k
-      final pcm = r
-          .renderChunk(config: c, startFrame: 0, frameCount: 48000)
-          .toList();
-      // tick 1 at 24000, shifted to 23520
-      expect((firstOnset(pcm, 23500) - 23520).abs() <= 5, isTrue);
-    },
-  );
-
   test('no accumulating drift: click at tick 100 lands at the exact frame', () {
     final r = PcmClickRenderer(sampleRate: sr);
     final c = cfg(); // 24000 frames per tick
@@ -100,6 +85,15 @@ void main() {
     final onset = firstOnset(pcm, 0); // index within the window
     // onset is (expected - (expected-100)) = 100, plus the 4-frame accent attack
     expect((onset - 100).abs() <= 5, isTrue);
+  });
+
+  test('a click that begins in one chunk goes on in the next', () {
+    final r = PcmClickRenderer(sampleRate: sr);
+    // Tick 1 begins at 24000, 100 frames before the end of the first chunk.
+    final next = r
+        .renderChunk(config: cfg(), startFrame: 24100, frameCount: 4000)
+        .toList();
+    expect(firstOnset(next, 0), lessThan(20));
   });
 
   test('waveType changes the rendered waveform', () {

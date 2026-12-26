@@ -34,10 +34,10 @@ void main() {
   );
 
   test('the pattern goes round on the bars of the song, each hit in its '
-      'place in a bar as long as the band played it', () {
+      'place in a bar as long as the band played it', () async {
     const rate = 8000;
     // Bars of 1.0 and 0.9 s; past the last one found they stay 0.9 s.
-    final pcm = renderDrumsOnBars(
+    final pcm = await renderDrumsOnBars(
       pattern,
       const [0, 1, 1.9],
       sampleRate: rate,

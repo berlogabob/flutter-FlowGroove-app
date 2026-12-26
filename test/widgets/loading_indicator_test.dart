@@ -1,8 +1,14 @@
+import 'package:flowgroove/theme/mono_pulse_theme.dart';
 import 'package:flowgroove/widgets/loading_indicator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_helpers.dart';
+
+Color? _spinnerColor(WidgetTester tester) => tester
+    .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
+    .valueColor
+    ?.value;
 
 void main() {
   group('LoadingIndicator', () {
@@ -28,6 +34,10 @@ void main() {
 
       // Verify the spinner is rendered
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(CircularProgressIndicator)),
+        const Size.square(60),
+      );
     });
 
     testWidgets('renders with message', (tester) async {
@@ -73,6 +83,10 @@ void main() {
       );
 
       expect(findText('Custom Style'), findsOneWidget);
+      expect(
+        tester.widget<Text>(findText('Custom Style')).style,
+        const TextStyle(fontSize: 20, color: Colors.red),
+      );
     });
   });
 
@@ -95,21 +109,27 @@ void main() {
     });
 
     testWidgets('renders with custom size', (tester) async {
-      await pumpAppWidget(tester, const LoadingSpinner(size: 24));
+      await pumpAppWidget(tester, const Center(child: LoadingSpinner(size: 24)));
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(CircularProgressIndicator)),
+        const Size.square(24),
+      );
     });
 
-    testWidgets('renders with white color by default', (tester) async {
+    testWidgets('renders in the accent colour by default', (tester) async {
       await pumpAppWidget(tester, const LoadingSpinner());
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(_spinnerColor(tester), MonoPulseColors.accentOrange);
     });
 
     testWidgets('renders with custom color', (tester) async {
       await pumpAppWidget(tester, const LoadingSpinner(color: Colors.red));
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(_spinnerColor(tester), Colors.red);
     });
   });
 }

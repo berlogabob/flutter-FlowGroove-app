@@ -144,7 +144,9 @@ class ToolScreenScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = menuItems ?? const <AppMenuItem>[];
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: Theme.of(context).brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.mp.black,
         body: SafeArea(

@@ -34,7 +34,11 @@ const crypto = require('crypto');
 const admin = require('firebase-admin');
 
 const PROJECT_ID = 'repsync-app-8685c';
-const UID = '7RPi5xPJV5XeTm0SIWubea9DVjJ3';
+const UID = process.env.FLOWGROOVE_UID;
+if (!UID) {
+  console.error('Set FLOWGROOVE_UID to the user id to work on.');
+  process.exit(1);
+}
 const ARTIST_ID = '1cZk55CwhWHyupsQSfFFWR';
 const ARTIST_NAME = 'Roumé';
 

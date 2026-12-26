@@ -235,6 +235,22 @@ void main() {
       expect(find.text('90'), findsOneWidget);
     });
 
+    for (final date in [DateTime(2027, 6, 12), null]) {
+      testWidgets('Add to calendar is offered only with a date: $date', (
+        tester,
+      ) async {
+        setlist = setlist.copyWith(eventDateTime: date);
+        await pumpView(tester);
+        final scope = tester.widget<MenuItemsScope>(
+          find.byType(MenuItemsScope),
+        );
+        expect(
+          scope.items.any((item) => item.label == 'Add to calendar'),
+          date != null,
+        );
+      });
+    }
+
     testWidgets('a guest reading a copy sees from when it is', (tester) async {
       DateTime? copiedAt = DateTime(2026, 12, 26, 14, 5);
       await pumpView(

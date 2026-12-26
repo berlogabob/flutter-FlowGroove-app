@@ -35,6 +35,8 @@ def main(argv):
     y, sr = librosa.load(args.song, sr=SR, mono=True)
     _, beat_frames = librosa.beat.beat_track(y=y, sr=sr, hop_length=HOP)
     beats = librosa.frames_to_time(beat_frames, sr=sr, hop_length=HOP)
+    if len(beats) < 8:  # two bars: silence or a clip too short to have a tempo or sections
+        sys.exit("fewer than two bars of beats found: cannot analyse this recording")
     bpm = 60.0 / float(np.median(np.diff(beats)))
 
     # Downbeat phase: the beat phase (mod 4) with the most low-end energy

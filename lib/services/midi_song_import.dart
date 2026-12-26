@@ -9,17 +9,33 @@ import 'audio/midi/smf_parser.dart';
 import 'audio/midi/smf_song_parser.dart';
 
 class MidiImportPreview {
-  const MidiImportPreview({required this.data, required this.meta});
+  const MidiImportPreview({
+    required this.data,
+    required this.meta,
+    this.drumsCut = false,
+  });
 
   final MidiSongData data;
   final MidiSongMeta meta;
+
+  /// The extra drum pattern saved with the song leaves out later bars.
+  final bool drumsCut;
 }
 
 MidiImportPreview previewMidiImport(Uint8List bytes, {MidiSongMeta? previous}) {
   final song = parseSmfSong(bytes);
+  var drumsCut = false;
+  try {
+    final pattern = parseDrumSmf(bytes, onCut: () => drumsCut = true);
+    // Without a hit in those bars no pattern is saved.
+    drumsCut = drumsCut && pattern.hits.isNotEmpty;
+  } on FormatException {
+    drumsCut = false; // No pattern is saved from such a file.
+  }
   return MidiImportPreview(
     data: song,
     meta: buildMidiSongMeta(song, previous: previous),
+    drumsCut: drumsCut,
   );
 }
 

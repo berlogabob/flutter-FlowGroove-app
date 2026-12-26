@@ -6,7 +6,10 @@
  */
 const functions = require("firebase-functions/v1");
 const { db } = require("./config");
-const { notifyBandMembers } = require("./services/notifications");
+const {
+  escapeMarkdown,
+  notifyBandMembers,
+} = require("./services/notifications");
 
 /** Notify consented band members when a new setlist is created. */
 exports.onBandSetlistCreated = functions.firestore
@@ -22,20 +25,83 @@ exports.onBandSetlistCreated = functions.firestore
     );
   });
 
+const HOUR = 60 * 60 * 1000;
+
+// The app stores the clock time people typed, with no time zone, and no zone is
+// stored anywhere else. Such a time is read as UTC, so a timed entry reminds
+// (24 h - the band's offset) before its local start: 21 h before at UTC+3, and
+// before the start in every zone.
+// shortcut: not 24 h exactly outside UTC, store the zone with the date to fix.
+const LEAD = 24 * HOUR;
+// A gig with no time given: from 09:00 UTC of the day before, which is before
+// that day starts in every zone.
+const DAY_ONLY_LEAD = 15 * HOUR;
+
+/** The stored clock time as a Date; a value that names its zone keeps it. */
+function parseStart(value) {
+  const text = String(value);
+  const zoneless = text.includes("T") && !/(Z|[+-]\d\d:?\d\d)$/.test(text);
+  return new Date(zoneless ? `${text}Z` : text);
+}
+
+/** "Sat 18 Jul" and, unless the day alone is known, ", 19:00" as typed. */
+function whenText(value, dayOnly) {
+  const day = parseStart(String(value).slice(0, 10)).toLocaleDateString(
+    "en-GB",
+    { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" },
+  );
+  return dayOnly ? day : `${day}, ${String(value).slice(11, 16)}`;
+}
+
 /**
- * Daily reminder for band events/rehearsals happening within the next 24 hours.
+ * Sends one reminder per band entry and start time. The mark is kept apart from
+ * the entry: the app rewrites whole documents and would drop a field on it.
+ */
+async function remindOnce({ doc, value, dayOnly, place, text, now, notify }) {
+  const collection = doc.ref.parent;
+  const owner = collection.parent;
+  if (!owner || owner.parent.id !== "bands") return;
+
+  const start = parseStart(value);
+  const lead = dayOnly ? DAY_ONLY_LEAD : LEAD;
+  if (!(start >= now && start - now <= lead)) return;
+
+  const mark = db
+    .collection("telegramReminders")
+    .doc(`${encodeURIComponent(doc.ref.path)}@${value}`);
+  try {
+    await mark.create({ sentAt: now.toISOString() });
+  } catch (e) {
+    if (e.code === 6) return; // already sent
+    throw e;
+  }
+
+  const where = place ? ` at ${escapeMarkdown(place)}` : "";
+  try {
+    await notify(
+      owner.id,
+      `${text} is on ${whenText(value, dayOnly)}${where}.`,
+    );
+  } catch (e) {
+    await mark.delete(); // the next run tries again
+    console.error(`dailyEventReminder: ${doc.ref.path}:`, e.message);
+  }
+}
+
+/**
+ * Reminder about a day before a band gig or confirmed rehearsal. Runs hourly;
+ * the name is kept so the deployed function is updated, not replaced.
  *
  * `eventDateTime` is written by the app as an ISO-8601 string, which sorts
- * chronologically, so string range bounds give a correct window. The
- * collection-group query also matches personal (users/{uid}/setlists) lists;
- * those resolve to a non-existent "band" doc and are safely skipped by
- * notifyBandMembers.
+ * chronologically, so string range bounds give a correct window. A gig with no
+ * time is stored as exactly 00:00:00 of its day, one that starts at midnight as
+ * 00:00:01.
  *
  * Requires Cloud Scheduler enabled on the project and a single-field index on
  * the `setlists` collection-group `eventDateTime` (Firestore prompts for it).
  */
 exports.dailyEventReminder = functions.pubsub
-  .schedule("every 24 hours")
+  .schedule("every 1 hours")
   .onRun(() => runDailyEventReminder());
 
 /** Core scan, injectable for tests: `notify(bandId, text)`, `now`. */
@@ -43,21 +109,26 @@ async function runDailyEventReminder({
   notify = notifyBandMembers,
   now = new Date(),
 } = {}) {
-  const soon = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const soon = new Date(now.getTime() + LEAD);
 
   const snap = await db
     .collectionGroup("setlists")
-    .where("eventDateTime", ">=", now.toISOString())
+    .where("eventDateTime", ">=", now.toISOString().slice(0, -1))
     .where("eventDateTime", "<=", soon.toISOString())
     .get();
 
   for (const doc of snap.docs) {
-    const bandId = doc.ref.parent.parent && doc.ref.parent.parent.id;
-    if (!bandId) continue;
     const data = doc.data();
-    const name = data.name || "Event";
-    const text = `⏰ *Reminder:* "${name}" is coming up in the next 24 hours.`;
-    await notify(bandId, text);
+    const value = data.eventDateTime;
+    await remindOnce({
+      doc,
+      value,
+      dayOnly: !/T(?!00:00:00(\.0+)?$)/.test(value),
+      place: data.eventLocation,
+      text: `⏰ *Reminder:* "${escapeMarkdown(data.name || "Event")}"`,
+      now,
+      notify,
+    });
   }
 
   // Confirmed rehearsals starting within the window (#57). The confirmed
@@ -69,24 +140,40 @@ async function runDailyEventReminder({
     .get();
 
   for (const doc of rehearsals.docs) {
-    const bandId = doc.ref.parent.parent && doc.ref.parent.parent.id;
-    if (!bandId) continue;
     const data = doc.data();
     const slot = (data.candidateSlots || []).find(
       (s) => s && s.id === data.confirmedSlotId,
     );
     if (!slot || !slot.startTime) continue;
-    const start = new Date(slot.startTime);
-    if (isNaN(start) || start < now || start > soon) continue;
-    const title = data.title || "Rehearsal";
-    const where = data.location ? ` at ${data.location}` : "";
-    const text =
-      `🥁 *Rehearsal reminder:* "${title}"${where} ` +
-      `is coming up in the next 24 hours.`;
-    await notify(bandId, text);
+    const title = escapeMarkdown(data.title || "Rehearsal");
+    await remindOnce({
+      doc,
+      value: slot.startTime,
+      dayOnly: false,
+      place: data.location,
+      text: `🥁 *Rehearsal reminder:* "${title}"`,
+      now,
+      notify,
+    });
   }
 
+  await removeOldMarks(now);
   return null;
+}
+
+/**
+ * A mark sent more than LEAD ago is for a start that has passed, which is never
+ * reminded again. One small batch a run; the next hour takes the rest.
+ */
+async function removeOldMarks(now) {
+  const old = await db
+    .collection("telegramReminders")
+    .where("sentAt", "<", new Date(now.getTime() - LEAD).toISOString())
+    .limit(100)
+    .get();
+  const batch = db.batch();
+  old.docs.forEach((doc) => batch.delete(doc.ref));
+  await batch.commit();
 }
 
 exports.runDailyEventReminder = runDailyEventReminder;

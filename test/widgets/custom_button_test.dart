@@ -98,6 +98,10 @@ void main() {
       await tester.pump();
 
       expect(wasPressed, isFalse);
+      expect(
+        tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+        isNull,
+      );
     });
 
     testWidgets('does not call onPressed when loading', (tester) async {
@@ -108,11 +112,12 @@ void main() {
         CustomButton(
           label: 'Loading',
           isLoading: true,
-          onPressed: () => wasPressed = false,
+          onPressed: () => wasPressed = true,
         ),
       );
 
-      await tester.tap(findText('Loading'));
+      // The spinner may stand where the label was, so tap the button itself.
+      await tester.tap(find.byType(ElevatedButton), warnIfMissed: false);
       await tester.pump();
 
       expect(wasPressed, isFalse);

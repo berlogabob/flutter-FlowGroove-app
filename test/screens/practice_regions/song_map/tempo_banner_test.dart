@@ -26,7 +26,7 @@ void main() {
       ),
     );
 
-    final tempo = find.text('Detected tempo 80.49');
+    final tempo = find.text('Detected tempo 80');
     final stretch = find.widgetWithText(OutlinedButton, 'Stretch to 80');
     final keep = find.widgetWithText(OutlinedButton, 'Keep');
     expect(tempo, findsOneWidget);
@@ -47,6 +47,22 @@ void main() {
     await tester.tap(keep);
     expect(stretches, 1);
     expect(keeps, 1);
+  });
+
+  testWidgets('a measured fraction is shown as a whole number', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MonoPulseTheme.theme,
+        home: Scaffold(
+          body: SongMapTempoBanner(
+            measuredBpm: 169.5987654321,
+            onStretch: () {},
+            onKeep: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Detected tempo 170'), findsOneWidget);
   });
 
   test('stretch factor uses measured BPM and respects snapBpm', () {

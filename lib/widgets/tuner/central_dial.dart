@@ -72,7 +72,7 @@ abstract final class TunerDialGeometry {
 ///
 /// INTERACTIVE (Stage 2):
 /// - Generate Mode: Drag to rotate and change frequency (1 Hz steps)
-/// - Listen Mode: Shows needle indicator for cents deviation
+/// - Listen Mode: The handle points at the note; cents are shown as text
 class CentralDial extends ConsumerWidget {
   const CentralDial({super.key});
 
@@ -324,7 +324,9 @@ class _InteractiveDialState extends State<_InteractiveDial> {
     return Semantics(
       // Was an unlabeled interactive node (UX audit F-014). Announce its purpose;
       // exact value is read from the note/frequency readout in the center.
-      label: 'Tuning dial, drag to adjust the reference pitch',
+      label: widget.mode == TunerMode.generate
+          ? 'Tuning dial, drag to set the tone frequency'
+          : 'Tuning dial',
       child: GestureDetector(
         onPanStart: _onPanStart,
         onPanUpdate: _onPanUpdate,
@@ -358,7 +360,7 @@ class _InteractiveDialState extends State<_InteractiveDial> {
                 signalLabel: widget.signalLabel,
               ),
 
-              // Handle or needle based on mode
+              // Handle at the selected note (listen) or the tone (generate).
               if (widget.mode == TunerMode.generate)
                 // Generate mode: rotating handle based on frequency
                 Transform.rotate(
@@ -368,18 +370,13 @@ class _InteractiveDialState extends State<_InteractiveDial> {
                   ),
                   child: _EdgeHandle(size: widget.size),
                 )
-              else if (widget.mode == TunerMode.listen &&
-                  widget.targetNoteIndex != null)
-                // Manual mode: handle points to selected note position (chromatic)
+              else if (widget.targetNoteIndex != null)
                 Transform.rotate(
                   angle: TunerDialGeometry.rotationForNoteIndex(
                     widget.targetNoteIndex!,
                   ),
                   child: _EdgeHandle(size: widget.size),
-                )
-              else if (widget.hasValidPitch)
-                // Listen mode: needle indicator for cents
-                _NeedleIndicator(cents: widget.cents, size: widget.size),
+                ),
             ],
           ),
         ),
@@ -585,39 +582,6 @@ class _EdgeHandle extends StatelessWidget {
         decoration: const BoxDecoration(
           color: MonoPulseColors.accentOrange,
           shape: BoxShape.circle,
-        ),
-      ),
-    );
-  }
-}
-
-class _NeedleIndicator extends StatelessWidget {
-  const _NeedleIndicator({required this.cents, required this.size});
-
-  final int cents;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    // Map cents (-50 to +50) to angle (-45° to +45°)
-    final normalizedCents = cents.clamp(-50, 50) / 50.0;
-    final angle = normalizedCents * (math.pi / 4); // ±45 degrees
-
-    final needleLength = size * 0.35;
-    final needleWidth = size * 0.015;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      curve: MonoPulseAnimation.curveCustom,
-      child: Transform.rotate(
-        angle: angle,
-        child: Container(
-          width: needleWidth,
-          height: needleLength,
-          decoration: BoxDecoration(
-            color: MonoPulseColors.accentOrange,
-            borderRadius: BorderRadius.circular(needleWidth / 2),
-          ),
         ),
       ),
     );

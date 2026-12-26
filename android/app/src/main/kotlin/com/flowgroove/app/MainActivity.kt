@@ -17,33 +17,37 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var audioRouteEmitter: AudioRouteEmitter? = null
     private var channel: MethodChannel? = null
     private var service: MetronomeForegroundService? = null
+    private val backingWorker = Executors.newSingleThreadExecutor()
     // True from the moment bindService is requested until unbind, so we never
     // double-bind (which would require matched double-unbind).
     private var bound = false
-    // Args captured when 'start' arrives before the service has connected; applied
+    // A 'start' that arrived before the service has connected; played and answered
     // in onServiceConnected. Closes the start/connect race.
-    private var pendingStartArgs: Map<*, *>? = null
-    private val stoppedListener: () -> Unit = {
-        channel?.invokeMethod("stopped", null)
+    private var pendingStart: Pair<Map<*, *>, MethodChannel.Result>? = null
+    private val stoppedListener: (String?) -> Unit = { reason ->
+        channel?.invokeMethod("stopped", mapOf("reason" to reason))
+    }
+    private val tickListener: (Int, Boolean) -> Unit = { index, isCountIn ->
+        runOnUiThread { channel?.invokeMethod("tick", mapOf("index" to index, "countIn" to isCountIn)) }
     }
 
     private val connection = object : android.content.ServiceConnection {
         override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
             val svc = (binder as? MetronomeForegroundService.MetronomeBinder)?.getService()
             service = svc
-            svc?.tickListener = { index ->
-                runOnUiThread { channel?.invokeMethod("tick", mapOf("index" to index)) }
-            }
-            pendingStartArgs?.let { args ->
-                svc?.startPlayback(args)
-                pendingStartArgs = null
+            svc?.tickListener = tickListener
+            pendingStart?.let { (args, result) ->
+                pendingStart = null
+                answerStart(result) { checkNotNull(svc) { "No metronome service" }.startPlayback(args) }
             }
         }
 
@@ -85,8 +89,8 @@ class MainActivity : FlutterActivity() {
             val mainHandler = Handler(mainLooper)
             // Minutes of audio: never on the platform thread.
             Thread {
-                try {
-                    val value: Any = when (call.method) {
+                val outcome = audioJob {
+                    when (call.method) {
                         "toAac" -> AudioTranscoder.toAac(
                             call.argument<String>("in")!!,
                             call.argument<String>("out")!!,
@@ -98,19 +102,21 @@ class MainActivity : FlutterActivity() {
                             call.argument<String>("in")!!,
                             call.argument<String>("out")!!
                         )
-                        "decodePcm" -> AudioTranscoder.decodePcm(
-                            call.argument<String>("in")!!,
-                            call.argument<Int>("sampleRate")!!
-                        )
+                        "decodePcm" -> {
+                            AudioTranscoder.decodePcm(
+                                call.argument<String>("in")!!,
+                                call.argument<String>("out")!!,
+                                call.argument<Int>("sampleRate")!!
+                            )
+                            null
+                        }
                         else -> {
                             mainHandler.post { result.notImplemented() }
                             return@Thread
                         }
                     }
-                    mainHandler.post { result.success(value) }
-                } catch (error: Exception) {
-                    mainHandler.post { result.error("audio_error", error.message, null) }
                 }
+                mainHandler.post { answer(result, "audio_error", outcome) }
             }.start()
         }
 
@@ -147,30 +153,8 @@ class MainActivity : FlutterActivity() {
                     result.success(file.absolutePath)
                 }
                 "engineLatencyMs" -> result.success(AndroidMetronomeEngine.engineLatencyMs())
-                "backingLoad" -> handleMetronomeCall(call, result) { args ->
-                    val sampleRate = (args["sampleRate"] as? Number)?.toInt()
-                    require(sampleRate == backing.sampleRate) { "Backing sampleRate must match engine rate" }
-                    val paths = requireNotNull(args["paths"] as? List<*>) { "Expected paths list" }
-                    val stems = paths.mapIndexed { index, path ->
-                        val bytes = File(requireNotNull(path as? String) { "Invalid backing path" }).readBytes()
-                        require(bytes.size % 2 == 0) { "Expected raw Int16 PCM" }
-                        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                        index.toString() to ShortArray(buffer.remaining()).also { buffer.get(it) }
-                    }.toMap()
-                    val channels = requireNotNull(args["channels"] as? List<*>) { "Missing channels" }
-                    require(channels.size == stems.size) { "Channel count mismatch" }
-                    val stemChannels = channels.mapIndexed { index, value -> index.toString() to (value as Number).toInt() }.toMap()
-                    val renderBpm = requireNotNull(args["renderBpm"] as? Number) { "Missing renderBpm" }.toDouble()
-                    val ticksPerBar = requireNotNull(args["ticksPerBar"] as? Number) { "Missing ticksPerBar" }.toInt()
-                    val intervalMicros = requireNotNull(args["intervalMicros"] as? Number) { "Missing intervalMicros" }.toDouble()
-                    // A song that holds no one tempo: its bars, in seconds from bar 0.
-                    val barStarts = (args["barStarts"] as? List<*>)
-                        ?.map { requireNotNull(it as? Number) { "Invalid barStarts" }.toDouble() }
-                        ?.toDoubleArray()
-                    synchronized(backing) {
-                        backing.load(stems, renderBpm, ticksPerBar, intervalMicros, stemChannels, barStarts)
-                    }
-                }
+                // Minutes of samples: never read on the platform thread.
+                "backingLoad" -> onBackingWorker(result) { loadBacking(backing, call) }
                 "backingCommand" -> handleMetronomeCall(call, result) { args ->
                     val token = requireNotNull(args["token"]) { "Missing token" }
                     require(token is String || token is Int || token is Long) { "Invalid token" }
@@ -195,26 +179,28 @@ class MainActivity : FlutterActivity() {
                     val gain = requireNotNull(args["gain"] as? Number) { "Missing gain" }.toDouble()
                     synchronized(backing) { backing.setGain(stem, gain) }
                 }
-                "backingClear" -> {
+                // On the same thread, so that it cannot overtake a load.
+                "backingClear" -> onBackingWorker(result) {
                     synchronized(backing) { backing.load(emptyMap(), 120.0, 4, 500_000.0) }
-                    result.success(null)
                 }
-                "start" -> handleMetronomeCall(call, result) { args ->
-                    ensureServiceStartedAndBound()
-                    val svc = service
-                    if (svc != null) {
-                        svc.startPlayback(args)
-                    } else {
-                        // Service not connected yet — apply on connect.
-                        pendingStartArgs = args
+                "start" -> {
+                    dropPendingStart()
+                    val args = call.arguments as? Map<*, *>
+                    answerStart(result) {
+                        requireNotNull(args) { "Expected metronome config map" }
+                        ensureServiceStartedAndBound()
+                        val svc = service
+                        if (svc == null) pendingStart = args to result
+                        svc?.startPlayback(args)
                     }
                 }
                 "update" -> handleMetronomeCall(call, result) { args ->
+                    pendingStart = pendingStart?.copy(first = args)
                     service?.updatePlayback(args)
                 }
                 "stop" -> {
-                    pendingStartArgs = null
-                    service?.stopPlayback()
+                    dropPendingStart()
+                    service?.stopPlayback(notifyFlutter = false)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -244,11 +230,35 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Answers a 'start': whether the click plays protected, or the error. [start] gives
+     * null when the answer has to wait for the service.
+     */
+    private fun answerStart(result: MethodChannel.Result, start: () -> Boolean?) {
+        try {
+            start()?.let { result.success(it) }
+        } catch (error: Exception) {
+            result.error("metronome_error", error.message, null)
+        }
+    }
+
+    /** A start that was stopped, or started again, before the service was there. */
+    private fun dropPendingStart() {
+        pendingStart?.second?.success(true)
+        pendingStart = null
+    }
+
+    /** Only our own listener: a newer Activity may already have set its own. */
+    private fun dropTicks() {
+        service?.let { if (it.tickListener === tickListener) it.tickListener = null }
+    }
+
     private fun bindIfNeeded() {
         if (bound) return
         val intent = Intent(this, MetronomeForegroundService::class.java)
-        bindService(intent, connection, Context.BIND_AUTO_CREATE)
-        bound = true
+        bound = bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        // Even a refused binding has to be given back.
+        if (!bound) unbindService(connection)
     }
 
     private fun ensureServiceStartedAndBound() {
@@ -262,29 +272,32 @@ class MainActivity : FlutterActivity() {
             startService(intent)
         }
         bindIfNeeded()
+        check(bound) { "Could not reach the metronome service" }
     }
 
     override fun onStart() {
         super.onStart()
-        // Re-bind on return to foreground so tick callbacks reach the UI again
-        // (reattaches to a service that may still be playing in the background).
+        // Reattaches to a service that may still be playing.
         bindIfNeeded()
+        service?.tickListener = tickListener
     }
 
     override fun onStop() {
-        // Unbind (do NOT stop the service) so playback continues in background.
-        if (bound) {
-            // The stop listener stays: a stop from the notification or a
-            // call while in the background must still reach Flutter.
-            service?.tickListener = null
-            unbindService(connection)
-            bound = false
-            service = null
-        }
+        // Ticks draw a screen nobody sees now. The binding stays: Dart runs on, and
+        // its stop and update must reach the service with the screen off.
+        dropTicks()
         super.onStop()
     }
 
     override fun onDestroy() {
+        dropPendingStart()
+        if (bound) {
+            // Unbind (do NOT stop the service) so playback continues without us.
+            dropTicks()
+            unbindService(connection)
+            bound = false
+            service = null
+        }
         audioRouteEmitter?.dispose()
         audioRouteEmitter = null
         val backing = AndroidMetronomeEngine.backingFor(applicationContext)
@@ -296,7 +309,45 @@ class MainActivity : FlutterActivity() {
         }
         channel = null
         super.onDestroy()
+        // After Flutter has let go; what was asked before still runs.
+        backingWorker.shutdown()
     }
+
+    private fun loadBacking(backing: BackingMixer, call: MethodCall) {
+        val args = requireNotNull(call.arguments as? Map<*, *>) { "Expected backing map" }
+        val sampleRate = (args["sampleRate"] as? Number)?.toInt()
+        require(sampleRate == backing.sampleRate) { "Backing sampleRate must match engine rate" }
+        val paths = requireNotNull(args["paths"] as? List<*>) { "Expected paths list" }
+        val stems = paths.mapIndexed { index, path ->
+            index.toString() to readPcm16(File(requireNotNull(path as? String) { "Invalid backing path" }))
+        }.toMap()
+        val channels = requireNotNull(args["channels"] as? List<*>) { "Missing channels" }
+        require(channels.size == stems.size) { "Channel count mismatch" }
+        val stemChannels = channels.mapIndexed { index, value -> index.toString() to (value as Number).toInt() }.toMap()
+        val renderBpm = requireNotNull(args["renderBpm"] as? Number) { "Missing renderBpm" }.toDouble()
+        val ticksPerBar = requireNotNull(args["ticksPerBar"] as? Number) { "Missing ticksPerBar" }.toInt()
+        val intervalMicros = requireNotNull(args["intervalMicros"] as? Number) { "Missing intervalMicros" }.toDouble()
+        // A song that holds no one tempo: its bars, in seconds from bar 0.
+        val barStarts = (args["barStarts"] as? List<*>)
+            ?.map { requireNotNull(it as? Number) { "Invalid barStarts" }.toDouble() }
+            ?.toDoubleArray()
+        // Held only to swap the stems in: the sound thread waits for the same lock.
+        synchronized(backing) {
+            backing.load(stems, renderBpm, ticksPerBar, intervalMicros, stemChannels, barStarts)
+        }
+    }
+
+    /** Runs [job] on the one backing thread, in the order asked, and answers when it is done. */
+    private fun onBackingWorker(result: MethodChannel.Result, job: () -> Unit) {
+        val mainHandler = Handler(mainLooper)
+        backingWorker.execute {
+            val outcome = audioJob { job(); null }
+            mainHandler.post { answer(result, "metronome_error", outcome) }
+        }
+    }
+
+    private fun answer(result: MethodChannel.Result, code: String, outcome: Result<Any?>) =
+        outcome.fold({ result.success(it) }, { result.error(code, it.message, null) })
 
     private fun handleMetronomeCall(
         call: MethodCall,
@@ -319,9 +370,68 @@ class MainActivity : FlutterActivity() {
 }
 
 /**
- * Emits the active audio output route ("bluetooth" | "wired" | "speaker") over an
+ * What [job] gives, or why it failed. A song too big for the memory is a failure
+ * to tell the user about, not a crash.
+ */
+internal inline fun audioJob(job: () -> Any?): Result<Any?> = try {
+    Result.success(job())
+} catch (error: Exception) {
+    Result.failure(error)
+} catch (error: OutOfMemoryError) {
+    Result.failure(IOException("This song is too long for the memory of this phone", error))
+}
+
+/** The raw little-endian 16-bit samples in [file], read in pieces so memory holds them once. */
+internal fun readPcm16(file: File): ShortArray {
+    val length = file.length()
+    require(length % 2 == 0L) { "Expected raw Int16 PCM" }
+    val samples = ShortArray((length / 2).toInt())
+    val piece = ByteBuffer.allocate(65536).order(ByteOrder.LITTLE_ENDIAN)
+    file.inputStream().channel.use { input ->
+        var at = 0
+        while (at < samples.size) {
+            piece.clear()
+            while (piece.hasRemaining() && input.read(piece) >= 0) { /* fill the piece */ }
+            piece.flip()
+            val count = minOf(piece.remaining() / 2, samples.size - at)
+            if (count == 0) throw IOException("The backing file ended early")
+            piece.asShortBuffer().get(samples, at, count)
+            at += count
+        }
+    }
+    return samples
+}
+
+private val wirelessTypes = setOf(
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+    AudioDeviceInfo.TYPE_BLE_HEADSET,
+    AudioDeviceInfo.TYPE_BLE_SPEAKER,
+    AudioDeviceInfo.TYPE_HEARING_AID,
+)
+private val cableTypes = setOf(
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+    AudioDeviceInfo.TYPE_USB_HEADSET,
+    AudioDeviceInfo.TYPE_USB_DEVICE,
+)
+
+/**
+ * The route ("bluetooth", "wired" or "speaker") and the name of the output that plays,
+ * from the type and name of every connected one. The speaker has no name.
+ * shortcut: two connected headphones give the first, until Android 13 is the oldest
+ * supported and `getAudioDevicesForAttributes` can say which one plays.
+ */
+internal fun currentOutput(outputs: List<Pair<Int, String>>): Pair<String, String> {
+    outputs.firstOrNull { it.first in wirelessTypes }?.let { return "bluetooth" to it.second }
+    outputs.firstOrNull { it.first in cableTypes }?.let { return "wired" to it.second }
+    return "speaker" to ""
+}
+
+/**
+ * Emits the active audio output, its route and its name ([currentOutput]), over an
  * [EventChannel] whenever the set of connected audio devices changes, so the Dart
- * metronome scheduler can recover its stream when Bluetooth connects/disconnects.
+ * metronome knows which sound delay applies.
  */
 private class AudioRouteEmitter(
     private val context: Context
@@ -334,7 +444,7 @@ private class AudioRouteEmitter(
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (audioManager == null) {
-            mainHandler.post { events.success("speaker") }
+            mainHandler.post { events.success(mapOf("route" to "speaker", "name" to "")) }
             return
         }
 
@@ -366,27 +476,9 @@ private class AudioRouteEmitter(
     }
 
     private fun emitCurrentRoute(audioManager: AudioManager, events: EventChannel.EventSink) {
-        val route = classifyRoute(audioManager)
-        mainHandler.post { events.success(route) }
-    }
-
-    private fun classifyRoute(audioManager: AudioManager): String {
-        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-
-        val isBluetooth = outputs.any { device ->
-            device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-        }
-        if (isBluetooth) return "bluetooth"
-
-        val isWired = outputs.any { device ->
-            device.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                device.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                device.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                device.type == AudioDeviceInfo.TYPE_USB_DEVICE
-        }
-        if (isWired) return "wired"
-
-        return "speaker"
+        val (route, name) = currentOutput(
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type to it.productName.toString() }
+        )
+        mainHandler.post { events.success(mapOf("route" to route, "name" to name)) }
     }
 }

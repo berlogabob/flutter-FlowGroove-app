@@ -431,4 +431,97 @@ void main() {
     expect(transport.attached, isNull);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('a MIDI file that failed to load can be tried again', (
+    tester,
+  ) async {
+    var loads = 0;
+    final transport = _Transport(_state(2));
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          metronomeProvider.overrideWith(_Metronome.new),
+          backingTransportProvider.overrideWith(() => transport),
+          midiSongProvider(_entry).overrideWith((ref) async {
+            if (loads++ == 0) throw StateError('offline');
+            return _midi;
+          }),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: LaunchpadView(entry: _entry, sections: _sections(2)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Unable to load MIDI backing'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unable to load MIDI backing'), findsNothing);
+    expect(transport.attached, isNotNull);
+  });
+
+  testWidgets('a render that failed says why and leaves the pads usable', (
+    tester,
+  ) async {
+    final transport = _Transport(_state(2));
+    await _pump(tester, transport);
+    transport.snapshot = _state(2).copyWith(error: 'Could not prepare it.');
+    await tester.pump();
+    expect(find.text('Could not prepare it.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.tap(find.text('Section 2'));
+    expect(transport.launches, ['s1']);
+  });
+
+  testWidgets('notes changed on another device are rendered again', (
+    tester,
+  ) async {
+    SongLabEntry withNotes(List<int> notes) => _entry.copyWith(
+      midiSong: _entry.midiSong!.copyWith(
+        tracks: [
+          MidiTrackMeta(
+            index: 0,
+            name: 'Bass',
+            channel: 0,
+            program: 33,
+            detectedRole: MidiRole.bass,
+            noteCount: 1,
+            minPitch: 40,
+            maxPitch: 40,
+            editedNotes: notes,
+          ),
+        ],
+      ),
+    );
+    final shown = ValueNotifier(withNotes([0, 480, 40, 100]));
+    addTearDown(shown.dispose);
+    final transport = _Transport(_state(2));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          metronomeProvider.overrideWith(_Metronome.new),
+          backingTransportProvider.overrideWith(() => transport),
+          midiSongProvider.overrideWith((ref, entry) async => _midi),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: shown,
+              builder: (_, entry, _) =>
+                  LaunchpadView(entry: entry, sections: const []),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    transport.attached = null;
+    // As many notes as before, one of them moved.
+    shown.value = withNotes([480, 480, 43, 100]);
+    await tester.pumpAndSettle();
+    expect(transport.attached, isNotNull);
+  });
 }

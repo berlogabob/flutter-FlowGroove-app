@@ -12,14 +12,12 @@ class UnifiedItemTrailingActions<T extends UnifiedItemModel>
     this.onDelete,
     this.customActions = const [],
     this.showCompact = false,
-    this.additionalActions = const [],
   });
   final T item;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final List<UnifiedItemAction> customActions;
   final bool showCompact;
-  final List<UnifiedItemAction> additionalActions;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +25,6 @@ class UnifiedItemTrailingActions<T extends UnifiedItemModel>
 
     // Add custom actions
     actions.addAll(customActions.map((action) => action.build(context)));
-
-    // Add additional actions (e.g., Add to Band)
-    actions.addAll(additionalActions.map((action) => action.build(context)));
 
     // NOTE: Edit and Delete buttons removed - use tap-to-edit and swipe-to-delete instead
     // This follows the unified interaction pattern

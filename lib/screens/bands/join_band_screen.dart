@@ -61,7 +61,9 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
       // inviteCode — the very secret this screen is asking for. The callable
       // returns a deliberately public subset instead.
       final code = _codeController.text.trim().toUpperCase();
-      final band = await BandFunctionService().getBandInviteInfo(code);
+      final band = await ref
+          .read(bandFunctionServiceProvider)
+          .getBandInviteInfo(code);
 
       if (mounted) {
         setState(() {
@@ -74,9 +76,13 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
       // a network problem never reads as a wrong code.
       if (mounted) {
         setState(() {
-          _error = e.code == 'not-found'
-              ? 'Invalid invite code'
-              : 'Could not check that code. Please try again.';
+          _error = switch (e.code) {
+            'not-found' =>
+              'This code is wrong or has expired. Ask the band for a new one.',
+            'resource-exhausted' =>
+              'Too many wrong codes. Wait 15 minutes and try again.',
+            _ => 'Could not check that code. Please try again.',
+          };
         });
       }
     } catch (e, stack) {
@@ -103,15 +109,7 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
     // of a real band. Server-side join rules are the real boundary, but block
     // it here too so the demo UI can't even attempt it.
     //
-    // `isDemoUserProvider` answers false while the user document is still
-    // loading. For a *restriction* that default permits, which is the wrong
-    // way round for an action: a wrong "no" costs a retry a second later, a
-    // wrong "yes" is the shared account joining someone's real band. Treat
-    // unknown as demo HERE only — the banner keeps the other default, because
-    // flipping it globally flashes "demo mode" at every real user on every
-    // cold start.
-    final userStillLoading = ref.read(appUserProvider).isLoading;
-    if (userStillLoading || ref.read(isDemoUserProvider)) {
+    if (ref.read(joinBandBlockedProvider)) {
       showAppSnackBar(
         context,
         'Demo accounts cannot join bands. Sign up to join.',
@@ -192,7 +190,7 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
         case 'unauthenticated':
           return 'Your session expired. Please sign in again.';
         case 'not-found':
-          return 'That band no longer exists.';
+          return 'This code has expired. Ask the band for a new one.';
         default:
           return e.message?.isNotEmpty == true
               ? e.message!
@@ -284,7 +282,7 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
                         ),
                         const SizedBox(height: MonoPulseSpacing.sm),
                         Text(
-                          widget.inviteCode != null
+                          widget.inviteCode != null && _isLoading
                               ? 'Loading band info...'
                               : 'Enter invite code',
                           style: TextStyle(color: context.mp.textTertiary),

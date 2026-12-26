@@ -8,6 +8,7 @@ import '../../providers/data/midi_song_practice_provider.dart';
 import '../../providers/permissions_provider.dart';
 import '../../repositories/firestore_lab_repository.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/confirmed_write.dart';
 
 // Load once per sheet entry, after the widget tree finishes building.
 final _loadMidiSongProvider = FutureProvider.autoDispose
@@ -25,7 +26,9 @@ final _loadMidiSongProvider = FutureProvider.autoDispose
               : ref.read(canEditBandProvider(bandId));
           if (!canEdit) return;
           final repo = ref.read(labRepositoryProvider);
-          await edits.save(repo, _withMix(entry, updated), bandId: bandId);
+          await awaitServerAck(
+            edits.save(repo, _withMix(entry, updated), bandId: bandId),
+          );
         },
       );
     });
@@ -120,6 +123,8 @@ class MidiSongPanel extends ConsumerWidget {
                               label:
                                   '${(state.tracks[i].volume * 100).round()}%',
                               onChanged: (volume) =>
+                                  practice.setVolume(i, volume, persist: false),
+                              onChangeEnd: (volume) =>
                                   practice.setVolume(i, volume),
                             ),
                           ),
@@ -140,10 +145,27 @@ class MidiSongPanel extends ConsumerWidget {
                 onPressed:
                     metronome.isPlaying ||
                         (!state.loading && state.tracks.isNotEmpty)
-                    ? () => ref.read(metronomeProvider.notifier).toggle()
+                    ? () {
+                        final click = ref.read(metronomeProvider.notifier);
+                        if (metronome.isPlaying && state.finished) {
+                          // Restarted together, so the song is on the beat.
+                          click
+                            ..stop()
+                            ..start();
+                        } else {
+                          click.toggle();
+                        }
+                      }
                     : null,
-                icon: Icon(metronome.isPlaying ? Icons.stop : Icons.play_arrow),
-                label: Text(metronome.isPlaying ? 'Stop' : 'Play'),
+                // The click may outlast the song: offer the song again then.
+                icon: Icon(
+                  metronome.isPlaying && !state.finished
+                      ? Icons.stop
+                      : Icons.play_arrow,
+                ),
+                label: Text(
+                  metronome.isPlaying && !state.finished ? 'Stop' : 'Play',
+                ),
               ),
           ],
         ),

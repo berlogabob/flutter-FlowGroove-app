@@ -64,10 +64,17 @@ private func decodePcm(path: String, sampleRate: Double, stereo: Bool) throws ->
   let source = file.processingFormat
   // Same channels out as in: the mix to mono is done here, so that it is an
   // average on every system and not whatever the converter's default is.
+  // More than two channels have no format without a layout: the source's own.
+  let format = source.channelLayout.map {
+    AVAudioFormat(
+      commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, interleaved: false,
+      channelLayout: $0)
+  }
   guard
-    let target = AVAudioFormat(
-      commonFormat: .pcmFormatFloat32, sampleRate: sampleRate,
-      channels: source.channelCount, interleaved: false),
+    let target = format
+      ?? AVAudioFormat(
+        commonFormat: .pcmFormatFloat32, sampleRate: sampleRate,
+        channels: source.channelCount, interleaved: false),
     let converter = AVAudioConverter(from: source, to: target),
     let input = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: 16384),
     let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: 16384)

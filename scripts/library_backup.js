@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const admin = require('firebase-admin');
 
-const DEFAULT_UID = '7RPi5xPJV5XeTm0SIWubea9DVjJ3'; // owner account
+const DEFAULT_UID = process.env.FLOWGROOVE_UID; // or --uid
 const PROJECT_ID = 'repsync-app-8685c';
 
 function parseArgs(argv) {
@@ -36,7 +36,7 @@ function parseArgs(argv) {
     else if (arg === '--help' || arg === '-h') args.help = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
-  if (!args.uid) throw new Error('--uid requires a value');
+  if (!args.uid) throw new Error('Set FLOWGROOVE_UID or pass --uid');
   return args;
 }
 

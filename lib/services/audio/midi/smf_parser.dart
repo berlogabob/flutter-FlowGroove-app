@@ -29,10 +29,13 @@ Uint8List unwrapRmid(Uint8List bytes) {
   return bytes;
 }
 
+/// The first [maxBars] bars of the drum channel; [onCut] is called when the
+/// file has drum hits after them.
 MidiPattern parseDrumSmf(
   Uint8List bytes, {
   int maxBars = 4,
   int stepsPerBeat = 4,
+  void Function()? onCut,
 }) {
   if (maxBars < 1 || stepsPerBeat < 1) {
     throw ArgumentError('maxBars and stepsPerBeat must be positive');
@@ -100,6 +103,8 @@ MidiPattern parseDrumSmf(
           if (step < maxSteps) {
             hits.add(MidiHit(step: step, note: data1, vel: data2));
             if (step > lastStep) lastStep = step;
+          } else {
+            onCut?.call();
           }
         }
       } else {

@@ -7,9 +7,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.Log
 import java.io.BufferedOutputStream
-import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -21,6 +21,7 @@ object AudioTranscoder {
     private const val TAG = "AudioTranscoder"
     private const val TIMEOUT_US = 10_000L
     private const val EOS_WAIT_US = 2_000_000L
+    private const val STALL_US = 5_000_000L
     private const val PEAK_COUNT = 200 // waveformPeakCount in audio_note_edit.dart
 
     /**
@@ -128,7 +129,8 @@ object AudioTranscoder {
                     if (channels == 1) minOf(bitrate, 128_000) else bitrate
                 )
                 format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
-                encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+                // Held before it is configured, so that a failure here still releases it.
+                MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).also { encoder = it }.apply {
                     configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                     start()
                 }
@@ -152,7 +154,7 @@ object AudioTranscoder {
             drain(true)
         } finally {
             out.close()
-            encoder?.stop()
+            runCatching { encoder?.stop() } // a failed encoder throws here and would hide why
             encoder?.release()
         }
         val rms = DoubleArray(PEAK_COUNT) { i ->
@@ -171,9 +173,14 @@ object AudioTranscoder {
         )
     }
 
-    /** Whole file as mono 16-bit little-endian PCM at [sampleRate]. */
-    fun decodePcm(inPath: String, sampleRate: Int): ByteArray {
-        val mono = ByteArrayOutputStream()
+    /**
+     * Whole file as mono 16-bit little-endian PCM at [sampleRate], streamed to
+     * [outPath]: an hour of it would not fit in memory.
+     */
+    fun decodePcm(inPath: String, outPath: String, sampleRate: Int) =
+        BufferedOutputStream(FileOutputStream(outPath)).use { decodePcm(inPath, it, sampleRate) }
+
+    private fun decodePcm(inPath: String, mono: OutputStream, sampleRate: Int) {
         var rate = 0
         var position = 0.0 // next output sample, in source frames
         var sourceFrame = 0L
@@ -197,7 +204,6 @@ object AudioTranscoder {
                 sourceFrame++
             }
         }
-        return mono.toByteArray()
     }
 
     /**
@@ -283,18 +289,25 @@ object AudioTranscoder {
         onPcm: (ShortArray, Int) -> Unit
     ) {
         val ex = MediaExtractor()
-        ex.setDataSource(path)
-        val track = (0 until ex.trackCount).firstOrNull {
-            ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-        } ?: run {
+        var opened: MediaCodec? = null
+        val input: MediaFormat
+        val codec: MediaCodec
+        try {
+            ex.setDataSource(path)
+            val track = (0 until ex.trackCount).firstOrNull {
+                ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: throw IOException("no audio track")
+            ex.selectTrack(track)
+            input = ex.getTrackFormat(track)
+            codec = MediaCodec.createDecoderByType(input.getString(MediaFormat.KEY_MIME)!!)
+            opened = codec
+            codec.configure(input, null, null, 0)
+            codec.start()
+        } catch (e: Exception) {
+            opened?.release()
             ex.release()
-            throw IOException("no audio track")
+            throw e
         }
-        ex.selectTrack(track)
-        val input = ex.getTrackFormat(track)
-        val codec = MediaCodec.createDecoderByType(input.getString(MediaFormat.KEY_MIME)!!)
-        codec.configure(input, null, null, 0)
-        codec.start()
         val info = MediaCodec.BufferInfo()
         var channels = 0
         var encoding = AudioFormat.ENCODING_PCM_16BIT
@@ -306,11 +319,14 @@ object AudioTranscoder {
             onFormat(f.getInteger(MediaFormat.KEY_SAMPLE_RATE), channels)
         }
         var inputDone = false
+        var idle = 0
         try {
             while (true) {
+                var moved = false
                 if (!inputDone) {
                     val i = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (i >= 0) {
+                        moved = true
                         val n = ex.readSampleData(codec.getInputBuffer(i)!!, 0)
                         if (n < 0) {
                             codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -322,6 +338,12 @@ object AudioTranscoder {
                     }
                 }
                 val o = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+                // A damaged file may never reach the end of the stream.
+                if (moved || o != MediaCodec.INFO_TRY_AGAIN_LATER) {
+                    idle = 0
+                } else if (++idle * TIMEOUT_US >= STALL_US) {
+                    throw IOException("decoder stalled")
+                }
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     readFormat()
                 } else if (o >= 0) {
@@ -337,7 +359,7 @@ object AudioTranscoder {
                 }
             }
         } finally {
-            codec.stop()
+            runCatching { codec.stop() }
             codec.release()
             ex.release()
         }

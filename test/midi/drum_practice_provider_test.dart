@@ -297,4 +297,16 @@ void main() {
     expect(container.read(drumPracticeProvider).playing, isFalse);
     expect(container.read(drumPracticeProvider).currentStep, 0);
   });
+
+  test('a pattern that fails to start says why', () async {
+    await notifier.loadPattern('entry-1', pattern);
+    player.failLoad = true;
+    await notifier.start();
+    final state = container.read(drumPracticeProvider);
+    expect(state.playing, isFalse);
+    expect(state.error, startsWith('Could not play the drum pattern.'));
+    player.failLoad = false;
+    await notifier.start();
+    expect(container.read(drumPracticeProvider).error, isNull);
+  });
 }

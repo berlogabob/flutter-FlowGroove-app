@@ -11,6 +11,7 @@ import '../../models/midi_song.dart';
 import '../../models/section.dart';
 import '../../models/section_span.dart';
 import '../../models/song_lab.dart';
+import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/backing_transport_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
@@ -21,6 +22,7 @@ import '../../providers/permissions_provider.dart';
 import '../../repositories/firestore_lab_repository.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/note_edit.dart';
+import '../../services/save_state.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
@@ -57,6 +59,10 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
   String? _attachedKey;
   MidiSongData? _lastSong;
   Timer? _saveDebounce;
+
+  /// Sends the edits that wait for the debounce. It holds what it needs, so
+  /// it also works from [dispose], where `ref` does not.
+  void Function()? _pendingSave;
   final _console = GlobalKey<State<TrackConsole>>();
 
   /// The entry with the mixer and note edits made here. It is ahead of
@@ -66,7 +72,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
 
   @override
   void dispose() {
-    _saveDebounce?.cancel();
+    _saveNow();
     super.dispose();
   }
 
@@ -90,17 +96,34 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
         ? ref.read(canEditProvider)
         : ref.read(canEditBandProvider(bandId));
     if (!canEdit) return;
+    final repo = ref.read(labRepositoryProvider);
+    // Keeps the edit and offers Try again if the server refuses it.
+    final saves = ref.read(savesProvider.notifier);
+    final account = ref.read(currentUserProvider).value?.uid ?? '';
+    _pendingSave = () {
+      final edits = _edits;
+      final entry = _working;
+      final name = 'Mix and notes of "${entry.title ?? 'MIDI song'}"';
+      unawaited(
+        saves.save(
+          account: account,
+          id: 'mix-${entry.id}-${identityHashCode(edits)}',
+          what: name,
+          text: name,
+          write: () => edits.save(repo, entry, bandId: entry.bandId),
+        ),
+      );
+    };
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 600), _saveNow);
   }
 
   /// Sends the edits that still wait for the debounce, if any.
   void _saveNow() {
-    if (_saveDebounce == null) return;
-    _saveDebounce!.cancel();
-    _saveDebounce = null;
-    final repo = ref.read(labRepositoryProvider);
-    unawaited(_edits.save(repo, _working, bandId: _working.bandId));
+    _saveDebounce?.cancel();
+    final save = _pendingSave;
+    _pendingSave = null;
+    save?.call();
   }
 
   Future<void> _reRender(SongLabEntry updated) async {
@@ -146,6 +169,11 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
     }
   }
 
+  void _retry() {
+    retryMidiSong(ref.invalidate, widget.entry);
+    setState(_scheduleAttach);
+  }
+
   void _scheduleAttach() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) return;
     _error = null;
@@ -172,7 +200,9 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                 : sections,
           );
     } catch (error) {
-      if (mounted && widget.entry == entry) setState(() => _error = error);
+      // A failed render says why itself, and its pads can be tapped again.
+      final said = !mounted || ref.read(backingTransportProvider).error != null;
+      if (!said && widget.entry == entry) setState(() => _error = error);
     }
   }
 
@@ -262,7 +292,13 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                 if (bars != null && bars < totalBars)
                   Text('Covers $bars of $totalBars bars'),
                 if (state.rendering) Text('Rendering ${bpm.round()} BPM…'),
-                if (_error != null) const Text('Unable to load MIDI backing'),
+                if (_error != null || state.error != null)
+                  Row(
+                    children: [
+                      Expanded(child: Text(state.error ?? _noFile)),
+                      TextButton(onPressed: _retry, child: const Text('Retry')),
+                    ],
+                  ),
                 const SizedBox(height: MonoPulseSpacing.sm),
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -324,6 +360,8 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                           .firstOrNull;
                       showAppSheet<void>(
                         context: context,
+                        // A swipe on the body would close it unasked.
+                        enableDrag: false,
                         builder: (_) => NoteEditorSheet(
                           track: track,
                           notes: track.editedNotes != null
@@ -578,8 +616,11 @@ String _renderKey(SongLabEntry e) {
     m.useFileTempo,
     m.sectionMap.map((s) => '${s.sectionId}.${s.startBar}.${s.bars}').join(),
     for (final t in m.tracks)
-      if (t.roleOverride != null || t.programOverride != null)
-        '${t.index}.${t.channel}.${t.roleOverride?.name}.${t.programOverride}',
+      if (t.roleOverride != null ||
+          t.programOverride != null ||
+          t.editedNotes != null)
+        '${t.index}.${t.channel}.${t.roleOverride?.name}.${t.programOverride}'
+            '.${t.editedNotes == null ? '' : Object.hashAll(t.editedNotes!)}',
   ].join('|');
 }
 
@@ -677,17 +718,26 @@ class LiveHostBar extends ConsumerWidget {
               labelColor: MonoPulseColors.charcoal,
             ),
             const SizedBox(width: MonoPulseSpacing.sm),
-            IconButton(
-              tooltip: 'Show live link',
-              icon: const Icon(Icons.qr_code),
-              onPressed: () => showLiveShareSheet(
-                context,
-                sessionId: id,
-                onStop: ref.read(liveHostControllerProvider.notifier).end,
+            // The label gives way first when the row is short of room.
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                heightFactor: 1,
+                child: CustomButton(
+                  label: 'Live link',
+                  icon: Icons.qr_code,
+                  variant: ButtonVariant.text,
+                  size: ButtonSize.small,
+                  onPressed: () => showLiveShareSheet(
+                    context,
+                    sessionId: id,
+                    onStop: ref.read(liveHostControllerProvider.notifier).end,
+                  ),
+                ),
               ),
             ),
-          ],
-          const Spacer(),
+          ] else
+            const Spacer(),
           if (id != null && metronome.hasSetlist) ...[
             IconButton(
               tooltip: 'Previous song',
@@ -715,3 +765,5 @@ class LiveHostBar extends ConsumerWidget {
     );
   }
 }
+
+const _noFile = 'Unable to load MIDI backing';

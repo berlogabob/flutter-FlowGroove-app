@@ -28,10 +28,18 @@ class AudioNoteRecorder {
   final List<double> _levels = [];
   StreamSubscription<Uint8List>? _sub;
   StreamSubscription<Amplitude>? _ampSub;
+  StreamSubscription<RecordState>? _stateSub;
   int _sampleRate = 44100;
 
   /// Called with the level of each incoming chunk in dBFS (~-90..0).
   void Function(double dbfs)? onLevel;
+
+  /// Called with each piece of audio as it arrives, so it can be kept safe.
+  void Function(Uint8List chunk)? onAudio;
+
+  /// Called when something other than [stop] ends the capture: a phone call,
+  /// another app that takes the microphone. The caller still has to [stop].
+  void Function()? onInterrupted;
 
   bool get isRecording => _sub != null;
 
@@ -60,10 +68,19 @@ class AudioNoteRecorder {
         androidConfig: AndroidRecordConfig(audioSource: AndroidAudioSource.mic),
       ),
     );
-    _sub = stream.listen((chunk) {
-      _buffer.add(chunk);
-      if (kIsWeb) _publish(_rmsDbfs(chunk));
-    });
+    _sub = stream.listen(
+      (chunk) {
+        _buffer.add(chunk);
+        onAudio?.call(chunk);
+        if (kIsWeb) _publish(_rmsDbfs(chunk));
+      },
+      onError: (_) => _interrupted(),
+      onDone: _interrupted,
+    );
+    // A paused capture does not resume by itself; the timer would count on.
+    _stateSub = _recorder.onStateChanged().listen((state) {
+      if (state != RecordState.record) _interrupted();
+    }, onError: (_) => _interrupted());
     if (!kIsWeb) {
       // AAC chunks aren't PCM, so their bytes say nothing about loudness.
       // `record` measures amplitude on the mic buffer before encoding, which is
@@ -79,26 +96,38 @@ class AudioNoteRecorder {
     onLevel?.call(dbfs);
   }
 
+  void _interrupted() => onInterrupted?.call();
+
   /// Stops capture and returns the take: raw ADTS on native, WAV on web.
-  Future<Uint8List> stop() async {
-    await _sub?.cancel();
-    _sub = null;
-    await _ampSub?.cancel();
-    _ampSub = null;
-    await _recorder.stop();
+  ///
+  /// When the microphone does not stop, the capture goes on and the error is
+  /// thrown. With [force] the audio so far is returned all the same.
+  Future<Uint8List> stop({bool force = false}) async {
+    try {
+      await _recorder.stop();
+    } catch (_) {
+      if (!force) rethrow;
+    }
+    await _detach();
     final raw = _buffer.takeBytes();
     // ADTS frames are already a playable stream; PCM needs its container.
     return kIsWeb ? wavFromPcm16(raw, sampleRate: _sampleRate) : raw;
   }
 
   Future<void> cancel() async {
+    await _detach();
+    _buffer.clear();
+    _levels.clear();
+    await _recorder.stop();
+  }
+
+  Future<void> _detach() async {
     await _sub?.cancel();
     _sub = null;
     await _ampSub?.cancel();
     _ampSub = null;
-    await _recorder.stop();
-    _buffer.clear();
-    _levels.clear();
+    await _stateSub?.cancel();
+    _stateSub = null;
   }
 
   static double _rmsDbfs(Uint8List chunk) {

@@ -1,13 +1,15 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 
 import '../models/api_error.dart';
 import '../models/song_lab.dart';
 import '../services/pending_storage_deletes.dart';
 import 'doc_patch.dart';
+import 'firestore_timeout.dart';
 import 'lab_entry_changes.dart';
 
 /// Firestore access for Song Lab subcollections (#66) under a song doc:
@@ -21,6 +23,7 @@ class FirestoreLabRepository {
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
     PendingStorageDeletes? pendingStorageDeletes,
+    this._functions,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
        _pendingStorageDeletes =
@@ -29,6 +32,7 @@ class FirestoreLabRepository {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
   final PendingStorageDeletes _pendingStorageDeletes;
+  final FirebaseFunctions? _functions;
 
   String get _uid {
     final user = _auth.currentUser;
@@ -53,6 +57,22 @@ class FirestoreLabRepository {
             .collection('songs')
             .doc(songId);
 
+  /// The items that can be read: one damaged document must not hide the rest.
+  static List<T> _readable<T>(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    final items = <T>[];
+    for (final doc in snapshot.docs) {
+      try {
+        items.add(fromJson(doc.data()));
+      } catch (e) {
+        debugPrint('[Lab] ${doc.reference.path} cannot be read: $e');
+      }
+    }
+    return items;
+  }
+
   // ---- Entries ----
 
   Stream<List<SongLabEntry>> watchEntries(String songId, {String? bandId}) =>
@@ -60,9 +80,7 @@ class FirestoreLabRepository {
           .collection('labEntries')
           .orderBy('createdAt', descending: true)
           .snapshots()
-          .map(
-            (s) => s.docs.map((d) => SongLabEntry.fromJson(d.data())).toList(),
-          );
+          .map((s) => _readable(s, SongLabEntry.fromJson));
 
   /// Reconciles uncertain writes against the server; errors are not absence.
   Future<SongLabEntry?> readEntryFromServer(
@@ -82,40 +100,14 @@ class FirestoreLabRepository {
     return SongLabEntry.fromJson(snapshot.data()!);
   }
 
-  /// Searches by URL because linked inbox recordings keep their original path.
-  /// Errors (including denied collection-group reads) must not imply absence.
+  /// Whether any Song Lab entry still plays the file behind [url]. Asked on the
+  /// server: a linked inbox recording keeps its file, so the entry can be in any
+  /// library. An error must not imply absence.
   Future<bool> isStorageUrlReferenced(String url) async {
-    final entries = _firestore.collectionGroup('labEntries');
-    for (final query in [
-      entries.where('attachmentIds', arrayContains: url),
-      entries.where('midiSong.fileUrl', isEqualTo: url),
-    ]) {
-      final snapshot = await query.get(const GetOptions(source: Source.server));
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        throw StateError('References are not confirmed by the server');
-      }
-      for (final doc in snapshot.docs) {
-        final path = doc.reference.path.split('/');
-        if (path.length != 6 ||
-            path[2] != 'songs' ||
-            path[4] != 'labEntries' ||
-            (path[0] != 'bands' && path[0] != 'users') ||
-            (path[0] == 'users' && path[1] != _uid)) {
-          throw StateError('Cannot confirm entry ownership');
-        }
-        final entry = await readEntryFromServer(
-          path[3],
-          path[5],
-          bandId: path[0] == 'bands' ? path[1] : null,
-        );
-        if (entry != null &&
-            (entry.attachmentIds.contains(url) ||
-                entry.midiSong?.fileUrl == url)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    final result = await (_functions ?? FirebaseFunctions.instance)
+        .httpsCallable('isRecordingUsed')
+        .call<Map<String, dynamic>>({'url': url});
+    return result.data['used'] as bool;
   }
 
   /// Every restore path must preserve the files before publishing the entry.
@@ -139,7 +131,7 @@ class FirestoreLabRepository {
     SongLabEntry before,
     SongLabEntry after, {
     String? bandId,
-  }) async {
+  }) => withFirestoreTimeout('saveLabChanges', () async {
     final update = labEntryUpdate(before, after);
     if (update.isEmpty) return;
     if (update.containsKey('attachmentIds')) await _keepFiles(after);
@@ -153,7 +145,7 @@ class FirestoreLabRepository {
       changes: (stored) => _merged(before, after, stored),
       numbered: false,
     );
-  }
+  });
 
   static Map<String, dynamic> _merged(
     SongLabEntry before,
@@ -178,7 +170,10 @@ class FirestoreLabRepository {
   static Map<String, dynamic> _fields(Map<String, Object?> update) =>
       update.map((key, value) => MapEntry(key, value ?? FieldValue.delete()));
 
-  Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async {
+  Future<void> saveEntry(
+    SongLabEntry entry, {
+    String? bandId,
+  }) => withFirestoreTimeout('saveLabEntry', () async {
     await _keepFiles(entry);
     await _songDoc(
       entry.songId,
@@ -190,27 +185,57 @@ class FirestoreLabRepository {
       // A merged save must clear a removed tempo grid in Firestore too.
       if (entry.type == LabEntryType.recording) 'grid': entry.grid?.toJson(),
     }, SetOptions(merge: true));
-  }
+  });
 
-  Future<void> deleteEntry(
+  Future<void> deleteEntry(String songId, String entryId, {String? bandId}) =>
+      withFirestoreTimeout('deleteLabEntry', () async {
+        final doc = _songDoc(
+          songId,
+          bandId: bandId,
+        ).collection('labEntries').doc(entryId);
+        final midi = (await doc.get()).data()?['midiSong'];
+        final url = midi is Map ? midi['fileUrl'] as String? : null;
+        // Queued first: offline the server answers only after a restart.
+        if (url != null) await _pendingStorageDeletes.enqueue(url);
+        try {
+          await doc.delete();
+        } catch (_) {
+          if (url != null) await _pendingStorageDeletes.cancel(url);
+          rethrow;
+        }
+        if (url != null) {
+          unawaited(_pendingStorageDeletes.flushAfter(url, undoGracePeriod));
+        }
+      });
+
+  // ---- The song's notes, imported once ----
+
+  /// The id is fixed, so two devices importing at once write one entry.
+  static const importedNotesId = 'imported-notes';
+
+  /// Has no `createdAt`, so no version of the app lists it as an entry.
+  DocumentReference<Map<String, dynamic>> _importMarker(
     String songId,
-    String entryId, {
     String? bandId,
-  }) async {
-    final doc = _songDoc(
-      songId,
-      bandId: bandId,
-    ).collection('labEntries').doc(entryId);
-    final data = (await doc.get()).data();
-    final url = data == null
-        ? null
-        : SongLabEntry.fromJson(data).midiSong?.fileUrl;
-    await doc.delete();
-    if (url != null) {
-      await _pendingStorageDeletes.enqueue(url);
-      unawaited(_pendingStorageDeletes.flushAfter(url, undoGracePeriod));
-    }
-  }
+  ) => _songDoc(
+    songId,
+    bandId: bandId,
+  ).collection('labEntries').doc('notes-imported');
+
+  /// Whether the notes were imported before, even if that entry is gone.
+  /// Throws when this device cannot tell.
+  Future<bool> notesImported(String songId, {String? bandId}) async =>
+      (await _importMarker(songId, bandId).get()).exists;
+
+  Future<void> markNotesImported(String songId, {String? bandId}) =>
+      withFirestoreTimeout(
+        'markNotesImported',
+        () => _importMarker(songId, bandId).set({
+          'id': 'notes-imported',
+          'songId': songId,
+          'importedNotes': true,
+        }),
+      );
 
   // ---- Tasks ----
 
@@ -219,16 +244,25 @@ class FirestoreLabRepository {
           .collection('tasks')
           .orderBy('createdAt', descending: true)
           .snapshots()
-          .map((s) => s.docs.map((d) => SongTask.fromJson(d.data())).toList());
+          .map((s) => _readable(s, SongTask.fromJson));
 
   Future<void> saveTask(SongTask task, {String? bandId}) =>
-      _songDoc(task.songId, bandId: bandId)
-          .collection('tasks')
-          .doc(task.id)
-          .set(task.toJson(), SetOptions(merge: true));
+      withFirestoreTimeout(
+        'saveLabTask',
+        () => _songDoc(task.songId, bandId: bandId)
+            .collection('tasks')
+            .doc(task.id)
+            .set(task.toJson(), SetOptions(merge: true)),
+      );
 
   Future<void> deleteTask(String songId, String taskId, {String? bandId}) =>
-      _songDoc(songId, bandId: bandId).collection('tasks').doc(taskId).delete();
+      withFirestoreTimeout(
+        'deleteLabTask',
+        () => _songDoc(
+          songId,
+          bandId: bandId,
+        ).collection('tasks').doc(taskId).delete(),
+      );
 
   /// Open tasks for one song, one-shot (the Practice screen homework list,
   /// #68/#133).
@@ -237,7 +271,7 @@ class FirestoreLabRepository {
         .collection('tasks')
         .where('status', whereIn: ['todo', 'doing', 'blocked'])
         .get();
-    return snap.docs.map((d) => SongTask.fromJson(d.data())).toList();
+    return _readable(snap, SongTask.fromJson);
   }
 
   /// Open tasks for one song, one-shot (the "before rehearsal" counter, #68).
@@ -257,22 +291,23 @@ class FirestoreLabRepository {
           .collection('versions')
           .orderBy('createdAt', descending: true)
           .snapshots()
-          .map(
-            (s) => s.docs.map((d) => SongVersion.fromJson(d.data())).toList(),
-          );
+          .map((s) => _readable(s, SongVersion.fromJson));
 
   Future<void> saveVersion(SongVersion version, {String? bandId}) =>
-      _songDoc(version.songId, bandId: bandId)
-          .collection('versions')
-          .doc(version.id)
-          .set(version.toJson(), SetOptions(merge: true));
+      withFirestoreTimeout(
+        'saveLabVersion',
+        () => _songDoc(version.songId, bandId: bandId)
+            .collection('versions')
+            .doc(version.id)
+            .set(version.toJson(), SetOptions(merge: true)),
+      );
 
   /// Marks [versionId] current and archives every other version in one batch.
   Future<void> setCurrentVersion(
     String songId,
     String versionId, {
     String? bandId,
-  }) async {
+  }) => withFirestoreTimeout('setCurrentLabVersion', () async {
     final col = _songDoc(songId, bandId: bandId).collection('versions');
     final snap = await col.get();
     final batch = _firestore.batch();
@@ -282,7 +317,7 @@ class FirestoreLabRepository {
       });
     }
     await batch.commit();
-  }
+  });
 }
 
 /// The edits of one open editor: it remembers what it has already sent, so
@@ -301,13 +336,19 @@ class LabEntryEdits {
   }) async {
     final before = _sent;
     _sent = entry;
+    // Not saved, so the next save has to carry it.
+    void refused(Object _) => _sent = identical(_sent, entry)
+        ? before
+        : mergeLabEntry(entry, before, _sent);
     try {
       await repository.saveChanges(before, entry, bandId: bandId);
-    } catch (_) {
-      // Not saved, so the next save has to carry it.
-      _sent = identical(_sent, entry)
-          ? before
-          : mergeLabEntry(entry, before, _sent);
+    } on WriteStillWaiting catch (e) {
+      // Queued: the next save must not send it a second time, unless the
+      // server refuses it after all.
+      unawaited(e.write.catchError(refused));
+      rethrow;
+    } catch (e) {
+      refused(e);
       rethrow;
     }
   }

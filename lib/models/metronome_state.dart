@@ -45,6 +45,7 @@ class MetronomeState {
     this.visualFlashEnabled = true,
     this.activeTempoRamp,
     this.completedBars = 0,
+    this.outputDelayMs = 0,
   });
 
   factory MetronomeState.initial() {
@@ -137,6 +138,10 @@ class MetronomeState {
   @JsonKey(defaultValue: 0)
   final int completedBars;
 
+  /// How late the current sound output is (`outputDelayProvider`).
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final int outputDelayMs;
+
   MetronomeState copyWith({
     bool? isPlaying,
     int? bpm,
@@ -168,6 +173,7 @@ class MetronomeState {
     bool? visualFlashEnabled,
     Object? activeTempoRamp = _metronomeStateNoChange,
     int? completedBars,
+    int? outputDelayMs,
   }) {
     return MetronomeState(
       isPlaying: isPlaying ?? this.isPlaying,
@@ -214,6 +220,7 @@ class MetronomeState {
           ? this.activeTempoRamp
           : activeTempoRamp as TempoRamp?,
       completedBars: completedBars ?? this.completedBars,
+      outputDelayMs: outputDelayMs ?? this.outputDelayMs,
     );
   }
 

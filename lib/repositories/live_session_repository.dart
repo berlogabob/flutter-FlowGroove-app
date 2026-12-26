@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../models/live_session.dart';
 import '../models/live_transport.dart';
+import 'firestore_timeout.dart';
 
 class LiveSessionRepository {
   LiveSessionRepository(this._db);
@@ -18,7 +20,7 @@ class LiveSessionRepository {
   }) async {
     final doc = _db.collection('liveSessions').doc();
     final now = DateTime.now();
-    await doc.set({
+    final data = {
       'hostUid': hostUid,
       'status': 'live',
       'song': song.toJson(),
@@ -30,19 +32,32 @@ class LiveSessionRepository {
       'createdAt': FieldValue.serverTimestamp(),
       'heartbeatAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 24))),
-    });
+    };
+    try {
+      await withFirestoreTimeout('live session create', () => doc.set(data));
+    } on WriteStillWaiting {
+      // Nobody hosts it any more when it gets there.
+      doc.delete().ignore();
+      rethrow;
+    }
     return doc.id;
   }
 
+  Future<void> _update(String id, String label, Map<Object, Object?> data) =>
+      withFirestoreTimeout(
+        'live session $label',
+        () => _db.collection('liveSessions').doc(id).update(data),
+      );
+
   Future<void> updateTransport(String id, LiveTransport t) =>
-      _db.collection('liveSessions').doc(id).update({'transport': t.toJson()});
+      _update(id, 'transport', {'transport': t.toJson()});
 
   Future<void> changeSong(
     String id, {
     required LiveSong song,
     required int? index,
     required LiveTransport transport,
-  }) => _db.collection('liveSessions').doc(id).update({
+  }) => _update(id, 'song', {
     'song': song.toJson(),
     'setlist.index': ?index,
     'transport': transport.toJson(),
@@ -50,30 +65,33 @@ class LiveSessionRepository {
 
   /// Tags a running session with a band, so band mates see it in "Live now".
   Future<void> setBand(String id, String bandId) =>
-      _db.collection('liveSessions').doc(id).update({'bandId': bandId});
+      _update(id, 'band', {'bandId': bandId});
 
   /// Tells followers the host is still there; see [LiveSession.hostGone].
-  Future<void> heartbeat(String id) => _db
-      .collection('liveSessions')
-      .doc(id)
-      .update({'heartbeatAt': FieldValue.serverTimestamp()});
+  Future<void> heartbeat(String id) =>
+      _update(id, 'heartbeat', {'heartbeatAt': FieldValue.serverTimestamp()});
 
-  Future<void> end(String id) =>
-      _db.collection('liveSessions').doc(id).update({'status': 'ended'});
+  Future<void> end(String id) => _update(id, 'end', {'status': 'ended'});
 
-  Stream<LiveSession?> watch(String id) => _db
-      .collection('liveSessions')
-      .doc(id)
-      .snapshots()
-      .map(
-        (snapshot) => snapshot.exists
-            ? LiveSession.fromJson(snapshot.id, snapshot.data()!)
-            : null,
-      );
+  /// A state that does not parse is passed over: the last good one stays.
+  /// Without a good one it is an error.
+  Stream<LiveSession?> watch(String id) {
+    LiveSession? last;
+    return _db.collection('liveSessions').doc(id).snapshots().map((snapshot) {
+      if (!snapshot.exists) return last = null;
+      try {
+        return last = LiveSession.fromJson(snapshot.id, snapshot.data()!);
+      } catch (error) {
+        if (last == null) rethrow;
+        debugPrint('Unable to read live session: $error');
+        return last;
+      }
+    });
+  }
 
   /// The host's own part in a jam, kept on the session doc it already owns.
   Future<void> setHostRole(String id, String role) =>
-      _db.collection('liveSessions').doc(id).update({'hostRole': role});
+      _update(id, 'role', {'hostRole': role});
 
   CollectionReference<Map<String, dynamic>> _players(String id) =>
       _db.collection('liveSessions').doc(id).collection('players');
@@ -84,21 +102,30 @@ class LiveSessionRepository {
     required String uid,
     required String name,
     required String role,
-  }) => _players(id).doc(uid).set({
-    'name': name,
-    'role': role,
-    'updatedAt': FieldValue.serverTimestamp(),
-  });
+  }) => withFirestoreTimeout(
+    'live player',
+    () => _players(id).doc(uid).set({
+      'name': name,
+      'role': role,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }),
+  );
 
   Future<void> removePlayer(String id, String uid) =>
-      _players(id).doc(uid).delete();
+      withFirestoreTimeout('live player', _players(id).doc(uid).delete);
 
-  Stream<List<LivePlayer>> watchPlayers(String id) => _players(id)
-      .snapshots()
-      .map(
-        (snapshot) => [
-          for (final doc in snapshot.docs)
-            LivePlayer.fromJson(doc.id, doc.data()),
-        ],
-      );
+  /// Everyone writes their own entry; one that does not parse is left out.
+  Stream<List<LivePlayer>> watchPlayers(String id) =>
+      _players(id)
+          .snapshots()
+          .map((snapshot) => [for (final doc in snapshot.docs) ?_player(doc)]);
+
+  static LivePlayer? _player(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    try {
+      return LivePlayer.fromJson(doc.id, doc.data());
+    } catch (error) {
+      debugPrint('Unable to read live player: $error');
+      return null;
+    }
+  }
 }

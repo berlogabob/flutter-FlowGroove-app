@@ -7,6 +7,10 @@ import 'package:equatable/equatable.dart';
 /// in milliseconds) and derive their current bar from the elapsed server time
 /// since that anchor. This keeps every player on the same grid without
 /// drift.
+///
+/// A change (tempo, meter, next song) is announced ahead: its anchor is a bar
+/// line that is still to come, and until then [before] holds. App versions up
+/// to 0.42 do not know [before] and count back from the anchor.
 class LiveTransport extends Equatable {
   const LiveTransport({
     required this.playing,
@@ -17,6 +21,7 @@ class LiveTransport extends Equatable {
     this.playingId,
     this.queuedId,
     this.queuedAtBar,
+    this.before,
   });
 
   factory LiveTransport.fromJson(Map<String, dynamic> json) => LiveTransport(
@@ -28,6 +33,12 @@ class LiveTransport extends Equatable {
     playingId: json['playingId'] as String?,
     queuedId: json['queuedId'] as String?,
     queuedAtBar: (json['queuedAtBar'] as num?)?.toInt(),
+    before: switch (json['before']) {
+      final Map<Object?, Object?> before => LiveTransport.fromJson(
+        before.cast<String, dynamic>(),
+      ),
+      _ => null,
+    },
   );
 
   final bool playing;
@@ -38,6 +49,32 @@ class LiveTransport extends Equatable {
   final String? playingId;
   final String? queuedId;
   final int? queuedAtBar;
+
+  /// What is played until [anchorServerMs]; null when nothing is announced.
+  final LiveTransport? before;
+
+  /// Whether there is a beat to count. A wrong value from another app version
+  /// must not divide by zero.
+  bool get hasBeat => bpm >= 1 && bpm <= 600 && beatsPerBar >= 1;
+
+  double get barMs => beatsPerBar * 60000 / bpm;
+
+  /// What is played at [serverMs]: this, or [before] while that still holds.
+  LiveTransport at(int serverMs) =>
+      serverMs < anchorServerMs ? before ?? this : this;
+
+  /// The same beat counted from another bar line, without [before].
+  LiveTransport anchoredAt({required int bar, required int serverMs}) =>
+      LiveTransport(
+        playing: playing,
+        bpm: bpm,
+        beatsPerBar: beatsPerBar,
+        anchorBar: bar,
+        anchorServerMs: serverMs,
+        playingId: playingId,
+        queuedId: queuedId,
+        queuedAtBar: queuedAtBar,
+      );
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{
@@ -56,6 +93,9 @@ class LiveTransport extends Equatable {
     if (queuedAtBar != null) {
       data['queuedAtBar'] = queuedAtBar;
     }
+    if (before case final before?) {
+      data['before'] = before.toJson();
+    }
     return data;
   }
 
@@ -69,5 +109,6 @@ class LiveTransport extends Equatable {
     playingId,
     queuedId,
     queuedAtBar,
+    before,
   ];
 }

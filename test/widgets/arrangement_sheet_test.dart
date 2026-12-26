@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flowgroove/models/midi_song.dart';
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/models/section_span.dart';
@@ -76,11 +78,13 @@ class _Repository extends FirestoreLabRepository {
 
   final saved = <(SongLabEntry, String?)>[];
   bool fail = false;
+  Completer<void>? ack;
 
   @override
   Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async {
     if (fail) throw StateError('Save failed');
     saved.add((entry, bandId));
+    await ack?.future;
   }
 
   @override
@@ -98,11 +102,12 @@ Future<void> _pump(
   bool canEdit = true,
   bool canEditBand = true,
   bool backing = false,
+  Stream<List<Song>>? songs,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        songsProvider.overrideWith((ref) => Stream.value([_song])),
+        songsProvider.overrideWith((ref) => songs ?? Stream.value([_song])),
         bandSongsProvider.overrideWith((ref, id) => Stream.value([_song])),
         midiSongProvider(entry).overrideWith((ref) async => _data),
         labEntriesProvider.overrideWith((ref, key) => Stream.value([entry])),
@@ -261,5 +266,54 @@ void main() {
     expect(find.byType(ArrangementSheet), findsOneWidget);
     expect(find.byType(MidiSongPanel), findsNothing);
     expect(find.text('4'), findsNWidgets(4));
+  });
+
+  testWidgets('a section added on another device joins the open sheet', (
+    tester,
+  ) async {
+    final songs = StreamController<List<Song>>();
+    addTearDown(songs.close);
+    songs.add([_song]);
+    final repository = _Repository();
+    await _pump(tester, _entry(), repository, songs: songs.stream);
+    await tester.tap(find.byTooltip('Increase Intro bars'));
+    songs.add([
+      _song.copyWith(
+        sections: [
+          Section(id: 'count', name: 'Count'),
+          ..._song.sections,
+        ],
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // One row more: Save is below the sheet's fold.
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await _save(tester);
+    final bars = {
+      for (final span in repository.saved.single.$1.midiSong!.sectionMap)
+        span.sectionId: span.bars,
+    };
+    // Drafts stay with their sections.
+    expect(bars['intro'], 5);
+    expect(bars['verse'], 4);
+    expect(bars, contains('count'));
+  });
+
+  testWidgets('a save with no answer closes and says it is on this phone', (
+    tester,
+  ) async {
+    final repository = _Repository()..ack = Completer<void>();
+    await _pump(tester, _entry(), repository);
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArrangementSheet), findsNothing);
+    expect(find.textContaining('saved on this phone'), findsOneWidget);
   });
 }

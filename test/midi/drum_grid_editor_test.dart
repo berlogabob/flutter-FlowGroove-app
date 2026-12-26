@@ -192,35 +192,32 @@ void main() {
     },
   );
 
-  testWidgets(
-    'bars resize from 16 to 64 cells per lane and discard trimmed hits',
-    (tester) async {
-      await open(tester);
-      await tapCell(tester, DrumLane.kick, 0);
-      await tester.tap(find.text('4 bars'));
+  testWidgets('bars resize from 16 to 64 cells per lane and keep hidden hits', (
+    tester,
+  ) async {
+    await open(tester);
+    await tapCell(tester, DrumLane.kick, 0);
+    await tester.tap(find.text('4 bars'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('drum-page-7')), findsOneWidget);
+    expect(find.byKey(const ValueKey('drum-page-8')), findsNothing);
+    await tapCell(tester, DrumLane.kick, 63);
+    final expanded = await preview(tester);
+    expect(expanded.totalSteps, 64);
+    expect(expanded.hits.map((h) => h.step), [0, 63]);
+    for (final bars in [3, 2, 1, 4]) {
+      await tester.tap(find.text('$bars ${bars == 1 ? 'bar' : 'bars'}'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('drum-page-7')), findsOneWidget);
-      expect(find.byKey(const ValueKey('drum-page-8')), findsNothing);
-      await tapCell(tester, DrumLane.kick, 63);
-      final expanded = await preview(tester);
-      expect(expanded.totalSteps, 64);
-      expect(expanded.hits.map((h) => h.step), [0, 63]);
-      for (final bars in [3, 2, 1, 4]) {
-        await tester.tap(find.text('$bars ${bars == 1 ? 'bar' : 'bars'}'));
-        await tester.pumpAndSettle();
-        expect(dirty.value, isTrue);
-        expect(
-          find.byKey(ValueKey('drum-page-${bars * 2 - 1}')),
-          findsOneWidget,
-        );
-        expect(find.byKey(ValueKey('drum-page-${bars * 2}')), findsNothing);
-        final resized = await preview(tester);
-        expect(resized.bars, bars);
-        expect(resized.totalSteps, bars * 16);
-        expect(resized.hits.map((h) => h.step), [0]);
-      }
-    },
-  );
+      expect(dirty.value, isTrue);
+      expect(find.byKey(ValueKey('drum-page-${bars * 2 - 1}')), findsOneWidget);
+      expect(find.byKey(ValueKey('drum-page-${bars * 2}')), findsNothing);
+      final resized = await preview(tester);
+      expect(resized.bars, bars);
+      expect(resized.totalSteps, bars * 16);
+      // The hit at step 63 is hidden by fewer bars and comes back.
+      expect(resized.hits.map((h) => h.step), bars == 4 ? [0, 63] : [0]);
+    }
+  });
 
   for (final bandId in <String?>[null, 'band']) {
     testWidgets('saves a new MIDI entry with scope $bandId', (tester) async {

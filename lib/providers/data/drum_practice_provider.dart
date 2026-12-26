@@ -7,6 +7,7 @@ import '../../models/midi_pattern.dart';
 import '../../services/audio/midi/drum_map.dart';
 import '../../services/audio/midi/drum_player.dart';
 import '../../services/audio/seq/sequencer_drum_player.dart';
+import '../../utils/user_message.dart';
 import '../sequencer_providers.dart';
 import 'backing_transport_provider.dart';
 import 'drum_active_provider.dart';
@@ -24,6 +25,7 @@ class DrumPracticeState {
     this.currentStep = 0,
     this.speed = 1,
     this.syncWithClick = true,
+    this.error,
   });
 
   final MidiPattern? pattern;
@@ -35,6 +37,9 @@ class DrumPracticeState {
   final double speed;
   final bool syncWithClick;
 
+  /// Why the pattern did not start, to show to the user.
+  final String? error;
+
   DrumPracticeState copyWith({
     Object? pattern = _notSet,
     Object? entryId = _notSet,
@@ -44,6 +49,7 @@ class DrumPracticeState {
     int? currentStep,
     double? speed,
     bool? syncWithClick,
+    Object? error = _notSet,
   }) {
     return DrumPracticeState(
       pattern: pattern == _notSet ? this.pattern : pattern as MidiPattern?,
@@ -54,6 +60,7 @@ class DrumPracticeState {
       currentStep: currentStep ?? this.currentStep,
       speed: speed ?? this.speed,
       syncWithClick: syncWithClick ?? this.syncWithClick,
+      error: error == _notSet ? this.error : error as String?,
     );
   }
 }
@@ -182,7 +189,12 @@ class DrumPracticeNotifier extends Notifier<DrumPracticeState> {
   }
 
   Future<void> loadPattern(String entryId, MidiPattern pattern) {
-    state = state.copyWith(entryId: entryId, pattern: pattern, currentStep: 0);
+    state = state.copyWith(
+      entryId: entryId,
+      pattern: pattern,
+      currentStep: 0,
+      error: null,
+    );
     return _reload();
   }
 
@@ -192,7 +204,7 @@ class DrumPracticeNotifier extends Notifier<DrumPracticeState> {
 
   Future<void> clearPattern() {
     final stopping = stop();
-    state = state.copyWith(pattern: null, entryId: null);
+    state = state.copyWith(pattern: null, entryId: null, error: null);
     ref.read(drumActiveProvider.notifier).set(null);
     return stopping;
   }
@@ -211,7 +223,7 @@ class DrumPracticeNotifier extends Notifier<DrumPracticeState> {
 
   Future<void> start() async {
     if (state.playing || state.pattern == null) return;
-    state = state.copyWith(playing: true, currentStep: 0);
+    state = state.copyWith(playing: true, currentStep: 0, error: null);
     ref.read(drumActiveProvider.notifier).set(state.pattern?.name ?? 'Drums');
     await _reload();
   }
@@ -261,10 +273,15 @@ class DrumPracticeNotifier extends Notifier<DrumPracticeState> {
       // A stop or newer load must not be undone by an older async load.
       if (_disposed || operationId != _operationId) return;
       if (state.playing) await _player.start();
-    } catch (error) {
+    } catch (error, stack) {
       if (_disposed || operationId != _operationId) return;
+      final message = userMessage(
+        error,
+        what: 'Could not play the drum pattern.',
+        stackTrace: stack,
+      );
       await stop();
-      debugPrint('[DrumPracticeNotifier] Playback failed: $error');
+      if (!_disposed) state = state.copyWith(error: message);
     }
   }
 }

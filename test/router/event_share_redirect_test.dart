@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/router/app_router.dart';
+import 'package:flowgroove/services/analytics_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,5 +102,26 @@ void main() {
       await pumpAt(tester, '/main/home');
       expect(find.text('route:login'), findsOneWidget);
     });
+  });
+
+  testWidgets('a signed-out guest of an event link is not tracked', (
+    tester,
+  ) async {
+    await pumpAt(tester, '/event?t=tok123.secret');
+    expect(AnalyticsService.debugCollectionEnabled, isFalse);
+
+    // Start-up and the stored consent both apply the switch after the route.
+    await AnalyticsService.setAnalyticsCollectionEnabled(true);
+    expect(AnalyticsService.debugCollectionEnabled, isFalse);
+    final before = AnalyticsService.debugLogAttempts;
+    await AnalyticsService.logEventLinkOpened();
+    expect(AnalyticsService.debugLogAttempts, before);
+  });
+
+  testWidgets('signing in ends the guest visit', (tester) async {
+    await pumpAt(tester, '/event?t=tok123.secret');
+    await tester.pumpWidget(const SizedBox());
+    await pumpAt(tester, '/event?t=tok123.secret', user: _MockUser());
+    expect(AnalyticsService.debugCollectionEnabled, isTrue);
   });
 }

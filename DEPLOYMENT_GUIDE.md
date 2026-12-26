@@ -7,23 +7,16 @@
 
 There are three distinct deployment paths in this repo.
 
-### 1. GitHub Pages Preview: Hugo + Flutter
+### 1. GitHub Pages Preview
 
 Safe preview path:
 
 ```bash
-make -f Makefile.hugo deploy-all
+make deploy-pages
 ```
 
-Publishes:
+Publishes the Flutter app to `docs/`.
 
-- Hugo landing page to `docs/`
-- Flutter web app to `docs/app/`
-
-URLs:
-
-- `https://berlogabob.github.io/flutter-FlowGroove-app/`
-- `https://berlogabob.github.io/flutter-FlowGroove-app/app/`
 
 ### 2. GitHub Pages Flutter-Only Publish
 
@@ -44,6 +37,12 @@ Publishes:
 - Hugo landing page to `https://flowgroove.app/` via FTP
 - Flutter web app to `https://app.flowgroove.app/` via Firebase Hosting
 - FTP `/app/` is only a redirect page to `app.flowgroove.app`
+
+`make hugo-build-prod` checks the built site (links, assets, dates, theme script) and stops the deploy on a fault.
+
+### iOS invite and event links
+
+`site/static/.well-known/apple-app-site-association` already claims `/join` and `/event`, but the iOS app has no associated domains: that needs a paid Apple account. Until then these links open the browser on an iPhone, also with the app installed.
 
 ## Configuration Sources
 
@@ -83,7 +82,7 @@ make -f Makefile.hugo serve
 ### Safe GitHub Pages Preview
 
 ```bash
-make -f Makefile.hugo deploy-all
+make deploy-pages
 ```
 
 ### Production FTP Publish
@@ -138,20 +137,13 @@ If local `.env` exists, the build script uses it. Otherwise it falls back to the
 
 ## What The Main Targets Do
 
-### `make -f Makefile.hugo deploy-all`
+### `make deploy-pages`
 
-1. Builds Hugo to `docs/`
-2. Builds Flutter web with `/flutter-FlowGroove-app/app/` base href
-3. Copies Flutter output into `docs/app/`
-4. Commits and pushes `docs/`
+1. Builds Flutter web for `/flutter-FlowGroove-app/` with the demo config
+2. Copies the build over `docs/` (nothing is removed first)
+3. Commits and pushes after CI passes
 
-### `make deploy-test`
-
-1. Copies demo web config
-2. Builds Flutter web for `/flutter-FlowGroove-app/`
-3. Removes existing `docs/*`
-4. Copies Flutter output into `docs/`
-5. Commits and pushes the Flutter-only result
+`make deploy-test` asks for a confirmation and then runs the same.
 
 ### `make deploy-stable`
 
@@ -160,7 +152,7 @@ If local `.env` exists, the build script uses it. Otherwise it falls back to the
 3. Backs up the current FTP site, excluding `/app/`.
 4. Uploads Hugo to the FTP root with `mirror --delete`, excluding `/app/` and `.well-known/` so both remain intact.
 5. Builds Flutter web with base href `/` and deploys it to Firebase Hosting at `https://app.flowgroove.app/`.
-6. Runs the production health check; on failure, it automatically rolls back the Hugo FTP backup.
+6. Runs the production health check; a site failure rolls back the Hugo FTP backup. A broken app is not rolled back: use the release history in the Firebase console.
 
 The FTP `/app/` path contains only a redirect page to `app.flowgroove.app`; FTP deploys never touch `app/**`.
 
@@ -205,8 +197,7 @@ bash test/security/git_audit_test.sh
 
 ### Risk 1: Wrong GitHub Pages Command
 
-- Safe dual deploy: `make -f Makefile.hugo deploy-all`
-- Destructive Flutter-only deploy: `make deploy-test`
+- GitHub Pages: `make deploy-pages`
 
 ### Risk 2: Credential Hygiene Before FTP Deploy
 
@@ -218,8 +209,6 @@ Historical snapshots are archived under `oldarchive/` and excluded from analyzer
 
 ## Documentation
 
-- [README.md](~/Documents/GitHub/flutter_repsync_app/README.md)
-- [ARCHITECTURE.md](~/Documents/GitHub/flutter_repsync_app/ARCHITECTURE.md)
-- [docs/README.md](~/Documents/GitHub/flutter_repsync_app/docs/README.md)
-- [site/README.md](~/Documents/GitHub/flutter_repsync_app/site/README.md)
-- [docs/project-audit-2026-04-24.md](~/Documents/GitHub/flutter_repsync_app/docs/project-audit-2026-04-24.md)
+- [README.md](README.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [site/README.md](site/README.md)

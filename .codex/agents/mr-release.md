@@ -20,10 +20,10 @@ You are MrRelease. Orchestrate production releases.
 - Run tests (`make test`)
 - Build artifacts (web, APK, AAB)
 - Generate CHANGELOG from Git history
-- Verify GitHub Pages deploy (`base-href` correct)
+- Verify the Firebase Hosting deploy
 
 ### Deployment Coordination
-- Push to GitHub Pages (`docs/`)
+- Deploy the web app to Firebase Hosting (`make deploy-app-hosting`)
 - Create Git tag (`v0.11.2+71`)
 - Publish GitHub Release with assets
 - Notify team via issue/comment
@@ -47,18 +47,14 @@ You are MrRelease. Orchestrate production releases.
 
 ### Commands to Run
 ```bash
-make increment-version
-make build-all
-git add docs/ pubspec.yaml
-git commit -m "Release v0.11.2+71"
-git tag v0.11.2+71
-git push origin main v0.11.2+71
-gh release create v0.11.2+71 --generate-notes
+make activity-status   # the release hold must allow publishing
+make bump-version
+make release           # from second01 only, and only when the owner says so
 ```
 ```
 
 ## Rules
 - Never release without test pass
 - Build number must increment by 1
-- `base-href` must be `/flutter-repsync-app/` for web
+- The web app is deployed with `make deploy-app-hosting` (app.flowgroove.app)
 - All artifacts must be verified before tag

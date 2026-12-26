@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../models/beat_mode.dart';
 import '../../../providers/metronome_runtime_providers.dart'
@@ -12,11 +11,8 @@ import '../../../providers/metronome_runtime_providers.dart'
         MetronomePlaybackTick,
         MetronomePlaybackTickCallback;
 import '../wall_clock_scheduler.dart';
-import 'audio_route_monitor.dart';
-import 'latency_calibration.dart';
 import 'metronome_scheduler.dart';
 import 'pcm_click_renderer.dart';
-import 'render_config.dart';
 import 'render_config_mapper.dart';
 import 'sinks/soloud_sink.dart';
 
@@ -32,23 +28,9 @@ import 'sinks/soloud_sink.dart';
 ///     index/count-in bookkeeping (including haptics, fired via the optional
 ///     [MetronomeHapticsClient]). The UI tick path NEVER plays audio.
 ///
-/// Route changes are bridged into recovery: when [AudioRouteMonitor] reports a
-/// route change (after the first emission) we (a) tell the sink via
-/// [NativeSoLoudSink.signalDeviceChanged], which the scheduler observes and
-/// turns into a `recover()` (rebuilding the SoLoud engine on the new default
-/// device), and (b) push an updated [RenderConfig] with the new route's
-/// latency offset.
-///
-/// [AudioRouteMonitor.routeChanges] emits the CURRENT route immediately on
-/// listen (not just on subsequent changes), so the very first emission after
-/// (re)subscribing is treated specially: it just resolves the actual starting
-/// route (recomputing the [RenderConfig] for the correct latency) without
-/// signalling a device change, since there is nothing to recover from at
-/// start-of-playback. Only emissions that differ from the previously known
-/// route trigger `signalDeviceChanged()`. Until that first emission lands,
-/// the very first rendered chunk(s) use the default ([AudioRoute.speaker])
-/// latency offset; this is corrected within about one chunk once the route
-/// arrives, which is well inside the scheduler's buffer-ahead window.
+/// The click itself has no other beat to be early for, so for a late output
+/// ([MetronomePlaybackConfig.outputDelayMs]) only the tick and its haptics
+/// wait. SoLoud follows the system's default output by itself.
 ///
 /// The SoLoud engine is shared (see `SoLoudHost`); the sink only owns its
 /// stream, so stopping the click leaves other players' sources alive.
@@ -56,77 +38,42 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
   UnifiedEnginePlaybackClient({
     PcmClickRenderer? renderer,
     NativeSoLoudSink? sink,
-    AudioRouteMonitor? routeMonitor,
     this.haptics,
     int sampleRate = 48000,
+    WallClockScheduler? uiScheduler,
+    int Function()? clockMicros,
   }) : _sampleRate = sampleRate,
+       _uiScheduler = uiScheduler ?? WallClockScheduler(),
        _renderer = renderer ?? PcmClickRenderer(sampleRate: sampleRate),
-       _sink = sink ?? NativeSoLoudSink(),
-       _routeMonitor = routeMonitor ?? AudioRouteMonitor() {
+       _sink = sink ?? NativeSoLoudSink() {
     _scheduler = MetronomeScheduler(
       sink: _sink,
       renderer: _renderer,
       sampleRate: _sampleRate,
+      clockMicros: clockMicros,
     );
-    _loadCalibration();
   }
 
   final int _sampleRate;
   final PcmClickRenderer _renderer;
   final NativeSoLoudSink _sink;
-  final AudioRouteMonitor _routeMonitor;
 
   /// Optional haptics client. When non-null, [_handleUiTick] fires haptics
   /// mirroring `FlutterMetronomePlaybackClient._handleTick`'s logic.
   final MetronomeHapticsClient? haptics;
   late final MetronomeScheduler _scheduler;
 
-  final WallClockScheduler _uiScheduler = WallClockScheduler();
+  final WallClockScheduler _uiScheduler;
 
-  /// Latency calibration. Starts with in-memory defaults (user offset 0) and is
-  /// swapped for the prefs-backed instance once [_loadCalibration] resolves, so
-  /// `start` never blocks on async prefs.
-  LatencyCalibration _cal = LatencyCalibration(prefs: _NullPrefs());
-  bool _calLoaded = false;
-
-  AudioRoute _route = AudioRoute.speaker;
   MetronomePlaybackConfig? _config;
   MetronomePlaybackTickCallback? _onTick;
   VoidCallback? _onStopped;
-  StreamSubscription<AudioRoute>? _routeSub;
 
-  /// Whether we've seen the first `routeChanges` emission since the last
-  /// (re)subscribe. The first emission only reports the current route (no
-  /// recovery needed); only later emissions represent an actual device
-  /// switch. Reset in [start]/[stop] so each playback session starts fresh.
-  bool _sawFirstRoute = false;
+  /// Tells a tick that waits for a late output that its click has stopped.
+  int _session = 0;
 
   int _tickIndex = -1;
   int _countInTicks = 0;
-  bool _disposed = false;
-
-  Future<void> _loadCalibration() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (_disposed) return;
-      _cal = LatencyCalibration(prefs: prefs);
-      _calLoaded = true;
-      // If already running, push refreshed latency.
-      if (_config != null) {
-        _scheduler.update(_renderConfig(_config!));
-      }
-    } catch (e) {
-      debugPrint('[UnifiedEngine] latency calibration load failed: $e');
-    }
-  }
-
-  RenderConfig _renderConfig(MetronomePlaybackConfig c) =>
-      renderConfigFromPlayback(
-        c,
-        route: _route,
-        cal: _cal,
-        sampleRate: _sampleRate,
-      );
 
   @override
   Future<void> start(
@@ -135,23 +82,34 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
     VoidCallback? onStopped,
     int initialTick = -1,
   }) async {
+    _session++;
+    // Taking over from a click that still plays: two streams would both sound.
+    if (_onTick != null) {
+      _uiScheduler.stop();
+      await _scheduler.stop();
+    }
     _config = config;
     _onTick = onTick;
     _onStopped = onStopped;
     _tickIndex = initialTick;
     _countInTicks = 0;
-    _sawFirstRoute = false;
 
-    await _scheduler.start(_renderConfig(config));
+    await _scheduler.start(renderConfigFromPlayback(config));
     _startUiTick(config);
-    _subscribeRoute();
   }
 
   @override
   Future<void> update(MetronomePlaybackConfig config) async {
+    final old = _config;
     _config = config;
-    _scheduler.update(_renderConfig(config));
-    if (_onTick != null) {
+    _scheduler.update(renderConfigFromPlayback(config));
+    // For another delay the next tick waits longer or shorter; the beat runs on.
+    final onlyDelay =
+        old != null &&
+        old.outputDelayMs != config.outputDelayMs &&
+        old.interval == config.interval &&
+        old.totalTicks == config.totalTicks;
+    if (_onTick != null && !onlyDelay) {
       _startUiTick(config);
     }
   }
@@ -161,7 +119,7 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
     _config = config;
     _tickIndex = -1;
     _countInTicks = config.countInBars * config.totalTicks;
-    _scheduler.update(_renderConfig(config));
+    _scheduler.update(renderConfigFromPlayback(config));
     if (_onTick != null) {
       _startUiTick(config);
     }
@@ -169,10 +127,8 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
 
   @override
   Future<void> stop() async {
+    _session++;
     _uiScheduler.stop();
-    await _routeSub?.cancel();
-    _routeSub = null;
-    _sawFirstRoute = false;
     await _scheduler.stop();
     final onStopped = _onStopped;
     _onTick = null;
@@ -181,51 +137,8 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
 
   @override
   void dispose() {
-    _disposed = true;
     unawaited(stop());
     _uiScheduler.dispose();
-  }
-
-  void _subscribeRoute() {
-    _routeSub ??= _routeMonitor.routeChanges.listen(
-      (route) {
-        // The platform route emitter sends the CURRENT route immediately on
-        // listen, not only on changes. Treating that first emission as a
-        // device change would trigger a spurious recover() (SoLoud
-        // deinit+reopen) on every start(), causing an audible glitch.
-        if (!_sawFirstRoute) {
-          _sawFirstRoute = true;
-          _route = route;
-          // Resolve the real starting route's latency promptly (well within
-          // the buffer-ahead window), without signalling recovery: nothing
-          // has changed yet, there is nothing to recover from.
-          final config = _config;
-          if (config != null) {
-            _scheduler.update(_renderConfig(config));
-          }
-          return;
-        }
-        if (route == _route) return;
-        _route = route;
-        // Bridge a real route change -> scheduler recovery (rebuilds the
-        // engine on the new default output device).
-        _sink.signalDeviceChanged();
-        // Re-push render config so the renderer uses the new route's latency.
-        final config = _config;
-        if (config != null) {
-          _scheduler.update(_renderConfig(config));
-        }
-      },
-      onError: (Object error) {
-        // The route EventChannel is registered in Android's MainActivity only;
-        // on iOS/macOS the platform side is missing, so this stream errors
-        // (MissingPluginException). Without onError that escapes to the zone as
-        // an unhandled async error. Playback is unaffected — it just means the
-        // route stays at its default and route-change recovery never fires
-        // there. Registering the channel in AppDelegate.swift is the real fix.
-        debugPrint('[UnifiedEngine] route monitor unavailable: $error');
-      },
-    );
   }
 
   void _startUiTick(MetronomePlaybackConfig config) {
@@ -238,8 +151,7 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
   void _handleUiTick() {
     try {
       final config = _config;
-      final onTick = _onTick;
-      if (config == null || onTick == null) return;
+      if (config == null || _onTick == null) return;
 
       final total = config.totalTicks;
       if (total <= 0) return;
@@ -257,8 +169,24 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
         // its bar.
         _countInTicks += 1 + skipped;
       }
-      _fireHaptics(config, base);
-      onTick(base);
+      if (config.outputDelayMs == 0) {
+        _report(base);
+      } else {
+        final session = _session;
+        Timer(Duration(milliseconds: config.outputDelayMs), () {
+          if (session == _session) _report(base);
+        });
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[UnifiedEngine] ui tick error: $error\n$stackTrace');
+    }
+  }
+
+  /// Shows and vibrates [tick], at the moment it is heard.
+  void _report(MetronomePlaybackTick tick) {
+    try {
+      _fireHaptics(_config!, tick);
+      _onTick?.call(tick);
     } catch (error, stackTrace) {
       debugPrint('[UnifiedEngine] ui tick error: $error\n$stackTrace');
     }
@@ -296,29 +224,5 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
       case BeatMode.silent:
         break;
     }
-  }
-
-  // Visible for diagnostics/tests.
-  bool get calibrationLoaded => _calLoaded;
-}
-
-/// A [SharedPreferences] stand-in used only as the in-memory default before the
-/// real prefs instance loads. Reads return defaults; writes are no-ops. This
-/// keeps [LatencyCalibration] (user offset 0 + route defaults) usable
-/// synchronously without blocking `start`.
-class _NullPrefs implements SharedPreferences {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    final name = invocation.memberName;
-    if (name == #getInt ||
-        name == #getBool ||
-        name == #getDouble ||
-        name == #getString) {
-      return null;
-    }
-    if (name == #getKeys) return <String>{};
-    if (name == #containsKey) return false;
-    // setInt/setBool/etc. return Future<bool>; reload/commit/clear too.
-    return Future<bool>.value(true);
   }
 }

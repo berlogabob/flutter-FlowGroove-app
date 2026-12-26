@@ -121,11 +121,8 @@ function makeRemoveBandAvatar({ getBucket } = {}) {
     await assertBandAdmin(bandId, context.auth);
 
     const bucket = (getBucket || (() => admin.storage().bucket()))();
-    try {
-      await bucket.file(`band_avatars/${bandId}`).delete();
-    } catch (e) {
-      // Ignore "object not found" — nothing to remove.
-    }
+    // Any other failure keeps photoURL: the picture is still reachable.
+    await bucket.file(`band_avatars/${bandId}`).delete({ ignoreNotFound: true });
 
     await db.collection("bands").doc(bandId).set(
       {

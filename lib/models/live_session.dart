@@ -60,7 +60,7 @@ class LiveSong extends Equatable {
 LiveSong liveJamSong(MetronomeState m) => LiveSong(
   title: '',
   artist: '',
-  bpm: m.bpm.toDouble(),
+  bpm: m.exactBpm ?? m.bpm.toDouble(),
   beatsPerBar: m.beatsPerMeasure,
   sections: const [],
   spans: const [],
@@ -70,7 +70,7 @@ LiveSong liveSongFrom(Song song, MetronomeState m, List<SectionSpan> spans) =>
     LiveSong(
       title: song.title,
       artist: song.artist,
-      bpm: m.bpm.toDouble(),
+      bpm: m.exactBpm ?? m.bpm.toDouble(),
       beatsPerBar: m.beatsPerMeasure,
       sections: song.sections,
       // The backing keeps the previous song's spans when the new song has

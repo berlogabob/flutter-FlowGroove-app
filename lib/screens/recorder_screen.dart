@@ -15,9 +15,12 @@ import '../services/audio/unsent_takes.dart';
 import '../services/idea_recorder.dart';
 import '../services/pending_storage_deletes.dart';
 import '../theme/mono_pulse_theme.dart';
+import '../utils/confirmed_write.dart';
 import '../utils/snackbar.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/async_list.dart';
 import '../widgets/confirmation_dialog.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/tools/tool_scaffold.dart';
 import 'songs/components/lab_recording_sheet.dart';
 
@@ -65,9 +68,7 @@ class _RecorderScreenState extends ConsumerState<RecorderScreen> {
     ref.watch(appUserProvider);
     ref.watch(firebaseAuthProvider);
     final uid = _editableUid(ref);
-    final recordings =
-        ref.watch(labEntriesProvider((ideaInboxSongId, null))).asData?.value ??
-        const <SongLabEntry>[];
+    final inbox = labEntriesProvider((ideaInboxSongId, null));
     final songs = _linkTargets(ref);
 
     return ToolScreenScaffold(
@@ -90,7 +91,7 @@ class _RecorderScreenState extends ConsumerState<RecorderScreen> {
                     }
                   },
             icon: const Icon(Icons.mic),
-            label: const Text('Record'),
+            label: Text(uid != null ? 'Record' : _whyNotRecording(ref)),
           ),
           const SizedBox(height: MonoPulseSpacing.lg),
           if (uid != null)
@@ -104,23 +105,44 @@ class _RecorderScreenState extends ConsumerState<RecorderScreen> {
             padding: EdgeInsets.only(bottom: MonoPulseSpacing.sm),
             child: Text('Recordings', style: MonoPulseTypography.titleMedium),
           ),
-          if (recordings.isEmpty)
-            Text(
-              'Hit Record to capture an idea. You can attach recordings '
-              'to a song later. Your phone asks for microphone access the '
-              'first time you record.',
-              style: MonoPulseTypography.bodySmall.copyWith(
-                color: context.mp.textSecondary,
-              ),
-            )
-          else
-            for (final rec in recordings)
-              _RecordingCard(recording: rec, songs: songs),
+          AsyncList<SongLabEntry>(
+            value: ref.watch(inbox),
+            failedMessage: 'Could not load recordings.',
+            onRetry: () => reloadList(ref, inbox),
+            empty: const EmptyState(
+              icon: Icons.mic_none,
+              message: 'No recordings yet',
+              hint:
+                  'Hit Record to capture an idea. You can attach recordings '
+                  'to a song later. Your phone asks for microphone access the '
+                  'first time you record.',
+            ),
+            builder: (recordings) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final rec in recordings)
+                  _RecordingCard(
+                    key: ValueKey(rec.id),
+                    recording: rec,
+                    songs: songs,
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: 96),
         ],
       ),
     );
   }
+}
+
+/// Short, so that it fits the button it is written on.
+String _whyNotRecording(WidgetRef ref) {
+  final user = ref.read(appUserProvider);
+  if (user.isLoading) return 'Loading your account…';
+  return user.value?.accessRole == 'demo'
+      ? 'No recording in the demo'
+      : 'Sign in to record';
 }
 
 /// Takes kept on this device because they are not saved yet. Nothing shows
@@ -238,7 +260,11 @@ class _UnsentListState extends ConsumerState<_UnsentList> {
 
 /// One take: same card shape as the song library list.
 class _RecordingCard extends ConsumerWidget {
-  const _RecordingCard({required this.recording, required this.songs});
+  const _RecordingCard({
+    required this.recording,
+    required this.songs,
+    super.key,
+  });
 
   final SongLabEntry recording;
   final List<Song> songs;
@@ -275,6 +301,7 @@ class _RecordingCard extends ConsumerWidget {
             ),
             if (recording.attachmentIds.isNotEmpty)
               LabAudioPlayer(
+                key: ValueKey(recording.attachmentIds.first),
                 url: recording.attachmentIds.first,
                 recordingTitle: recording.title ?? 'Take · ${d.day}/${d.month}',
               ),
@@ -330,22 +357,35 @@ class _RecordingCard extends ConsumerWidget {
     );
     if (target == null || !context.mounted || _editableUid(ref) != uid) return;
     final band = target.bandId;
-    try {
-      await linkIdeaToSong(ref, recording, songId: target.id, bandId: band);
-    } catch (_) {
-      if (context.mounted) {
-        showAppSnackBar(context, "Couldn't link the recording. Try again.");
-      }
-      return;
+    // This card can leave the list before the answer; the page stays.
+    final page = _pageOf(context);
+    final bandName = band == null ? null : _bandName(ref, band);
+    void say(String message) {
+      if (page.mounted) showAppSnackBar(page, message);
     }
-    if (context.mounted) {
-      showAppSnackBar(
-        context,
-        band == null
-            ? "Linked — see the song's Lab timeline"
-            : "Shared with ${_bandName(ref, band)} — see the song's Lab "
-                  'timeline',
+
+    const failed = "Couldn't link the recording. Try again.";
+    final done = bandName == null
+        ? "Linked — see the song's Lab timeline"
+        : "Shared with $bandName — see the song's Lab timeline";
+    // Copying the audio to the band takes a while.
+    if (band != null) say('Copying the recording to the band…');
+    try {
+      final ack = await linkIdeaToSong(
+        ref,
+        recording,
+        songId: target.id,
+        bandId: band,
+        onLate: (error) => say(error == null ? done : failed),
       );
+      say(
+        ack == WriteAck.confirmed
+            ? done
+            : 'The link is saved on this phone. It will sync when you are '
+                  'online.',
+      );
+    } catch (_) {
+      say(failed);
     }
   }
 
@@ -358,22 +398,22 @@ class _RecordingCard extends ConsumerWidget {
     final repo = ref.read(labRepositoryProvider);
     final pending = ref.read(pendingStorageDeletesProvider);
     final messenger = ScaffoldMessenger.of(context);
+    final unsent = container.read(unsentTakesProvider);
+    // The card is gone as soon as the delete is made; the page stays.
+    final page = _pageOf(context);
     // Undo restores the document, and its audio URL only still resolves
     // because the object outlives the snackbar. Queue the object now, delete
     // it when the undo window shuts, and drop it from the queue if Undo wins.
     final url = recording.attachmentIds.isEmpty
         ? null
         : recording.attachmentIds.first;
-    try {
-      if (url != null) await pending.enqueue(url);
-      if (!context.mounted || _editableUid(ref) != uid) {
-        if (url != null) await pending.cancel(url);
-        return;
+    void flush() {
+      if (url != null) {
+        unawaited(pending.flushAfter(url, undoGracePeriod));
       }
-      await repo.deleteEntry(ideaInboxSongId, recording.id);
-      // A copy still waiting to be sent would bring the deleted take back.
-      unawaited(container.read(unsentTakesProvider).remove(recording.id));
-    } catch (_) {
+    }
+
+    Future<void> failed() async {
       if (url != null) {
         try {
           await pending.cancel(url);
@@ -381,13 +421,29 @@ class _RecordingCard extends ConsumerWidget {
           // shortcut: persistence failure can leave the URL queued; REC-S5 must address recovery.
         }
       }
-      if (context.mounted) {
-        showAppSnackBar(context, 'Could not delete recording');
+      if (page.mounted) showAppSnackBar(page, 'Could not delete recording');
+    }
+
+    try {
+      if (url != null) await pending.enqueue(url);
+      if (!context.mounted || _editableUid(ref) != uid) {
+        if (url != null) await pending.cancel(url);
+        return;
       }
+      // Undo must not wait for the server: offline it answers much later.
+      final ack = await awaitServerAck(
+        repo.deleteEntry(ideaInboxSongId, recording.id),
+        deadline: const Duration(milliseconds: 500),
+        onLate: (error, _) => error == null ? flush() : unawaited(failed()),
+      );
+      // A copy still waiting to be sent would bring the deleted take back.
+      unawaited(unsent.remove(recording.id));
+      if (ack == WriteAck.confirmed) flush();
+    } catch (_) {
+      await failed();
       return;
     }
-    if (url != null) unawaited(pending.flushAfter(url, undoGracePeriod));
-    if (context.mounted) {
+    if (page.mounted) {
       bool canRestore() {
         if (!messenger.mounted) return false;
         final user = container.read(appUserProvider);
@@ -403,7 +459,7 @@ class _RecordingCard extends ConsumerWidget {
         try {
           if (url != null) await pending.cancel(url);
           if (!canRestore()) return;
-          await repo.saveEntry(recording);
+          await awaitServerAck(repo.saveEntry(recording));
         } catch (_) {
           if (messenger.mounted) {
             messenger
@@ -421,7 +477,7 @@ class _RecordingCard extends ConsumerWidget {
       }
 
       showAppSnackBar(
-        context,
+        page,
         'Recording deleted',
         actionLabel: 'Undo',
         onAction: undo,
@@ -429,6 +485,9 @@ class _RecordingCard extends ConsumerWidget {
     }
   }
 }
+
+BuildContext _pageOf(BuildContext context) =>
+    context.findAncestorStateOfType<_RecorderScreenState>()!.context;
 
 /// Songs a recording can be linked to: the user's own, then the songs of
 /// every band they can edit (each carrying its band's id, which legacy band

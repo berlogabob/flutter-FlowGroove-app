@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/api_error.dart';
 import '../../models/band.dart';
@@ -38,6 +39,7 @@ import '../../widgets/unified_item/song_card_actions.dart';
 import '../../widgets/unified_item/unified_filter_sort_widget.dart';
 import '../../widgets/unified_item/unified_item_list.dart';
 import 'components/csv_import_export/csv_import_export.dart';
+import 'components/paste_list/paste_list_flow.dart';
 import 'components/song_selection_bar.dart';
 
 /// Notifier for songs filter/sort state.
@@ -127,9 +129,7 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     with SongCardActions {
   ApiError? _currentError;
   final TextEditingController _filterController = TextEditingController();
-  List<Song>? _manualOrder; // Store manual order for manual sort mode
-  Map<String, int> _tagCloud = {};
-  final bool _loadingTagCloud = false;
+  List<String>? _manualOrder; // Song ids in the user's order, on this phone.
   // Dedupes filter_zero_results so it fires once per filter value, not once
   // per rebuild (build() re-runs on every provider tick).
   String? _loggedZeroResultsKey;
@@ -220,84 +220,76 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
       // Save each song through the repository so linked canonical songs use
       // the v2 LibrarySong write path.
       final songRepo = ref.read(songRepositoryProvider);
-      int addedCount = 0;
-      int mergedCount = 0;
+      var addedCount = 0;
+      var mergedCount = 0;
+      var queued = false;
       final failures = <String>[];
       final warnings = <String>[];
-
-      for (final song in result.songsToCreate) {
-        try {
-          await songRepo.saveSong(song, uid: user.uid);
-          addedCount++;
-        } catch (e, stack) {
-          failures.add(
-            userMessage(
-              e,
-              what: '${song.title}: not saved.',
-              stackTrace: stack,
-            ),
-          );
-        } finally {
-          completedOperations.value++;
-        }
-      }
-
       final mergeService = SongLibraryMergeService(
         firestore: ref.read(firebaseFirestoreProvider),
       );
-      for (final update in result.updates) {
+
+      Future<void> run(
+        Future<void> write,
+        String what,
+        VoidCallback onDone,
+      ) async {
         try {
-          final warning = await mergeService.mergeImportedSong(
-            uid: user.uid,
-            original: update.original,
-            merged: update.merged,
-            sources: update.sources,
-            songRepository: songRepo,
-          );
-          mergedCount += update.sources.length;
-          if (warning != null) warnings.add(warning);
+          final ack = await awaitOneOfMany(write, what: what);
+          if (ack == WriteAck.queued) queued = true;
+          onDone();
         } catch (e, stack) {
-          failures.add(
-            userMessage(
-              e,
-              what: '${update.merged.title}: not merged.',
-              stackTrace: stack,
-            ),
-          );
+          failures.add(userMessage(e, what: what, stackTrace: stack));
         } finally {
           completedOperations.value++;
         }
       }
+
+      // All at once: without a connection each one waits by itself.
+      await Future.wait([
+        for (final song in result.songsToCreate)
+          run(
+            songRepo.saveSong(song, uid: user.uid),
+            '${song.title}: not saved.',
+            () => addedCount++,
+          ),
+        for (final update in result.updates)
+          run(
+            mergeService
+                .mergeImportedSong(
+                  uid: user.uid,
+                  original: update.original,
+                  merged: update.merged,
+                  sources: update.sources,
+                  songRepository: songRepo,
+                )
+                .then((warning) {
+                  if (warning != null) warnings.add(warning);
+                }),
+            '${update.merged.title}: not merged.',
+            () => mergedCount += update.sources.length,
+          ),
+      ]);
 
       if (!mounted) return;
       closeProgress();
 
-      // Show success/error message
-      final completedCount = addedCount + mergedCount;
-      if (completedCount > 0 && failures.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              warnings.isEmpty
-                  ? 'Imported $addedCount new, merged $mergedCount'
-                  : 'Imported $addedCount new, merged $mergedCount. ${warnings.length} history warning(s)',
-            ),
-            backgroundColor: warnings.isEmpty
-                ? MonoPulseColors.success
-                : MonoPulseColors.warning,
-          ),
-        );
-      } else if (completedCount > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Imported $completedCount row(s), ${failures.length} operation(s) failed',
-            ),
-            backgroundColor: MonoPulseColors.warning,
-          ),
-        );
+      final summary = addedCount + mergedCount == 0
+          ? 'Failed to import songs'
+          : 'Imported $addedCount new, merged $mergedCount'
+                '${queued ? savedOnPhone : ''}';
+      if (failures.isEmpty && warnings.isEmpty) {
+        showAppSnackBar(context, summary);
       } else {
-        showAppSnackBar(context, 'Failed to import songs', error: true);
+        unawaited(
+          ConfirmationDialog.showConfirmDialog(
+            context,
+            title: summary,
+            message: [...failures, ...warnings].join('\n'),
+            confirmLabel: 'OK',
+            cancelLabel: null,
+          ),
+        );
       }
 
       // Refresh songs list
@@ -331,6 +323,22 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
   // (The app menu sheet already closes itself and defers each action to the
   // next frame, so the old _runAfterPopupClose wrapper is gone.)
 
+  /// Whose order is loaded.
+  String? _manualOrderUid;
+
+  String get _manualOrderKey => 'songs.manual_order.$_manualOrderUid';
+
+  Future<void> _saveManualOrder(List<String> order) async {
+    try {
+      await (await SharedPreferences.getInstance()).setStringList(
+        _manualOrderKey,
+        order,
+      );
+    } catch (_) {
+      // As above.
+    }
+  }
+
   /// Filter and sort songs based on search query, key, BPM, tag, and sort option.
   List<Song> _filterAndSortSongs(List<Song> songs) {
     final state = ref.read(songsFilterSortProvider);
@@ -341,7 +349,7 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     final sortOption = state.sortOption;
 
     // Apply filters
-    var filtered = songs.where((song) {
+    final filtered = songs.where((song) {
       // Search filter
       if (searchQuery.isNotEmpty) {
         final titleMatch = song.title.toLowerCase().contains(searchQuery);
@@ -393,22 +401,13 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
       case SortOption.dateModified:
         filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       case SortOption.manual:
-        // Manual sort - use stored manual order if available, otherwise maintain current order
-        if (_manualOrder != null) {
-          // Create a map for quick lookup
-          final songMap = Map.fromEntries(
-            _manualOrder!.map((song) => MapEntry(song.id, song)),
-          );
-
-          // Filter and reorder based on manual order
-          filtered = filtered
-              .where((song) => songMap.containsKey(song.id))
-              .toList();
-          filtered.sort(
-            (a, b) =>
-                _manualOrder!.indexOf(a).compareTo(_manualOrder!.indexOf(b)),
-          );
+        // Songs not ordered yet go last, as they came.
+        final order = _manualOrder ?? const <String>[];
+        final rank = {for (final (i, id) in order.indexed) id: i};
+        for (final (i, song) in filtered.indexed) {
+          rank[song.id] ??= order.length + i;
         }
+        filtered.sort((a, b) => rank[a.id]!.compareTo(rank[b.id]!));
     }
 
     return filtered;
@@ -701,18 +700,14 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     List<Song> songs,
     AsyncValue<List<Band>> bandsAsync,
   ) {
+    final uid = ref.watch(appUserProvider).value?.uid;
+    if (uid != null && uid != _manualOrderUid) unawaited(_loadManualOrder(uid));
     final filteredSongs = _filterAndSortSongs(songs);
     final bands = bandsAsync.value ?? [];
     final state = ref.watch(songsFilterSortProvider);
     final canEdit = ref.watch(canEditProvider); // demo account is read-only
 
     _maybeLogFilterZeroResults(songs, filteredSongs, state);
-
-    // Initialize manual order when entering manual sort mode for the first time
-    // Plain assignment: this runs during build, where setState is illegal.
-    if (state.sortOption == SortOption.manual && _manualOrder == null) {
-      _manualOrder = List<Song>.from(filteredSongs);
-    }
 
     // Convert songs to adapters with callbacks
     final songAdapters = filteredSongs.map((song) {
@@ -755,13 +750,6 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
                       ref
                           .read(songsFilterSortProvider.notifier)
                           .setSortOption(option);
-
-                      // Reset manual order when switching away from manual sort
-                      if (option != SortOption.manual && _manualOrder != null) {
-                        setState(() {
-                          _manualOrder = null;
-                        });
-                      }
                     }
                   },
                   filterText: state.filterText,
@@ -945,40 +933,32 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
   }
 
   Widget _buildTagCloud(List<Song> songs) {
-    // Build tag cloud from songs if not loaded
-    if (_tagCloud.isEmpty && !_loadingTagCloud && songs.isNotEmpty) {
-      _buildTagCloudFromSongs(songs);
-    }
-
-    if (_tagCloud.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
     final state = ref.watch(songsFilterSortProvider);
+    final counts = <String, int>{};
+    for (final song in songs) {
+      for (final tag in song.tags) {
+        final lower = tag.toLowerCase();
+        counts[lower] = (counts[lower] ?? 0) + 1;
+      }
+    }
+    // Most used first. The picked tag leads when no song has it any more, so
+    // that it can still be switched off.
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final picked = state.tagFilter;
+    final shown = Map.fromEntries([
+      if (picked != null && !counts.containsKey(picked)) MapEntry(picked, 0),
+      ...sorted.take(20),
+    ]);
 
     return TagCloudWidget(
-      tagCounts: _tagCloud,
-      selectedTag: state.tagFilter,
+      tagCounts: shown,
+      maxTags: shown.length,
+      selectedTag: picked,
       onTagSelected: (tag) {
         ref.read(songsFilterSortProvider.notifier).setTagFilter(tag);
       },
     );
-  }
-
-  void _buildTagCloudFromSongs(List<Song> songs) {
-    final tagCounts = <String, int>{};
-    for (final song in songs) {
-      for (final tag in song.tags) {
-        final tagLower = tag.toLowerCase();
-        tagCounts[tagLower] = (tagCounts[tagLower] ?? 0) + 1;
-      }
-    }
-    // Sort by count descending
-    final sortedTags = tagCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    setState(() {
-      _tagCloud = Map.fromEntries(sortedTags.take(20));
-    });
   }
 
   Widget _buildSongList(
@@ -1072,7 +1052,7 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
 
     try {
       final repo = ref.read(songRepositoryProvider);
-      await repo.deleteSong(song.id, uid: user.uid);
+      await awaitServerAck(repo.deleteSong(song.id, uid: user.uid));
       if (!mounted) return;
       showAppSnackBar(
         context,
@@ -1082,19 +1062,17 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
         // Writing the song back under the same id restores it: its lab,
         // comments and setlist entries reference the id and are left intact.
         onAction: () => unawaited(
-          repo
-              .saveSong(song, uid: user.uid)
-              .then<void>(
-                (_) {},
-                onError: (Object e, StackTrace stack) => showGlobalSnackBar(
-                  userMessage(
-                    e,
-                    what: 'Could not restore "${song.title}".',
-                    stackTrace: stack,
-                  ),
-                  error: true,
-                ),
+          awaitServerAck(repo.saveSong(song, uid: user.uid)).then<void>(
+            (_) {},
+            onError: (Object e, StackTrace stack) => showGlobalSnackBar(
+              userMessage(
+                e,
+                what: 'Could not restore "${song.title}".',
+                stackTrace: stack,
               ),
+              error: true,
+            ),
+          ),
         ),
       );
     } catch (e, stackTrace) {
@@ -1120,25 +1098,42 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     }
   }
 
-  /// Handle reordering of songs in manual sort mode.
-  void _handleReorder(int oldIndex, int newIndex) {
-    // Update manual order when reordering
-    if (_manualOrder != null &&
-        oldIndex >= 0 &&
-        newIndex >= 0 &&
-        oldIndex < _manualOrder!.length &&
-        newIndex < _manualOrder!.length) {
-      // Create a copy to avoid modifying the original list directly
-      final newOrder = List<Song>.from(_manualOrder!);
-
-      // Move item from oldIndex to newIndex
-      final item = newOrder.removeAt(oldIndex);
-      newOrder.insert(newIndex, item);
-
-      setState(() {
-        _manualOrder = newOrder;
-      });
+  Future<void> _loadManualOrder(String uid) async {
+    _manualOrderUid = uid;
+    _manualOrder = null;
+    try {
+      final saved = (await SharedPreferences.getInstance()).getStringList(
+        _manualOrderKey,
+      );
+      // A drag made while loading wins.
+      if (mounted && _manualOrderUid == uid) {
+        setState(() => _manualOrder ??= saved);
+      }
+    } catch (_) {
+      // No storage: the order lasts as long as the screen.
     }
+  }
+
+  /// [oldIndex] and [newIndex] count the listed songs; the order holds all.
+  void _handleReorder(int oldIndex, int newIndex) {
+    final songs = ref.read(songsProvider).value;
+    if (songs == null) return;
+    final visible = _filterAndSortSongs(songs);
+    if (oldIndex < 0 || oldIndex >= visible.length) return;
+    if (newIndex < 0 || newIndex >= visible.length) return;
+    final known = {...?_manualOrder};
+    final order = [
+      ...?_manualOrder,
+      for (final song in songs)
+        if (!known.contains(song.id)) song.id,
+    ];
+    final moved = visible[oldIndex].id;
+    final to = order.indexOf(visible[newIndex].id);
+    order
+      ..remove(moved)
+      ..insert(to, moved);
+    setState(() => _manualOrder = order);
+    unawaited(_saveManualOrder(order));
   }
 
   // ── Multi-select (UX audit P3-11) ────────────────────────────────────────
@@ -1169,28 +1164,39 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     if (result == null || result.isEmpty) return;
     final added = SongTags.normalizeAll(result);
     final repo = ref.read(songRepositoryProvider);
-    try {
-      // All at once: without a connection each one waits for a timeout.
-      final waiting = await Future.wait([
-        for (final song in picked)
-          if (!song.tags.toSet().containsAll(added))
-            repo.updateSongFields(song.id, addTags: added, uid: user.uid),
-      ]);
-      if (!mounted) return;
-      setState(() => _selected = null);
-      showAppSnackBar(
-        context,
-        waiting.contains(true)
-            ? "No connection. The tags will be saved online when you're back."
-            : 'Tagged ${picked.length} songs',
-      );
-    } catch (e, stackTrace) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        ApiError.fromException(e, stackTrace: stackTrace).message,
-      );
+    final targets = [
+      for (final song in picked)
+        if (!song.tags.toSet().containsAll(added)) song,
+    ];
+    final errors = <String>[];
+    // All at once: without a connection each one waits for a timeout.
+    final waiting = await Future.wait([
+      for (final song in targets)
+        repo
+            .updateSongFields(song.id, addTags: added, uid: user.uid)
+            .catchError((Object e, StackTrace stackTrace) {
+              errors.add(
+                ApiError.fromException(e, stackTrace: stackTrace).message,
+              );
+              return false;
+            }),
+    ]);
+    if (!mounted) return;
+    if (errors.isNotEmpty && errors.length == targets.length) {
+      showAppSnackBar(context, errors.first);
+      return;
     }
+    setState(() => _selected = null);
+    final tagged = picked.length - errors.length;
+    showAppSnackBar(
+      context,
+      errors.isNotEmpty
+          ? 'Tagged $tagged of ${picked.length} songs'
+                '${waiting.contains(true) ? savedOnPhone : ''}'
+          : waiting.contains(true)
+          ? "No connection. The tags will be saved online when you're back."
+          : 'Tagged $tagged songs',
+    );
   }
 
   Future<void> _deleteSelected(List<Song> visible) async {
@@ -1204,40 +1210,59 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     );
     if (!confirmed) return;
     final repo = ref.read(songRepositoryProvider);
-    try {
-      for (final song in picked) {
-        await repo.deleteSong(song.id, uid: user.uid);
+    var queued = false;
+    Object? refused;
+    Future<Song?> delete(Song song) async {
+      try {
+        final ack = await awaitOneOfMany(
+          repo.deleteSong(song.id, uid: user.uid),
+          what: 'Could not delete "${song.title}".',
+        );
+        if (ack == WriteAck.queued) queued = true;
+        return song;
+      } catch (e) {
+        refused = e;
+        return null;
       }
-      if (!mounted) return;
-      setState(() => _selected = null);
+    }
+
+    // All at once: without a connection each one waits.
+    final deleted = (await Future.wait([
+      for (final song in picked) delete(song),
+    ])).nonNulls.toList();
+    if (!mounted) return;
+    if (deleted.isEmpty) {
       showAppSnackBar(
         context,
-        '${picked.length} songs deleted',
-        actionLabel: 'Undo',
-        analyticsAction: 'song_delete_batch',
-        // Same restore as a single delete: write each song back by id.
-        onAction: () => unawaited(
-          Future.wait([
-            for (final song in picked) repo.saveSong(song, uid: user.uid),
-          ]).then<void>(
-            (_) {},
-            onError: (Object e, StackTrace stack) => showGlobalSnackBar(
-              userMessage(
-                e,
-                what: 'Could not restore the songs.',
-                stackTrace: stack,
-              ),
-              error: true,
+        userMessage(refused!, what: 'Could not delete the songs.'),
+      );
+      return;
+    }
+    setState(() => _selected = null);
+    showAppSnackBar(
+      context,
+      '${deleted.length == picked.length ? '' : '${deleted.length} of '}'
+      '${picked.length} songs deleted${queued ? savedOnPhone : ''}',
+      actionLabel: 'Undo',
+      analyticsAction: 'song_delete_batch',
+      // Same restore as a single delete: write each song back by id.
+      onAction: () => unawaited(
+        awaitServerAck(
+          allWrites([
+            for (final song in deleted) repo.saveSong(song, uid: user.uid),
+          ]),
+        ).then<void>(
+          (_) {},
+          onError: (Object e, StackTrace stack) => showGlobalSnackBar(
+            userMessage(
+              e,
+              what: 'Could not restore the songs.',
+              stackTrace: stack,
             ),
+            error: true,
           ),
         ),
-      );
-    } catch (e, stackTrace) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        ApiError.fromException(e, stackTrace: stackTrace).message,
-      );
-    }
+      ),
+    );
   }
 }

@@ -103,14 +103,14 @@ class TempoRampController {
   }
 
   int _step(int currentBpm, TempoRamp ramp) {
+    if (ramp.loop && currentBpm == ramp.targetBpm) return ramp.startBpm;
     final delta = ramp.increases ? ramp.stepBpm : -ramp.stepBpm;
     final candidate = currentBpm + delta;
     final reached = ramp.increases
         ? candidate >= ramp.targetBpm
         : candidate <= ramp.targetBpm;
     if (!reached) return MetronomeTempoRange.clamp(candidate);
-    if (ramp.loop) return ramp.startBpm;
-    stop();
+    if (!ramp.loop) stop();
     return ramp.targetBpm;
   }
 }

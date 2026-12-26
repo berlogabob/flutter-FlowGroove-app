@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../models/song.dart';
 import '../unified_item_model.dart';
 
@@ -40,16 +41,6 @@ class SongItemAdapter extends UnifiedItemModel {
   @override
   VoidCallback? get onTap => _onTap;
 
-  @override
-  Map<String, dynamic> get typeSpecificData => {
-    'originalKey': song.originalKey,
-    'originalBPM': song.originalBPM,
-    'ourKey': song.ourKey,
-    'ourBPM': song.ourBPM,
-    'spotifyUrl': song.spotifyUrl,
-    'bandId': song.bandId,
-  };
-
   // Type-specific properties
   int? get ourBPM => song.ourBPM;
   int? get originalBPM => song.originalBPM;
@@ -66,8 +57,4 @@ class SongItemAdapter extends UnifiedItemModel {
   /// - Otherwise, show originalBPM (if set)
   /// - Otherwise, return null
   int? get displayBPM => ourBPM ?? originalBPM;
-
-  @override
-  String get deleteConfirmationMessage =>
-      'Are you sure you want to delete "${song.title}"?';
 }

@@ -7,6 +7,7 @@
 // chords would pass just as well with the scoping removed entirely.
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/event_access.dart';
 import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/setlist.dart';
@@ -28,6 +29,7 @@ EventView _view({
   bool withChart = false,
 }) => EventView(
   setlistId: 'sl1',
+  ownerUid: 'owner',
   name: 'Sputnik Bar',
   access: access,
   canSuggest: canSuggest,
@@ -55,6 +57,43 @@ EventView _view({
     {'id': 'p1', 'name': 'Flor Damico', 'role': 'vocalist'},
   ],
 );
+
+/// Opens the real page on [view], as the holder of a link.
+Future<void> _pumpView(
+  WidgetTester tester,
+  EventView view, {
+  bool signedIn = false,
+}) async {
+  final user = MockUser();
+  when(user.uid).thenReturn('guest');
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        currentUserProvider.overrideWithValue(
+          AsyncValue<User?>.data(signedIn ? user : null),
+        ),
+        eventShareServiceProvider.overrideWithValue(_FixedView(view)),
+      ],
+      child: const MaterialApp(home: EventShareScreen(token: 't.s')),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+class _FixedView extends Fake implements EventShareService {
+  _FixedView(this.view);
+
+  final EventView view;
+
+  @override
+  Future<EventView> getEventView({
+    String? token,
+    String? bandId,
+    String? ownerUid,
+    String? setlistId,
+  }) async => view;
+}
 
 void main() {
   testWidgets('personal invite loads and suggests in the owner scope', (
@@ -143,6 +182,17 @@ void main() {
       expect(find.byTooltip('Event kit'), findsOneWidget);
       await tester.tap(find.byTooltip('Event kit'));
       await tester.pumpAndSettle();
+      // Nothing is tied to the account before the person agrees.
+      expect(calls, ['getEventView']);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, ['getEventView']);
+      expect(find.byType(EventKitEditorScreen), findsNothing);
+
+      await tester.tap(find.byTooltip('Event kit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use my account'));
+      await tester.pumpAndSettle();
       expect(calls, ['getEventView', 'claimEventShare']);
       final editor = tester.widget<EventKitEditorScreen>(
         find.byType(EventKitEditorScreen),
@@ -154,6 +204,54 @@ void main() {
       expect(editor.isMember, isFalse);
     },
   );
+
+  testWidgets('a band member looks at a guest link without taking it', (
+    tester,
+  ) async {
+    final user = MockUser();
+    when(user.uid).thenReturn('member');
+    final calls = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(AsyncValue<User?>.data(user)),
+          bandsProvider.overrideWith(
+            (ref) => Stream.value([
+              Band(
+                id: 'band-1',
+                name: 'Band',
+                createdBy: 'member',
+                createdAt: DateTime(2026),
+                memberUids: const ['member'],
+              ),
+            ]),
+          ),
+          eventShareServiceProvider.overrideWithValue(
+            EventShareService(
+              invoker: (name, args) async {
+                calls.add(name);
+                return {
+                  'bandId': 'band-1',
+                  'setlistId': 'sl1',
+                  'name': 'Club gig',
+                  'viewer': {
+                    'access': {'stage': 'view'},
+                  },
+                  'stage': <String, dynamic>{},
+                };
+              },
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: EventShareScreen(token: 'guest-link')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Event kit'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventKitEditorScreen), findsOneWidget);
+    expect(calls, ['getEventView']);
+  });
 
   group('the owner opens the event kit from their own link', () {
     final stored = Setlist(
@@ -260,25 +358,23 @@ void main() {
   );
 
   group('EventView scoping — what a viewer must NOT receive', () {
-    test('a venue-scoped view carries no chart data at all', () {
-      final view = _view(
-        access: {
-          EventArea.eventInfo: EventAccessLevel.view,
-          EventArea.runningOrder: EventAccessLevel.view,
-        },
+    testWidgets('chart data without the grant is never shown', (tester) async {
+      await _pumpView(
+        tester,
+        _view(
+          access: {
+            EventArea.eventInfo: EventAccessLevel.view,
+            EventArea.runningOrder: EventAccessLevel.view,
+          },
+          withChart: true,
+        ),
       );
-
-      expect(view.canSee(EventArea.songDetail), isFalse);
-      expect(view.canSee(EventArea.stage), isFalse);
-      expect(view.canSee(EventArea.rider), isFalse);
-
-      // Absent, not merely hidden — the fields never arrived.
-      final song = view.songs.single;
-      expect(song.containsKey('ourKey'), isFalse);
-      expect(song.containsKey('ourBPM'), isFalse);
-      expect(song.containsKey('sections'), isFalse);
-      expect(view.stage, isNull);
-      expect(view.rider, isNull);
+      expect(find.text('visto'), findsOneWidget);
+      expect(find.textContaining('Bm'), findsNothing);
+      expect(find.textContaining('BPM'), findsNothing);
+      expect(find.text('Verse 1'), findsNothing);
+      expect(find.text('Stage plot'), findsNothing);
+      expect(find.text('Equipment'), findsNothing);
     });
 
     test('null stage means "not shared", which is not an empty stage', () {
@@ -381,58 +477,48 @@ void main() {
   });
 
   group('who is offered what', () {
-    // Mirrors the gating in EventShareScreen and the Event kit entry, so a
-    // change to either has to change an assertion here too.
-    bool needsSignIn({
-      required bool signedIn,
-      required Map<String, String> a,
-    }) => !signedIn && EventArea.all.any((area) => canEditArea(a, area));
+    testWidgets('an edit grant prompts sign-in; a view-only grant never does', (
+      tester,
+    ) async {
+      final edit = _view(access: {EventArea.stage: EventAccessLevel.edit});
+      await _pumpView(tester, edit);
+      expect(find.text('Sign in to edit'), findsOneWidget);
 
-    test('an edit grant prompts sign-in; a view-only grant never does', () {
-      expect(
-        needsSignIn(
-          signedIn: false,
-          a: {EventArea.stage: EventAccessLevel.edit},
-        ),
-        isTrue,
-      );
-      expect(
-        needsSignIn(
-          signedIn: false,
-          a: {
+      // A venue or a client must never be pushed into a signup.
+      await _pumpView(
+        tester,
+        _view(
+          access: {
             EventArea.eventInfo: EventAccessLevel.view,
             EventArea.runningOrder: EventAccessLevel.view,
           },
         ),
-        isFalse,
-        reason: 'a venue or a client must never be pushed into a signup',
       );
-      expect(
-        needsSignIn(
-          signedIn: true,
-          a: {EventArea.stage: EventAccessLevel.edit},
-        ),
-        isFalse,
-      );
+      expect(find.text('Sign in to edit'), findsNothing);
+
+      await _pumpView(tester, edit, signedIn: true);
+      expect(find.text('Sign in to edit'), findsNothing);
     });
 
-    test(
+    testWidgets(
       'the Event kit door opens for stage or rider, not for a plain guest',
-      () {
-        bool canOpen(Map<String, String> a) =>
-            canViewArea(a, EventArea.stage) || canViewArea(a, EventArea.rider);
-
-        expect(canOpen({EventArea.stage: EventAccessLevel.edit}), isTrue);
-        expect(canOpen({EventArea.rider: EventAccessLevel.view}), isTrue);
-        expect(
-          canOpen({
-            EventArea.eventInfo: EventAccessLevel.view,
-            EventArea.runningOrder: EventAccessLevel.view,
-            EventArea.songDetail: EventAccessLevel.view,
-          }),
-          isFalse,
-          reason: 'a performing guest has no business in the stage plot',
-        );
+      (tester) async {
+        for (final (access, door) in [
+          ({EventArea.stage: EventAccessLevel.edit}, findsOneWidget),
+          ({EventArea.rider: EventAccessLevel.view}, findsOneWidget),
+          (
+            {
+              EventArea.eventInfo: EventAccessLevel.view,
+              EventArea.runningOrder: EventAccessLevel.view,
+              EventArea.songDetail: EventAccessLevel.view,
+            },
+            // A performing guest has no business in the stage plot.
+            findsNothing,
+          ),
+        ]) {
+          await _pumpView(tester, _view(access: access), signedIn: true);
+          expect(find.byTooltip('Event kit'), door, reason: '$access');
+        }
       },
     );
   });

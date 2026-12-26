@@ -132,4 +132,14 @@ describe("setBandAvatar / removeBandAvatar callables", function () {
     const doc = await db.collection("bands").doc("b1").get();
     assert.equal(doc.data().photoURL, null);
   });
+
+  it("keeps the picture when its file could not be deleted", async () => {
+    const photoURL = "https://example.com/old";
+    await db.collection("bands").doc("b1").set({ adminUids: ["admin1"], photoURL });
+    const fn = functionsTest.wrap(makeRemoveBandAvatar({ getBucket: () => ({
+      file: () => ({ delete: async () => { throw new Error("storage is down"); } }),
+    }) }));
+    await assert.rejects(() => fn(req({ bandId: "b1" }, "admin1")));
+    assert.equal((await db.doc("bands/b1").get()).data().photoURL, photoURL);
+  });
 });

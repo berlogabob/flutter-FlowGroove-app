@@ -241,30 +241,36 @@ FileMarker? _readChap(Uint8List b, int dataStart, int dataEnd, int ver) {
 String _decodeTit2(Uint8List b, int start, int bodyLen) {
   if (bodyLen <= 0) return '';
   final int enc = b[start];
-  // Growable copy: trailing NULs and the BOM are removed in place.
-  final List<int> rest = b.sublist(start + 1, start + bodyLen).toList();
-  while (rest.isNotEmpty && rest.last == 0) {
-    rest.removeLast();
-  }
+  List<int> rest = b.sublist(start + 1, start + bodyLen);
 
-  if (enc == 0 || enc == 3) {
-    return enc == 3
-        ? utf8.decode(rest, allowMalformed: true)
-        : String.fromCharCodes(rest);
-  }
+  // Terminators are whole code units: two bytes in UTF-16, where one zero byte
+  // is half of an ordinary letter.
   if (enc == 1 || enc == 2) {
-    if (rest.length >= 2 && rest[0] == 0xFF && rest[1] == 0xFE) {
-      rest.removeRange(0, 2);
-    } else if (rest.length >= 2 && rest[0] == 0xFE && rest[1] == 0xFF) {
-      rest.removeRange(0, 2);
+    // Encoding 2 is big endian; a byte order mark says so in either encoding.
+    var big = enc == 2;
+    if (rest.length >= 2 &&
+        (rest[0] == 0xFF && rest[1] == 0xFE ||
+            rest[0] == 0xFE && rest[1] == 0xFF)) {
+      big = rest[0] == 0xFE;
+      rest = rest.sublist(2);
     }
-    final List<int> units = <int>[];
-    for (int i = 0; i + 1 < rest.length; i += 2) {
-      units.add(rest[i] | (rest[i + 1] << 8));
-    }
-    return String.fromCharCodes(units);
+    final units = <int>[
+      for (var i = 0; i + 1 < rest.length; i += 2)
+        if (big) rest[i] << 8 | rest[i + 1] else rest[i] | rest[i + 1] << 8,
+    ];
+    return _untilNul(units);
   }
-  return String.fromCharCodes(rest);
+  return _untilNul(
+    enc == 3 ? utf8.decode(rest, allowMalformed: true).codeUnits : rest,
+  );
+}
+
+String _untilNul(List<int> units) {
+  var end = units.length;
+  while (end > 0 && units[end - 1] == 0) {
+    end--;
+  }
+  return String.fromCharCodes(units, 0, end);
 }
 
 // ---------------------------------------------------------------------------

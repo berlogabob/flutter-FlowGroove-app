@@ -1,5 +1,6 @@
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
 import 'package:flowgroove/widgets/tools/tool_mode_switcher.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,10 +129,28 @@ void main() {
         ),
       );
 
+      final haptics = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+
       await tester.tap(find.text('Mode 2'));
       await tester.pump();
 
       expect(selectedMode, equals(TestMode.mode2));
+      expect(haptics, ['HapticFeedbackType.lightImpact']);
     });
 
     testWidgets('renders options in a Row', (tester) async {
@@ -561,6 +580,11 @@ void main() {
 
       // Verify SizedBox exists between icon and text
       expect(find.byType(SizedBox), findsWidgets);
+      expect(
+        tester.getTopLeft(find.byType(FittedBox)).dx -
+            tester.getTopRight(find.byIcon(Icons.play_arrow)).dx,
+        MonoPulseSpacing.sm,
+      );
     });
 
     testWidgets('icon and label are in a Row', (tester) async {
@@ -839,6 +863,38 @@ void main() {
   });
 
   group('ToolModeSwitcher Accessibility', () {
+    testWidgets('a screen reader hears two buttons and which is selected', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ToolModeSwitcher<TestMode>(
+            activeMode: TestMode.mode1,
+            options: const [
+              ToolModeOption(mode: TestMode.mode1, label: 'Mode 1'),
+              ToolModeOption(mode: TestMode.mode2, label: 'Mode 2'),
+            ],
+            onModeChanged: (_) {},
+          ),
+        ),
+      );
+
+      for (final (label, selected) in [('Mode 1', true), ('Mode 2', false)]) {
+        expect(
+          tester.getSemantics(find.text(label)),
+          matchesSemantics(
+            label: label,
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: selected,
+            hasTapAction: true,
+          ),
+        );
+      }
+      semantics.dispose();
+    });
+
     testWidgets('pills have adequate touch target size', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -860,6 +916,15 @@ void main() {
         find.byType(GestureDetector),
       );
       expect(gestureDetector.onTap, isNotNull);
+      // What a finger can hit: the pill, without the margin around it.
+      final pill = tester.getSize(
+        find.descendant(
+          of: find.byType(GestureDetector),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      expect(pill.height, greaterThanOrEqualTo(40));
+      expect(pill.width, greaterThanOrEqualTo(40));
     });
 
     testWidgets('pills are clearly differentiated by state', (tester) async {

@@ -9,6 +9,7 @@ import '../../services/matching/song_cluster.dart';
 import '../../services/matching/song_duplicate_detector.dart';
 import '../../services/song_library_merge_service.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/confirmed_write.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/menu_items_scope.dart';
@@ -43,8 +44,23 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
   Future<void> _loadDismissals() async {
     final user = ref.read(firebaseAuthProvider).currentUser;
     if (user == null) return;
-    final dismissed = await _service.loadDismissedPairs(user.uid);
-    if (mounted) setState(() => _dismissed = dismissed);
+    try {
+      final dismissed = await _service.loadDismissedPairs(user.uid);
+      if (mounted) setState(() => _dismissed = {..._dismissed, ...dismissed});
+    } catch (error, stack) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(
+          error,
+          what: 'Could not load the songs marked "Not duplicates".',
+          stackTrace: stack,
+        ),
+        error: true,
+        actionLabel: 'Try again',
+        onAction: _loadDismissals,
+      );
+    }
   }
 
   @override
@@ -89,16 +105,34 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
                         setState(() => _includePossible = value),
                   ),
                   Expanded(
-                    child: clusters.isEmpty
-                        ? const Center(child: Text('No duplicate songs found.'))
-                        : ListView.builder(
-                            padding: const EdgeInsets.only(
-                              bottom: MonoPulseSpacing.fabClearance,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: clusters.isEmpty
+                              ? const Center(
+                                  child: Text('No duplicate songs found.'),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.only(
+                                    bottom: MonoPulseSpacing.fabClearance,
+                                  ),
+                                  itemCount: clusters.length,
+                                  itemBuilder: (context, index) =>
+                                      _clusterCard(clusters[index]),
+                                ),
+                        ),
+                        // Over the list, so nothing moves when it appears.
+                        if (_merging)
+                          const Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: LinearProgressIndicator(
+                              semanticsLabel: 'Merging songs',
                             ),
-                            itemCount: clusters.length,
-                            itemBuilder: (context, index) =>
-                                _clusterCard(clusters[index]),
                           ),
+                      ],
+                    ),
                   ),
                 ],
               );
@@ -138,7 +172,7 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: () => _dismissCluster(cluster),
+                  onPressed: _merging ? null : () => _dismissCluster(cluster),
                   child: const Text('Not duplicates'),
                 ),
                 const SizedBox(width: MonoPulseSpacing.sm),
@@ -157,8 +191,22 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
   Future<void> _dismissCluster(SongCluster cluster) async {
     final user = ref.read(firebaseAuthProvider).currentUser;
     if (user == null) return;
-    for (final key in cluster.pairKeys) {
-      await _service.dismissPair(user.uid, key);
+    try {
+      // Offline the write waits on the phone, which counts as saved.
+      await awaitServerAck(
+        Future.wait([
+          for (final key in cluster.pairKeys)
+            _service.dismissPair(user.uid, key),
+        ]),
+      );
+    } catch (error, stack) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(error, what: 'Could not save that.', stackTrace: stack),
+        error: true,
+      );
+      return;
     }
     if (mounted) setState(() => _dismissed.addAll(cluster.pairKeys));
   }
@@ -178,8 +226,9 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
     final duplicates = cluster.songs.where((s) => s.id != merged.id).toList();
     setState(() => _merging = true);
     String? failure;
+    String? warning;
     try {
-      await _service.mergeCluster(
+      warning = await _service.mergeCluster(
         uid: user.uid,
         keeperBefore: cluster.songs.firstWhere((s) => s.id == merged.id),
         duplicates: duplicates,
@@ -199,8 +248,10 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
     ref.invalidate(setlistsProvider);
     showAppSnackBar(
       context,
-      failure ?? 'Merged ${cluster.songs.length} songs into "${merged.title}".',
-      error: failure != null,
+      failure ??
+          'Merged ${cluster.songs.length} songs into "${merged.title}".'
+              '${warning == null ? '' : ' $warning'}',
+      error: failure != null || warning != null,
     );
   }
 }

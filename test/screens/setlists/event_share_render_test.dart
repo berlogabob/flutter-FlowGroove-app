@@ -222,6 +222,278 @@ void main() {
     expect(find.text('Retry'), findsNothing);
   });
 
+  testWidgets('the time is shown only when the gig has one', (tester) async {
+    await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
+    expect(find.text('21 Aug 2026, 20:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(
+      tester,
+      EventView.fromMap(const {
+        'setlistId': 'sl1',
+        'name': 'Sputnik Bar',
+        'eventDateTime': '2026-08-21T00:00:00.000',
+        'viewer': {
+          'access': {'eventInfo': 'view'},
+        },
+      }),
+    );
+    expect(find.text('21 Aug 2026'), findsOneWidget);
+    expect(find.textContaining('00:00'), findsNothing);
+  });
+
+  testWidgets('a refused refresh empties the page', (tester) async {
+    final fake = await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
+    expect(find.text('Sputnik Bar, Lisbon'), findsOneWidget);
+    fake.failLoad = true;
+    tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show()
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(find.text('Sputnik Bar, Lisbon'), findsNothing);
+    expect(find.textContaining('This link is not valid'), findsOneWidget);
+  });
+
+  testWidgets('a refresh without an answer keeps the event and says so', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
+    fake
+      ..failLoad = true
+      ..loadError = StateError('offline');
+    tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show()
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(find.text('Sputnik Bar, Lisbon'), findsOneWidget);
+    expect(find.textContaining('may be out of date'), findsOneWidget);
+    fake.failLoad = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('may be out of date'), findsNothing);
+  });
+
+  testWidgets('the page checks the link again when it comes back to front', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
+    fake.failLoad = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(fake.loads, 2);
+    expect(find.text('Sputnik Bar, Lisbon'), findsNothing);
+  });
+
+  Map<String, dynamic> payload(Map<String, dynamic> more) => {
+    'setlistId': 'sl1',
+    'name': 'Gig',
+    'viewer': {
+      'access': {for (final area in EventArea.all) area: EventAccessLevel.view},
+    },
+    ...more,
+  };
+
+  testWidgets('song detail shows the chords, the words and the notes', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'items': [
+            {'id': 'i1', 'songId': 's1', 'type': 'song'},
+          ],
+          'songs': [
+            {
+              'id': 's1',
+              'title': 'visto',
+              'artist': 'Flor',
+              'notes': 'Capo on 2',
+              'sections': [
+                {'name': 'Verse 1', 'chordChart': '[Am]Ya no necesito'},
+                {'name': 'Bridge', 'notes': 'Drums only'},
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(find.text('Verse 1'), findsOneWidget);
+    expect(find.text('Am'), findsOneWidget);
+    expect(find.text('Ya no necesito'), findsOneWidget);
+    expect(find.text('Drums only'), findsOneWidget);
+    expect(find.text('Capo on 2'), findsOneWidget);
+  });
+
+  testWidgets('a song played twice shows the key of each time', (tester) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'items': [
+            {'id': 'i1', 'songId': 's1', 'type': 'song'},
+            {
+              'id': 'i2',
+              'songId': 's1',
+              'type': 'song',
+              'keyOverride': 'Dm',
+              'bpmOverride': 90,
+            },
+          ],
+          'songs': [
+            {'id': 's1', 'title': 'visto', 'ourKey': 'Bm', 'ourBPM': 96},
+            {'id': 's1', 'title': 'visto', 'ourKey': 'Dm', 'ourBPM': 90},
+          ],
+        }),
+      ),
+    );
+    expect(find.text('Bm · 96 BPM'), findsOneWidget);
+    expect(find.text('Dm · 90 BPM'), findsOneWidget);
+  });
+
+  testWidgets('dates, zones and breaks read as words', (tester) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'eventDateTime': '2027-06-12T00:00:00.000',
+          'items': [
+            {'id': 'b1', 'type': 'break', 'breakType': 'encore'},
+          ],
+          'stage': {
+            'back-left': [
+              {'label': 'Bass amp', 'brand': 'Ampeg'},
+            ],
+          },
+        }),
+      ),
+    );
+    expect(find.text('12 Jun 2027'), findsOneWidget);
+    expect(find.text('— ENCORE —'), findsOneWidget);
+    expect(find.text('Back left: Bass amp — Ampeg'), findsOneWidget);
+    expect(find.textContaining('The list is cut'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(
+      tester,
+      EventView.fromMap(payload({'eventDateTime': '2027-06-12T19:30:00.000'})),
+    );
+    expect(find.text('12 Jun 2027, 19:30'), findsOneWidget);
+  });
+
+  testWidgets('a list the server cut says so', (tester) async {
+    await pump(
+      tester,
+      EventView.fromMap(
+        payload({
+          'songsTruncated': true,
+          'items': [
+            {'id': 'i1', 'songId': 's1', 'type': 'song'},
+            {'id': 'i2', 'songId': 's2', 'type': 'song'},
+          ],
+          'songs': [
+            {'id': 's1', 'title': 'visto'},
+          ],
+        }),
+      ),
+    );
+    expect(
+      find.text('The list is cut. Ask the band for the rest of the songs.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a suggestion that was not sent comes back in the sheet', (
+    tester,
+  ) async {
+    final fake = await pump(tester, _view(access: const {}, canSuggest: true));
+    fake.failSubmit = true;
+    await tester.tap(find.text('Suggest a change'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Please play our song');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not send that:'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Please play our song',
+    );
+
+    fake.failSubmit = false;
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(fake.suggestions, ['Please play our song']);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('a chosen change that was not sent is still chosen', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      _view(
+        access: const {EventArea.runningOrder: EventAccessLevel.view},
+        canSuggest: true,
+        ready: true,
+      ),
+    );
+    fake.failSubmit = true;
+    await tester.tap(find.text('Suggest a change'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove a song occurrence'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3. visto'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    fake.failSubmit = false;
+    await tester.ensureVisible(find.text('Send'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect((fake.submissions.single['proposal'] as Map)['itemId'], 'occ-2');
+  });
+
+  testWidgets('a suggestion for a link that ended can still be copied', (
+    tester,
+  ) async {
+    final fake = await pump(tester, _view(access: const {}, canSuggest: true));
+    fake
+      ..failSubmit = true
+      ..failLoad = true;
+    await tester.tap(find.text('Suggest a change'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Please play our song');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This link is not valid'), findsOneWidget);
+    expect(
+      find.widgetWithText(SelectableText, 'Please play our song'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Join live appears only for a live event', (tester) async {
     await pump(tester, _view(access: const {}));
     expect(find.text('Join live'), findsNothing);
@@ -458,6 +730,8 @@ void main() {
     tester.element(find.byType(EventShareScreen)).markNeedsBuild();
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Event kit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use my account'));
     await tester.pumpAndSettle();
     expect(find.text('Back'), findsOneWidget);
     await tester.tap(find.text('Back'));

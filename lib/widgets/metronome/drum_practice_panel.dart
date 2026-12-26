@@ -18,9 +18,11 @@ import '../../services/analytics_service.dart';
 import '../../services/audio/midi/smf_parser.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/picked_file.dart';
+import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../custom_button.dart';
 import '../midi/drum_kit_view.dart';
+import '../midi/midi_import_flow.dart';
 
 class DrumPracticePanel extends ConsumerStatefulWidget {
   const DrumPracticePanel({required this.songId, this.bandId, super.key});
@@ -100,11 +102,6 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
     super.dispose();
   }
 
-  void _showError(Object error) {
-    // Inline: a snackbar would render behind this bottom sheet.
-    if (mounted) setState(() => _error = userMessage(error));
-  }
-
   Future<void> _openEditor([SongLabEntry? entry]) async {
     final dirty = ValueNotifier<bool>(false);
     final parent = ProviderScope.containerOf(context, listen: false);
@@ -177,6 +174,7 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
               songId: widget.songId,
               bandId: widget.bandId,
               entry: entry,
+              dirty: dirty,
             ),
           ),
         ),
@@ -185,10 +183,21 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
     try {
       await Navigator.of(context, rootNavigator: true).push(route);
       await route.completed;
+      _tell(
+        this,
+        (editorScope.read(labRepositoryProvider) as _EditorRepository).notice,
+      );
     } finally {
       editorScope.dispose();
       dirty.dispose();
     }
+  }
+
+  bool _cut = false;
+
+  void _showError(Object error) {
+    // Inline: a snackbar would render behind this bottom sheet.
+    if (mounted) setState(() => _error = userMessage(error));
   }
 
   Future<void> _import() async {
@@ -198,27 +207,20 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       _error = null;
     });
     try {
-      // Any file keeps native pickers compatible; the SMF parser validates it.
       // ignore: avoid_redundant_argument_values
       final file = await FilePicker.pickFile(type: FileType.any);
       if (file == null) return;
-      final bytes = await readPickedBytes(file);
-      final pattern = parseDrumSmf(bytes);
+      final (pattern, cut) = await _readDrums(file);
       if (!mounted) return;
-      final now = DateTime.now();
-      final entry = SongLabEntry(
-        id: const Uuid().v4(),
-        songId: widget.songId,
-        bandId: widget.bandId,
-        type: LabEntryType.midi,
-        title: file.name,
-        authorId: ref.read(firebaseAuthProvider).currentUser?.uid ?? '',
-        createdAt: now,
-        updatedAt: now,
-        midi: pattern.toJson(),
+      final entry = _previewEntry(
+        widget,
+        file.name,
+        pattern,
+        ref.read(firebaseAuthProvider).currentUser?.uid,
       );
       setState(() {
         _preview = entry;
+        _cut = cut;
         _selectedId = entry.id;
       });
       await _practice.loadPattern(
@@ -228,8 +230,6 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       unawaited(
         AnalyticsService.logDrumPatternImported(hitCount: pattern.hits.length),
       );
-    } on FormatException catch (error) {
-      _showError(UserException(error.message));
     } catch (error) {
       _showError(error);
     } finally {
@@ -245,15 +245,18 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       _error = null;
     });
     try {
-      await ref
-          .read(labRepositoryProvider)
-          .saveEntry(entry, bandId: widget.bandId);
+      final notice = await saveOrQueue(
+        'Drum pattern',
+        ref.read(labRepositoryProvider).saveEntry(entry, bandId: widget.bandId),
+      );
       unawaited(
         AnalyticsService.logDrumPatternSaved(
           hitCount: entry.pattern?.hits.length ?? 0,
         ),
       );
-      if (mounted) setState(() => _preview = null);
+      if (!mounted) return;
+      setState(() => _preview = null);
+      _tell(this, notice);
     } catch (error) {
       _showError(error);
     } finally {
@@ -296,7 +299,9 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
                 ),
               ),
               data: (entries) {
-                final midi = entries.where((e) => e.type == LabEntryType.midi);
+                final midi = entries.where(
+                  (e) => e.type == LabEntryType.midi && e.pattern != null,
+                );
                 return Column(
                   children: [
                     if (midi.isEmpty)
@@ -383,6 +388,8 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
               },
             ),
             if (_preview != null) Text('Preview: ${_preview!.title}'),
+            if (_preview != null && _cut)
+              const Text('Only the first 4 bars are used'),
             if (pattern != null) ...[
               FilledButton.icon(
                 onPressed: () {
@@ -422,13 +429,13 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
                 onToggleMute: _practice.toggleMute,
                 onToggleSolo: _practice.toggleSolo,
               ),
-            if (_error != null)
+            if (_error ?? state.error case final message?)
               Padding(
                 padding: const EdgeInsets.only(bottom: MonoPulseSpacing.sm),
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    _error!,
+                    message,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -468,6 +475,54 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
   }
 }
 
+/// The drum pattern in an imported file, and whether later bars were left out.
+/// The picker takes any file, so this is where it is validated.
+Future<(MidiPattern, bool)> _readDrums(PlatformFile file) async {
+  final bytes = await readPickedBytes(file);
+  var cut = false;
+  final MidiPattern pattern;
+  try {
+    pattern = parseDrumSmf(bytes, onCut: () => cut = true);
+  } on FormatException {
+    throw const UserException('Not a valid MIDI file');
+  }
+  if (pattern.hits.isEmpty) {
+    throw UserException(
+      cut
+          ? 'No drum notes in the first 4 bars'
+          : 'No drum notes found in this file',
+    );
+  }
+  return (pattern, cut);
+}
+
+/// The imported pattern as the entry that Save writes.
+SongLabEntry _previewEntry(
+  DrumPracticePanel panel,
+  String title,
+  MidiPattern pattern,
+  String? authorId,
+) {
+  final now = DateTime.now();
+  return SongLabEntry(
+    id: const Uuid().v4(),
+    songId: panel.songId,
+    bandId: panel.bandId,
+    type: LabEntryType.midi,
+    title: title,
+    authorId: authorId ?? '',
+    createdAt: now,
+    updatedAt: now,
+    midi: pattern.toJson(),
+  );
+}
+
+void _tell(State state, String? notice) {
+  if (notice != null && state.mounted) {
+    showAppSnackBar(state.context, notice);
+  }
+}
+
 // Keep the editor's persistence guard separate from its local draft permissions.
 class _EditorRepository extends FirestoreLabRepository {
   _EditorRepository({
@@ -478,9 +533,12 @@ class _EditorRepository extends FirestoreLabRepository {
 
   final Future<void> Function(SongLabEntry entry, String? bandId) save;
 
+  /// Set when the last save is only on this phone; the panel shows it.
+  String? notice;
+
   @override
-  Future<void> saveEntry(SongLabEntry entry, {String? bandId}) =>
-      save(entry, bandId);
+  Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async =>
+      notice = await saveOrQueue('Drum pattern', save(entry, bandId));
 }
 
 // Share playback while isolating draft permissions from the app's provider scope.

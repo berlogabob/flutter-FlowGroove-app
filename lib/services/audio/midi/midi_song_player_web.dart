@@ -25,5 +25,8 @@ class _WebMidiSongPlayer implements MidiSongPlayer {
   Duration get position => Duration.zero;
 
   @override
+  Stream<void> get completed => const Stream.empty();
+
+  @override
   Future<void> dispose() async {}
 }

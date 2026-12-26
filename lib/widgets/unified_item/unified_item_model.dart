@@ -17,12 +17,6 @@ abstract class UnifiedItemModel {
   VoidCallback? get onDelete;
   VoidCallback? get onTap;
 
-  // Type-specific properties
-  Map<String, dynamic> get typeSpecificData;
-
-  // For swipe-to-delete confirmation
-  String get deleteConfirmationMessage => 'Delete this item?';
-
   // Custom trailing actions
   List<UnifiedItemAction> get customActions => [];
 }
@@ -30,25 +24,6 @@ abstract class UnifiedItemModel {
 /// Base action interface
 abstract class UnifiedItemAction {
   Widget build(BuildContext context);
-}
-
-/// Delete action with theme colors
-class DeleteAction implements UnifiedItemAction {
-  DeleteAction({this.onPressed});
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(
-        Icons.delete,
-        size: 20,
-        color: Theme.of(context).colorScheme.error,
-      ),
-      onPressed: onPressed,
-      tooltip: 'Delete',
-    );
-  }
 }
 
 /// Generic trailing icon action.
@@ -117,25 +92,6 @@ class OverflowMenuAction implements UnifiedItemAction {
           ),
         ],
       ],
-    );
-  }
-}
-
-/// Edit action with theme colors
-class EditAction implements UnifiedItemAction {
-  EditAction({this.onPressed});
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(
-        Icons.edit,
-        size: 20,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-      onPressed: onPressed,
-      tooltip: 'Edit',
     );
   }
 }

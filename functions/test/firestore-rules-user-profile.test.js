@@ -64,6 +64,28 @@ describe("User profile rules", function () {
     });
   });
 
+  describe("a profile stored without accessRole", () => {
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().doc("users/old").set({ uid: "old" });
+      });
+    });
+
+    it("can save name, photo and music roles", async () => {
+      await assertSucceeds(
+        as("old").doc("users/old").set(
+          { displayName: "New", photoURL: null, musicRoles: ["drums"] },
+          { merge: true },
+        ),
+      );
+    });
+
+    it("can only ever become a member", async () => {
+      await assertFails(as("old").doc("users/old").update({ accessRole: "admin" }));
+      await assertSucceeds(as("old").doc("users/old").update({ accessRole: "member" }));
+    });
+  });
+
   describe("server-owned Telegram fields", () => {
     it("refuses setting telegramId on an existing profile", async () => {
       await assertFails(

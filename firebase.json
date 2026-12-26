@@ -16,9 +16,6 @@
     "storage": {
       "port": 9199
     },
-    "database": {
-      "port": 9000
-    },
     "ui": {
       "enabled": true
     },
@@ -61,7 +58,8 @@
       "predeploy": [
         "npm --prefix \"$RESOURCE_DIR\" run test:mcp",
         "npm --prefix \"$RESOURCE_DIR\" run test:metadata",
-        "npm --prefix \"$RESOURCE_DIR\" run test:canonical"
+        "npm --prefix \"$RESOURCE_DIR\" run test:canonical",
+        "npm --prefix \"$RESOURCE_DIR\" run test:telegram"
       ]
     }
   ]

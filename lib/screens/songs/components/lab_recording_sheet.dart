@@ -18,6 +18,7 @@ import '../../../services/audio/song_copy.dart';
 import '../../../services/audio/song_encoder.dart';
 import '../../../services/audio/song_peaks.dart';
 import '../../../services/audio/take_splitter.dart';
+import '../../../services/audio/unsent_takes.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../utils/picked_file.dart';
 import '../../../utils/snackbar.dart';
@@ -67,15 +68,16 @@ class LabRecordingResult {
   final List<LabRecordingResult> parts;
 }
 
-/// Opens [LabRecordingSheet]. The sheet draws its own drag handle, so that a
-/// swipe on the handle can be held back like a swipe anywhere else.
 Future<LabRecordingResult?> showLabRecordingSheet(
   BuildContext context, {
   bool autoStart = false,
+  TakeDraft Function()? newDraft,
 }) => showAppSheet<LabRecordingResult>(
   context: context,
+  // The sheet draws its own, so that a swipe on it can be held back like a
+  // swipe anywhere else.
   showDragHandle: false,
-  builder: (_) => LabRecordingSheet(autoStart: autoStart),
+  builder: (_) => LabRecordingSheet(autoStart: autoStart, newDraft: newDraft),
 );
 
 /// Capture-or-attach sheet for Song Lab audio ideas (#69). Capture, don't
@@ -83,10 +85,13 @@ Future<LabRecordingResult?> showLabRecordingSheet(
 /// ("00:42 good chorus entry"). Live amplitude bars while recording;
 /// no playback waveform, no DAW — by design.
 class LabRecordingSheet extends StatefulWidget {
-  const LabRecordingSheet({this.autoStart = false, super.key});
+  const LabRecordingSheet({this.autoStart = false, this.newDraft, super.key});
 
   /// Start recording as soon as the sheet opens (Home "Audio note", #145).
   final bool autoStart;
+
+  /// Where each recording is written while it runs.
+  final TakeDraft Function()? newDraft;
 
   @override
   State<LabRecordingSheet> createState() => _LabRecordingSheetState();
@@ -114,6 +119,7 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
   Uint8List? _bytes;
   String _ext = AudioNoteRecorder.extension;
   String? _pickedName;
+  String _convertingName = '';
   List<int> _peaks = const [];
   List<FileMarker> _markers = const [];
   int? _durationMs;
@@ -247,108 +253,87 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
     return false;
   }
 
+  /// The start or stop under way: one at a time, and [dispose] waits for it.
+  Future<void>? _work;
+
+  /// The next Stop then ends the take whatever the microphone answers.
+  bool _stopFailed = false;
+  bool _stoppedEarly = false;
+
+  /// On disk: the take being recorded, and the one the sheet holds.
+  TakeDraft? _liveDraft;
+  TakeDraft? _heldDraft;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // No microphone in the background: silence would be recorded as music.
+    _lifecycle = AppLifecycleListener(
+      onHide: () => unawaited(_stop(early: true)),
+    );
     if (widget.autoStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_startGuarded());
+        if (mounted) unawaited(_toggleRecord());
       });
-    }
-  }
-
-  Future<void> _startGuarded() async {
-    try {
-      await _toggleRecord();
-    } catch (_) {
-      // No recorder plugin (tests) or denied mic: the sheet just opens idle.
     }
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _ticker?.cancel();
-    if (_noteRecorder?.isRecording ?? false) {
-      unawaited(_noteRecorder!.cancel());
-    }
-    _recorder.dispose();
+    unawaited(_release());
     _clearParts();
     _title.dispose();
     _notes.dispose();
     super.dispose();
   }
 
-  bool _stopInFlight = false;
-
-  Future<void> _toggleRecord() async {
-    if (_recording) {
-      // Double-tap on Stop or the auto-cap timer racing a tap: a second
-      // concurrent stop would drain an already-emptied buffer and silently
-      // overwrite the recording with an empty one.
-      if (_stopInFlight) return;
-      _stopInFlight = true;
-      _ticker?.cancel();
-      final levels = _noteRecorder?.levels ?? const <double>[];
-      final bytes = await _noteRecorder?.stop();
-      // Anything that won't parse as audio (a header-only WAV, an empty AAC
-      // stream) isn't a recording and must not overwrite a good take.
-      final hasAudio = bytes != null && audioDurationMs(bytes) != null;
-      setState(() {
-        if (hasAudio) {
-          _bytes = bytes;
-          _ext = AudioNoteRecorder.extension;
-          _peaks = peaksFromLevels(levels);
-          _pickedName = null;
-          _markers = const [];
-          _durationMs = null;
-        }
-        _recording = false;
-      });
-      _stopInFlight = false;
-      return;
+  /// Runs [step] unless a start or a stop is already under way.
+  Future<void> _alone(Future<void> Function() step) async {
+    if (_work != null) return;
+    final work = _work = step();
+    try {
+      await work;
+    } finally {
+      _work = null;
     }
-    if (!await _ensureMicrophonePermission()) return;
-    // Streamed capture in a sliceable format (AAC on native, WAV on web), so
-    // the editor can trim a take without an ffmpeg-sized dependency (#150).
-    final recorder = _noteRecorder ??= AudioNoteRecorder(_recorder);
-    recorder.onLevel = (dbfs) {
-      if (!mounted) return;
-      setState(() {
-        _amps.add(dbfs);
-        if (_amps.length > _RecordingWavePainter.maxBars) {
-          _amps.removeAt(0);
-        }
-      });
-    };
-    await recorder.start();
-    _clearParts();
-    _elapsed = 0;
-    _amps.clear();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _elapsed++);
-      if (_recording && _elapsed >= _maxSeconds) {
-        unawaited(_toggleRecord());
-      }
-    });
-    setState(() {
-      _recording = true;
-      _bytes = null;
-      _peaks = const [];
-    });
+  }
+
+  /// Lets go of the microphone once the start or stop under way is done.
+  Future<void> _release() async {
+    if (_work != null) await _work;
+    final recorder = _noteRecorder;
+    if (recorder != null && recorder.isRecording) {
+      // Disposing the recorder below frees the microphone too.
+      unawaited(recorder.cancel().catchError((_) {}));
+    }
+    await _recorder.dispose();
+  }
+
+  /// The Record / Stop button, and the automatic start.
+  Future<void> _toggleRecord() async {
+    if (_recording) return _stop();
+    if (_work != null) return;
+    if (_bytes != null && !await _askDiscard()) return;
+    await _alone(_start);
+    // Left the app while the microphone was opening.
+    final app = WidgetsBinding.instance.lifecycleState;
+    if (app == AppLifecycleState.hidden || app == AppLifecycleState.paused) {
+      await _stop(early: true);
+    }
   }
 
   Future<void> _pickFile() async {
+    if (_bytes != null && !await _askDiscard()) return;
     final file = await FilePicker.pickFile(type: FileType.audio);
     if (file == null) return;
     if (!mounted) return;
-    _clearParts();
     final ext = (file.extension ?? 'm4a').toLowerCase();
     setState(() {
-      _bytes = null;
-      _pickedName = file.name;
+      _convertingName = file.name;
       _converting = true;
-      _recording = false;
     });
     try {
       final bytes = await readPickedBytes(file);
@@ -385,7 +370,12 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
         }
       }
       if (!mounted) return;
+      // Only now is there something to put in place of the take before it.
+      unawaited(_heldDraft?.close(discard: true));
+      _heldDraft = null;
       setState(() {
+        _clearParts();
+        _pickedName = file.name;
         _bytes = aac?.bytes ?? kept.bytes;
         _ext = aac != null ? 'aac' : kept.ext;
         _peaks = peaks ?? const [];
@@ -400,12 +390,8 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
         ];
       });
       final copy = _bytes;
-      // The review of a long take is Android's, as before the copier: on a
-      // Mac or an iPad it would be a new step (the owner's call), and a
-      // browser cannot read audio at 2 kHz to find the gaps.
-      final reviewsParts =
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-      if (reviewsParts &&
+      // A browser cannot read audio at 2 kHz to find the gaps.
+      if (!kIsWeb &&
           copy != null &&
           copyMs != null &&
           copyMs > 20 * 60 * 1000) {
@@ -430,6 +416,7 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
       if (mounted) {
         showAppSnackBar(context, "Couldn't prepare the recording", error: true);
       }
+      return;
     } finally {
       if (mounted) {
         setState(() {
@@ -454,12 +441,12 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
       return 'Recording… $m:$s$warning';
     }
     if (_analysing) return 'Finding songs…';
-    if (_converting) return 'Converting $_pickedName…';
+    if (_converting) return 'Converting $_convertingName…';
     if (_bytes != null) {
       final mb = (_bytes!.length / (1024 * 1024)).toStringAsFixed(1);
       return _pickedName != null
           ? '$_pickedName · ${mb}MB'
-          : 'Recording ready · ${mb}MB';
+          : '${_stoppedEarly ? 'Recording stopped early' : 'Recording ready'} · ${mb}MB';
     }
     const limit = _maxSeconds ~/ 60;
     return 'Record an idea (up to $limit min) or attach a file';
@@ -586,6 +573,15 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
   bool get _holdsTake => _recording || _bytes != null;
 
   Future<void> _confirmDiscard() async {
+    if (!await _askDiscard() || !mounted) return;
+    unawaited(_liveDraft?.close(discard: true));
+    unawaited(_heldDraft?.close(discard: true));
+    Navigator.pop(context);
+  }
+
+  /// Asked before a take is thrown away or replaced. True when the person
+  /// agrees and the sheet is still open.
+  Future<bool> _askDiscard() async {
     final discard = await showDialog<bool>(
       context: context,
       builder: (_) => const ConfirmationDialog(
@@ -595,8 +591,97 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
         cancelLabel: 'Keep',
       ),
     );
-    if (discard == true && mounted) Navigator.pop(context);
+    return discard == true && mounted;
   }
+
+  Future<void> _start() async {
+    try {
+      if (!await _ensureMicrophonePermission()) return;
+      if (!mounted || !(ModalRoute.of(context)?.isActive ?? true)) return;
+      // Streamed capture in a sliceable format (AAC on native, WAV on web), so
+      // the editor can trim a take without an ffmpeg-sized dependency (#150).
+      final recorder = _noteRecorder ??= AudioNoteRecorder(_recorder);
+      _liveDraft = widget.newDraft?.call();
+      recorder
+        ..onAudio = _liveDraft?.add
+        ..onInterrupted = () {
+          unawaited(_stop(early: true));
+        }
+        ..onLevel = (dbfs) {
+          if (!mounted) return;
+          setState(() {
+            _amps.add(dbfs);
+            if (_amps.length > _RecordingWavePainter.maxBars) {
+              _amps.removeAt(0);
+            }
+          });
+        };
+      _amps.clear();
+      await recorder.start();
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          "Couldn't start recording. Try again.",
+          error: true,
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _elapsed++);
+      if (_recording && _elapsed >= _maxSeconds) unawaited(_stop());
+    });
+    // The take before this one stays until this one is ready.
+    setState(() {
+      _elapsed = 0;
+      _stopFailed = false;
+      _recording = true;
+    });
+  }
+
+  /// [early] when the phone ends the take, not the person: nobody is there to
+  /// try again, so what was captured is kept whatever the microphone answers.
+  Future<void> _stop({bool early = false}) => _alone(() async {
+    final recorder = _noteRecorder;
+    if (!_recording || recorder == null) return;
+    final Uint8List bytes;
+    try {
+      bytes = await recorder.stop(force: early || _stopFailed);
+    } catch (_) {
+      _stopFailed = true;
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          "Couldn't stop recording. Tap Stop again.",
+          error: true,
+        );
+      }
+      return;
+    }
+    _ticker?.cancel();
+    if (!mounted) return;
+    // Anything that won't parse as audio (a header-only WAV, an empty AAC
+    // stream) isn't a recording and must not overwrite a good take.
+    final hasAudio = audioDurationMs(bytes) != null;
+    unawaited((hasAudio ? _heldDraft : _liveDraft)?.close(discard: true));
+    if (hasAudio) _heldDraft = _liveDraft;
+    _liveDraft = null;
+    setState(() {
+      if (hasAudio) {
+        _bytes = bytes;
+        _ext = AudioNoteRecorder.extension;
+        _peaks = peaksFromLevels(recorder.levels);
+        _pickedName = null;
+        _markers = const [];
+        _durationMs = null;
+        _stoppedEarly = early;
+      }
+      _recording = false;
+    });
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -766,6 +851,7 @@ class LabAudioPlayer extends ConsumerStatefulWidget {
 class _LabAudioPlayerState extends ConsumerState<LabAudioPlayer> {
   final _player = AudioPlayer();
   bool _loaded = false;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -774,6 +860,24 @@ class _LabAudioPlayerState extends ConsumerState<LabAudioPlayer> {
   }
 
   Future<void> _toggle() async {
+    if (_loading) return;
+    _loading = true;
+    try {
+      await _playOrPause();
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          "Couldn't play the recording. Check your connection.",
+          error: true,
+        );
+      }
+    } finally {
+      _loading = false;
+    }
+  }
+
+  Future<void> _playOrPause() async {
     if (_player.playing) {
       await _player.pause();
       return;
@@ -791,6 +895,7 @@ class _LabAudioPlayerState extends ConsumerState<LabAudioPlayer> {
         }
       } catch (_) {}
       if (!cached) await _player.setUrl(widget.url);
+      if (!mounted) return;
       _loaded = true;
     }
     if (_player.processingState == ProcessingState.completed) {

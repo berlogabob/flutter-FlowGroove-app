@@ -64,24 +64,23 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         _seam = null;
         _focus = null;
         _undoRegions = null;
-        _analysisPcm = null;
-        _analysisPcmLoad = null;
-        _uncachedBytes = null;
+        _audio.reset();
         _position = Duration.zero;
-        _lastPosMs = 0;
+        _clock.lastPosMs = 0;
       });
       await _player.setLoopMode(LoopMode.off);
       File? file;
       try {
         file = await _cachedFile();
       } catch (_) {}
-      _songPath = file?.path;
+      _audio.songPath = file?.path;
       _onLoopWav = false;
       if (file == null) {
         await _player.setUrl(url);
       } else {
         await _player.setFilePath(file.path);
       }
+      _loopBroken = false;
       if (!mounted) return;
       await _player.seek(Duration.zero);
       if (mounted) {
@@ -320,7 +319,9 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
       if (!mounted) return;
       showAppSnackBar(context, 'Split — the rest is a new recording');
     } catch (e, stack) {
-      if (newEntryId != null) {
+      // A queued first half still needs the second half, so keep that one.
+      final firstQueued = e is WriteStillWaiting && unused.length == 2;
+      if (newEntryId != null && !firstQueued) {
         // Not awaited: without a connection the delete is queued.
         unawaited(
           lab

@@ -90,4 +90,79 @@ void main() {
       expect(liveSectionAt(noQueued, 2), 'a');
     });
   });
+
+  group('0.42 and newer in one session', () {
+    /// How 0.42 reads the beat, kept as it was.
+    ({int bar, int beat, double phase}) positionIn042(
+      Map<String, dynamic> json,
+      int nowServerMs,
+    ) {
+      final bpm = (json['bpm'] as num?)?.toDouble() ?? 120;
+      final beatsPerBar = (json['beatsPerBar'] as num?)?.toInt() ?? 4;
+      final anchorBar = (json['anchorBar'] as num?)?.toInt() ?? 0;
+      final anchorServerMs = (json['anchorServerMs'] as num?)?.toInt() ?? 0;
+      final beatsF = (nowServerMs - anchorServerMs) / (60000 / bpm);
+      final whole = beatsF.floor();
+      final total = anchorBar * beatsPerBar + whole;
+      final bar = (total / beatsPerBar).floor();
+      return (bar: bar, beat: total - bar * beatsPerBar, phase: beatsF - whole);
+    }
+
+    test('a 0.42 follower reads what a new host writes', () {
+      const written = {
+        'playing': true,
+        'bpm': 169.6,
+        'beatsPerBar': 4,
+        'anchorBar': 5,
+        'anchorServerMs': 20000,
+        'playingId': 'v',
+        'before': {
+          'playing': true,
+          'bpm': 120.0,
+          'beatsPerBar': 4,
+          'anchorBar': 0,
+          'anchorServerMs': 10000,
+          'playingId': 'v',
+        },
+      };
+      final transport = LiveTransport.fromJson(written);
+      expect(transport.toJson(), written);
+      for (final ms in [20000, 20700, 31000]) {
+        expect(positionIn042(written, ms), livePosition(transport, ms));
+      }
+      // Before the change it is on the new tempo already, and on the change it
+      // begins the same bar as everyone.
+      expect(positionIn042(written, 19999).bar, 4);
+      expect(livePosition(transport, 19000).bar, 4);
+      expect(livePosition(transport, 19000).beat, 2);
+    });
+
+    test('a new follower reads what a 0.42 host writes', () {
+      final transport = LiveTransport.fromJson(const {
+        'playing': true,
+        'bpm': 120.0,
+        'beatsPerBar': 4,
+        'anchorBar': 2,
+        'anchorServerMs': 10000,
+        'playingId': 'a',
+        'queuedId': 'b',
+        'queuedAtBar': 3,
+      });
+      expect(transport.before, isNull);
+      expect(livePosition(transport, 12500), (bar: 3, beat: 1, phase: 0.0));
+      expect(livePosition(transport, 9500), (bar: 1, beat: 3, phase: 0.0));
+    });
+
+    test('a beat that makes no sense is no beat', () {
+      for (final json in [
+        {'bpm': 0},
+        {'bpm': double.infinity},
+        {'bpm': double.nan},
+        {'beatsPerBar': 0},
+      ]) {
+        expect(LiveTransport.fromJson(json).hasBeat, isFalse, reason: '$json');
+      }
+      expect(transport.hasBeat, isTrue);
+    });
+  });
 }

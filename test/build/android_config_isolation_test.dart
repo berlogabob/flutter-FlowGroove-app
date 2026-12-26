@@ -10,14 +10,13 @@ void main() {
   group('Android Configuration Isolation Tests', () {
     group('Platform Detection', () {
       test('should detect non-web platform', () {
-        if (!kIsWeb) {
-          expect(kIsWeb, isFalse);
-        }
+        expect(kIsWeb, isFalse);
       });
 
       test('EnvConfig should use dotenv on non-web', () {
         final config = EnvConfig();
         expect(config, isNotNull);
+        expect(config.get('NOT_DEFINED', defaultValue: 'd'), 'd');
       });
     });
 
@@ -107,6 +106,7 @@ void main() {
     group('Android-Specific Configuration', () {
       test('android directory should not contain web config', () {
         final androidDir = Directory('android');
+        expect(androidDir.existsSync(), isTrue);
         if (androidDir.existsSync()) {
           final found = _findFilesByName(androidDir, 'config.js');
           expect(
@@ -119,6 +119,7 @@ void main() {
 
       test('android/app should not contain .env', () {
         final androidAppDir = Directory('android/app');
+        expect(androidAppDir.existsSync(), isTrue);
         if (androidAppDir.existsSync()) {
           final found = _findFilesByName(androidAppDir, '.env');
           expect(
@@ -148,6 +149,7 @@ void main() {
     group('iOS-Specific Configuration', () {
       test('ios directory should not contain web config', () {
         final iosDir = Directory('ios');
+        expect(iosDir.existsSync(), isTrue);
         if (iosDir.existsSync()) {
           final found = _findFilesByName(iosDir, 'config.js');
           expect(
@@ -160,6 +162,7 @@ void main() {
 
       test('ios/Flutter should not contain .env', () {
         final iosFlutterDir = Directory('ios/Flutter');
+        expect(iosFlutterDir.existsSync(), isTrue);
         if (iosFlutterDir.existsSync()) {
           final found = _findFilesByName(iosFlutterDir, '.env');
           expect(
@@ -214,9 +217,9 @@ void main() {
         final gitignore = File('.gitignore');
         expect(gitignore.existsSync(), isTrue);
 
-        final content = gitignore.readAsStringSync();
+        final lines = gitignore.readAsLinesSync().map((l) => l.trim());
         expect(
-          content.contains('.env'),
+          lines.contains('.env'),
           isTrue,
           reason: '.env should be in .gitignore',
         );
@@ -307,7 +310,7 @@ void main() {
         expect(() => config.firebaseApiKey, returnsNormally);
       });
 
-      test('Firebase options should use EnvConfig', () {
+      test('the Firebase config test is still there', () {
         final firebaseOptionsTest = File(
           'test/integration/firebase_config_test.dart',
         );
@@ -324,14 +327,12 @@ void main() {
 List<FileSystemEntity> _findFilesByName(Directory dir, String name) {
   final found = <FileSystemEntity>[];
 
-  try {
-    final entities = dir.listSync(recursive: true, followLinks: false);
-    for (final entity in entities) {
-      if (entity.path.endsWith('/$name') || entity.path.endsWith('\\$name')) {
-        found.add(entity);
-      }
+  // A folder that cannot be listed fails the test: it may hold the file.
+  for (final entity in dir.listSync(recursive: true, followLinks: false)) {
+    if (entity.path.endsWith('/$name') || entity.path.endsWith('\\$name')) {
+      found.add(entity);
     }
-  } catch (_) {}
+  }
 
   return found;
 }

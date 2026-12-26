@@ -5,6 +5,7 @@ import '../models/setlist.dart';
 import '../models/song.dart';
 import '../models/user_error.dart';
 import '../repositories/song_repository.dart';
+import '../utils/confirmed_write.dart';
 import '../utils/user_message.dart';
 
 /// Merging deletes songs, so both merges do every check and read that can stop
@@ -25,20 +26,16 @@ class SongLibraryMergeService {
     required List<Song> sources,
     required SongRepository songRepository,
   }) async {
-    await songRepository.saveSong(merged, uid: uid);
+    await awaitServerAck(songRepository.saveSong(merged, uid: uid));
     try {
-      await _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('song_merges')
-          .add({
-            'type': 'csv_import',
-            'keeperId': original.id,
-            'keeperBefore': original.toJson(),
-            'mergedSong': merged.toJson(),
-            'importedSources': sources.map((song) => song.toJson()).toList(),
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+      await _addHistory(uid, {
+        'type': 'csv_import',
+        'keeperId': original.id,
+        'keeperBefore': original.toJson(),
+        'mergedSong': merged.toJson(),
+        'importedSources': sources.map((song) => song.toJson()).toList(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
       return null;
     } catch (error, stack) {
       return userMessage(
@@ -49,89 +46,145 @@ class SongLibraryMergeService {
     }
   }
 
-  Future<void> merge({
+  /// Returns a warning when the songs are merged but the history of the merge
+  /// could not be saved.
+  Future<String?> merge({
     required String uid,
     required Song keeperBefore,
     required Song duplicate,
     required Song merged,
     required SongRepository songRepository,
-  }) async {
-    final changedSetlists = await _replaceSongs(
-      uid: uid,
-      keeperId: keeperBefore.id,
-      duplicates: [duplicate],
-      merged: merged,
-      songRepository: songRepository,
-    );
-    await _firestore.collection('users').doc(uid).collection('song_merges').add(
-      {
-        'type': 'library_merge',
-        'keeperId': keeperBefore.id,
-        'duplicateId': duplicate.id,
-        'keeperBefore': keeperBefore.toJson(),
-        'duplicateBefore': duplicate.toJson(),
-        'mergedSong': merged.toJson(),
-        'rewrittenSetlistIds': changedSetlists,
-        'createdAt': FieldValue.serverTimestamp(),
-      },
-    );
-  }
+  }) => _replaceSongs(
+    uid: uid,
+    keeperId: keeperBefore.id,
+    duplicates: [duplicate],
+    merged: merged,
+    songRepository: songRepository,
+    history: {
+      'type': 'library_merge',
+      'duplicateId': duplicate.id,
+      'keeperBefore': keeperBefore.toJson(),
+      'duplicateBefore': duplicate.toJson(),
+    },
+  );
 
   /// Cluster merge (#81): one merged song survives, every other member is
   /// deleted, and setlists are rewritten in a SINGLE pass — a setlist that
   /// referenced two duplicates from the same cluster ends up with one entry
   /// (looping the pairwise merge would clobber earlier rewrites).
-  Future<void> mergeCluster({
+  ///
+  /// Returns a warning as [merge] does.
+  Future<String?> mergeCluster({
     required String uid,
     required Song keeperBefore,
     required List<Song> duplicates,
     required Song merged,
     required SongRepository songRepository,
-  }) async {
-    final changedSetlists = await _replaceSongs(
-      uid: uid,
-      keeperId: keeperBefore.id,
-      duplicates: duplicates,
-      merged: merged,
-      songRepository: songRepository,
-    );
-    await _firestore.collection('users').doc(uid).collection('song_merges').add(
-      {
-        'type': 'cluster_merge',
-        'keeperId': keeperBefore.id,
-        'duplicateIds': duplicates.map((s) => s.id).toList(),
-        'keeperBefore': keeperBefore.toJson(),
-        'duplicatesBefore': duplicates.map((s) => s.toJson()).toList(),
-        'mergedSong': merged.toJson(),
-        'rewrittenSetlistIds': changedSetlists,
-        'createdAt': FieldValue.serverTimestamp(),
-      },
-    );
-  }
+  }) => _replaceSongs(
+    uid: uid,
+    keeperId: keeperBefore.id,
+    duplicates: duplicates,
+    merged: merged,
+    songRepository: songRepository,
+    history: {
+      'type': 'cluster_merge',
+      'duplicateIds': duplicates.map((s) => s.id).toList(),
+      'keeperBefore': keeperBefore.toJson(),
+      'duplicatesBefore': duplicates.map((s) => s.toJson()).toList(),
+    },
+  );
 
-  /// Returns the ids of the setlists that were rewritten.
-  Future<List<String>> _replaceSongs({
+  Future<void> _addHistory(String uid, Map<String, dynamic> entry) =>
+      awaitServerAck(
+        _firestore
+            .collection('users')
+            .doc(uid)
+            .collection('song_merges')
+            .add(entry),
+      );
+
+  /// Every step can be run again, so a merge that stopped halfway is finished
+  /// by merging the songs that are left.
+  Future<String?> _replaceSongs({
     required String uid,
     required String keeperId,
     required List<Song> duplicates,
     required Song merged,
     required SongRepository songRepository,
+    required Map<String, dynamic> history,
   }) async {
     final duplicateIds = duplicates.map((s) => s.id).toSet();
     await _refuseIfSongLabWork(uid, duplicates);
     final setlists = await _setlistsUsing(uid, duplicateIds);
 
     final changed = <String>[];
-    for (final setlist in setlists) {
-      final id = await _rewriteStoredSetlist(setlist, duplicateIds, keeperId);
-      if (id != null) changed.add(id);
+    await _step(
+      'Could not update your setlists. No song was deleted.',
+      () async {
+        for (final setlist in setlists) {
+          final id = await _rewriteStoredSetlist(
+            setlist,
+            duplicateIds,
+            keeperId,
+          );
+          if (id != null) changed.add(id);
+        }
+      },
+    );
+    await _step(
+      'Could not save the merged song. No song was deleted.',
+      () => awaitServerAck(songRepository.saveSong(merged, uid: uid)),
+    );
+
+    // Before the deletes: the history holds the only copy of what they remove.
+    String? warning;
+    try {
+      await _addHistory(uid, {
+        ...history,
+        'keeperId': keeperId,
+        'mergedSong': merged.toJson(),
+        'rewrittenSetlistIds': changed,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (error, stack) {
+      warning = userMessage(
+        error,
+        what: 'The merge history was not saved.',
+        stackTrace: stack,
+      );
     }
 
-    await songRepository.saveSong(merged, uid: uid);
-    for (final duplicate in duplicates) {
-      await songRepository.deleteSong(duplicate.id, uid: uid);
+    var left = duplicates.length;
+    await _step(
+      null,
+      () async {
+        for (final duplicate in duplicates) {
+          await awaitServerAck(
+            songRepository.deleteSong(duplicate.id, uid: uid),
+          );
+          left--;
+        }
+      },
+      failed: () =>
+          'The merged song is saved, but $left of the other songs could not '
+          'be deleted. Merge again to finish.',
+    );
+    return warning;
+  }
+
+  /// Runs [action] and, if it fails, says how far the merge got.
+  Future<void> _step(
+    String? what,
+    Future<void> Function() action, {
+    String Function()? failed,
+  }) async {
+    try {
+      await action();
+    } catch (error, stack) {
+      throw UserException(
+        userMessage(error, what: what ?? failed!(), stackTrace: stack),
+      );
     }
-    return changed;
   }
 
   /// Song Lab data hangs off the song it was made for and a merge does not move
