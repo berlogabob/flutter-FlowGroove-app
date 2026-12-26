@@ -918,31 +918,36 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                     ),
                   ],
                   const SizedBox(height: MonoPulseSpacing.xxl),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Songs (${_selectedItems.where((i) => !i.isBreak).length})',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton.icon(
-                            onPressed: _addBreak,
-                            icon: const Icon(Icons.horizontal_rule),
-                            label: const Text('Break'),
-                          ),
-                          TextButton.icon(
-                            onPressed: availableSongsAsync.isLoading
-                                ? null
-                                : _showSongPicker,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add'),
-                          ),
-                        ],
-                      ),
-                    ],
+                  // With large text the buttons move to their own line.
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Songs (${_selectedItems.where((i) => !i.isBreak).length})',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton.icon(
+                              onPressed: _addBreak,
+                              icon: const Icon(Icons.horizontal_rule),
+                              label: const Text('Break'),
+                            ),
+                            TextButton.icon(
+                              onPressed: availableSongsAsync.isLoading
+                                  ? null
+                                  : _showSongPicker,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Add'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: MonoPulseSpacing.sm),
                   if (availableSongsAsync.hasError) ...[
