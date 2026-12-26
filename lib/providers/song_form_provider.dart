@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -305,6 +306,8 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
         bandId: bandId,
       );
       final startedFrom = _base;
+      // Before the write: that moves what the form is compared with.
+      final changed = _changedFields(form);
       final song = _keepOthersEdits(form, existingSong);
 
       final canonicalSongId =
@@ -334,19 +337,16 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
         isEditing: isEditing,
       );
 
-      // Log analytics event for new song
-      if (!isEditing) {
-        await AnalyticsService.logSongAddedFromSong(song);
-      } else {
-        // Log song edit with changed fields
-        await AnalyticsService.logSongEdited(
-          songId: song.id,
-          fieldsChanged: [
-            'title',
-            'artist',
-          ], // Would need to track actual changes
-        );
-      }
+      // Not awaited: the song is saved whether or not the event gets through,
+      // and the user should not wait for it.
+      unawaited(
+        isEditing
+            ? AnalyticsService.logSongEdited(
+                songId: song.id,
+                fieldsChanged: changed,
+              )
+            : AnalyticsService.logSongAddedFromSong(song),
+      );
 
       clearUnsavedChanges();
       state = state.copyWith(isSaving: false);
@@ -756,6 +756,17 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   static Map<String, String> _encodeFields(Song song) {
     final json = song.toJson();
     return {for (final f in _formFields) f: jsonEncode(json[f])};
+  }
+
+  /// The form fields the user changed since the song was opened or last saved.
+  List<String> _changedFields(Song form) {
+    final base = _base;
+    if (base == null) return const [];
+    final ours = _encodeFields(form);
+    return [
+      for (final f in _formFields)
+        if (ours[f] != base[f]) f,
+    ];
   }
 
   /// [song] as an untouched form would write it back, so the form's own clean
