@@ -243,6 +243,28 @@ final bandsProvider = StreamProvider<List<Band>>(
   ),
 );
 
+/// The user's bands for a tap that needs them now, or null when they could not
+/// be loaded or take longer than ten seconds. [again] is for Retry: it loads
+/// them anew and waits for the new answer, not the failure still on record.
+Future<List<Band>?> loadBands(WidgetRef ref, {bool again = false}) {
+  if (again) {
+    reloadList(ref, bandsProvider);
+    ref.read(bandsProvider);
+  }
+  final answer = Completer<List<Band>?>();
+  final subscription = ref.listenManual(bandsProvider, (_, bands) {
+    if (answer.isCompleted) return;
+    if (bands.hasFailed) {
+      answer.complete(null);
+    } else if (bands.hasValue && !bands.isLoading) {
+      answer.complete(bands.value);
+    }
+  }, fireImmediately: !again);
+  return answer.future
+      .timeout(const Duration(seconds: 10), onTimeout: () => null)
+      .whenComplete(subscription.close);
+}
+
 /// Stream provider that watches setlists for the current user.
 final setlistsProvider = StreamProvider<List<Setlist>>(
   (ref) => _watchForUser(

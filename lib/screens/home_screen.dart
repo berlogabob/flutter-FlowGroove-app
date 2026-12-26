@@ -6,6 +6,7 @@ import '../providers/auth/auth_provider.dart';
 import '../providers/data/data_providers.dart';
 import '../providers/permissions_provider.dart';
 import '../theme/mono_pulse_theme.dart';
+import '../utils/snackbar.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/dashboard_grid.dart';
 import '../widgets/first_run_hint.dart';
@@ -95,13 +96,12 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  /// Tools entry point for rehearsal schedules: one band goes straight to its
-  /// schedule, several bands show a titled picker. Rehearsals are band-scoped,
-  /// so the destination always identifies itself as "Rehearsals" rather than
-  /// silently landing on the plain Bands list (UX audit F-001).
+  /// Rehearsals are per band: one band goes straight to its schedule, several
+  /// show a picker titled "Rehearsals", not the Bands list (UX audit F-001).
   Future<void> _openRehearsals(BuildContext context, WidgetRef ref) async {
-    final bands = await ref.read(bandsProvider.future).onError((_, _) => []);
+    final bands = await loadBands(ref);
     if (!context.mounted) return;
+    if (bands == null) return _sayBandsNotLoaded(context, ref);
     if (bands.isEmpty) {
       _showRehearsalsEmptyState(context, ref);
       return;
@@ -208,6 +208,21 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+
+  void _sayBandsNotLoaded(BuildContext context, WidgetRef ref) {
+    showAppSnackBar(
+      context,
+      'Could not load your bands.',
+      actionLabel: 'Retry',
+      onAction: () async {
+        if (!context.mounted) return;
+        final bands = await loadBands(ref, again: true);
+        if (!context.mounted) return;
+        if (bands == null) return _sayBandsNotLoaded(context, ref);
+        await _openRehearsals(context, ref);
+      },
     );
   }
 }
