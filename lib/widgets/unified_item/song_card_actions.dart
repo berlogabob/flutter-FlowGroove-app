@@ -206,8 +206,7 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Let the user choose which action is pinned on song cards.
   Future<void> pickQuickAction() => showQuickActionPicker(context, ref);
 
-  /// One "Add to band…" entry instead of one per band — opens a picker.
-  /// Only bands the user can actually write to are offered.
+  /// One "Add to band…" entry: a picker of the bands the user can write to.
   Future<void> pickBandAndAdd(Song song, List<Band> bands) async {
     final all = _batch;
     final targetBands = editableBands(bands);
