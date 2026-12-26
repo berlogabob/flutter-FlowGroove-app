@@ -20,7 +20,7 @@ folder="${1:-lib}"
 baseline='
 2 lib/providers/song_form_provider.dart
 2 lib/screens/metronome_screen.dart
-5 lib/services/firestore_service.dart
+4 lib/services/firestore_service.dart
 '
 
 found=$(find "$folder" -name '*.dart' ! -name '*.g.dart' ! -name '*.freezed.dart' -print0 |

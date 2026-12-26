@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/api_error.dart';
@@ -61,22 +60,9 @@ Future<void> restoreSetlistIn(
 /// All methods throw [ApiError] exceptions for proper error handling.
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   final SongRepository _songRepository = FirestoreSongRepository();
   final SetlistRepository _setlistRepository = FirestoreSetlistRepository();
   final BandRepository _bandRepository = FirestoreBandRepository();
-
-  /// Helper method to get current user UID.
-  /// Throws [ApiError] if not authenticated.
-  String get _currentUserId {
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw ApiError.auth(
-        message: 'Authentication required. Please sign in to continue.',
-      );
-    }
-    return user.uid;
-  }
 
   // ============================================================
   // Song Operations (Personal)
@@ -246,36 +232,6 @@ class FirestoreService {
   // User Operations
   // ============================================================
 
-  /// Saves user profile data to Firestore.
-  Future<void> saveUser(AppUser user) async {
-    try {
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .set(user.toJson())
-          .timeout(_firestoreTimeout);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint('⏱️ TIMEOUT: saveUser timed out for user ${user.uid}');
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
-    } on FirebaseException catch (e, stackTrace) {
-      if (e.code == 'permission-denied') {
-        throw ApiError.permission(
-          message: 'You do not have permission to save your profile.',
-          exception: e,
-          stackTrace: stackTrace,
-        );
-      }
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    } catch (e, stackTrace) {
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    }
-  }
-
   /// Loads user profile from Firestore.
   Future<AppUser?> loadUser(String uid) async {
     try {
@@ -335,49 +291,6 @@ class FirestoreService {
         );
       }
       throw ApiError.fromException(e, stackTrace: stackTrace);
-    } catch (e, stackTrace) {
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    }
-  }
-
-  /// Gets all tags used by the user with their counts (tag cloud).
-  ///
-  /// Returns a map of tag to count, sorted by count descending.
-  Future<Map<String, int>> getTagCloud({String? uid}) async {
-    try {
-      final userId = uid ?? _currentUserId;
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('songs')
-          .get()
-          .timeout(_firestoreTimeout);
-
-      final tagCounts = <String, int>{};
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final tags = data['tags'] as List<dynamic>?;
-        if (tags != null) {
-          for (final tag in tags) {
-            final tagStr = (tag as String).toLowerCase();
-            tagCounts[tagStr] = (tagCounts[tagStr] ?? 0) + 1;
-          }
-        }
-      }
-
-      // Sort by count descending
-      final sortedTags = tagCounts.entries.toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-
-      return Map.fromEntries(sortedTags);
-    } on TimeoutException catch (e, stackTrace) {
-      debugPrint('⏱️ TIMEOUT: getTagCloud timed out for user $uid');
-      throw ApiError.network(
-        message:
-            'Request timed out. Please check your connection and try again.',
-        exception: e,
-        stackTrace: stackTrace,
-      );
     } catch (e, stackTrace) {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }

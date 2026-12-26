@@ -180,35 +180,6 @@ class StorageService {
     }
   }
 
-  /// Get the profile picture URL for a user.
-  ///
-  /// First checks Firestore, then Firebase Auth profile.
-  ///
-  /// Returns null if no profile picture is set.
-  Future<String?> getProfilePictureUrl(String uid) async {
-    try {
-      // Try to get from Firestore first
-      final userDoc = await _firestore.collection('users').doc(uid).get();
-
-      if (userDoc.exists) {
-        final data = userDoc.data();
-        if (data != null && data['photoURL'] != null) {
-          return data['photoURL'] as String;
-        }
-      }
-
-      // Fallback to Firebase Auth profile
-      // Note: This only works for the current user
-      if (uid == _auth.currentUser?.uid) {
-        return _auth.currentUser?.photoURL;
-      }
-
-      return null;
-    } catch (e, stackTrace) {
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    }
-  }
-
   /// Upload a band avatar to `band_avatars/{bandId}` (extension-less, so the
   /// Storage rule's {bandId} wildcard binds to the real band document id) and
   /// store the download URL on the band document. Caller must be a band admin
@@ -274,42 +245,6 @@ class StorageService {
     }
   }
 
-  /// Upload a file to a custom path in Firebase Storage.
-  ///
-  /// Use this for other file types beyond profile pictures.
-  ///
-  /// [path] should be the full path including filename (e.g., 'bands/{bandId}/songs/{songId}.pdf')
-  ///
-  /// Returns the download URL of the uploaded file.
-  Future<String> uploadFile(File file, String path) async {
-    try {
-      _requireAuth();
-
-      // Create a reference to the file location
-      final ref = _storage.ref().child(path);
-
-      // Upload the file
-      final uploadTask = ref.putFile(file);
-
-      // Wait for upload to complete
-      final snapshot = await uploadTask;
-
-      // Get the download URL
-      return await snapshot.ref.getDownloadURL();
-    } on FirebaseException catch (e, stackTrace) {
-      if (e.code == 'permission-denied' || e.code == 'unauthorized') {
-        throw ApiError.permission(
-          message: 'You do not have permission to upload this file.',
-          exception: e,
-          stackTrace: stackTrace,
-        );
-      }
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    } catch (e, stackTrace) {
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    }
-  }
-
   /// Deletes the object behind a download [url].
   ///
   /// `refFromURL` parses the object path back out of the URL, so callers don't
@@ -328,36 +263,6 @@ class StorageService {
     } catch (_) {
       // Malformed URL, offline, anything else: leave it queued.
       return false;
-    }
-  }
-
-  /// Delete a file from Firebase Storage.
-  ///
-  /// [path] should be the full path to the file.
-  Future<void> deleteFile(String path) async {
-    try {
-      _requireAuth();
-
-      // Create a reference to the file location
-      final ref = _storage.ref().child(path);
-
-      // Delete the file
-      await ref.delete();
-    } on FirebaseException catch (e, stackTrace) {
-      if (e.code == 'not-found') {
-        // File doesn't exist, nothing to do
-        return;
-      }
-      if (e.code == 'permission-denied' || e.code == 'unauthorized') {
-        throw ApiError.permission(
-          message: 'You do not have permission to delete this file.',
-          exception: e,
-          stackTrace: stackTrace,
-        );
-      }
-      throw ApiError.fromException(e, stackTrace: stackTrace);
-    } catch (e, stackTrace) {
-      throw ApiError.fromException(e, stackTrace: stackTrace);
     }
   }
 }

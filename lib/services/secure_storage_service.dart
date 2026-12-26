@@ -19,11 +19,6 @@ class SecureStorageService {
   SecureStorageService() : _storage = const FlutterSecureStorage();
   final FlutterSecureStorage _storage;
 
-  /// Keys for secure storage
-  static const String _authTokenKey = 'auth_token';
-  static const String _refreshTokenKey = 'refresh_token';
-  static const String _userIdKey = 'user_id';
-
   /// Write a value to secure storage.
   ///
   /// [key]: The storage key
@@ -93,70 +88,6 @@ class SecureStorageService {
       debugPrint('❌ SecureStorage: Failed to check $key - $e');
       return false;
     }
-  }
-
-  // ============================================
-  // AUTH TOKEN METHODS
-  // ============================================
-
-  /// Save auth token securely.
-  Future<void> saveAuthToken(String token) async {
-    await write(key: _authTokenKey, value: token);
-  }
-
-  /// Get auth token from secure storage.
-  Future<String?> getAuthToken() async {
-    return read(key: _authTokenKey);
-  }
-
-  /// Delete auth token from secure storage.
-  Future<void> deleteAuthToken() async {
-    await delete(key: _authTokenKey);
-  }
-
-  /// Save refresh token securely.
-  Future<void> saveRefreshToken(String token) async {
-    await write(key: _refreshTokenKey, value: token);
-  }
-
-  /// Get refresh token from secure storage.
-  Future<String?> getRefreshToken() async {
-    return read(key: _refreshTokenKey);
-  }
-
-  /// Delete refresh token from secure storage.
-  Future<void> deleteRefreshToken() async {
-    await delete(key: _refreshTokenKey);
-  }
-
-  /// Save user ID securely.
-  Future<void> saveUserId(String userId) async {
-    await write(key: _userIdKey, value: userId);
-  }
-
-  /// Get user ID from secure storage.
-  Future<String?> getUserId() async {
-    return read(key: _userIdKey);
-  }
-
-  /// Delete user ID from secure storage.
-  Future<void> deleteUserId() async {
-    await delete(key: _userIdKey);
-  }
-
-  /// Clear all auth-related data.
-  Future<void> clearAuthData() async {
-    await deleteAuthToken();
-    await deleteRefreshToken();
-    await deleteUserId();
-    debugPrint('✅ SecureStorage: Cleared all auth data');
-  }
-
-  /// Get all stored keys (for debugging).
-  Future<List<String>> getAllKeys() async {
-    // Note: FlutterSecureStorage doesn't provide a way to list all keys
-    // This is a limitation of the secure storage API
-    return [_authTokenKey, _refreshTokenKey, _userIdKey];
   }
 }
 

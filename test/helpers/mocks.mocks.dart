@@ -1980,13 +1980,6 @@ class MockFirestoreService extends _i1.Mock implements _i10.FirestoreService {
       ) as _i5.Future<void>);
 
   @override
-  _i5.Future<void> saveUser(_i14.AppUser? user) => (super.noSuchMethod(
-    Invocation.method(#saveUser, [user]),
-    returnValue: _i5.Future<void>.value(),
-    returnValueForMissingStub: _i5.Future<void>.value(),
-  ) as _i5.Future<void>);
-
-  @override
   _i5.Future<_i14.AppUser?> loadUser(String? uid) => (super.noSuchMethod(
     Invocation.method(#loadUser, [uid]),
     returnValue: _i5.Future<_i14.AppUser?>.value(),
@@ -2006,13 +1999,6 @@ class MockFirestoreService extends _i1.Mock implements _i10.FirestoreService {
     returnValue: _i5.Future<void>.value(),
     returnValueForMissingStub: _i5.Future<void>.value(),
   ) as _i5.Future<void>);
-
-  @override
-  _i5.Future<Map<String, int>> getTagCloud({String? uid}) =>
-      (super.noSuchMethod(
-        Invocation.method(#getTagCloud, [], {#uid: uid}),
-        returnValue: _i5.Future<Map<String, int>>.value(<String, int>{}),
-      ) as _i5.Future<Map<String, int>>);
 }
 
 /// A class which mocks [CacheService].
