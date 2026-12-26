@@ -10,6 +10,7 @@ import '../../providers/analytics_consent_provider.dart';
 import '../../providers/haptics_provider.dart';
 import '../../providers/keep_screen_on_provider.dart';
 import '../../providers/theme_mode_provider.dart';
+import '../../services/telegram_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/app_version.dart';
 import '../../utils/user_message.dart';
@@ -292,7 +293,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
                     Icons.battery_saver_outlined,
                     color: MonoPulseColors.accentOrange,
                   ),
-                  title: const Text('Keep timing reliable'),
+                  title: const Text('Battery exemption'),
                   subtitle: Text(
                     '${switch (_ignoringBatteryOptimizations) {
                       true => 'Exempt',
@@ -392,7 +393,9 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
 class _MadeByFooter extends StatelessWidget {
   const _MadeByFooter();
 
-  static final Uri _berlogaUrl = Uri.parse('https://t.me/berloga');
+  static final Uri _berlogaUrl = Uri.parse(
+    'https://${TelegramService.webDomain}/berloga',
+  );
 
   @override
   Widget build(BuildContext context) {
