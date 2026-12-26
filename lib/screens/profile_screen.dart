@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -9,13 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../providers/auth/auth_provider.dart';
 import '../providers/permissions_provider.dart';
 import '../services/account_function_service.dart';
 import '../services/avatar_function_service.dart';
+import '../services/save_state.dart';
 import '../services/storage_service.dart';
 import '../services/telegram_service.dart';
 import '../theme/mono_pulse_theme.dart';
@@ -37,7 +35,6 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  String? _profilePhotoPath;
   bool _isEditingName = false;
   late TextEditingController _nameController;
 
@@ -45,8 +42,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController();
-    _loadProfilePhoto();
-    _migrateLegacyLocalPhoto();
   }
 
   // Avatar state derives from the LIVE users/{uid} doc (userDocProvider), so
@@ -79,55 +74,59 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   String? get _telegramId => _userDoc?['telegramId'] as String?;
 
-  /// One-time migration: upload the legacy local profile_photo.jpg to Storage
-  /// when the user doc has no photoURL yet. The Storage write updates the doc,
-  /// which propagates through userDocProvider.
-  Future<void> _migrateLegacyLocalPhoto() async {
-    try {
-      final user = ref.read(currentUserProvider).value;
-      if (user == null) return;
-
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get();
-      if ((userDoc.data()?['photoURL'] as String?) != null) return;
-
-      final dir = await getApplicationDocumentsDirectory();
-      final legacy = File('${dir.path}/profile_photo.jpg');
-      if (!await legacy.exists()) return;
-
-      await StorageService().uploadProfilePicture(await legacy.readAsBytes());
-      await legacy.delete();
-      if (mounted) {
-        setState(() => _profilePhotoPath = null);
-      }
-    } catch (e) {
-      debugPrint('Avatar migration skipped: $e');
-    }
-  }
-
   @override
   void dispose() {
     _nameController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadProfilePhoto() async {
-    try {
-      final directory = await getApplicationDocumentsDirectory();
-      final photoFile = File('${directory.path}/profile_photo.jpg');
-      if (await photoFile.exists()) {
-        if (!mounted) return;
-        setState(() {
-          if (_avatarUrl == null) {
-            _profilePhotoPath = photoFile.path;
-          }
-        });
-      }
-    } catch (e) {
-      debugPrint('Error loading profile photo: $e');
-    }
+  Future<void> _editRoles(List<String> currentRoles) async {
+    final result = await showRolePicker(
+      context: context,
+      currentRoles: currentRoles,
+      title: 'My Roles',
+    );
+    final uid = ref.read(currentUserProvider).value?.uid;
+    if (result == null || uid == null) return;
+    final notifier = ref.read(appUserProvider.notifier);
+    final saved = await ref
+        .read(savesProvider.notifier)
+        .save(
+          account: uid,
+          id: 'profile-roles',
+          what: 'Your role list',
+          text: result.map(MusicRoleIcon.getDisplayName).join(', '),
+          write: () => notifier.updateMusicRoles(result),
+        );
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      saved.state == SaveState.synced ? 'Roles updated' : saved.message,
+    );
+  }
+
+  Widget _buildSection({
+    required String title,
+    required List<Widget> children,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.xs,
+            bottom: MonoPulseSpacing.sm,
+          ),
+          child: Text(
+            title,
+            style: MonoPulseTypography.labelLarge.copyWith(
+              color: context.mp.textSecondary,
+            ),
+          ),
+        ),
+        Card(child: Column(children: children)),
+      ],
+    );
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
@@ -147,8 +146,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       await StorageService().uploadProfilePicture(
         await pickedFile.readAsBytes(),
       );
-      if (!mounted) return;
-      setState(() => _profilePhotoPath = null);
     } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
@@ -166,10 +163,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _removePhoto() async {
     try {
       await StorageService().deleteProfilePicture();
+    } catch (e, stack) {
       if (!mounted) return;
-      setState(() => _profilePhotoPath = null);
-    } catch (e) {
-      debugPrint('Error removing photo: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not remove the photo.', stackTrace: stack),
+        actionLabel: 'Try again',
+        onAction: _removePhoto,
+      );
     }
   }
 
@@ -276,7 +277,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _pickPhoto(ImageSource.gallery);
               },
             ),
-            if (_avatarUrl != null || _profilePhotoPath != null)
+            if (_avatarUrl != null)
               ListTile(
                 leading: const Icon(Icons.delete),
                 title: const Text('Remove Photo'),
@@ -442,30 +443,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return;
     }
 
-    final userAsync = ref.read(currentUserProvider);
-    final user = userAsync.value;
+    final user = ref.read(currentUserProvider).value;
     if (user == null) return;
 
-    try {
-      // Use the provider method which updates both Firebase and local state
-      await ref.read(appUserProvider.notifier).updateDisplayName(newName);
-
-      if (mounted) {
-        setState(() => _isEditingName = false);
-        showAppSnackBar(context, 'Name updated');
-      }
-    } catch (e, stack) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(
-            e,
-            what: 'Could not update your name.',
-            stackTrace: stack,
-          ),
+    final notifier = ref.read(appUserProvider.notifier);
+    final result = await ref
+        .read(savesProvider.notifier)
+        .save(
+          account: user.uid,
+          id: 'profile-name',
+          what: 'Your name',
+          text: newName,
+          write: () => notifier.updateDisplayName(newName),
         );
-      }
+    if (!mounted) return;
+    if (result.state != SaveState.notSaved) {
+      setState(() => _isEditingName = false);
     }
+    showAppSnackBar(
+      context,
+      result.state == SaveState.synced ? 'Name updated' : result.message,
+    );
   }
 
   /// Get profile image based on source selection.
@@ -475,10 +473,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // Any Storage-backed network URL
     if (_avatarUrl != null) {
       return NetworkImage(_avatarUrl!);
-    }
-    // Legacy local file (pre-migration fallback)
-    if (_profilePhotoPath != null) {
-      return FileImage(File(_profilePhotoPath!));
     }
     // No photo
     return null;
@@ -510,46 +504,55 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               padding: const EdgeInsets.all(MonoPulseSpacing.lg),
               child: Row(
                 children: [
-                  GestureDetector(
+                  Semantics(
+                    container: true,
+                    button: !isDemo,
+                    label: isDemo ? 'Profile photo' : 'Change profile photo',
                     onTap: isDemo ? null : _showPhotoOptions,
-                    child: Stack(
-                      children: [
-                        CircleAvatar(
-                          radius: 32,
-                          backgroundColor: context.mp.surfaceRaised,
-                          backgroundImage: _getProfileImage(),
-                          child: _getProfileImage() == null
-                              ? Text(
-                                  user?.email?.substring(0, 1).toUpperCase() ??
-                                      '?',
-                                  style: MonoPulseTypography.headlineLarge
-                                      .copyWith(
-                                        color: MonoPulseColors.accentOrange,
-                                        fontWeight: MonoPulseTypography.bold,
-                                      ),
-                                )
-                              : null,
-                        ),
-                        if (!isDemo)
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(
-                                MonoPulseSpacing.xxs,
-                              ),
-                              decoration: const BoxDecoration(
-                                color: MonoPulseColors.accentOrange,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.camera_alt,
-                                size: 12,
-                                color: context.mp.textPrimary,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: isDemo ? null : _showPhotoOptions,
+                      child: Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 32,
+                            backgroundColor: context.mp.surfaceRaised,
+                            backgroundImage: _getProfileImage(),
+                            child: _getProfileImage() == null
+                                ? Text(
+                                    user?.email
+                                            ?.substring(0, 1)
+                                            .toUpperCase() ??
+                                        '?',
+                                    style: MonoPulseTypography.headlineLarge
+                                        .copyWith(
+                                          color: MonoPulseColors.accentOrange,
+                                          fontWeight: MonoPulseTypography.bold,
+                                        ),
+                                  )
+                                : null,
+                          ),
+                          if (!isDemo)
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(
+                                  MonoPulseSpacing.xxs,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: MonoPulseColors.accentOrange,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.camera_alt,
+                                  size: 12,
+                                  color: context.mp.textPrimary,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: MonoPulseSpacing.lg),
@@ -730,7 +733,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
 
     try {
-      await AccountFunctionService().deleteAccount();
+      await ref
+          .read(appUserProvider.notifier)
+          .whileDeletingAccount(AccountFunctionService().deleteAccount);
     } on FirebaseFunctionsException catch (e) {
       rootNav.pop(); // dismiss progress
       if (!mounted) return;
@@ -752,30 +757,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (!mounted) return; // the auth change already sent us to login
     await ref.read(appUserProvider.notifier).signOut();
     if (mounted) context.goNamed('login');
-  }
-
-  Widget _buildSection({
-    required String title,
-    required List<Widget> children,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(
-            left: MonoPulseSpacing.xs,
-            bottom: MonoPulseSpacing.sm,
-          ),
-          child: Text(
-            title,
-            style: MonoPulseTypography.labelLarge.copyWith(
-              color: context.mp.textSecondary,
-            ),
-          ),
-        ),
-        Card(child: Column(children: children)),
-      ],
-    );
   }
 
   Widget _buildTagsSection() {
@@ -847,33 +828,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _editRoles(List<String> currentRoles) async {
-    final result = await showRolePicker(
-      context: context,
-      currentRoles: currentRoles,
-      title: 'My Roles',
-    );
-    if (result != null) {
-      try {
-        await ref.read(appUserProvider.notifier).updateMusicRoles(result);
-        if (mounted) {
-          showAppSnackBar(context, 'Roles updated');
-        }
-      } catch (e, stack) {
-        if (mounted) {
-          showAppSnackBar(
-            context,
-            userMessage(
-              e,
-              what: 'Could not update your roles.',
-              stackTrace: stack,
-            ),
-          );
-        }
-      }
-    }
   }
 
   Widget _buildMenuItem({
