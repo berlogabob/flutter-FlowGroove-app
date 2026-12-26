@@ -25,8 +25,8 @@ describe("MCP errors are errors", () => {
   }
 
   for (const [tool, args] of [
-    ["create_song", { song: { title: "A", ourBPM: 5 } }],
-    ["update_song", { id: "a", song: { ourBPM: 5 } }],
+    ["create_song", { song: { title: "A", ourBPM: 500 } }],
+    ["update_song", { id: "a", song: { ourBPM: 500 } }],
   ]) {
     it(`${tool} still says which field is wrong`, async () => {
       const db = fakeDb(Object.fromEntries([song("a")]));

@@ -1,3 +1,32 @@
+const isMap = (v) => typeof v === "object" && v !== null &&
+  Object.getPrototypeOf(v) === Object.prototype;
+
+// As in Firestore: `merge` joins maps key by key, `mergeFields` replaces each
+// named field whole, and a plain set replaces the document.
+function joined(old, v) {
+  if (!isMap(old) || !isMap(v)) return v;
+  const out = { ...old };
+  for (const [k, value] of Object.entries(v)) out[k] = joined(old[k], value);
+  return out;
+}
+function stored(old, v, opts) {
+  if (opts && opts.merge) return joined(old || {}, v);
+  if (!opts || !opts.mergeFields) return v;
+  const out = structuredClone(old || {});
+  for (const field of opts.mergeFields) {
+    const parts = field.split(".");
+    const last = parts.pop();
+    let to = out;
+    let from = v;
+    for (const part of parts) {
+      to = to[part] ??= {};
+      from = from[part];
+    }
+    to[last] = from[last];
+  }
+  return out;
+}
+
 // Documents by path. A transaction runs again when a document it read was
 // changed before it could write, as in Firestore. `onRead` lets a test save
 // something as another person right after a document is read.
@@ -6,7 +35,7 @@ function fakeDb(seed = {}) {
   const versions = new Map();
   const db = { docs, scans: [], onRead: null };
   const write = (path, v, opts) => {
-    docs.set(path, opts && opts.merge ? { ...docs.get(path), ...v } : v);
+    docs.set(path, stored(docs.get(path), v, opts));
     versions.set(path, (versions.get(path) || 0) + 1);
   };
   const snap = (path) => {
@@ -60,6 +89,13 @@ function fakeDb(seed = {}) {
       }
     }
     throw new Error("too much contention");
+  };
+  db.batch = () => {
+    const writes = [];
+    return {
+      set: (ref, v, opts) => writes.push([ref.path, v, opts]),
+      commit: async () => { for (const w of writes) write(...w); },
+    };
   };
   db.write = write;
   return db;

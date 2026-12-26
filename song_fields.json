@@ -1,0 +1,74 @@
+{
+  "about": "The one list of song fields. Every field of lib/models/song.dart is either in 'kept' or in 'appOnly'. A kept field, shown here with an example value, survives JSON, CSV, the AI connector and a catalog link. test/services/song_fields_test.dart and functions/test/mcp-song-fields.test.js fail when a field is missing somewhere.",
+  "limits": {
+    "bpm": [1, 400],
+    "beats": [1, 64]
+  },
+  "kept": {
+    "title": "Full song",
+    "artist": "The Examples",
+    "originalKey": "Em",
+    "originalBPM": 320,
+    "ourKey": "F#m",
+    "ourBPM": 35,
+    "links": [
+      { "type": "youtube_original", "url": "https://example.com/1", "title": "One" },
+      { "type": "tabs", "url": "https://example.com/2", "title": "Two" },
+      { "type": "tabs", "url": "https://example.com/3", "title": "Three" },
+      { "type": "drums", "url": "https://example.com/4", "title": "Four" },
+      { "type": "chords", "url": "https://example.com/5", "title": "Five" },
+      { "type": "other", "url": "https://example.com/6", "title": "Six" }
+    ],
+    "notes": "Watch the drummer, \"always\"",
+    "tags": ["ready", "live"],
+    "spotifyUrl": "https://example.com/track",
+    "defaultTuningPresetId": "guitar:drop_d",
+    "accentBeats": 3,
+    "regularBeats": 2,
+    "beatModes": {
+      "0-0": "accent", "0-1": "normal",
+      "1-0": "silent", "1-1": "normal",
+      "2-0": "normal", "2-1": "accent"
+    },
+    "sections": [
+      { "id": "s1", "name": "Intro", "notes": "soft", "duration": 4, "colorValue": 4283215696, "chordChart": "[Em]One\n[C]two" },
+      { "id": "s2", "name": "Part 2", "notes": "", "duration": 1 },
+      { "id": "s3", "name": "Part 3", "notes": "", "duration": 1 },
+      { "id": "s4", "name": "Part 4", "notes": "", "duration": 1 },
+      { "id": "s5", "name": "Part 5", "notes": "", "duration": 1 },
+      { "id": "s6", "name": "Part 6", "notes": "", "duration": 1 },
+      { "id": "s7", "name": "Part 7", "notes": "", "duration": 1 },
+      { "id": "s8", "name": "Part 8", "notes": "", "duration": 1 },
+      { "id": "s9", "name": "Part 9", "notes": "", "duration": 1 },
+      { "id": "s10", "name": "Part 10", "notes": "", "duration": 1 },
+      { "id": "s11", "name": "Outro", "notes": "fade", "duration": 8 }
+    ],
+    "spotifyId": "example-spotify",
+    "musicbrainzId": "example-musicbrainz",
+    "isrc": "XX0000000001",
+    "deezerId": "0012345",
+    "durationMs": 215000,
+    "album": "Examples",
+    "variantType": "live",
+    "variantOf": "example-original"
+  },
+  "appOnly": {
+    "id": "an imported song is a new song with a new id",
+    "createdAt": "set when the song is stored",
+    "updatedAt": "set when the song is stored",
+    "bandId": "follows from the library the song is saved in",
+    "originalOwnerId": "how a band copy came to be",
+    "originalSongId": "how a band copy came to be",
+    "contributedBy": "how a band copy came to be",
+    "isCopy": "how a band copy came to be",
+    "contributedAt": "how a band copy came to be",
+    "normalizedTitle": "made from the title",
+    "normalizedArtist": "made from the artist",
+    "titleSoundex": "made from the title",
+    "artistSoundex": "made from the artist",
+    "canonicalSongId": "the catalog link itself",
+    "libraryBaseRevision": "the catalog link itself",
+    "latestCommitId": "the catalog link itself",
+    "isFromMusicBrainz": "true when there is a musicbrainzId"
+  }
+}

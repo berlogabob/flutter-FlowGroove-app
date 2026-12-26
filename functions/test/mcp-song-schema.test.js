@@ -118,3 +118,35 @@ describe("validateSong key handling", () => {
     assert.deepEqual(warnings, []);
   });
 });
+
+describe("validateSong numbers", () => {
+  it("never stores a length of 0 for an empty or unusable one", () => {
+    for (const durationMs of [null, "", " ", 0, -5, "abc", [], true, Infinity]) {
+      const { valid, song } = validateSong({ title: "X", durationMs });
+      assert.equal(valid, true);
+      assert.equal("durationMs" in song, false, JSON.stringify(durationMs));
+    }
+    assert.equal(validateSong({ title: "X", durationMs: "215000.4" }).song.durationMs, 215000);
+  });
+
+  it("takes every tempo the app takes", () => {
+    for (const bpm of [1, 35, 320, 400, "120"]) {
+      assert.equal(validateSong({ title: "X", ourBPM: bpm }).song.ourBPM, Number(bpm));
+    }
+    for (const bpm of [0, 401, "", true, "fast"]) {
+      assert.equal(validateSong({ title: "X", ourBPM: bpm }).valid, false, String(bpm));
+    }
+  });
+
+  it("reads a beat pattern as rows too, and leaves out cells that cannot exist", () => {
+    const rows = validateSong({ title: "X", beatModes: [["accent", "normal"], ["silent"]] });
+    assert.deepEqual(rows.song.beatModes, { "0-0": "accent", "0-1": "normal", "1-0": "silent" });
+    assert.deepEqual(rows.warnings, []);
+    const bad = validateSong({
+      title: "X", beatModes: { "0-0": "accent", "1000000000-0": "accent", "1-0": "loud" },
+    });
+    assert.deepEqual(bad.song.beatModes, { "0-0": "accent" });
+    assert.match(bad.warnings.join(), /beatModes/);
+    assert.equal(validateSong({ title: "X", accentBeats: 65 }).valid, false);
+  });
+});

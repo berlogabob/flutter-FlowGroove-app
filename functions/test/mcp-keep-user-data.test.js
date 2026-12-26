@@ -21,7 +21,7 @@ function fakeDb({ songs = [], setlists = [] } = {}) {
       doc: (id = "commit") => ({
         id,
         set: async (v, opts) => {
-          docs.set(id, opts && opts.merge ? { ...docs.get(id), ...v } : v);
+          docs.set(id, opts && (opts.merge || opts.mergeFields) ? { ...docs.get(id), ...v } : v);
         },
         get: async () => ({ id, exists: docs.has(id), data: () => docs.get(id) }),
         collection: (sub) => col(`${name}/${sub}`),

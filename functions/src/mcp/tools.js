@@ -126,7 +126,8 @@ function exportShape(id, data) {
   // on the doc — a one-way round trip.
   for (const f of ["originalKey", "ourKey", "originalBPM", "ourBPM", "notes",
     "tags", "spotifyUrl", "links", "album", "spotifyId", "musicbrainzId", "isrc",
-    "durationMs"]) {
+    "durationMs", "accentBeats", "regularBeats", "beatModes", "deezerId",
+    "defaultTuningPresetId", "variantType", "variantOf"]) {
     if (data[f] != null) out[f] = data[f];
   }
   if (Array.isArray(data.sections)) {
@@ -266,7 +267,11 @@ async function getBandSong(db, uid, bandId, id) {
 const DELTA_FIELDS = [
   "ourKey", "ourBPM", "notes", "tags", "links", "sections",
   "originalKey", "originalBPM", "spotifyUrl",
+  "accentBeats", "regularBeats", "beatModes", "deezerId",
+  "defaultTuningPresetId", "variantType", "variantOf",
 ];
+// One beat pattern: any of the three without the others is a different beat.
+const BEAT_FIELDS = ["accentBeats", "regularBeats", "beatModes"];
 
 /**
  * Apply a partial patch to an existing song doc, personal or band.
@@ -307,7 +312,9 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
   const now = admin.firestore.FieldValue.serverTimestamp();
 
   if (!isLinked(data)) {
-    await ref.set({ ...clean, id, updatedAt: now }, { merge: true });
+    const doc = { ...clean, id, updatedAt: now };
+    // Not merge:true, which would join an old and a new beat pattern.
+    await ref.set(doc, { mergeFields: Object.keys(doc) });
     return { id, warnings };
   }
 
@@ -332,7 +339,14 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
 
   const commitId = ref.collection("commits").doc().id;
   const batch = db.batch();
-  batch.set(ref, { delta, materialized, latestCommitId: commitId, updatedAt: now }, { merge: true });
+  batch.set(ref, { delta, materialized, latestCommitId: commitId, updatedAt: now }, {
+    mergeFields: [
+      ...Object.keys(clean).flatMap((f) => [`delta.${f}`, `materialized.${f}`]),
+      "materialized.id", "materialized.updatedAt",
+      ...(bandId ? ["materialized.bandId"] : []),
+      "latestCommitId", "updatedAt",
+    ],
+  });
   batch.set(ref.collection("commits").doc(commitId), {
     id: commitId,
     parentCommitId: data.latestCommitId || null,
@@ -518,12 +532,14 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
       const patch = {};
       const keptFields = [];
       const refused = [];
+      const plainBeat = (current.accentBeats ?? 4) === 4 &&
+        (current.regularBeats ?? 1) === 1 && isBlank(current.beatModes);
       for (const [f, value] of Object.entries(song)) {
         // The song was found by title and artist: nothing to say about those.
         if (isBlank(value) || f === "title" || f === "artist") continue;
         if (isLinkedSong && !DELTA_FIELDS.includes(f)) {
           if (value !== current[f]) refused.push(f);
-        } else if (isBlank(current[f])) patch[f] = value;
+        } else if (BEAT_FIELDS.includes(f) ? plainBeat : isBlank(current[f])) patch[f] = value;
         else keptFields.push(f);
       }
       if (refused.length) notSaved.push(`${song.title} (${refused.join(", ")})`);
@@ -741,7 +757,7 @@ const LYRIC_SECTION_LABEL = /^(verse|chorus|bridge|lyrics)\b/i;
 function isBlank(value) {
   if (value === null || value === undefined) return true;
   if (typeof value === "string") return value.trim().length === 0;
-  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === "object") return Object.keys(value).length === 0;
   return false;
 }
 
