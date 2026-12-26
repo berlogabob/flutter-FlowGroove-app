@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
 import 'pitch_analysis.dart';
+import 'pitch_worker.dart' if (dart.library.js_interop) 'pitch_worker_web.dart';
 
 enum TunerPermissionState {
   notRequested,
@@ -198,11 +199,13 @@ class RecordAudioInput implements AudioInput {
 
 /// Cross-platform microphone pitch detector with serialized frame analysis.
 class PitchDetector {
-  PitchDetector({this._audioInput});
+  PitchDetector({this._audioInput, this._startWorker = PitchWorker.new});
   static const int bufferSize = 4096;
   static const int hopSize = 1024;
 
   AudioInput? _audioInput;
+  final PitchWorker Function() _startWorker;
+  PitchWorker? _worker;
   final List<int> _pendingBytes = <int>[];
   final List<double> _recentFrequencies = <double>[];
 
@@ -340,13 +343,18 @@ class PitchDetector {
   }
 
   Future<void> _analyse(Uint8List frame) async {
-    final map = await compute(analysePitchFrame, <String, Object?>{
+    final worker = _worker ??= _startWorker();
+    final map = await worker.analyse(<String, Object?>{
       'bytes': frame,
       'sampleRate': sampleRate,
       'noiseFloorDb': _noiseFloorDb,
       'minFrequency': _minFrequency,
       'maxFrequency': _maxFrequency,
     });
+    if (map == null) {
+      if (identical(_worker, worker)) _worker = null;
+      return;
+    }
     if (!_isListening) return;
 
     final analysis = PitchAnalysisResult.fromMap(map);
@@ -408,6 +416,8 @@ class PitchDetector {
 
   Future<void> stopListening() async {
     _generation++;
+    _worker?.close();
+    _worker = null;
     final input = _audioInput;
     if (!_isListening && (input == null || !input.isRecording)) return;
     _isListening = false;
