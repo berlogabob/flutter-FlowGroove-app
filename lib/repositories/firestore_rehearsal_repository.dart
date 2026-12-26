@@ -3,8 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/api_error.dart';
+import '../models/event_kit_merge.dart' show mergeEntries;
 import '../models/rehearsal.dart';
+import '../models/setlist.dart' show jsonEquals;
 import 'rehearsal_repository.dart';
+import 'setlist_rehearsal_edit.dart';
 
 class FirestoreRehearsalRepository implements RehearsalRepository {
   FirestoreRehearsalRepository({
@@ -101,6 +104,112 @@ class FirestoreRehearsalRepository implements RehearsalRepository {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }
   }
+
+  @override
+  Future<Set<String>> saveRehearsalEdit(
+    Rehearsal edited, {
+    required Rehearsal original,
+  }) async {
+    final before = original.toJson();
+    final after = edited.toJson();
+    var bothChanged = const <String>{};
+
+    Map<String, Object?> changes(Map<String, dynamic>? current) {
+      final fields = <String, Object?>{
+        for (final MapEntry(:key, :value) in after.entries)
+          if (!jsonEquals(value, before[key])) key: value,
+        'updatedAt': after['updatedAt'],
+      };
+      if (current == null) return fields;
+      bothChanged = {
+        for (final MapEntry(:key, value: word) in _fieldWords.entries)
+          if (fields.containsKey(key) &&
+              !jsonEquals(current[key], before[key]) &&
+              !jsonEquals(current[key], after[key]))
+            word,
+      };
+      final latest = Rehearsal.fromJson({...current, 'id': edited.id});
+      if (fields.containsKey('candidateSlots')) {
+        // A time someone just confirmed cannot be taken away unseen.
+        final confirmed = latest.confirmedSlotId == original.confirmedSlotId
+            ? null
+            : latest.confirmedSlot;
+        fields['candidateSlots'] = mergeEntries(
+          base: _slots(original),
+          ours: [
+            ..._slots(edited),
+            if (confirmed != null &&
+                edited.candidateSlots.every((s) => s.id != confirmed.id))
+              confirmed.toJson(),
+          ],
+          theirs: _slots(latest),
+          idOf: (slot) => '${slot['id']}',
+        );
+      }
+      if (fields.containsKey('requiredMemberUids') ||
+          fields.containsKey('optionalMemberUids')) {
+        final wasRequired = original.requiredMemberUids;
+        final wasOptional = original.optionalMemberUids;
+        final nowRequired = edited.requiredMemberUids;
+        final nowOptional = edited.optionalMemberUids;
+        // Someone this edit moved to one list is not left in the other.
+        fields['requiredMemberUids'] = _mergeUids(
+          wasRequired,
+          nowRequired,
+          latest.requiredMemberUids,
+        )..removeWhere((u) => _added(u, wasOptional, nowOptional));
+        fields['optionalMemberUids'] = _mergeUids(
+          wasOptional,
+          nowOptional,
+          latest.optionalMemberUids,
+        )..removeWhere((u) => _added(u, wasRequired, nowRequired));
+      }
+      return fields;
+    }
+
+    try {
+      _requireAuth();
+      await applyEdit(
+        firestore: _firestore,
+        doc: _col(edited.bandId).doc(edited.id),
+        changes: changes,
+        restore: after,
+      );
+      return bothChanged;
+    } catch (e, stackTrace) {
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    }
+  }
+
+  static List<Map<String, dynamic>> _slots(Rehearsal r) => [
+    for (final slot in r.candidateSlots) slot.toJson(),
+  ];
+
+  static bool _added(String uid, List<String> was, List<String> now) =>
+      now.contains(uid) && !was.contains(uid);
+
+  static List<String> _mergeUids(
+    List<String> was,
+    List<String> ours,
+    List<String> theirs,
+  ) => [
+    for (final uid in theirs)
+      if (ours.contains(uid) || !was.contains(uid)) uid,
+    for (final uid in ours)
+      if (!theirs.contains(uid) && !was.contains(uid)) uid,
+  ];
+
+  // Times and members are merged one by one, so they cannot clash.
+  static const _fieldWords = {
+    'title': 'title',
+    'setlistId': 'setlist',
+    'location': 'location',
+    'venueType': 'venue',
+    'notes': 'notes',
+    'status': 'status',
+    'confirmedSlotId': 'confirmed time',
+    'responseDeadline': 'deadline',
+  };
 
   @override
   Future<void> deleteRehearsal(String bandId, String rehearsalId) async {

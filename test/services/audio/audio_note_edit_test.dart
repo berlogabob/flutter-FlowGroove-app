@@ -151,6 +151,28 @@ void main() {
   });
 
   group('trimWav', () {
+    for (final bits in [8, 24]) {
+      test('keeps the $bits-bit sample width of the source', () {
+        const rate = 8000;
+        final block = bits ~/ 8;
+        final source = Uint8List.fromList(
+          wavFromPcm16(Uint8List(rate * block), sampleRate: rate),
+        );
+        ByteData.sublistView(source)
+          ..setUint32(28, rate * block, Endian.little)
+          ..setUint16(32, block, Endian.little)
+          ..setUint16(34, bits, Endian.little);
+
+        final trimmed = trimWav(source, startMs: 250, endMs: 750)!;
+
+        final header = ByteData.sublistView(trimmed);
+        expect(header.getUint32(28, Endian.little), rate * block);
+        expect(header.getUint16(32, Endian.little), block);
+        expect(header.getUint16(34, Endian.little), bits);
+        expect(wavDurationMs(trimmed), 500);
+      });
+    }
+
     test('keeps only the requested window', () {
       final trimmed = trimWav(_wav(1000), startMs: 200, endMs: 700)!;
       expect(wavDurationMs(trimmed), 500);

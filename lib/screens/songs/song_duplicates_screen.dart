@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/song.dart';
+import '../../models/user_error.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../services/matching/song_cluster.dart';
@@ -27,6 +28,7 @@ class SongDuplicatesScreen extends ConsumerStatefulWidget {
 class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
   final _detector = const SongDuplicateDetector();
   bool _includePossible = false;
+  bool _merging = false;
   Set<String> _dismissed = {};
 
   @override
@@ -141,7 +143,7 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
                 ),
                 const SizedBox(width: MonoPulseSpacing.sm),
                 FilledButton(
-                  onPressed: () => _mergeCluster(cluster),
+                  onPressed: _merging ? null : () => _mergeCluster(cluster),
                   child: const Text('Merge…'),
                 ),
               ],
@@ -174,22 +176,31 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
     if (user == null) return;
 
     final duplicates = cluster.songs.where((s) => s.id != merged.id).toList();
-    await _service.mergeCluster(
-      uid: user.uid,
-      keeperBefore: cluster.songs.firstWhere((s) => s.id == merged.id),
-      duplicates: duplicates,
-      merged: merged,
-      setlists: ref.read(setlistsProvider).value ?? [],
-      songRepository: ref.read(songRepositoryProvider),
-      setlistRepository: ref.read(setlistRepositoryProvider),
-    );
-    ref.invalidate(songsProvider);
-    ref.invalidate(setlistsProvider);
-    if (mounted) {
-      showAppSnackBar(
-        context,
-        'Merged ${cluster.songs.length} songs into "${merged.title}".',
+    setState(() => _merging = true);
+    String? failure;
+    try {
+      await _service.mergeCluster(
+        uid: user.uid,
+        keeperBefore: cluster.songs.firstWhere((s) => s.id == merged.id),
+        duplicates: duplicates,
+        merged: merged,
+        songRepository: ref.read(songRepositoryProvider),
+      );
+    } catch (error, stack) {
+      failure = userMessage(
+        error,
+        what: error is UserException ? null : 'Could not finish the merge.',
+        stackTrace: stack,
       );
     }
+    if (!mounted) return;
+    setState(() => _merging = false);
+    ref.invalidate(songsProvider);
+    ref.invalidate(setlistsProvider);
+    showAppSnackBar(
+      context,
+      failure ?? 'Merged ${cluster.songs.length} songs into "${merged.title}".',
+      error: failure != null,
+    );
   }
 }

@@ -91,6 +91,10 @@ function validateSong(raw) {
     ? raw.sections
         .filter((s) => s && typeof s === "object")
         .map((s) => ({
+          // Identity and colour pass through; tools.js decides whether the id
+          // belongs to a section the song already has.
+          ...(typeof s.id === "string" && s.id ? { id: s.id } : {}),
+          ...(Number.isInteger(s.colorValue) ? { colorValue: s.colorValue } : {}),
           name: typeof s.name === "string" && s.name.trim() ? s.name.trim() : "Section",
           duration: Number.isFinite(Number(s.duration))
             ? Math.max(1, Math.round(Number(s.duration)))

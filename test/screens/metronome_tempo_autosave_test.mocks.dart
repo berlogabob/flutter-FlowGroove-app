@@ -62,6 +62,29 @@ class MockSongRepository extends _i1.Mock implements _i2.SongRepository {
           as _i3.Future<void>);
 
   @override
+  _i3.Future<bool> updateSongFields(
+    String? songId, {
+    Map<String, dynamic>? fields = const {},
+    List<String>? addTags = const [],
+    String? uid,
+    String? bandId,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #updateSongFields,
+              [songId],
+              {
+                #fields: fields,
+                #addTags: addTags,
+                #uid: uid,
+                #bandId: bandId,
+              },
+            ),
+            returnValue: _i3.Future<bool>.value(false),
+          )
+          as _i3.Future<bool>);
+
+  @override
   _i3.Future<void> revertSongToCanonical(_i4.Song? song, {String? uid}) =>
       (super.noSuchMethod(
             Invocation.method(#revertSongToCanonical, [song], {#uid: uid}),

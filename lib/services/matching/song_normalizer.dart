@@ -53,6 +53,25 @@ class SongNormalizer {
     return result;
   }
 
+  /// The whole title, for deciding that two songs are the same one. Only case,
+  /// punctuation and featuring credits are ignored: everything else in a title
+  /// can tell two songs apart, unlike in the fuzzy key of [normalizeTitle].
+  static String identityTitle(String title) => title
+      .toLowerCase()
+      .replaceAll(
+        RegExp(r'\s*[\(\[]\s*(?:feat\.?|ft\.|featuring)\s[^\)\]]*[\)\]]'),
+        '',
+      )
+      .replaceAll(
+        RegExp(
+          r'\s+(?:feat\.?|ft\.|featuring)\s[^\(\[]*?(?=\s*[\(\[]|\s+-\s|$)',
+        ),
+        '',
+      )
+      .replaceAll(RegExp("['’‘`]"), '')
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}#+]+', unicode: true), ' ')
+      .trim();
+
   /// Normalizes an artist name for comparison.
   ///
   /// Similar to [normalizeTitle] but with artist-specific handling:
@@ -93,9 +112,6 @@ class SongNormalizer {
       RegExp(r'\s+feat\.?\s+.*$'),
       RegExp(r'\s+ft\.?\s+.*$'),
       RegExp(r'\s+featuring\s+.*$'),
-      RegExp(r'\s+with\s+.*$'),
-      RegExp(r'\s+vs\.?\s+.*$'),
-      RegExp(r'\s+x\s+.*$'),
     ];
 
     var result = input;

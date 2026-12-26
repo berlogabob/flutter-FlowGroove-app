@@ -107,6 +107,37 @@ void main() {
       expect(merged.isFromMusicBrainz, isTrue);
     });
 
+    Song own({String? originalKey, int? libraryBaseRevision}) => Song(
+      id: 'library-1',
+      title: 'My title',
+      artist: 'My artist',
+      originalKey: originalKey,
+      originalBPM: 80,
+      spotifyUrl: 'https://open.spotify.com/track/1',
+      libraryBaseRevision: libraryBaseRevision,
+      createdAt: DateTime(2026, 5, 12),
+      updatedAt: DateTime(2026, 5, 12),
+    );
+
+    Song reload(Song song) => SongDelta.fromJson(
+      SongDelta.compute(canonical: canonical, song: song).toJson(),
+    ).applyTo(canonical: canonical, librarySongId: song.id);
+
+    test("the user's own title, artist, key, BPM and Spotify link survive", () {
+      final read = reload(own(originalKey: 'Em'));
+      expect(read.title, 'My title');
+      expect(read.artist, 'My artist');
+      expect(read.originalKey, 'Em');
+      expect(read.originalBPM, 80);
+      expect(read.spotifyUrl, 'https://open.spotify.com/track/1');
+    });
+
+    test('an empty original key: catalog value on a new song, cleared on a '
+        'song that was already linked', () {
+      expect(reload(own()).originalKey, 'Bb');
+      expect(reload(own(libraryBaseRevision: 1)).originalKey, isNull);
+    });
+
     test('fromJson ignores unsupported fields and restores typed lists', () {
       final delta = SongDelta.fromJson({
         SongDeltaField.links: const [

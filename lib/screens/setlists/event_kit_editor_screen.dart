@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../models/api_error.dart';
 import '../../models/band.dart';
 import '../../models/event_access.dart';
 import '../../models/event_kit.dart';
+import '../../models/event_kit_merge.dart';
 import '../../models/lineup.dart';
 import '../../models/setlist.dart';
 import '../../providers/auth/auth_provider.dart';
@@ -27,6 +29,7 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/confirmation_dialog.dart';
+import 'both_changed_message.dart';
 
 /// Event Kit editor (#53): who stands where (3×3 stage zone grid), crew &
 /// guests, and the rider checklist. Every mutation autosaves the setlist.
@@ -121,24 +124,43 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
   Map<String, List<int>> get _songNumbers =>
       songNumbersByPerformer(widget.setlist.effectiveItems);
 
-  /// Saves ONE area through a dotted field path.
+  /// Saves ONE change in ONE area.
   ///
-  /// Not a whole-setlist save: stage and rider have their own permissions and
-  /// their own editors (a sound engineer moving speakers, the band reordering
-  /// the set), so a full-document write would erase whoever saved first.
-  Future<void> _save(String area) async {
+  /// Not a whole-setlist or whole-area save: stage and rider have their own
+  /// permissions and several editors (a sound engineer moving speakers, the
+  /// band ticking off the rider), so writing more than what was changed here
+  /// would erase whoever saved first.
+  Future<void> _save(
+    String area, {
+    required EventKit before,
+    required EventKit after,
+  }) async {
     try {
-      await ref
-          .read(firestoreProvider)
-          .updateEventKitArea(
+      final (:value, :bothChanged) = await ref
+          .read(setlistRepositoryProvider)
+          .editEventKitArea(
             setlistId: widget.setlist.id,
             area: area,
-            // Reuse EventKit's own serializer rather than re-encoding here.
-            value: _kit.toJson()[area],
+            before: before,
+            after: after,
             bandId: widget.bandId,
             uid: widget.ownerUid ?? ref.read(currentUserProvider).value?.uid,
           );
+      if (!mounted) return;
+      // Show what is stored now, with whatever was changed here since.
+      if (value != null) {
+        _rebase(area, {area: value}, before: after, after: _kit);
+      }
+      if (bothChanged.isNotEmpty) {
+        showAppSnackBar(context, bothChangedMessage(bothChanged));
+      }
     } catch (e, stack) {
+      // Only changes are saved, so one that was refused must not stay on
+      // screen as if stored. After a timeout it is queued: that one stays.
+      final queued = e is ApiError && e.type == ErrorType.network;
+      if (mounted && !queued) {
+        _rebase(area, _kit.toJson(), before: after, after: before);
+      }
       // Root messenger: this autosave often completes after the editor was
       // closed, where a context-bound snackbar would silently drop the error.
       final message = userMessage(
@@ -154,9 +176,28 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
     }
   }
 
+  /// Shows [onto] with the difference between [before] and [after] applied.
+  void _rebase(
+    String area,
+    Map<String, dynamic> onto, {
+    required EventKit before,
+    required EventKit after,
+  }) {
+    final merged = mergeEventKitArea(
+      area,
+      before: before,
+      after: after,
+      current: onto,
+    );
+    setState(
+      () => _kit = EventKit.fromJson({..._kit.toJson(), area: merged.value}),
+    );
+  }
+
   void _mutate(EventKit next, String area) {
+    final before = _kit;
     setState(() => _kit = next);
-    _save(area);
+    _save(area, before: before, after: next);
   }
 
   // ---- stage ----

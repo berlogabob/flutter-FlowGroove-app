@@ -28,6 +28,7 @@ import '../../widgets/menu_items_scope.dart';
 import '../../widgets/setlist_break_row.dart';
 import '../../widgets/setlist_song_row.dart';
 import '../concert_mode_screen.dart';
+import 'both_changed_message.dart';
 import 'create_setlist_screen.dart' show SetlistStorageScope;
 import 'event_kit_editor_screen.dart';
 import 'gig_override_sheet.dart';
@@ -455,20 +456,28 @@ class SetlistViewScreen extends ConsumerWidget {
     if (result.key == item.keyOverride && result.bpm == item.bpmOverride) {
       return;
     }
-    final updated = setlist.withItemGigOverride(
-      item.id,
-      key: result.key,
-      bpm: result.bpm,
-    );
+    // The setlist as it was when the sheet opened: only the difference is
+    // saved, so what a bandmate did behind the sheet stays.
+    final original = setlist.copyWith(bandId: bandId);
     try {
-      final service = ref.read(firestoreProvider);
-      if (bandId != null) {
-        await service.saveBandSetlist(updated, bandId!);
-      } else {
-        await service.saveSetlist(
-          updated,
-          uid: ref.read(currentUserProvider).value?.uid,
+      final (:saved, :bothChanged) = await ref
+          .read(setlistRepositoryProvider)
+          .saveSetlistEdit(
+            original.withItemGigOverride(
+              item.id,
+              key: result.key,
+              bpm: result.bpm,
+            ),
+            original: original,
+            uid: ref.read(currentUserProvider).value?.uid,
+          );
+      if (saved.effectiveItems.every((i) => i.id != item.id)) {
+        if (!context.mounted) return;
+        showAppSnackBar(
+          context,
+          '${song.title} was removed from the setlist meanwhile.',
         );
+        return;
       }
       unawaited(
         AnalyticsService.logGigOverrideSet(
@@ -480,7 +489,9 @@ class SetlistViewScreen extends ConsumerWidget {
       if (!context.mounted) return;
       showAppSnackBar(
         context,
-        result.key == null && result.bpm == null
+        bothChanged.isNotEmpty
+            ? '${song.title}: ${bothChangedMessage(bothChanged)}'
+            : result.key == null && result.bpm == null
             ? "${song.title}: back to the song's key and BPM"
             : '${song.title}: key and BPM set for this gig',
       );

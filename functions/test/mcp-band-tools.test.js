@@ -393,6 +393,25 @@ describe("personal alias tools", () => {
     assert.equal(write.items.length, 2);
   });
 
+  for (const [label, extra] of [["no items", {}], ["empty items", { items: [] }]]) {
+    it(`add_songs_to_setlist keeps the songs of an older setlist with ${label}`, async () => {
+      const { db, writes } = fakeDb(
+        BAND,
+        [{ id: "c", title: "New", artist: "" }],
+        [{ id: "sl1", songIds: ["a", "b"], ...extra }],
+      );
+      await runTool(db, "editor1", "write", "add_songs_to_setlist", {
+        bandId: "b",
+        id: "sl1",
+        songIds: ["c"],
+      });
+      const write = writes.find((w) => w.sub === "setlists").v;
+      assert.deepEqual(write.songIds, ["a", "b", "c"]);
+      assert.deepEqual(write.items.map((i) => i.songId), ["a", "b", "c"]);
+      assert.equal(new Set(write.items.map((i) => i.id)).size, 3);
+    });
+  }
+
   it("add_songs_to_setlist rejects a viewer on a band setlist, with no write", async () => {
     const { db, writes } = fakeDb(BAND, [{ id: "s1", title: "X", artist: "" }], ["sl1"]);
     const out = await runTool(db, "viewer1", "write", "add_songs_to_setlist", {

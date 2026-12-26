@@ -346,10 +346,7 @@ List<Section> _sectionsFromJson(dynamic value) {
   if (value == null) return [];
   if (value is List<Section>) return value;
   if (value is! List) return [];
-  return value
-      .whereType<Map<dynamic, dynamic>>()
-      .map((item) => Section.fromJson(Map<String, dynamic>.from(item)))
-      .toList();
+  return sectionsFromJsonList(value.whereType());
 }
 
 List<Map<String, dynamic>> _sectionsToJson(List<Section> sections) {

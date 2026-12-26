@@ -8,6 +8,7 @@
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/event_access.dart';
+import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
@@ -153,6 +154,93 @@ void main() {
       expect(editor.isMember, isFalse);
     },
   );
+
+  group('the owner opens the event kit from their own link', () {
+    final stored = Setlist(
+      id: 'sl1',
+      bandId: '',
+      name: 'Personal gig',
+      eventKit: const EventKit(
+        rider: [RiderItem(label: 'XLR cables')],
+        people: [
+          EventPerson(
+            id: 'p1',
+            name: 'Ana',
+            role: 'client',
+            uid: 'guest',
+            notes: 'Call first',
+            access: {'stage': 'view'},
+          ),
+        ],
+      ),
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    Future<List<String>> openKit(
+      WidgetTester tester,
+      List<Setlist> mine,
+    ) async {
+      final user = MockUser();
+      when(user.uid).thenReturn('owner');
+      final calls = <String>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentUserProvider.overrideWithValue(AsyncValue<User?>.data(user)),
+            setlistsProvider.overrideWith((ref) => Stream.value(mine)),
+            eventShareServiceProvider.overrideWithValue(
+              EventShareService(
+                invoker: (name, args) async {
+                  calls.add(name);
+                  // The link shares the stage only: no rider, and names only.
+                  return {
+                    'ownerUid': 'owner',
+                    'setlistId': 'sl1',
+                    'name': 'Personal gig',
+                    'viewer': {
+                      'access': {'stage': 'view'},
+                    },
+                    'stage': <String, dynamic>{},
+                    'access': {'stage': 'view'},
+                  };
+                },
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: EventShareScreen(token: 'my-link')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Event kit'));
+      await tester.pumpAndSettle();
+      return calls;
+    }
+
+    testWidgets('the editor holds the stored kit, not the shared part of it', (
+      tester,
+    ) async {
+      final calls = await openKit(tester, [stored]);
+      final editor = tester.widget<EventKitEditorScreen>(
+        find.byType(EventKitEditorScreen),
+      );
+      expect(editor.setlist.eventKit!.rider.single.label, 'XLR cables');
+      final ana = editor.setlist.eventKit!.people.single;
+      expect(ana.uid, 'guest');
+      expect(ana.notes, 'Call first');
+      expect(ana.access, {'stage': 'view'});
+      // The owner needs no invitation to their own event.
+      expect(calls, isNot(contains('claimEventShare')));
+    });
+
+    testWidgets('without the stored setlist the editor does not open', (
+      tester,
+    ) async {
+      await openKit(tester, const []);
+      expect(find.byType(EventKitEditorScreen), findsNothing);
+      expect(find.textContaining('Could not open'), findsOneWidget);
+    });
+  });
 
   test(
     'personal scoped setlist preserves ownerUid through JSON and copyWith',

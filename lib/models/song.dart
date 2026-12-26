@@ -400,9 +400,7 @@ List<Map<String, dynamic>> _linksToJson(List<Link> links) {
 List<Section> _sectionsFromJson(dynamic value) {
   if (value == null) return [];
   if (value is List<Section>) return value;
-  return (value as List<dynamic>)
-      .map((e) => Section.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return sectionsFromJsonList((value as List<dynamic>).cast());
 }
 
 List<Map<String, dynamic>> _sectionsToJson(List<Section> sections) {

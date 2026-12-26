@@ -52,26 +52,32 @@ class _TrackConsoleState extends ConsumerState<TrackConsole> {
   @override
   void didUpdateWidget(TrackConsole oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tracks.length != widget.tracks.length) {
-      _tracks = widget.tracks;
-      return;
-    }
-    for (var i = 0; i < widget.tracks.length; i++) {
-      final old = oldWidget.tracks[i];
-      final track = widget.tracks[i];
-      if (old.index != track.index ||
-          old.channel != track.channel ||
-          old.name != track.name ||
-          old.mute != track.mute ||
-          old.volume != track.volume ||
-          old.programOverride != track.programOverride ||
-          old.roleOverride != track.roleOverride ||
-          old.editedNotes?.length != track.editedNotes?.length) {
-        _tracks = widget.tracks;
-        break;
-      }
-    }
+    final before = {
+      for (final (i, old) in oldWidget.tracks.indexed)
+        (old.index, old.channel): (old, _tracks[i]),
+    };
+    _tracks = [
+      for (final track in widget.tracks)
+        if (before[(track.index, track.channel)] case (final old, final mine)?)
+          _refreshed(track, old, mine)
+        else
+          track,
+    ];
   }
+
+  /// The new [track], notes and all, but with the settings moved here since
+  /// [old]: a fader under the finger stays there.
+  static MidiTrackMeta _refreshed(
+    MidiTrackMeta track,
+    MidiTrackMeta old,
+    MidiTrackMeta mine,
+  ) => track.copyWith(
+    mute: mine.mute == old.mute ? track.mute : mine.mute,
+    volume: mine.volume == old.volume ? track.volume : mine.volume,
+    programOverride: mine.programOverride == old.programOverride
+        ? track.programOverride
+        : mine.programOverride,
+  );
 
   BackingTransportNotifier get _transport =>
       ref.read(backingTransportProvider.notifier);

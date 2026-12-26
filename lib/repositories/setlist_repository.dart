@@ -1,5 +1,14 @@
+import '../models/event_kit.dart';
 import '../models/event_suggestion.dart';
 import '../models/setlist.dart';
+
+/// The setlist as stored after an edit, and what someone else had changed too
+/// (in words for the user; this edit's version of it was kept).
+typedef SetlistEditResult = ({Setlist saved, Set<String> bothChanged});
+
+/// The whole area as stored after an edit (null when this user cannot read
+/// it), and what someone else had changed too, in words for the user.
+typedef EventKitEditResult = ({Object? value, Set<String> bothChanged});
 
 /// Repository interface for Setlist data operations.
 ///
@@ -23,6 +32,17 @@ abstract class SetlistRepository {
   /// Saves a setlist to a band's shared collection.
   Future<void> saveBandSetlist(Setlist setlist, String bandId);
 
+  /// Saves what [edited] changed since [original], and nothing else, on top of
+  /// the newest stored copy. Use this for every edit of a stored setlist;
+  /// [saveSetlist] and [saveBandSetlist] write all fields and are for new ones.
+  ///
+  /// A setlist with a bandId goes to that band, any other to [uid]'s own.
+  Future<SetlistEditResult> saveSetlistEdit(
+    Setlist edited, {
+    required Setlist original,
+    String? uid,
+  });
+
   /// Deletes a setlist from a band's shared collection.
   Future<void> deleteBandSetlist(String bandId, String setlistId);
 
@@ -41,6 +61,21 @@ abstract class SetlistRepository {
     required String setlistId,
     required String area,
     required Object? value,
+    String? bandId,
+    String? uid,
+  });
+
+  /// Saves the difference between [before] and [after] in one [area] of the
+  /// event kit, on top of the newest stored copy: entries someone else added,
+  /// changed or removed meanwhile stay that way.
+  ///
+  /// Use this for every edit; [updateEventKitArea] replaces the whole area.
+  /// The same rules about areas and [bandId] apply.
+  Future<EventKitEditResult> editEventKitArea({
+    required String setlistId,
+    required String area,
+    required EventKit before,
+    required EventKit after,
     String? bandId,
     String? uid,
   });

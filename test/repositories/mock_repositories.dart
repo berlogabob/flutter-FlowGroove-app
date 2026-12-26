@@ -1,4 +1,5 @@
 import 'package:flowgroove/models/band.dart';
+import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/event_suggestion.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
@@ -29,6 +30,25 @@ class MockSongRepository implements SongRepository {
       throw Exception('Song not found');
     }
     _songs[song.id] = song;
+  }
+
+  @override
+  Future<bool> updateSongFields(
+    String songId, {
+    Map<String, dynamic> fields = const {},
+    List<String> addTags = const [],
+    String? uid,
+    String? bandId,
+  }) async {
+    final songs = bandId == null ? _songs : _bandSongs[bandId];
+    final song = songs?[songId];
+    if (song == null) throw Exception('Song not found');
+    songs![songId] = Song.fromJson({
+      ...song.toJson(),
+      ...fields,
+      'tags': {...song.tags, ...addTags}.toList(),
+    });
+    return false;
   }
 
   @override
@@ -235,6 +255,20 @@ class MockSetlistRepository implements SetlistRepository {
   }
 
   @override
+  Future<SetlistEditResult> saveSetlistEdit(
+    Setlist edited, {
+    required Setlist original,
+    String? uid,
+  }) async {
+    if (edited.bandId.isEmpty) {
+      await saveSetlist(edited, uid: uid);
+    } else {
+      await saveBandSetlist(edited, edited.bandId);
+    }
+    return (saved: edited, bothChanged: const <String>{});
+  }
+
+  @override
   Future<void> deleteBandSetlist(String bandId, String setlistId) async {
     _bandSetlists[bandId]?.remove(setlistId);
   }
@@ -282,6 +316,25 @@ class MockSetlistRepository implements SetlistRepository {
       value: value,
       bandId: bandId,
     ));
+  }
+
+  @override
+  Future<EventKitEditResult> editEventKitArea({
+    required String setlistId,
+    required String area,
+    required EventKit before,
+    required EventKit after,
+    String? bandId,
+    String? uid,
+  }) async {
+    await updateEventKitArea(
+      setlistId: setlistId,
+      area: area,
+      value: after.toJson()[area],
+      bandId: bandId,
+      uid: uid,
+    );
+    return (value: null, bothChanged: const <String>{});
   }
 
   /// Helper method to get setlists for testing.

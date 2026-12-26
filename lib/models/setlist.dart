@@ -289,8 +289,7 @@ class Setlist {
     final after = toJsonForSave();
     final changed = <String, dynamic>{
       for (final entry in after.entries)
-        if (!_jsonEquals(entry.value, before[entry.key]))
-          entry.key: entry.value,
+        if (!jsonEquals(entry.value, before[entry.key])) entry.key: entry.value,
     };
     changed['updatedAt'] = after['updatedAt'];
     return changed;
@@ -327,8 +326,8 @@ class Setlist {
   /// - An item either side removed stays removed.
   /// - An item either side added is kept, next to the item it followed there.
   ///   A song both sides added is kept once.
-  /// - An item both sides kept takes this edit's version if this edit changed
-  ///   it (performers, label), else theirs.
+  /// - An item both sides kept is merged field by field: what this edit changed
+  ///   (performers, label) from here, everything else (their tempo) from there.
   /// - The order is this edit's if it reordered the shared items, else theirs.
   static List<SetlistItem> mergeItems({
     required List<SetlistItem> base,
@@ -349,8 +348,14 @@ class Setlist {
       final was = baseById[id];
       if (mine == null) return other!;
       if (other == null) return mine;
-      if (was != null && _itemEquals(mine, was)) return other;
-      return mine;
+      if (was == null) return mine;
+      return SetlistItem.fromJson(
+        mergeFields(
+          base: was.toJson(),
+          ours: mine.toJson(),
+          theirs: other.toJson(),
+        ),
+      );
     }
 
     List<String> sharedOrder(List<SetlistItem> list) => [
@@ -390,8 +395,79 @@ class Setlist {
     return [for (final id in result) pick(id)];
   }
 
+  /// What this edit and [latest] BOTH changed since [original], to different
+  /// values, in words for the user ("venue", "tempo"). [rebasedOn] keeps this
+  /// edit's value for these; everything else survives from both sides.
+  Set<String> conflictsWith(Setlist latest, {required Setlist original}) {
+    final before = original.toJsonForSave();
+    final mine = toJsonForSave();
+    final other = latest.toJsonForSave();
+    final oursById = {for (final i in effectiveItems) i.id: i.toJson()};
+    final theirsById = {
+      for (final i in latest.effectiveItems) i.id: i.toJson(),
+    };
+    bool clash(
+      Map<String, dynamic> base,
+      Map<String, dynamic> ours,
+      Map<String, dynamic> theirs,
+      String key,
+    ) =>
+        !jsonEquals(ours[key], base[key]) &&
+        !jsonEquals(theirs[key], base[key]) &&
+        !jsonEquals(ours[key], theirs[key]);
+
+    final shared = [
+      for (final i in original.effectiveItems)
+        if (oursById.containsKey(i.id) && theirsById.containsKey(i.id)) i,
+    ];
+    final sharedIds = {for (final i in shared) i.id};
+    Map<String, dynamic> order(Iterable<String> ids) => {
+      'order': ids.where(sharedIds.contains).toList(),
+    };
+    return {
+      for (final MapEntry(:key, :value) in _fieldWords.entries)
+        if (clash(before, mine, other, key)) value,
+      for (final item in shared)
+        for (final MapEntry(:key, :value) in _itemFieldWords.entries)
+          if (clash(
+            item.toJson(),
+            oursById[item.id]!,
+            theirsById[item.id]!,
+            key,
+          ))
+            value,
+      if (clash(
+        order(sharedIds),
+        order(oursById.keys),
+        order(theirsById.keys),
+        'order',
+      ))
+        'song order',
+    };
+  }
+
+  static const _fieldWords = {
+    'name': 'name',
+    'description': 'description',
+    'eventDateTime': 'date',
+    'eventLocation': 'venue',
+    'totalDuration': 'duration',
+    'assignments': 'assignments',
+  };
+
+  // The saved title/artist are refreshed from the library, not typed here.
+  static const _itemFieldWords = {
+    'songId': 'songs',
+    'tuningPresetId': 'tuning',
+    'breakType': 'break',
+    'breakLabel': 'break',
+    'performerIds': 'performers',
+    'keyOverride': 'key',
+    'bpmOverride': 'tempo',
+  };
+
   static bool _itemEquals(SetlistItem a, SetlistItem b) =>
-      _jsonEquals(a.toJson(), b.toJson());
+      jsonEquals(a.toJson(), b.toJson());
 
   static bool _itemsEqual(List<SetlistItem> a, List<SetlistItem> b) =>
       a.length == b.length &&
@@ -563,18 +639,39 @@ EventKit? _eventKitFromJson(dynamic value) =>
 
 Map<String, dynamic>? _eventKitToJson(EventKit? kit) => kit?.toJson();
 
-bool _jsonEquals(Object? a, Object? b) {
+/// Three-way merge of one JSON object: [theirs] with only the fields that
+/// [ours] changed since [base] put on top. A field cleared in [ours] is
+/// removed. Fields this build does not know stay as they are in [theirs].
+Map<String, dynamic> mergeFields({
+  required Map<String, dynamic> base,
+  required Map<String, dynamic> ours,
+  required Map<String, dynamic> theirs,
+}) {
+  final merged = {...theirs};
+  for (final key in {...base.keys, ...ours.keys}) {
+    if (jsonEquals(ours[key], base[key])) continue;
+    if (ours.containsKey(key)) {
+      merged[key] = ours[key];
+    } else {
+      merged.remove(key);
+    }
+  }
+  return merged;
+}
+
+/// Deep equality of two decoded JSON values.
+bool jsonEquals(Object? a, Object? b) {
   if (a is Map && b is Map) {
     if (a.length != b.length) return false;
     for (final key in a.keys) {
-      if (!b.containsKey(key) || !_jsonEquals(a[key], b[key])) return false;
+      if (!b.containsKey(key) || !jsonEquals(a[key], b[key])) return false;
     }
     return true;
   }
   if (a is List && b is List) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if (!_jsonEquals(a[i], b[i])) return false;
+      if (!jsonEquals(a[i], b[i])) return false;
     }
     return true;
   }

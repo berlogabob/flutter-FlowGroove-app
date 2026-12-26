@@ -15,6 +15,7 @@ import 'package:mockito/mockito.dart';
 
 import '../../helpers/mocks.dart' show MockDataHelper;
 import '../../helpers/mocks.mocks.dart';
+import '../../helpers/setlist_repository_over_service.dart';
 
 void main() {
   group('CreateSetlistScreen', () {
@@ -42,6 +43,9 @@ void main() {
               AsyncValue<User?>.data(firebaseUser),
             ),
             firestoreProvider.overrideWithValue(firestore),
+            setlistRepositoryProvider.overrideWithValue(
+              SetlistRepositoryOverService(firestore),
+            ),
             bandSongsProvider.overrideWith(
               (ref, bandId) => Stream<List<Song>>.value([]),
             ),
@@ -117,6 +121,9 @@ void main() {
               AsyncValue<User?>.data(firebaseUser),
             ),
             firestoreProvider.overrideWithValue(firestore),
+            setlistRepositoryProvider.overrideWithValue(
+              SetlistRepositoryOverService(firestore),
+            ),
             bandSongsProvider.overrideWith(
               (ref, bandId) => Stream<List<Song>>.value([]),
             ),
@@ -178,6 +185,9 @@ void main() {
                 AsyncValue<User?>.data(firebaseUser),
               ),
               firestoreProvider.overrideWithValue(firestore),
+              setlistRepositoryProvider.overrideWithValue(
+                SetlistRepositoryOverService(firestore),
+              ),
               bandSongsProvider.overrideWith(
                 (ref, bandId) => Stream<List<Song>>.value([]),
               ),
@@ -219,6 +229,9 @@ void main() {
               AsyncValue<User?>.data(firebaseUser),
             ),
             firestoreProvider.overrideWithValue(firestore),
+            setlistRepositoryProvider.overrideWithValue(
+              SetlistRepositoryOverService(firestore),
+            ),
             bandSongsProvider.overrideWith(
               (ref, bandId) => Stream<List<Song>>.value([]),
             ),
@@ -291,6 +304,9 @@ void main() {
                 AsyncValue<User?>.data(firebaseUser),
               ),
               firestoreProvider.overrideWithValue(firestore),
+              setlistRepositoryProvider.overrideWithValue(
+                SetlistRepositoryOverService(firestore),
+              ),
               songsProvider.overrideWith(
                 (ref) => Stream<List<Song>>.value([song]),
               ),
@@ -357,6 +373,9 @@ void main() {
                 AsyncValue<User?>.data(firebaseUser),
               ),
               firestoreProvider.overrideWithValue(firestore),
+              setlistRepositoryProvider.overrideWithValue(
+                SetlistRepositoryOverService(firestore),
+              ),
               bandSongsProvider.overrideWith(
                 (ref, bandId) => Stream<List<Song>>.value([
                   Song(
@@ -417,6 +436,27 @@ void main() {
         expect(saved.songIds, ['song-1', 'song-2']);
         expect(saved.eventLocation, 'New venue');
         expect(find.textContaining('changes made meanwhile'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+      });
+
+      testWidgets('both changed the same field: the user is told', (
+        tester,
+      ) async {
+        final live = StreamController<List<Setlist>>.broadcast();
+        addTearDown(live.close);
+        final firestore = await openForm(tester, live);
+
+        live.add([
+          opened.copyWith(name: 'Their name', updatedAt: DateTime(2025)),
+        ]);
+        await tester.pump();
+
+        final saved = await save(tester, firestore);
+        expect(saved.name, 'Gig Night!');
+        expect(
+          find.textContaining('Someone else also changed the name'),
+          findsOneWidget,
+        );
         await tester.pump(const Duration(seconds: 5));
       });
 

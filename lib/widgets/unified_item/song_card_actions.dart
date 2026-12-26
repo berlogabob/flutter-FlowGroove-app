@@ -380,14 +380,22 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                           'Check your permissions before linking this song',
                         );
                       }
-                      final repo = ref.read(songRepositoryProvider);
-                      if (bandId != null) {
-                        // Band songs are copies — save to the band copy, not the
-                        // personal library.
-                        await repo.updateBandSong(updatedSong, bandId);
-                      } else {
-                        await repo.saveSong(updatedSong, uid: user!.uid);
-                        if (mounted) ref.invalidate(songsProvider);
+                      // Only the preset: [updatedSong] is the copy from when
+                      // the tuner was opened. Band songs are copies — save to
+                      // the band copy, not the personal library.
+                      await ref
+                          .read(songRepositoryProvider)
+                          .updateSongFields(
+                            song.id,
+                            fields: {
+                              'defaultTuningPresetId':
+                                  updatedSong.defaultTuningPresetId,
+                            },
+                            uid: user!.uid,
+                            bandId: bandId,
+                          );
+                      if (bandId == null && mounted) {
+                        ref.invalidate(songsProvider);
                       }
                     },
             ),

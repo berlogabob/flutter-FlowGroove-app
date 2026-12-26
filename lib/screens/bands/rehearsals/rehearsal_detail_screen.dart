@@ -20,6 +20,7 @@ import '../../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../../widgets/live/live_now_card.dart';
 import '../../../widgets/loading_indicator.dart';
 import '../../../widgets/standard_screen_scaffold.dart';
+import '../../setlists/both_changed_message.dart';
 import 'rehearsal_format.dart';
 
 class RehearsalDetailScreen extends ConsumerWidget {
@@ -119,24 +120,28 @@ class _Body extends ConsumerWidget {
         );
   }
 
-  Future<void> _confirm(WidgetRef ref, String slotId) async {
-    await ref
-        .read(rehearsalRepositoryProvider)
-        .saveRehearsal(
-          rehearsal.copyWith(
-            status: Rehearsal.statusConfirmed,
-            confirmedSlotId: slotId,
-            updatedAt: DateTime.now(),
-          ),
-        );
-  }
+  Future<void> _confirm(WidgetRef ref, String slotId) => _saveEdit(
+    ref,
+    rehearsal.copyWith(
+      status: Rehearsal.statusConfirmed,
+      confirmedSlotId: slotId,
+      updatedAt: DateTime.now(),
+    ),
+  );
 
-  Future<void> _setStatus(WidgetRef ref, String status) async {
-    await ref
+  Future<void> _setStatus(WidgetRef ref, String status) => _saveEdit(
+    ref,
+    rehearsal.copyWith(status: status, updatedAt: DateTime.now()),
+  );
+
+  /// Only what the button changed is saved, never this screen's whole copy.
+  Future<void> _saveEdit(WidgetRef ref, Rehearsal edited) async {
+    final bothChanged = await ref
         .read(rehearsalRepositoryProvider)
-        .saveRehearsal(
-          rehearsal.copyWith(status: status, updatedAt: DateTime.now()),
-        );
+        .saveRehearsalEdit(edited, original: rehearsal);
+    if (bothChanged.isNotEmpty) {
+      showGlobalSnackBar(bothChangedMessage(bothChanged));
+    }
   }
 
   Future<void> _suggestTime(

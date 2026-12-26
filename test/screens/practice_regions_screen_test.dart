@@ -224,6 +224,13 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
       saved.add(entry);
 
   @override
+  Future<void> saveChanges(
+    SongLabEntry before,
+    SongLabEntry after, {
+    String? bandId,
+  }) => saveEntry(after, bandId: bandId);
+
+  @override
   Future<void> deleteEntry(
     String songId,
     String entryId, {
@@ -367,12 +374,13 @@ class PracticeRegionsScreenFixture {
     AudioPlayer? player,
     bool pushRoute = false,
     List<Override> overrides = const [],
+    FirestoreLabRepository? repository,
   }) async {
     final screen = PracticeRegionsScreen(entry: entry, player: player);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          labRepositoryProvider.overrideWithValue(_repo),
+          labRepositoryProvider.overrideWithValue(repository ?? _repo),
           isDemoUserProvider.overrideWithValue(demo),
           metronomeSessionRepositoryProvider.overrideWithValue(_sessions),
           backingEngineProvider.overrideWithValue(_engine),

@@ -471,7 +471,7 @@ class SongCsvParser {
 
       sections.add(
         Section(
-          id: '', // Will be generated later
+          id: _uuid.v4(),
           name: name,
           notes: notes ?? '',
           duration: duration ?? 1,

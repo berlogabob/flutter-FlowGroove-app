@@ -44,6 +44,10 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
     _endBehavior = meta.endBehavior;
   }
 
+  /// Saves the arrangement and nothing else.
+  ///
+  /// The entry is as old as this sheet: its title, notes and tracks may have
+  /// changed since on another device, so they stay as they are stored.
   Future<void> _save(List<SectionSpan> spans) async {
     final canEdit = _bandId == null
         ? ref.read(canEditProvider)
@@ -62,19 +66,15 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
       ),
     );
     try {
-      await ref.read(labRepositoryProvider).saveEntry(updated, bandId: _bandId);
+      final repo = ref.read(labRepositoryProvider);
+      await repo.saveChanges(widget.entry, updated, bandId: _bandId);
       if (mounted) Navigator.of(context).pop(updated);
     } catch (error, stack) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = userMessage(
-            error,
-            what: 'Could not save.',
-            stackTrace: stack,
-          );
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = userMessage(error, what: 'Could not save.', stackTrace: stack);
+      });
     }
   }
 

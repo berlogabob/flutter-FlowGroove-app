@@ -317,45 +317,45 @@
   {
     "key": "create_band_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/bands/create_band_screen.dart:164",
+    "source": "lib/screens/bands/create_band_screen.dart:165",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/create_band_discard_changes.json"
   },
   {
     "key": "create_band_screen.InviteCodeField",
     "kind": "dialog",
-    "source": "lib/screens/bands/create_band_screen.dart:179",
+    "source": "lib/screens/bands/create_band_screen.dart:180",
     "widget": "InviteCodeField",
     "spec": "design/figcraft/specs/create_band_band_created.json"
   },
   {
     "key": "rehearsal_detail_screen._suggestTime",
     "kind": "dialog",
-    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:148",
+    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:153",
     "widget": "_suggestTime",
     "spec": "design/figcraft/specs/rehearsal_detail_suggest_a_different_time.json"
   },
   {
     "key": "rehearsal_edit_screen._pickDeadline",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:133",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
     "widget": "_pickDeadline",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:133",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:140"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:135",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:142"
     ]
   },
   {
     "key": "rehearsal_edit_screen._addSlot",
     "kind": "system",
-    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:95",
+    "source": "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:97",
     "widget": "_addSlot",
     "spec": null,
     "sources": [
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:95",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:102",
-      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:108"
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:97",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:104",
+      "lib/screens/bands/rehearsals/rehearsal_edit_screen.dart:110"
     ]
   },
   {
@@ -734,97 +734,104 @@
     "spec": "design/figcraft/specs/recorder.json"
   },
   {
-    "key": "recorder_link_recording_to_song",
-    "kind": "state",
-    "source": "lib/screens/recorder_screen.dart:188",
-    "widget": "Recorder: Link recording to song",
-    "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
+    "key": "recorder_screen.ConfirmationDialog",
+    "kind": "dialog",
+    "source": "lib/screens/recorder_screen.dart:170",
+    "widget": "ConfirmationDialog",
+    "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "recorder_screen._linkToSong",
     "kind": "sheet",
-    "source": "lib/screens/recorder_screen.dart:190",
+    "source": "lib/screens/recorder_screen.dart:312",
     "widget": "_linkToSong",
+    "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
+  },
+  {
+    "key": "recorder_link_recording_to_song",
+    "kind": "state",
+    "source": "lib/screens/recorder_screen.dart:312",
+    "widget": "Recorder: Link recording to song",
     "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
   },
   {
     "key": "create_setlist_screen._pickDate",
     "kind": "system",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:306",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:307",
     "widget": "_pickDate",
     "spec": null
   },
   {
     "key": "create_setlist_screen.SongPicker",
     "kind": "sheet",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:353",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:354",
     "widget": "SongPicker",
     "spec": "design/figcraft/specs/create_setlist_sheet_l350.json",
     "sources": [
-      "lib/screens/setlists/create_setlist_screen.dart:353",
-      "lib/screens/setlists/create_setlist_screen.dart:355"
+      "lib/screens/setlists/create_setlist_screen.dart:354",
+      "lib/screens/setlists/create_setlist_screen.dart:356"
     ]
   },
   {
     "key": "create_setlist_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:571",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:588",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/create_setlist_discard_changes.json"
   },
   {
     "key": "event_kit_editor_screen.ShareInventory",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:109",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:112",
     "widget": "ShareInventory",
     "spec": "design/figcraft/specs/event_kit_editor_dialog_l103.json"
   },
   {
     "key": "event_kit_editor_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1414",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1455",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/event_kit_editor_revoke_share_link.json"
   },
   {
     "key": "event_kit_editor_screen._addToZone",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:165",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:206",
     "widget": "_addToZone",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l154.json"
   },
   {
     "key": "event_kit_editor_screen._addPerson",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:191",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:232",
     "widget": "_addPerson",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l181.json"
   },
   {
     "key": "event_kit_editor_screen._editPerson",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:200",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:241",
     "widget": "_editPerson",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l191.json"
   },
   {
     "key": "event_kit_editor_screen._addRiderItem",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:269",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:310",
     "widget": "_addRiderItem",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l256.json"
   },
   {
     "key": "event_kit_editor_screen._editBrand",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:719",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:760",
     "widget": "_editBrand",
     "spec": "design/figcraft/specs/event_kit_editor_brand_optional.json"
   },
   {
     "key": "event_share_screen._suggest",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_share_screen.dart:126",
+    "source": "lib/screens/setlists/event_share_screen.dart:128",
     "widget": "_suggest",
     "spec": "design/figcraft/specs/event_share_sheet_l106.json"
   },
@@ -890,6 +897,20 @@
     "source": "lib/screens/songs/components/csv_import_export/song_export_dialog.dart:17",
     "widget": "SongExportDialog",
     "spec": "design/figcraft/specs/song_export_dialog.json"
+  },
+  {
+    "key": "lab_recording_sheet.ConfirmationDialog",
+    "kind": "dialog",
+    "source": "lib/screens/songs/components/lab_recording_sheet.dart:614",
+    "widget": "ConfirmationDialog",
+    "spec": "design/figcraft/specs/confirmation_dialog.json"
+  },
+  {
+    "key": "lab_recording_sheet.LabRecordingSheet",
+    "kind": "sheet",
+    "source": "lib/screens/songs/components/lab_recording_sheet.dart:75",
+    "widget": "LabRecordingSheet",
+    "spec": "design/figcraft/specs/lab_recording_sheet.json"
   },
   {
     "key": "links_editor.CustomButton",
@@ -1083,13 +1104,6 @@
       "lib/services/export/setlist_export_sheet.dart:50",
       "lib/services/export/setlist_export_sheet.dart:92"
     ]
-  },
-  {
-    "key": "idea_recorder.LabRecordingSheet",
-    "kind": "sheet",
-    "source": "lib/services/idea_recorder.dart:87",
-    "widget": "LabRecordingSheet",
-    "spec": "design/figcraft/specs/lab_recording_sheet.json"
   },
   {
     "key": "app_menu_sheet.AppSheet",

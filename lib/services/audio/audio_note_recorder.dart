@@ -116,13 +116,14 @@ class AudioNoteRecorder {
   }
 }
 
-/// Wraps raw little-endian PCM16 in a standard 44-byte RIFF/WAVE header.
+/// Wraps raw little-endian PCM in a standard 44-byte RIFF/WAVE header. Our own
+/// takes are 16-bit; a trimmed attached file keeps the width it came with.
 Uint8List wavFromPcm16(
   Uint8List pcm, {
   required int sampleRate,
   int channels = 1,
+  int bitsPerSample = 16,
 }) {
-  const bitsPerSample = 16;
   final byteRate = sampleRate * channels * bitsPerSample ~/ 8;
   final blockAlign = channels * bitsPerSample ~/ 8;
   final header = ByteData(44);

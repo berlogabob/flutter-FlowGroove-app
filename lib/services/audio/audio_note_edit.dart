@@ -53,6 +53,8 @@ WavInfo? parseWav(Uint8List wav) {
       if (sampleRate == null || channels == null || bitsPerSample == null) {
         return null;
       }
+      // Widths that are not whole bytes (12, 20 bits) cannot be sliced here.
+      if (bitsPerSample == 0 || bitsPerSample % 8 != 0) return null;
       // A truncated recording can declare more bytes than it carries.
       final length = math.min(size, wav.length - body);
       if (length <= 0) return null;
@@ -101,6 +103,7 @@ Uint8List? trimWav(Uint8List wav, {required int startMs, required int endMs}) {
     Uint8List.fromList(pcm),
     sampleRate: info.sampleRate,
     channels: info.channels,
+    bitsPerSample: info.bytesPerSample * 8,
   );
 }
 

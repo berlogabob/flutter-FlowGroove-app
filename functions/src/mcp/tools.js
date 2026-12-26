@@ -131,6 +131,9 @@ function exportShape(id, data) {
   }
   if (Array.isArray(data.sections)) {
     out.sections = data.sections.map((s) => ({
+      // Sent back with an update, these keep the section the same section.
+      ...(s.id ? { id: s.id } : {}),
+      ...(s.colorValue != null ? { colorValue: s.colorValue } : {}),
       name: s.name,
       duration: s.duration,
       notes: s.notes || "",
@@ -140,12 +143,35 @@ function exportShape(id, data) {
   return out;
 }
 
-// Sections must carry ids for the Flutter Section model to parse them.
-function withSectionIds(song) {
+/**
+ * Sections must carry ids for the Flutter Section model to parse them.
+ *
+ * Recordings, markers and live spans point at a section by id, so a section the
+ * song already has (`current`) keeps its id and colour. It is found by the id
+ * sent, else by name: the first "Solo" sent is the first "Solo" stored. Anything
+ * else is a new section and gets a new id, never one the caller made up.
+ */
+function withSectionIds(song, current) {
   if (!Array.isArray(song.sections)) return song;
+  const left = (Array.isArray(current) ? current : []).filter((s) => s && s.id);
+  const take = (match) => {
+    const i = left.findIndex(match);
+    return i < 0 ? undefined : left.splice(i, 1)[0];
+  };
+  const nameOf = (s) => String(s.name || "").trim().toLowerCase();
+  // All ids first, so a name match cannot take a section another one names.
+  const byId = song.sections.map((s) => s.id && take((c) => c.id === s.id));
   return {
     ...song,
-    sections: song.sections.map((s) => ({ id: crypto.randomUUID(), ...s })),
+    sections: song.sections.map((s, i) => {
+      const old = byId[i] || take((c) => nameOf(c) === nameOf(s));
+      const colorValue = s.colorValue ?? (old && old.colorValue);
+      return {
+        ...s,
+        id: old ? old.id : crypto.randomUUID(),
+        ...(colorValue != null ? { colorValue } : {}),
+      };
+    }),
   };
 }
 
@@ -243,7 +269,13 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
   });
   if (!valid) return { error: "invalid", errors };
 
-  const validated = withSectionIds(song);
+  const validated = withSectionIds(song, current.sections);
+  // A bare youtubeUrl adds one link; only `links` replaces the list.
+  if (validated.links && !Array.isArray(patch.links)) {
+    const stored = Array.isArray(current.links) ? current.links : [];
+    const known = new Set(stored.map((l) => l && l.url));
+    validated.links = [...stored, ...validated.links.filter((l) => !known.has(l.url))];
+  }
   const sent = (f) => patch[f] !== undefined ||
     (f === "links" && patch.youtubeUrl !== undefined);
   const clean = Object.fromEntries(
@@ -382,8 +414,8 @@ async function createSetlist(db, uid, bandId, args) {
  * band (bandId) or the user's personal library (no bandId).
  * Each entry is either a song ({ type:"song", ...FlowGroove Song JSON }) or a
  * break/divider ({ type:"break", breakType, label }). Song entries are written
- * to the target library (deduped by title+artist so re-imports don't duplicate);
- * break entries become divider items in the setlist. Prevents the AI from
+ * to the target library (deduped by title+artist so re-imports don't duplicate;
+ * a song already there only gets its empty fields filled); break entries become divider items in the setlist. Prevents the AI from
  * half-chaining create_band_song → create_setlist with invented ids.
  */
 async function createSetlistWithSongs(db, uid, bandId, args) {
@@ -404,8 +436,11 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
   const existingSnap = await targetSongs.limit(MAX_LIBRARY_SCAN).get();
   const byKey = new Map();
   const linkedIds = new Set();
+  // What each song holds, kept up to date below: one song can be listed twice.
+  const fieldsById = new Map();
   for (const d of existingSnap.docs) {
     const x = songFields(d.data());
+    fieldsById.set(d.id, x);
     if (isLinked(d.data())) linkedIds.add(d.id);
     byKey.set(`${(x.title || "").toLowerCase()}|${(x.artist || "").toLowerCase()}`, d.id);
   }
@@ -414,6 +449,7 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
   const now = admin.firestore.FieldValue.serverTimestamp();
   const items = [];
   const invalid = [];
+  const kept = [];
   let created = 0;
   let updated = 0;
   let breaks = 0;
@@ -438,25 +474,39 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
     }
     const key = `${(song.title || "").toLowerCase()}|${(song.artist || "").toLowerCase()}`;
     let songId = byKey.get(key);
-    if (songId && linkedIds.has(songId)) {
-      // Linked songs keep their fields in delta/materialized; flat fields
-      // would be stored but never shown in the app. Re-read, because the same
-      // song can appear twice in the list.
-      const ref = targetSongs.doc(songId);
-      const data = (await ref.get()).data();
-      await applySongUpdate(db, { ref, data, patch: raw, uid, bandId });
-      updated += 1;
-    } else if (songId) {
-      // Enrich the existing song with the supplied fields (key, chord
-      // sections, notes, …) instead of bare-reusing it — a re-import fixes
-      // songs that were previously created without their metadata. merge:true
-      // preserves createdAt and any fields not in this payload.
-      batch.set(
-        targetSongs.doc(songId),
-        { ...withSectionIds(song), id: songId, updatedAt: now },
-        { merge: true },
-      );
-      updated += 1;
+    if (songId) {
+      // Fill what the existing song is missing, so a re-import still completes
+      // songs created without their metadata. Whatever is already written (chord
+      // charts, notes, key) is somebody's work: an import never replaces it.
+      const isLinkedSong = linkedIds.has(songId);
+      const current = fieldsById.get(songId);
+      const patch = {};
+      const keptFields = [];
+      for (const [f, value] of Object.entries(song)) {
+        if (isBlank(value) || (isLinkedSong && CANONICAL_OWNED_FIELDS.includes(f))) continue;
+        if (isBlank(current[f])) patch[f] = value;
+        else if (f !== "title" && f !== "artist") keptFields.push(f);
+      }
+      if (keptFields.length) kept.push(`${song.title} (${keptFields.join(", ")})`);
+      if (Object.keys(patch).length) {
+        const ref = targetSongs.doc(songId);
+        if (isLinkedSong) {
+          // Linked songs keep their fields in delta/materialized; flat fields
+          // would be stored but never shown in the app. Re-read, because the
+          // same song can appear twice in the list.
+          const data = (await ref.get()).data();
+          await applySongUpdate(db, { ref, data, patch, uid, bandId });
+        } else {
+          // merge:true preserves createdAt and any fields not in this payload.
+          batch.set(
+            ref,
+            { ...withSectionIds(patch), id: songId, updatedAt: now },
+            { merge: true },
+          );
+        }
+        fieldsById.set(songId, { ...current, ...patch });
+        updated += 1;
+      }
     } else {
       songId = crypto.randomUUID();
       batch.set(targetSongs.doc(songId), {
@@ -466,6 +516,7 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
         updatedAt: now,
       });
       byKey.set(key, songId);
+      fieldsById.set(songId, song);
       created += 1;
     }
     items.push({ id: crypto.randomUUID(), songId });
@@ -485,7 +536,17 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
   await batch.commit();
 
   const out = { id: setlistId, songsCreated: created, songsUpdated: updated, breaks };
-  if (invalid.length) out.warnings = [`skipped ${invalid.length} invalid song(s): ${invalid.join(", ")}`];
+  const warnings = [];
+  if (invalid.length) {
+    warnings.push(`skipped ${invalid.length} invalid song(s): ${invalid.join(", ")}`);
+  }
+  if (kept.length) {
+    warnings.push(
+      `already in the library, these fields were kept as they are: ${kept.join("; ")}. ` +
+      `To change them, use ${bandId ? "update_band_song" : "update_song"}.`,
+    );
+  }
+  if (warnings.length) out.warnings = warnings;
   return out;
 }
 
@@ -518,8 +579,13 @@ async function addSongsToSetlist(db, uid, bandId, args) {
   const unknown = requested.filter((s) => !known.has(s));
 
   const cur = doc.data() || {};
-  const items = Array.isArray(cur.items) ? cur.items : [];
   const songIds = Array.isArray(cur.songIds) ? cur.songIds : [];
+  // An older setlist has only songIds. The app reads `items` whenever it is not
+  // empty, so the earlier songs must go in too, with the ids the app gives them
+  // (Setlist.effectiveItems in lib/models/setlist.dart).
+  const items = Array.isArray(cur.items) && cur.items.length
+    ? cur.items
+    : songIds.map((sid, i) => ({ id: `legacy-${i}-${sid}`, songId: sid }));
   await ref.set(
     {
       songIds: [...songIds, ...toAdd],

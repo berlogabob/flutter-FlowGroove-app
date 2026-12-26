@@ -11,11 +11,13 @@ import '../providers/permissions_provider.dart';
 import '../router/app_router.dart';
 import '../services/analytics_service.dart';
 import '../services/audio/audio_note_edit.dart' show entryNotes;
+import '../services/audio/unsent_takes.dart';
 import '../services/idea_recorder.dart';
 import '../services/pending_storage_deletes.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/snackbar.dart';
 import '../widgets/app_sheet.dart';
+import '../widgets/confirmation_dialog.dart';
 import '../widgets/tools/tool_scaffold.dart';
 import 'songs/components/lab_recording_sheet.dart';
 
@@ -91,6 +93,13 @@ class _RecorderScreenState extends ConsumerState<RecorderScreen> {
             label: const Text('Record'),
           ),
           const SizedBox(height: MonoPulseSpacing.lg),
+          if (uid != null)
+            _UnsentList(
+              uid: uid,
+              // The screen's own context: the list can scroll out of the tree
+              // while a take is on its way.
+              onRetry: (take) => retryUnsentTake(context, ref, take),
+            ),
           const Padding(
             padding: EdgeInsets.only(bottom: MonoPulseSpacing.sm),
             child: Text('Recordings', style: MonoPulseTypography.titleMedium),
@@ -110,6 +119,119 @@ class _RecorderScreenState extends ConsumerState<RecorderScreen> {
           const SizedBox(height: 96),
         ],
       ),
+    );
+  }
+}
+
+/// Takes kept on this device because they are not saved yet. Nothing shows
+/// while there are none.
+class _UnsentList extends ConsumerStatefulWidget {
+  const _UnsentList({required this.uid, required this.onRetry});
+
+  final String uid;
+  final Future<void> Function(UnsentTake take) onRetry;
+
+  @override
+  ConsumerState<_UnsentList> createState() => _UnsentListState();
+}
+
+class _UnsentListState extends ConsumerState<_UnsentList> {
+  late final UnsentTakes _store = ref.read(unsentTakesProvider);
+  List<UnsentTake> _takes = const [];
+  int _loads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_load);
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_UnsentList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uid != widget.uid) _load();
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final load = ++_loads;
+    final takes = await _store.of(widget.uid);
+    // A slower, older read must not undo a newer one.
+    if (mounted && load == _loads) setState(() => _takes = takes);
+  }
+
+  Future<void> _discard(UnsentTake take) async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (_) => const ConfirmationDialog(
+        title: 'Discard recording?',
+        message: 'This recording is not saved yet.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep',
+      ),
+    );
+    if (discard == true) await _store.remove(take.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final takes = _takes.where((take) => take.uid == widget.uid);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final take in takes)
+          Card(
+            key: ValueKey(take.id),
+            margin: const EdgeInsets.only(bottom: MonoPulseSpacing.sm),
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surface,
+            child: ListTile(
+              title: Text(
+                take.title ??
+                    'Take · ${take.createdAt.day}/${take.createdAt.month}',
+                style: MonoPulseTypography.titleMedium.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _store.isSending(take.id)
+                        ? 'Uploading…'
+                        : take.url == null
+                        ? 'Not uploaded yet'
+                        : 'Not saved yet',
+                    style: MonoPulseTypography.bodySmall,
+                  ),
+                  Wrap(
+                    spacing: MonoPulseSpacing.sm,
+                    children: [
+                      TextButton(
+                        onPressed: _store.isSending(take.id)
+                            ? null
+                            : () => widget.onRetry(take),
+                        child: const Text('Retry'),
+                      ),
+                      TextButton(
+                        onPressed: _store.isSending(take.id)
+                            ? null
+                            : () => _discard(take),
+                        child: const Text('Discard'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -249,6 +371,8 @@ class _RecordingCard extends ConsumerWidget {
         return;
       }
       await repo.deleteEntry(ideaInboxSongId, recording.id);
+      // A copy still waiting to be sent would bring the deleted take back.
+      unawaited(container.read(unsentTakesProvider).remove(recording.id));
     } catch (_) {
       if (url != null) {
         try {

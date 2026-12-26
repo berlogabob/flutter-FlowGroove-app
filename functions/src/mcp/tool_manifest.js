@@ -166,7 +166,7 @@ const TOOLS = [
   {
     name: "create_setlist_with_songs",
     description:
-      "PREFERRED for 'add these songs as songs and a setlist/playlist'. Creates the songs AND the setlist in one call. OMIT bandId to put both in the user's PERSONAL library — do that whenever they say 'my'/'personal' or name no band; pass bandId only for a named band (admin/editor only). `entries` is an ORDERED list; each is either a song { type:\"song\", ...FlowGroove Song JSON } or a break/section divider { type:\"break\", breakType, label }. Map ALL song data: key -> ourKey; chord progression -> sections[] { name, chordChart }; comments/bass -> notes. breakType is one of break_pause | set_change | guest_set | encore | backup | custom; use a divider (e.g. { type:\"break\", breakType:\"guest_set\", label:\"EUSTACE\" }) wherever the source list has a labeled section. Songs are deduped by title+artist.",
+      "PREFERRED for 'add these songs as songs and a setlist/playlist'. Creates the songs AND the setlist in one call. OMIT bandId to put both in the user's PERSONAL library — do that whenever they say 'my'/'personal' or name no band; pass bandId only for a named band (admin/editor only). `entries` is an ORDERED list; each is either a song { type:\"song\", ...FlowGroove Song JSON } or a break/section divider { type:\"break\", breakType, label }. Map ALL song data: key -> ourKey; chord progression -> sections[] { name, chordChart }; comments/bass -> notes. breakType is one of break_pause | set_change | guest_set | encore | backup | custom; use a divider (e.g. { type:\"break\", breakType:\"guest_set\", label:\"EUSTACE\" }) wherever the source list has a labeled section. Songs are deduped by title+artist: a song already in the library only gets its EMPTY fields filled, nothing is replaced.",
     schema: { bandId: "string?", name: "string", description: "string?", entries: "record[]" },
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
@@ -194,7 +194,7 @@ const TOOLS = [
   {
     name: "create_personal_setlist",
     description:
-      "Create a PERSONAL setlist/playlist in the user's own library — use this whenever they say 'my playlist'/'personal' and name no band. Pass `songIds` for songs already in their personal library (from list_songs), OR `entries` (ordered FlowGroove Song JSON objects, plus optional { type:\"break\", breakType, label } dividers) to create the songs and the setlist in one call. Songs are deduped by title+artist.",
+      "Create a PERSONAL setlist/playlist in the user's own library — use this whenever they say 'my playlist'/'personal' and name no band. Pass `songIds` for songs already in their personal library (from list_songs), OR `entries` (ordered FlowGroove Song JSON objects, plus optional { type:\"break\", breakType, label } dividers) to create the songs and the setlist in one call. Songs are deduped by title+artist: a song already in the library only gets its EMPTY fields filled, nothing is replaced.",
     schema: { name: "string", description: "string?", songIds: "string[]?", entries: "record[]?" },
     annotations: { readOnlyHint: false, destructiveHint: false },
   },

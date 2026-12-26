@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/mocks.mocks.dart';
+import '../helpers/no_disk.dart';
 
 class _Identity extends AppUserNotifier {
   @override
@@ -130,6 +131,7 @@ Future<void> _capture(
 }
 
 void main() {
+  withoutDisk();
   final defaultAudioFileCache = audioFileCache;
   setUp(() => audioFileCache = (_, _) async => null);
   tearDown(() => audioFileCache = defaultAudioFileCache);

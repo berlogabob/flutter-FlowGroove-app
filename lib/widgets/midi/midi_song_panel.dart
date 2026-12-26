@@ -6,6 +6,7 @@ import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../providers/data/midi_song_practice_provider.dart';
 import '../../providers/permissions_provider.dart';
+import '../../repositories/firestore_lab_repository.dart';
 import '../../theme/mono_pulse_theme.dart';
 
 // Load once per sheet entry, after the widget tree finishes building.
@@ -13,6 +14,7 @@ final _loadMidiSongProvider = FutureProvider.autoDispose
     .family<void, (SongLabEntry, String?)>((ref, key) async {
       final (entry, bandId) = key;
       final practice = ref.watch(midiSongPracticeProvider(entry).notifier);
+      final edits = LabEntryEdits(entry);
       await Future<void>.value();
       if (!ref.mounted) return;
       await practice.loadEntry(
@@ -21,11 +23,9 @@ final _loadMidiSongProvider = FutureProvider.autoDispose
           final canEdit = bandId == null
               ? ref.read(canEditProvider)
               : ref.read(canEditBandProvider(bandId));
-          if (canEdit) {
-            await ref
-                .read(labRepositoryProvider)
-                .saveEntry(updated, bandId: bandId);
-          }
+          if (!canEdit) return;
+          final repo = ref.read(labRepositoryProvider);
+          await edits.save(repo, _withMix(entry, updated), bandId: bandId);
         },
       );
     });
@@ -151,3 +151,11 @@ class MidiSongPanel extends ConsumerWidget {
     );
   }
 }
+
+/// The mixer changes tracks only; the rest of what it hands over comes from
+/// reading the file again, not from an edit. At the end of the file: design
+/// specs anchor to line numbers above.
+SongLabEntry _withMix(SongLabEntry entry, SongLabEntry updated) =>
+    entry.copyWith(
+      midiSong: entry.midiSong!.copyWith(tracks: updated.midiSong!.tracks),
+    );

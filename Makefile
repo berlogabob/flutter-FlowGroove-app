@@ -292,7 +292,7 @@ backup-production-hugo:
 	@mkdir -p $(BACKUP_DIR)
 	@echo "📦 Downloading current production files (excluding app/**)..."
 	@source ./scripts/load-deploy-env.sh && \
-		lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $(BACKUP_DIR); mirror --exclude-glob app/** . .; bye"
+		lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $(BACKUP_DIR); mirror --exclude-glob app/** . .; bye"
 	@echo "✅ Backup created at $(BACKUP_DIR)/ (app/ not included — Hugo deploy never touches it)"
 	@echo ""
 	@# Save latest backup path for auto-rollback
@@ -309,11 +309,11 @@ ftp-upload-hugo:
 	@echo ""
 	@echo "📤 Uploading Hugo (site/public/) → / (root)... (app/** preserved)"
 	@source ./scripts/load-deploy-env.sh && \
-		lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse --delete --exclude-glob .well-known/** --exclude-glob app/** site/public/ .; bye"
+		lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse --delete --exclude-glob .well-known/** --exclude-glob app/** site/public/ .; bye"
 	@echo "📤 Uploading .well-known/ (Android App Links assetlinks.json) → /.well-known/ (merge, no delete)..."
 	@source ./scripts/load-deploy-env.sh && \
 		if [ -d site/public/.well-known ]; then \
-			lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p .well-known; mirror --reverse site/public/.well-known/ .well-known/; bye"; \
+			lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p .well-known; mirror --reverse site/public/.well-known/ .well-known/; bye"; \
 		fi
 	@echo "✅ Hugo upload complete (FTP /app/ redirect left untouched)"
 	@echo ""
@@ -321,7 +321,7 @@ ftp-upload-hugo:
 ftp-upload-app-redirect:
 	@echo "📤 Uploading app redirect (deploy/app-redirect/) → FTP /app/ (merge, no delete)..."
 	@source ./scripts/load-deploy-env.sh && \
-		lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p app; mirror --reverse deploy/app-redirect/ app/; bye"
+		lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mkdir -p app; mirror --reverse deploy/app-redirect/ app/; bye"
 	@echo "✅ App redirect upload complete"
 	@echo ""
 
@@ -341,7 +341,7 @@ auto-rollback:
 		if [ -d "$$BACKUP_DIR" ]; then \
 			echo "📦 Restoring from: $$BACKUP_DIR"; \
 			source ./scripts/load-deploy-env.sh && \
-			lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $$BACKUP_DIR; mirror --reverse --delete --exclude-glob app/** . .; bye"; \
+			lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; lcd $$BACKUP_DIR; mirror --reverse --delete --exclude-glob app/** . .; bye"; \
 			echo "✅ Auto-rollback complete!"; \
 			echo "🌐 Production restored to previous version"; \
 		else \
@@ -704,7 +704,7 @@ rollback-production:
 			if [ -d "$$BACKUP_DIR" ]; then \
 				echo "📤 Restoring from $$BACKUP_DIR..."; \
 				source ./scripts/load-deploy-env.sh && \
-				lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
+				lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
 				echo "✅ Rollback complete!"; \
 				echo "🌐 Production restored to previous version"; \
 			else \
@@ -719,7 +719,7 @@ rollback-production:
 			if [ -d "$$BACKUP_DIR" ]; then \
 				echo "📤 Restoring from $$BACKUP_DIR..."; \
 				source ./scripts/load-deploy-env.sh && \
-				lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
+				lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
 				echo "✅ Rollback complete!"; \
 			else \
 				echo "❌ ERROR: Backup directory not found: $$BACKUP_DIR"; \
@@ -734,7 +734,7 @@ rollback-production:
 		if [ -d "$$BACKUP_DIR" ]; then \
 			echo "📤 Restoring from $$BACKUP_DIR..."; \
 			source ./scripts/load-deploy-env.sh && \
-			lftp -c "set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
+			lftp -c "set cmd:fail-exit yes; set net:timeout 30; set net:max-retries 3; set ssl:verify-certificate $${FTP_SSL_VERIFY:-yes}; set ftp:ssl-allow yes; set ftp:ssl-protect-data yes; set ftp:ssl-protect-list yes; open -u '$$FTP_USER','$$FTP_PASS' $$FTP_HOST; cd $${FTP_DIR:-$(FTP_DIR_DEFAULT)}; mirror --reverse $$BACKUP_DIR/ .; bye"; \
 			echo "✅ Rollback complete!"; \
 		else \
 			echo "❌ ERROR: Backup directory not found: $$BACKUP_DIR"; \

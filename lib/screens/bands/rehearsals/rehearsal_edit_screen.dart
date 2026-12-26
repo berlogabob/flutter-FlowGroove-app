@@ -10,6 +10,7 @@ import '../../../providers/auth/auth_provider.dart';
 import '../../../providers/data/data_providers.dart';
 import '../../../services/analytics_service.dart';
 import '../../../theme/mono_pulse_theme.dart';
+import '../../../utils/confirmed_write.dart';
 import '../../../utils/member_label.dart';
 import '../../../utils/snackbar.dart';
 import '../../../utils/user_message.dart';
@@ -20,6 +21,7 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_action_bar.dart';
 import '../../../widgets/section_header.dart';
 import '../../../widgets/standard_screen_scaffold.dart';
+import '../../setlists/both_changed_message.dart';
 import 'rehearsal_format.dart';
 import 'rehearsal_presets.dart';
 
@@ -206,42 +208,89 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
     setState(() => _saving = true);
     final existing = widget.rehearsal;
     final now = DateTime.now();
-    final rehearsal = Rehearsal(
-      id: existing?.id ?? _uuid.v4(),
-      bandId: widget.band.id,
-      createdBy: existing?.createdBy ?? uid,
-      title: title,
-      candidateSlots: _slots,
-      requiredMemberUids: [
-        for (final e in _roles.entries)
-          if (e.value == 'required') e.key,
-      ],
-      optionalMemberUids: [
-        for (final e in _roles.entries)
-          if (e.value == 'optional') e.key,
-      ],
-      setlistId: _setlistId,
-      setlistScope: _setlistId == null ? null : Rehearsal.scopeBand,
-      location:
-          _venueType == Rehearsal.venueCustom &&
-              _location.text.trim().isNotEmpty
-          ? _location.text.trim()
-          : null,
-      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-      status: existing?.status ?? Rehearsal.statusCollecting,
-      confirmedSlotId: existing?.confirmedSlotId,
-      responseDeadline: _responseDeadline,
-      venueType: _venueType,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    );
+    final requiredUids = [
+      for (final e in _roles.entries)
+        if (e.value == 'required') e.key,
+    ];
+    final optionalUids = [
+      for (final e in _roles.entries)
+        if (e.value == 'optional') e.key,
+    ];
+    final location =
+        _venueType == Rehearsal.venueCustom && _location.text.trim().isNotEmpty
+        ? _location.text.trim()
+        : null;
+    final notes = _notes.text.trim().isEmpty ? null : _notes.text.trim();
+
+    final repository = ref.read(rehearsalRepositoryProvider);
+    var bothChanged = const <String>{};
+    final Future<void> write;
+    if (existing == null) {
+      write = repository.saveRehearsal(
+        Rehearsal(
+          id: _uuid.v4(),
+          bandId: widget.band.id,
+          createdBy: uid,
+          title: title,
+          candidateSlots: _slots,
+          requiredMemberUids: requiredUids,
+          optionalMemberUids: optionalUids,
+          setlistId: _setlistId,
+          setlistScope: _setlistId == null ? null : Rehearsal.scopeBand,
+          location: location,
+          notes: notes,
+          responseDeadline: _responseDeadline,
+          venueType: _venueType,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+    } else {
+      // Whatever was left alone is passed on exactly as stored: a tidied-up
+      // copy would count as a change and be saved over someone else's.
+      final sameVenue = _venueType == existing.effectiveVenueType;
+      final samePlace =
+          sameVenue && _location.text == (existing.location ?? '');
+      final sameSetlist = _setlistId == existing.setlistId;
+      write = repository
+          .saveRehearsalEdit(
+            existing.copyWith(
+              bandId: widget.band.id,
+              title: _title.text == existing.title ? existing.title : title,
+              candidateSlots: _slots,
+              requiredMemberUids: requiredUids,
+              optionalMemberUids: optionalUids,
+              setlistId: _setlistId,
+              setlistScope: sameSetlist
+                  ? existing.setlistScope
+                  : (_setlistId == null ? null : Rehearsal.scopeBand),
+              location: samePlace ? existing.location : location,
+              notes: _notes.text == (existing.notes ?? '')
+                  ? existing.notes
+                  : notes,
+              responseDeadline: _responseDeadline,
+              venueType: sameVenue ? existing.venueType : _venueType,
+              updatedAt: now,
+            ),
+            original: existing,
+          )
+          .then((result) => bothChanged = result);
+    }
 
     try {
-      await ref.read(rehearsalRepositoryProvider).saveRehearsal(rehearsal);
+      final ack = await awaitServerAck(write);
       if (existing == null) {
         AnalyticsService.logRehearsalCreated(bandId: widget.band.id);
       }
       if (!mounted) return;
+      if (ack == WriteAck.queued) {
+        _snack(
+          'No connection — "$title" is queued and will sync when '
+          "you're back online",
+        );
+      } else if (bothChanged.isNotEmpty) {
+        _snack(bothChangedMessage(bothChanged));
+      }
       context.pop();
     } catch (e, stack) {
       if (!mounted) return;

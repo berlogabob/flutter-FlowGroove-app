@@ -20,8 +20,24 @@ class SongDeltaField {
   static const arrangementName = 'arrangementName';
   static const arrangementType = 'arrangementType';
   static const defaultTuningPresetId = 'defaultTuningPresetId';
+  static const title = 'title';
+  static const artist = 'artist';
+  static const originalKey = 'originalKey';
+  static const originalBPM = 'originalBPM';
+  static const spotifyUrl = 'spotifyUrl';
+  static const deezerId = 'deezerId';
+  static const variantType = 'variantType';
+  static const variantOf = 'variantOf';
 
   static const allowed = {
+    title,
+    artist,
+    originalKey,
+    originalBPM,
+    spotifyUrl,
+    deezerId,
+    variantType,
+    variantOf,
     ourKey,
     ourBPM,
     notes,
@@ -58,6 +74,26 @@ class SongDelta extends Equatable {
     String? arrangementType,
   }) {
     final values = <String, dynamic>{};
+
+    // A song read from a linked copy showed the catalog's value where the user
+    // had none, so an empty one there means the user cleared it. On a song that
+    // is only now being linked it means "not filled in": keep the catalog's.
+    final wasLinked = song.libraryBaseRevision != null;
+    void own(String field, Object? value, Object? catalogValue) {
+      if (value == catalogValue) return;
+      if ((value == null || value == '') && !wasLinked) return;
+      values[field] = value;
+    }
+
+    own(SongDeltaField.title, song.title, canonical.title);
+    own(SongDeltaField.artist, song.artist, canonical.artist);
+    own(SongDeltaField.originalKey, song.originalKey, canonical.baseKey);
+    own(SongDeltaField.originalBPM, song.originalBPM, canonical.baseBpm);
+    // The catalog has no value for these.
+    own(SongDeltaField.spotifyUrl, song.spotifyUrl, null);
+    own(SongDeltaField.deezerId, song.deezerId, null);
+    own(SongDeltaField.variantType, song.variantType, null);
+    own(SongDeltaField.variantOf, song.variantOf, null);
 
     if (song.ourKey != canonical.baseKey) {
       values[SongDeltaField.ourKey] = song.ourKey;
@@ -154,6 +190,14 @@ class SongDelta extends Equatable {
       values[SongDeltaField.arrangementType] as String?;
   String? get defaultTuningPresetId =>
       values[SongDeltaField.defaultTuningPresetId] as String?;
+  String? get title => values[SongDeltaField.title] as String?;
+  String? get artist => values[SongDeltaField.artist] as String?;
+  String? get originalKey => values[SongDeltaField.originalKey] as String?;
+  int? get originalBPM => (values[SongDeltaField.originalBPM] as num?)?.toInt();
+  String? get spotifyUrl => values[SongDeltaField.spotifyUrl] as String?;
+  String? get deezerId => values[SongDeltaField.deezerId] as String?;
+  String? get variantType => values[SongDeltaField.variantType] as String?;
+  String? get variantOf => values[SongDeltaField.variantOf] as String?;
 
   bool get isEmpty => values.isEmpty;
   bool get isNotEmpty => values.isNotEmpty;
@@ -174,10 +218,18 @@ class SongDelta extends Equatable {
   }) {
     return Song(
       id: librarySongId,
-      title: canonical.title,
-      artist: canonical.artist,
-      originalKey: canonical.baseKey,
-      originalBPM: canonical.baseBpm,
+      title: title ?? canonical.title,
+      artist: artist ?? canonical.artist,
+      originalKey: has(SongDeltaField.originalKey)
+          ? originalKey
+          : canonical.baseKey,
+      originalBPM: has(SongDeltaField.originalBPM)
+          ? originalBPM
+          : canonical.baseBpm,
+      spotifyUrl: spotifyUrl,
+      deezerId: deezerId,
+      variantType: variantType,
+      variantOf: variantOf,
       ourKey: has(SongDeltaField.ourKey) ? ourKey : canonical.baseKey,
       ourBPM: has(SongDeltaField.ourBPM) ? ourBPM : canonical.baseBpm,
       links: links ?? canonical.baseLinks,
@@ -238,10 +290,7 @@ dynamic _normalizeValue(String field, dynamic value) {
     case SongDeltaField.sections:
       if (value == null) return null;
       if (value is List<Section>) return value;
-      return (value as List)
-          .whereType<Map<dynamic, dynamic>>()
-          .map((item) => Section.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
+      return sectionsFromJsonList((value as List).whereType());
     case SongDeltaField.beatModes:
       return _beatModesFromJson(value);
     default:
