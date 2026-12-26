@@ -14,7 +14,9 @@ import '../../widgets/custom_text_field.dart';
 import 'pending_event_claim.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.initialEmail = ''});
+
+  final String initialEmail;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -22,7 +24,9 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  late final _emailController = TextEditingController(
+    text: widget.initialEmail,
+  );
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;

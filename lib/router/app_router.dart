@@ -316,7 +316,12 @@ List<RouteBase> _buildAppRoutes() {
     GoRoute(
       path: '/register',
       name: 'register',
-      builder: (context, state) => const RegisterScreen(),
+      builder: (context, state) => RegisterScreen(
+        initialEmail: switch (state.extra) {
+          final String email => email,
+          _ => '',
+        },
+      ),
     ),
     GoRoute(
       path: '/forgot-password',

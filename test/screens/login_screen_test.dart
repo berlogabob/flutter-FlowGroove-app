@@ -4,8 +4,10 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/screens/auth/register_screen.dart';
 import 'package:flowgroove/screens/login_screen.dart';
 import 'package:flowgroove/services/event_share_service.dart';
+import 'package:flowgroove/widgets/error_banner.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +57,43 @@ void main() {
       expect(find.text("Don't have an account?"), findsOneWidget);
       expect(find.text('Sign Up'), findsOneWidget);
       expect(find.text('Try Demo Account'), findsOneWidget);
+    });
+
+    testWidgets('a new try clears the old error, and Sign Up gets the email', (
+      tester,
+    ) async {
+      when(
+        mockAuth.signInWithEmailAndPassword(
+          email: anyNamed('email'),
+          password: anyNamed('password'),
+        ),
+      ).thenThrow(FirebaseAuthException(code: 'invalid-credential'));
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/login',
+        overrides: overrides(),
+        productionRoutes: true,
+      );
+      final (email, password) = (
+        find.byType(TextFormField).at(0),
+        find.byType(TextFormField).at(1),
+      );
+      for (final field in [email, password]) {
+        await tester.enterText(email, 'test@example.com');
+        await tester.enterText(password, 'wrong-password');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(ErrorBanner), findsOneWidget);
+        await tester.enterText(field, 'test@example.org');
+        await tester.pump();
+        expect(find.byType(ErrorBanner), findsNothing);
+      }
+
+      await tester.ensureVisible(find.text('Sign Up'));
+      await tester.tap(find.text('Sign Up'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterScreen), findsOneWidget);
+      expect(find.text('test@example.com'), findsOneWidget);
     });
 
     testWidgets('displays email and password icons', (tester) async {
