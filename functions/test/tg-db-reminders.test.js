@@ -10,6 +10,8 @@ const { runDailyEventReminder } = require("../src/telegram/reminders");
 const db = admin.firestore();
 
 async function clearAll() {
+  const marks = await db.collection("telegramReminders").get();
+  await Promise.all(marks.docs.map((x) => x.ref.delete()));
   for (const name of ["bands"]) {
     const snap = await db.collection(name).get();
     for (const d of snap.docs) {
@@ -112,5 +114,101 @@ describe("runDailyEventReminder (#57)", function () {
       notify: async (bandId, text) => sent.push({ bandId, text }),
     });
     assert.equal(sent.length, 0);
+  });
+
+  const HOUR = 60 * 60 * 1000;
+
+  /** Runs every hour from `from` to `to`; returns what was sent and when. */
+  async function hourly(from, to) {
+    const sent = [];
+    for (let t = Date.parse(from); t <= Date.parse(to); t += HOUR) {
+      await runDailyEventReminder({
+        now: new Date(t),
+        notify: async (bandId, text) => sent.push({ t, bandId, text }),
+      });
+    }
+    return sent;
+  }
+
+  const band = () => db.collection("bands").doc("b4");
+
+  it("reminds a UTC+3 band once, inside the 24 hours before its start", async () => {
+    await band().set({ memberUids: [] });
+    // The app stores the clock time of the band, with no zone.
+    await band().collection("setlists").doc("sl1").set({
+      name: "Club_gig",
+      eventDateTime: "2026-07-18T19:00:00.000",
+      eventLocation: "Blue *Room*",
+    });
+    await band().collection("rehearsals").doc("r1").set({
+      title: "Run-through",
+      location: "Garage",
+      status: "confirmed",
+      confirmedSlotId: "s1",
+      candidateSlots: [{ id: "s1", startTime: "2026-07-18T19:00:00.000" }],
+    });
+
+    const sent = await hourly("2026-07-16T00:00:00Z", "2026-07-19T00:00:00Z");
+
+    const start = Date.parse("2026-07-18T19:00:00+03:00");
+    assert.equal(sent.length, 2);
+    for (const { t, text } of sent) {
+      assert.ok(t < start && t >= start - 24 * HOUR, new Date(t).toISOString());
+      assert.match(text, /18 Jul/);
+      assert.match(text, /19:00/);
+    }
+    const gig = sent.find((m) => m.text.includes("gig")).text;
+    assert.ok(gig.includes("Club\\_gig"), gig);
+    assert.ok(gig.includes("Blue \\*Room\\*"), gig);
+  });
+
+  it("says the day only for a gig with no time, the daytime before", async () => {
+    await band().set({ memberUids: [] });
+    await band().collection("setlists").doc("sl1").set({
+      name: "Festival",
+      eventDateTime: "2026-07-18T00:00:00.000",
+    });
+
+    const sent = await hourly("2026-07-16T00:00:00Z", "2026-07-19T00:00:00Z");
+
+    assert.equal(sent.length, 1);
+    assert.equal(new Date(sent[0].t).toISOString(), "2026-07-17T09:00:00.000Z");
+    assert.match(sent[0].text, /18 Jul/);
+    assert.doesNotMatch(sent[0].text, /\d\d:\d\d/);
+  });
+
+  it("shows midnight for a gig that starts at midnight", async () => {
+    await band().set({ memberUids: [] });
+    await band().collection("setlists").doc("sl1").set({
+      name: "Night set",
+      eventDateTime: "2026-07-18T00:00:01.000",
+    });
+
+    const sent = await hourly("2026-07-16T00:00:00Z", "2026-07-19T00:00:00Z");
+
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].text, /00:00/);
+  });
+
+  it("reminds again when the gig moves, and retries a failed send", async () => {
+    await band().set({ memberUids: [] });
+    const gig = band().collection("setlists").doc("sl1");
+    await gig.set({ name: "Moved", eventDateTime: inTwelveHours });
+    const sent = [];
+    const notify = async (bandId, text) => sent.push(text);
+
+    await runDailyEventReminder({
+      now,
+      notify: async () => {
+        throw new Error("down");
+      },
+    });
+    await runDailyEventReminder({ now, notify });
+    await runDailyEventReminder({ now, notify });
+    assert.equal(sent.length, 1);
+
+    await gig.update({ eventDateTime: "2026-07-17T06:00:00.000" });
+    await runDailyEventReminder({ now, notify });
+    assert.equal(sent.length, 2);
   });
 });
