@@ -96,7 +96,14 @@ class ChordLineView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(seg.chord ?? '', style: chord),
+              if (seg.chord case final name? when name.isNotEmpty)
+                // The gap keeps a chord wider than its syllable off the next.
+                Padding(
+                  padding: const EdgeInsets.only(right: MonoPulseSpacing.sm),
+                  child: Text(name, style: chord),
+                )
+              else
+                Text('', style: chord),
               Text(seg.text.isEmpty ? ' ' : seg.text, style: lyric),
             ],
           ),
