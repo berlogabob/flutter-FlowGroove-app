@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../models/band.dart';
 import '../../models/user.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
+import '../../services/save_state.dart';
 import '../../services/analytics_service.dart';
 import '../../services/avatar_function_service.dart';
 import '../../theme/mono_pulse_theme.dart';
@@ -47,7 +49,6 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
   late Band _band;
   late TextEditingController _nameController;
   late TextEditingController _descriptionController;
-  bool _isSaving = false;
 
   @override
   void initState() {
@@ -327,14 +328,8 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: _isSaving ? null : () => _saveBandName(dialogContext),
-            child: _isSaving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Save'),
+            onPressed: () => _saveBandName(dialogContext),
+            child: const Text('Save'),
           ),
         ],
       ),
@@ -344,42 +339,43 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
   /// Save band name
   Future<void> _saveBandName(BuildContext dialogContext) async {
     final newName = _nameController.text.trim();
-    if (newName.isEmpty || newName == _opened.name) {
-      Navigator.pop(dialogContext);
-      return;
-    }
+    // Closed first: nothing is left to tap twice while the write is slow.
+    Navigator.pop(dialogContext);
+    if (newName.isEmpty || newName == _opened.name) return;
+    await _saveEdit(
+      _opened.copyWith(name: newName),
+      what: 'The band name',
+      text: newName,
+      synced: 'Band name updated successfully',
+    );
+  }
 
-    setState(() => _isSaving = true);
-
-    try {
-      final userAsync = ref.read(currentUserProvider);
-      final user = userAsync.value;
-      if (user == null) return;
-
-      final edited = _opened.copyWith(name: newName);
-      final service = ref.read(firestoreProvider);
-      await service.saveBandEdit(edited, original: _opened, uid: user.uid);
-
-      if (mounted) {
-        Navigator.pop(dialogContext);
-        showAppSnackBar(context, 'Band name updated successfully');
-      }
-    } catch (e, stack) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(
-            e,
-            what: 'Could not update the band name.',
-            stackTrace: stack,
-          ),
+  /// Saves one dialog's change and says where it is.
+  Future<void> _saveEdit(
+    Band edited, {
+    required String what,
+    required String text,
+    required String synced,
+  }) async {
+    final user = ref.read(currentUserProvider).value;
+    if (user == null) return;
+    final original = _opened;
+    final service = ref.read(firestoreProvider);
+    final result = await ref
+        .read(savesProvider.notifier)
+        .save(
+          account: user.uid,
+          id: const Uuid().v4(),
+          what: what,
+          text: text,
+          write: () =>
+              service.saveBandEdit(edited, original: original, uid: user.uid),
         );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
-    }
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      result.state == SaveState.synced ? synced : result.message,
+    );
   }
 
   /// Show dialog to edit description
@@ -403,14 +399,8 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: _isSaving ? null : () => _saveDescription(dialogContext),
-            child: _isSaving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Save'),
+            onPressed: () => _saveDescription(dialogContext),
+            child: const Text('Save'),
           ),
         ],
       ),
@@ -420,48 +410,18 @@ class _TheBandScreenState extends ConsumerState<TheBandScreen> {
   /// Save description
   Future<void> _saveDescription(BuildContext dialogContext) async {
     final newDescription = _descriptionController.text.trim();
-    if (newDescription == _opened.description) {
-      Navigator.pop(dialogContext);
-      return;
-    }
-
-    setState(() => _isSaving = true);
-
-    try {
-      final userAsync = ref.read(currentUserProvider);
-      final user = userAsync.value;
-      if (user == null) return;
-
-      final edited = _opened.copyWith(
+    Navigator.pop(dialogContext);
+    if (newDescription == (_opened.description ?? '')) return;
+    await _saveEdit(
+      _opened.copyWith(
         description: newDescription.isEmpty ? null : newDescription,
-      );
-      final service = ref.read(firestoreProvider);
-      await service.saveBandEdit(edited, original: _opened, uid: user.uid);
-
-      if (mounted) {
-        Navigator.pop(dialogContext);
-        showAppSnackBar(context, 'Description updated successfully');
-      }
-    } catch (e, stack) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(
-            e,
-            what: 'Could not update the description.',
-            stackTrace: stack,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
-    }
+      ),
+      what: 'The band description',
+      text: newDescription,
+      synced: 'Description updated successfully',
+    );
   }
 
-  /// The band as it was when the open dialog was opened: what the user typed
-  /// is compared with this, not with what a bandmate saved meanwhile.
   late Band _opened;
 
   /// Handle add song - navigate to add song screen with bandId.
