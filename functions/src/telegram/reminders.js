@@ -157,7 +157,23 @@ async function runDailyEventReminder({
     });
   }
 
+  await removeOldMarks(now);
   return null;
+}
+
+/**
+ * A mark sent more than LEAD ago is for a start that has passed, which is never
+ * reminded again. One small batch a run; the next hour takes the rest.
+ */
+async function removeOldMarks(now) {
+  const old = await db
+    .collection("telegramReminders")
+    .where("sentAt", "<", new Date(now.getTime() - LEAD).toISOString())
+    .limit(100)
+    .get();
+  const batch = db.batch();
+  old.docs.forEach((doc) => batch.delete(doc.ref));
+  await batch.commit();
 }
 
 exports.runDailyEventReminder = runDailyEventReminder;

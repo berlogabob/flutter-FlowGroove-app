@@ -211,4 +211,20 @@ describe("runDailyEventReminder (#57)", function () {
     await runDailyEventReminder({ now, notify });
     assert.equal(sent.length, 2);
   });
+
+  it("removes the marks of events that are over, a batch a run", async () => {
+    const marks = db.collection("telegramReminders");
+    const sentAt = (hoursAgo) =>
+      new Date(now.getTime() - hoursAgo * HOUR).toISOString();
+    for (let i = 0; i < 101; i++) {
+      await marks.doc(`old${i}`).set({ sentAt: sentAt(25) });
+    }
+    await marks.doc("fresh").set({ sentAt: sentAt(23) });
+    const run = () => runDailyEventReminder({ now, notify: async () => {} });
+
+    await run();
+    assert.equal((await marks.get()).size, 2);
+    await run();
+    assert.deepEqual((await marks.get()).docs.map((d) => d.id), ["fresh"]);
+  });
 });
