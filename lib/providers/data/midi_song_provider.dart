@@ -25,11 +25,16 @@ final _midiSongByUrlProvider = FutureProvider.family<MidiSongData, String>((
   return parseSmfSong(await fetch(fileUrl));
 });
 
-final midiSongProvider = FutureProvider.family<MidiSongData?, SongLabEntry>((
-  ref,
-  entry,
-) {
-  final fileUrl = entry.midiSong?.fileUrl;
-  if (fileUrl == null) return null;
-  return ref.watch(_midiSongByUrlProvider(fileUrl).future);
-});
+// Every copy of an entry is its own key, so a copy nobody watches is dropped.
+final midiSongProvider = FutureProvider.autoDispose
+    .family<MidiSongData?, SongLabEntry>((ref, entry) async {
+      final fileUrl = entry.midiSong?.fileUrl;
+      if (fileUrl == null) return null;
+      // `read(.future)` adds no listener: stay alive until the song is there.
+      final link = ref.keepAlive();
+      try {
+        return await ref.watch(_midiSongByUrlProvider(fileUrl).future);
+      } finally {
+        link.close();
+      }
+    });

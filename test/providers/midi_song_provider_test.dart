@@ -98,9 +98,8 @@ void main() {
     await container.read(midiSongProvider(entry(midiSong: meta)).future);
     const otherUrl = 'https://example.com/other.mid';
     await container.read(
-      midiSongProvider(
-        entry(midiSong: meta.copyWith(fileUrl: otherUrl)),
-      ).future,
+      midiSongProvider(entry(midiSong: meta.copyWith(fileUrl: otherUrl)))
+          .future,
     );
     expect(fetchedUrls, [url, otherUrl]);
   });
@@ -116,5 +115,18 @@ void main() {
     await pumpEventQueue();
     bytes.complete(smf());
     expect((await future)!.ppq, 96);
+  });
+
+  test('an entry copy nobody watches is not kept', () async {
+    final container = ProviderContainer(
+      overrides: [
+        midiSongBytesFetcherProvider.overrideWithValue((url) async => smf()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final provider = midiSongProvider(entry(midiSong: meta));
+    await container.read(provider.future);
+    await pumpEventQueue();
+    expect(container.exists(provider), isFalse);
   });
 }
