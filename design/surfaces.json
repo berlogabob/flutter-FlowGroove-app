@@ -697,33 +697,33 @@
   {
     "key": "profile_screen.PhotoOptions",
     "kind": "sheet",
-    "source": "lib/screens/profile_screen.dart:188",
+    "source": "lib/screens/profile_screen.dart:189",
     "widget": "PhotoOptions",
     "spec": "design/figcraft/specs/profile_currently_using.json"
   },
   {
     "key": "profile_screen.CustomButton",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:325",
+    "source": "lib/screens/profile_screen.dart:326",
     "widget": "CustomButton",
     "spec": "design/figcraft/specs/profile_link_telegram.json"
   },
   {
     "key": "profile_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:663",
+    "source": "lib/screens/profile_screen.dart:666",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/profile_sign_out.json"
   },
   {
     "key": "profile_screen._confirmAndDeleteAccount",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:698",
+    "source": "lib/screens/profile_screen.dart:701",
     "widget": "_confirmAndDeleteAccount",
     "spec": "design/figcraft/specs/profile_delete_account.json",
     "sources": [
-      "lib/screens/profile_screen.dart:698",
-      "lib/screens/profile_screen.dart:725"
+      "lib/screens/profile_screen.dart:701",
+      "lib/screens/profile_screen.dart:728"
     ]
   },
   {
