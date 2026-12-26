@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/setlist.dart';
@@ -260,6 +262,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Songs (0)'), findsOneWidget);
       verifyNever(repo.deleteSong(any));
+    });
+
+    testWidgets('20 songs offline finish soon, saved on this phone', (
+      tester,
+    ) async {
+      when(repo.saveSong(any, uid: anyNamed('uid')))
+          .thenAnswer((_) => Completer<void>().future);
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: overrides(const []),
+      );
+      await tester.tap(find.byTooltip('Library actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paste a list'));
+      await tester.pumpAndSettle();
+      await _pasteAndConfirm(
+        tester,
+        [for (var i = 0; i < 20; i++) 'Song $i'].join('\n'),
+      );
+      // All sent at once, with something on screen meanwhile.
+      verify(repo.saveSong(any, uid: 'test-user-id')).called(20);
+      expect(find.textContaining('Saving 20 songs'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('20 songs added · saved on this phone'), findsOneWidget);
     });
   });
 }

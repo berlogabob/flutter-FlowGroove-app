@@ -13,6 +13,7 @@ import '../../../../providers/data/data_providers.dart';
 import '../../../../services/paste/pasted_song_parser.dart';
 import '../../../../theme/mono_pulse_theme.dart';
 import '../../../../utils/snackbar.dart';
+import '../../../../utils/user_message.dart';
 import '../../../../widgets/app_badge.dart';
 import '../../../../widgets/app_card.dart';
 import '../../../../widgets/app_sheet.dart';
@@ -50,11 +51,13 @@ Widget _framed(BuildContext context, Widget child) => Padding(
 
 /// Paste -> review -> save. Returns the songs in pasted order (matched library
 /// songs plus newly saved ones), or null when cancelled or nothing was added.
+/// [onQueued] is called when the server had not answered for some of them.
 Future<List<Song>?> pasteSongs({
   required BuildContext context,
   required WidgetRef ref,
   required List<Song> library,
   String? bandId,
+  VoidCallback? onQueued,
 }) async {
   final text = await showAppSheet<String>(
     context: context,
@@ -80,14 +83,9 @@ Future<List<Song>?> pasteSongs({
     return null;
   }
   final repo = ref.read(songRepositoryProvider);
-  final songs = <Song>[];
   var failed = 0;
-  for (final row in reviewed) {
-    final existing = row.existing;
-    if (existing != null) {
-      songs.add(existing);
-      continue;
-    }
+  var queued = false;
+  Future<Song?> save(ReviewedSong row) async {
     final now = DateTime.now();
     final song = Song(
       id: const Uuid().v4(),
@@ -98,21 +96,35 @@ Future<List<Song>?> pasteSongs({
       updatedAt: now,
     );
     try {
-      if (bandId != null) {
-        await awaitServerAck(repo.saveBandSong(song, bandId));
-      } else {
-        await awaitServerAck(repo.saveSong(song, uid: uid));
-      }
-      songs.add(song);
+      final ack = await awaitOneOfMany(
+        bandId != null
+            ? repo.saveBandSong(song, bandId)
+            : repo.saveSong(song, uid: uid),
+        what: "Couldn't save ${song.title}.",
+      );
+      if (ack == WriteAck.queued) queued = true;
+      return song;
     } catch (e, stackTrace) {
       // Offline: the write sits in Firestore's queue and syncs later.
       if (ApiError.fromException(e, stackTrace: stackTrace).isNetwork) {
-        songs.add(song);
-      } else {
-        failed++;
+        queued = true;
+        return song;
       }
+      failed++;
+      return null;
     }
   }
+
+  final fresh = reviewed.where((row) => row.existing == null).length;
+  if (fresh > 1 && context.mounted) {
+    showAppSnackBar(context, 'Saving $fresh songs…');
+  }
+  // All at once, in pasted order: one by one, each would wait by itself.
+  final songs = (await Future.wait([
+    for (final row in reviewed)
+      if (row.existing != null) Future.value(row.existing) else save(row),
+  ])).nonNulls.toList();
+  if (queued) onQueued?.call();
   if (failed > 0) {
     showGlobalSnackBar(
       failed == 1 ? "Couldn't save 1 song" : "Couldn't save $failed songs",
@@ -122,7 +134,26 @@ Future<List<Song>?> pasteSongs({
   return songs.isEmpty ? null : songs;
 }
 
-String songsAddedMessage(int n) => n == 1 ? '1 song added' : '$n songs added';
+String songsAddedMessage(int n, {bool onPhone = false}) =>
+    '${n == 1 ? '1 song added' : '$n songs added'}'
+    '${onPhone ? savedOnPhone : ''}';
+
+const savedOnPhone = ' · saved on this phone';
+
+/// One write of many. It waits a moment only: after that the write stays
+/// queued on the phone, and a later refusal is reported when it comes.
+Future<WriteAck> awaitOneOfMany(Future<void> write, {required String what}) =>
+    awaitServerAck(
+      write,
+      deadline: const Duration(seconds: 2),
+      onLate: (error, stackTrace) {
+        if (error == null) return;
+        showGlobalSnackBar(
+          userMessage(error, what: what, stackTrace: stackTrace),
+          error: true,
+        );
+      },
+    );
 
 class PasteListInputSheet extends StatefulWidget {
   const PasteListInputSheet({super.key});

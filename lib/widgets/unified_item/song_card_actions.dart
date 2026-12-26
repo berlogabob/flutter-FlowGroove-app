@@ -420,14 +420,16 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                 : ref.read(bandSongsProvider(bandId)))
             .value ??
         const <Song>[];
+    var onPhone = false;
     final added = await pasteSongs(
       context: context,
       ref: ref,
       library: library,
       bandId: bandId,
+      onQueued: () => onPhone = true,
     );
     if (added == null || !mounted) return;
-    showAppSnackBar(context, songsAddedMessage(added.length));
+    showAppSnackBar(context, songsAddedMessage(added.length, onPhone: onPhone));
   }
 
   /// A viewer in every band (UX audit P1-11): "Add to band…" stays in the
