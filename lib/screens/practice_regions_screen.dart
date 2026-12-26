@@ -32,6 +32,7 @@ import '../repositories/metronome_session_repository.dart';
 import '../services/audio/audio_analysis.dart';
 import '../services/audio/audio_markers.dart';
 import '../services/audio/audio_note_edit.dart';
+import '../services/audio/audio_scan.dart';
 import '../services/audio/m4a_muxer.dart';
 import '../services/audio/mp3_encoder.dart';
 import '../services/audio/song_peaks.dart';

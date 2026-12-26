@@ -36,7 +36,7 @@ extension _ManualSetup on _PracticeRegionsScreenState {
           final pcm = await _ensurePcm();
           return pcm == null || pcm.isEmpty
               ? null
-              : estimateGrid(pcm, 22050, hintBpm: _songBpm());
+              : (await audioScan.tempo(pcm, hintBpm: _songBpm())).tempo;
         },
         fileMarkers: () async {
           try {
@@ -52,13 +52,13 @@ extension _ManualSetup on _PracticeRegionsScreenState {
           final pcm = await _ensurePcm();
           return pcm == null || pcm.isEmpty
               ? const []
-              : sectionCuts(pcm, 22050, grid: grid);
+              : audioScan.sections(pcm, grid: grid);
         },
         findStructure: (grid) async {
           final pcm = await _ensurePcm();
           return pcm == null || pcm.isEmpty
               ? null
-              : compute(analyseStructureRequest, (pcm, grid));
+              : audioScan.structure(pcm, grid);
         },
         songSectionNames: [
           for (final section in song?.sections ?? <Section>[]) section.name,

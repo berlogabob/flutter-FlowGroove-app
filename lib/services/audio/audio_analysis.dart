@@ -1,6 +1,9 @@
 /// On-device song analysis for the practice-regions auto slicer: transient
 /// onsets (MPC-style chop) and a tempo grid suggestion (BPM + first downbeat).
 /// Pure Dart over mono PCM; run on the decoded song the screen already holds.
+///
+/// A function named `...Steps` does the same work in steps of a few ms: the
+/// last value is the result, those before it are pauses (see `AudioScan`).
 library;
 
 import 'dart:math';
@@ -11,12 +14,34 @@ import '../../models/audio_region.dart';
 /// Analysis block in samples (~11.6 ms at 22.05 kHz, ~5.8 ms at 44.1 kHz).
 const _hop = 256;
 
+/// Samples a scan reads between two pauses (about 6 s of sound).
+const _pace = 512 * _hop;
+
 /// Onset strength per [_hop] block: positive change in log energy.
-List<double> onsetEnvelope(Int16List pcm) {
+List<double> onsetEnvelope(Int16List pcm) => onsetEnvelopeSteps(pcm).last!;
+
+Iterable<List<double>?> onsetEnvelopeSteps(Int16List pcm) sync* {
   final n = pcm.length ~/ _hop;
   final env = List<double>.filled(n, 0);
   var prev = 0.0;
-  for (var i = 0; i < n; i++) {
+  for (var i = 0; i < n; i += _pace ~/ _hop) {
+    prev = _readEnvelope(pcm, env, i, min(n, i + _pace ~/ _hop), prev);
+    yield null;
+  }
+  yield env;
+}
+
+/// Fills blocks [from] to [to]; [before] and the result are the level before
+/// the first and of the last one.
+double _readEnvelope(
+  Int16List pcm,
+  List<double> env,
+  int from,
+  int to,
+  double before,
+) {
+  var prev = before;
+  for (var i = from; i < to; i++) {
     var energy = 0.0;
     for (var j = i * _hop; j < (i + 1) * _hop; j++) {
       energy += pcm[j] * pcm[j];
@@ -25,7 +50,7 @@ List<double> onsetEnvelope(Int16List pcm) {
     if (i > 0) env[i] = max(0, level - prev);
     prev = level;
   }
-  return env;
+  return prev;
 }
 
 double _blockMs(num block, int sampleRate) =>
@@ -38,8 +63,21 @@ List<int> detectOnsets(
   int sampleRate, {
   double sensitivity = 1.5,
   int minGapMs = 80,
+}) => onsetsIn(
+  onsetEnvelope(pcm),
+  sampleRate,
+  sensitivity: sensitivity,
+  minGapMs: minGapMs,
+);
+
+/// [detectOnsets] for sound that was scanned before: [env] is its
+/// [onsetEnvelope].
+List<int> onsetsIn(
+  List<double> env,
+  int sampleRate, {
+  double sensitivity = 1.5,
+  int minGapMs = 80,
 }) {
-  final env = onsetEnvelope(pcm);
   if (env.length < 3) return const [];
   final mean = env.reduce((a, b) => a + b) / env.length;
   final sd = sqrt(
@@ -73,9 +111,20 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
   Int16List pcm,
   int sampleRate, {
   double? hintBpm,
-}) {
-  if (pcm.length < sampleRate * 4) return null;
-  final env = onsetEnvelope(pcm);
+}) => estimateGridSteps(pcm, sampleRate, hintBpm: hintBpm).last;
+
+/// [envelope] is the sound's [onsetEnvelope], when it is there already.
+Iterable<({double bpm, int firstDownbeatMs})?> estimateGridSteps(
+  Int16List pcm,
+  int sampleRate, {
+  double? hintBpm,
+  List<double>? envelope,
+}) sync* {
+  if (pcm.length < sampleRate * 4) {
+    yield null;
+    return;
+  }
+  final env = envelope ?? onsetEnvelope(pcm);
   final mean = env.reduce((a, b) => a + b) / env.length;
   final x = [for (final e in env) e - mean];
 
@@ -98,6 +147,7 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
     final score =
         ac(lag.round()) + ac((2 * lag).round()) + ac((4 * lag).round());
     if (score > bestScore) (bestScore, coarse) = (score, bpm);
+    yield null;
   }
   // Mean envelope on a beat comb; averaging over the whole song makes a
   // fine BPM search far more precise than the autocorrelation lag alone.
@@ -119,7 +169,7 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
     return n == 0 ? 0 : s / n;
   }
 
-  ({double period, double phase}) refine(double center) {
+  Iterable<({double period, double phase})?> refine(double center) sync* {
     var period = lagOf(center);
     var phase = 0.0;
     var score = -1.0;
@@ -129,14 +179,24 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
         final v = comb(o.toDouble(), p);
         if (v > score) (score, period, phase) = (v, p, o.toDouble());
       }
+      yield null;
     }
-    return (period: period, phase: phase);
+    yield (period: period, phase: phase);
   }
 
-  var refined = refine(coarse);
+  ({double period, double phase})? found;
+  for (found in refine(coarse)) {
+    yield null;
+  }
+  var refined = found!;
   final measured = 60 * sampleRate / (refined.period * _hop);
   final metered = meterBpm(env, sampleRate / _hop, measured);
-  if (metered != measured) refined = refine(metered);
+  if (metered != measured) {
+    for (found in refine(metered)) {
+      yield null;
+    }
+    refined = found!;
+  }
   var period = refined.period;
   var phase = refined.phase;
   var bpm = 60 * sampleRate / (period * _hop);
@@ -156,7 +216,11 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
     final o = phase + k * period;
     if (comb(o, 4 * period) > comb(down, 4 * period)) down = o;
   }
-  final lowEnv = _lowEnvelope(pcm, sampleRate);
+  List<double>? low;
+  for (low in _lowEnvelopeSteps(pcm, sampleRate)) {
+    yield null;
+  }
+  final lowEnv = low!;
   final lowScores = [
     for (var k = 0; k < 4; k++)
       comb(phase + k * period, 4 * period, envelope: lowEnv),
@@ -167,7 +231,10 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
   if (lowMean > 0 && lowMax / lowMean >= 1.1) {
     down = phase + lowScores.indexOf(lowMax) * period;
   }
-  final kick = firstKickSeconds(pcm, sampleRate);
+  double? kick;
+  for (kick in firstKickSteps(pcm, sampleRate)) {
+    yield null;
+  }
   final phaseSeconds = phase * _hop / sampleRate;
   final beatSeconds = period * _hop / sampleRate;
   final k = kickDownbeatIndex(
@@ -177,20 +244,24 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
     ((down - phase) / period).round(),
   );
   down = phase + k * period;
-  final fit = fitBeats(
+  ({double downbeat, double beat})? fit;
+  for (fit in _fitBeatsSteps(
     pcm,
     sampleRate,
     _blockMs(down, sampleRate) / 1000,
     period * _hop / sampleRate,
-  );
+  )) {
+    yield null;
+  }
   if (fit == null) {
-    return (
+    yield (
       bpm: snapBpm(bpm),
       firstDownbeatMs: _blockMs(down, sampleRate).round(),
     );
+    return;
   }
   final fitted = 60 / fit.beat;
-  return (
+  yield (
     // Whole when the fit says whole (the engines that only run a whole BPM
     // need it exact), else to a thousandth: a click follows this tempo, and
     // a hundredth of a BPM is 20 ms by the end of four minutes.
@@ -210,10 +281,24 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
   int sampleRate,
   double downbeat,
   double beat,
-) {
+) => _fitBeatsSteps(pcm, sampleRate, downbeat, beat).last;
+
+Iterable<({double downbeat, double beat})?> _fitBeatsSteps(
+  Int16List pcm,
+  int sampleRate,
+  double downbeat,
+  double beat,
+) sync* {
   const span = _hop ~/ _fitStep;
-  if (pcm.length ~/ _fitStep <= 2 * span || beat <= 0) return null;
-  final level = _stepLevels(pcm);
+  if (pcm.length ~/ _fitStep <= 2 * span || beat <= 0) {
+    yield null;
+    return;
+  }
+  Float64List? levels;
+  for (levels in _stepLevelsSteps(pcm)) {
+    yield null;
+  }
+  final level = levels!;
   final step = _fitStep / sampleRate;
   var (a, b) = (downbeat, beat);
   // Wide first: the search leaves the first beat up to a block and a half
@@ -235,7 +320,8 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
       step: step,
       within: within,
     );
-    if (line == null) return null;
+    yield null;
+    if (line == null) return;
     (a, b) = (line.a, line.b);
   }
   final stand = _standing(level, step, a, b);
@@ -243,7 +329,7 @@ double snapBpm(double bpm) => (bpm - bpm.round()).abs() <= 0.05
       _holds(stand, pcm.length / sampleRate / b) &&
       (b - beat).abs() <= beat * 0.002 &&
       (a - downbeat).abs() <= 0.05;
-  return agrees ? (downbeat: a, beat: b) : null;
+  yield agrees ? (downbeat: a, beat: b) : null;
 }
 
 /// How far from a line a hit still stands on it, in seconds. A band on a
@@ -430,17 +516,37 @@ const _fitStep = 32;
 /// the attack of a hit and little of its body: the boom of a kick swells
 /// and falls 60 times a second, and measured whole, each swell is a hit of
 /// its own up to a tenth of a second after the real one.
-Float64List _stepLevels(Int16List pcm) {
+Float64List _stepLevels(Int16List pcm) => _stepLevelsSteps(pcm).last!;
+
+Iterable<Float64List?> _stepLevelsSteps(Int16List pcm) sync* {
   const span = _hop ~/ _fitStep;
   final n = pcm.length ~/ _fitStep;
   final level = Float64List(max(0, n - span + 1));
+  var energy = 0.0;
+  for (var i = 0; i < n; i += _pace ~/ _fitStep) {
+    final to = min(n, i + _pace ~/ _fitStep);
+    energy = _readStepLevels(pcm, level, i, to, energy);
+    yield null;
+  }
+  yield level;
+}
+
+/// Fills steps [from] to [to] and gives the energy it ended with.
+double _readStepLevels(
+  Int16List pcm,
+  Float64List level,
+  int from,
+  int to,
+  double before,
+) {
+  const span = _hop ~/ _fitStep;
   double change(int j) {
     final d = (pcm[j] - (j > 0 ? pcm[j - 1] : 0)).toDouble();
     return d * d;
   }
 
-  var energy = 0.0;
-  for (var i = 0; i < n; i++) {
+  var energy = before;
+  for (var i = from; i < to; i++) {
     for (var j = i * _fitStep; j < (i + 1) * _fitStep; j++) {
       energy += change(j);
     }
@@ -451,19 +557,38 @@ Float64List _stepLevels(Int16List pcm) {
     }
     if (i >= span - 1) level[i - span + 1] = log(1 + max(0, energy) / _hop);
   }
-  return level;
+  return energy;
 }
 
 /// The onset envelope of what is below about 150 Hz: the kick.
-List<double> _lowEnvelope(Int16List pcm, int sampleRate) {
+List<double> _lowEnvelope(Int16List pcm, int sampleRate) =>
+    _lowEnvelopeSteps(pcm, sampleRate).last!;
+
+Iterable<List<double>?> _lowEnvelopeSteps(Int16List pcm, int sampleRate) sync* {
   final lowPcm = Int16List(pcm.length);
   final alpha = 1 - exp(-2 * pi * 150 / sampleRate);
   var low = 0.0;
-  for (var i = 0; i < pcm.length; i++) {
+  for (var i = 0; i < pcm.length; i += _pace) {
+    low = _lowPass(pcm, lowPcm, i, min(pcm.length, i + _pace), alpha, low);
+    yield null;
+  }
+  yield* onsetEnvelopeSteps(lowPcm);
+}
+
+double _lowPass(
+  Int16List pcm,
+  Int16List lowPcm,
+  int from,
+  int to,
+  double alpha,
+  double before,
+) {
+  var low = before;
+  for (var i = from; i < to; i++) {
     low += alpha * (pcm[i] - low);
     lowPcm[i] = low.round();
   }
-  return onsetEnvelope(lowPcm);
+  return low;
 }
 
 /// Where the bars of a song start, in ms, for its bar 0, 1, 2 ..., followed
@@ -931,44 +1056,73 @@ int kickDownbeatIndex(double? kick, double phase, double period, int comb) {
 
 /// First low-band drum entry, using kick.lua's cascaded 110 Hz biquads and
 /// 10 ms energy buckets. Null for silence; callers gate against the beat phase.
-double? firstKickSeconds(Int16List pcm, int sampleRate) {
-  if (sampleRate <= 220 || pcm.isEmpty) return null;
-  final w = 2 * pi * 110 / sampleRate;
-  final c = cos(w);
-  final alpha = sin(w) / (2 * 0.70710678);
-  final a0 = 1 + alpha;
-  final b0 = (1 - c) / (2 * a0);
-  final b1 = (1 - c) / a0;
-  final a1 = -2 * c / a0;
-  final a2 = (1 - alpha) / a0;
+double? firstKickSeconds(Int16List pcm, int sampleRate) =>
+    firstKickSteps(pcm, sampleRate).last;
+
+Iterable<double?> firstKickSteps(Int16List pcm, int sampleRate) sync* {
+  if (sampleRate <= 220 || pcm.isEmpty) {
+    yield null;
+    return;
+  }
+  final filter = _KickFilter(sampleRate);
+  for (var i = 0; i < pcm.length; i += _pace) {
+    filter.read(pcm, i, min(pcm.length, i + _pace));
+    yield null;
+  }
+  yield kickEntrySeconds(filter.finish(), 100);
+}
+
+class _KickFilter {
+  _KickFilter(this.sampleRate) {
+    final w = 2 * pi * 110 / sampleRate;
+    final c = cos(w);
+    final alpha = sin(w) / (2 * 0.70710678);
+    final a0 = 1 + alpha;
+    b0 = (1 - c) / (2 * a0);
+    b1 = (1 - c) / a0;
+    a1 = -2 * c / a0;
+    a2 = (1 - alpha) / a0;
+  }
+
+  final int sampleRate;
+  late final double b0;
+  late final double b1;
+  late final double a1;
+  late final double a2;
   double z1 = 0;
   double z2 = 0;
   double z3 = 0;
   double z4 = 0;
   double sum = 0;
-  var bucket = 0;
-  var count = 0;
+  int bucket = 0;
+  int count = 0;
   final low = <double>[];
-  for (var i = 0; i < pcm.length; i++) {
-    final next = i * 100 ~/ sampleRate;
-    if (next != bucket) {
-      low.add(sum / count);
-      bucket = next;
-      sum = 0;
-      count = 0;
+
+  void read(Int16List pcm, int from, int to) {
+    for (var i = from; i < to; i++) {
+      final next = i * 100 ~/ sampleRate;
+      if (next != bucket) {
+        low.add(sum / count);
+        bucket = next;
+        sum = 0;
+        count = 0;
+      }
+      final x = pcm[i] / 32768;
+      final y = b0 * x + z1;
+      z1 = b1 * x - a1 * y + z2;
+      z2 = b0 * x - a2 * y;
+      final value = b0 * y + z3;
+      z3 = b1 * y - a1 * value + z4;
+      z4 = b0 * y - a2 * value;
+      sum += value * value;
+      count++;
     }
-    final x = pcm[i] / 32768;
-    final y = b0 * x + z1;
-    z1 = b1 * x - a1 * y + z2;
-    z2 = b0 * x - a2 * y;
-    final value = b0 * y + z3;
-    z3 = b1 * y - a1 * value + z4;
-    z4 = b0 * y - a2 * value;
-    sum += value * value;
-    count++;
   }
-  if (count > 0) low.add(sum / count);
-  return kickEntrySeconds(low, 100);
+
+  List<double> finish() {
+    if (count > 0) low.add(sum / count);
+    return low;
+  }
 }
 
 /// Pure envelope decoder, also used by the Lua reference's synthetic checks.
@@ -1027,7 +1181,19 @@ List<({int ms, double strength})> sectionCuts(
   int sampleRate, {
   AudioGrid? grid,
   int? windowUnits,
-}) {
+}) => sectionCutSteps(
+  pcm,
+  sampleRate,
+  grid: grid,
+  windowUnits: windowUnits,
+).last!;
+
+Iterable<List<({int ms, double strength})>?> sectionCutSteps(
+  Int16List pcm,
+  int sampleRate, {
+  AudioGrid? grid,
+  int? windowUnits,
+}) sync* {
   final durationMs = pcm.length * 1000 ~/ sampleRate;
   final unitMs = grid?.barMs ?? 2000.0;
   // ~6 s each side, in whole 4-bar phrases: 4 bars of a fast song is too
@@ -1041,54 +1207,22 @@ List<({int ms, double strength})> sectionCuts(
   final starts = [
     for (var t = startMs; t + unitMs <= durationMs; t += unitMs) t,
   ];
-  if (starts.length < 2 * window + 1) return const [];
+  if (starts.length < 2 * window + 1) {
+    yield const [];
+    return;
+  }
 
-  // Two one-pole low-passes split the signal into <200 Hz, mid, >2.5 kHz.
-  double alpha(double hz) => 1 - exp(-2 * pi * hz / sampleRate);
-  final a1 = alpha(200);
-  final a2 = alpha(2500);
-  final env = onsetEnvelope(pcm);
-  var lp1 = 0.0;
-  var lp2 = 0.0;
-  var sample = 0;
+  List<double>? onsets;
+  for (onsets in onsetEnvelopeSteps(pcm)) {
+    yield null;
+  }
+  final bands = _Bands(pcm, sampleRate, onsets!);
   final features = <List<double>>[];
   for (final t in starts) {
     final from = (t * sampleRate / 1000).round();
     final to = min(pcm.length, ((t + unitMs) * sampleRate / 1000).round());
-    var all = 0.0;
-    var low = 0.0;
-    var mid = 0.0;
-    var high = 0.0;
-    var crossings = 0;
-    for (; sample < from; sample++) {
-      lp1 += a1 * (pcm[sample] - lp1);
-      lp2 += a2 * (pcm[sample] - lp2);
-    }
-    for (var i = from; i < to; i++, sample++) {
-      final s = pcm[i].toDouble();
-      lp1 += a1 * (s - lp1);
-      lp2 += a2 * (s - lp2);
-      all += s * s;
-      low += lp1 * lp1;
-      mid += (lp2 - lp1) * (lp2 - lp1);
-      high += (s - lp2) * (s - lp2);
-      if (i > from && (s >= 0) != (pcm[i - 1] >= 0)) crossings++;
-    }
-    final n = max(1, to - from);
-    final b0 = from ~/ 256;
-    final b1 = min(env.length, to ~/ 256);
-    var hits = 0.0;
-    for (var b = b0; b < b1; b++) {
-      hits += env[b];
-    }
-    features.add([
-      log(1 + all / n),
-      log(1 + low / n),
-      log(1 + mid / n),
-      log(1 + high / n),
-      crossings / n,
-      hits / max(1, b1 - b0),
-    ]);
+    features.add(bands.read(from, to));
+    yield null;
   }
   for (var f = 0; f < features.first.length; f++) {
     final column = [for (final row in features) row[f]];
@@ -1148,13 +1282,66 @@ List<({int ms, double strength})> sectionCuts(
   for (final k in peaks) {
     if (picked.every((p) => (p - k).abs() >= window)) picked.add(k);
   }
-  return [
+  yield [
     for (final k in picked)
       (
         ms: starts[k].round(),
         strength: sd == 0 ? 0.0 : (novelty[k] - mean) / sd,
       ),
   ];
+}
+
+/// The texture of a song from one place to the next: two one-pole low-passes
+/// split it into <200 Hz, mid, >2.5 kHz.
+class _Bands {
+  _Bands(this.pcm, int sampleRate, this.env)
+    : a1 = 1 - exp(-2 * pi * 200 / sampleRate),
+      a2 = 1 - exp(-2 * pi * 2500 / sampleRate);
+
+  final Int16List pcm;
+  final List<double> env;
+  final double a1;
+  final double a2;
+  double lp1 = 0;
+  double lp2 = 0;
+  int sample = 0;
+
+  List<double> read(int from, int to) {
+    var all = 0.0;
+    var low = 0.0;
+    var mid = 0.0;
+    var high = 0.0;
+    var crossings = 0;
+    for (; sample < from; sample++) {
+      lp1 += a1 * (pcm[sample] - lp1);
+      lp2 += a2 * (pcm[sample] - lp2);
+    }
+    for (var i = from; i < to; i++, sample++) {
+      final s = pcm[i].toDouble();
+      lp1 += a1 * (s - lp1);
+      lp2 += a2 * (s - lp2);
+      all += s * s;
+      low += lp1 * lp1;
+      mid += (lp2 - lp1) * (lp2 - lp1);
+      high += (s - lp2) * (s - lp2);
+      if (i > from && (s >= 0) != (pcm[i - 1] >= 0)) crossings++;
+    }
+    final n = max(1, to - from);
+    final b0 = from ~/ 256;
+    final b1 = min(env.length, to ~/ 256);
+    var hits = 0.0;
+    for (var b = b0; b < b1; b++) {
+      hits += env[b];
+    }
+    return [
+      log(1 + all / n),
+      log(1 + low / n),
+      log(1 + mid / n),
+      log(1 + high / n),
+      crossings / n,
+      hits / max(1, b1 - b0),
+    ];
+  }
 }
 
 /// The [count] strongest of [cuts], in time order.
@@ -1175,10 +1362,25 @@ int suggestedSectionCuts(
 /// the band. Null when the song plays on the grid from its start (a guitar
 /// riff the drums join later is on the grid), when the band is in within
 /// two bars, or when no entry is found. [pcm] is at [sampleRate].
-int? freeTimeEntryMs(Int16List pcm, int sampleRate, AudioGrid grid) {
-  final kick = firstKickSeconds(pcm, sampleRate);
-  if (kick == null || !grid.bpm.isFinite || grid.bpm <= 0) return null;
-  final level = _stepLevels(pcm);
+int? freeTimeEntryMs(Int16List pcm, int sampleRate, AudioGrid grid) =>
+    freeTimeEntrySteps(pcm, sampleRate, grid).last;
+
+Iterable<int?> freeTimeEntrySteps(
+  Int16List pcm,
+  int sampleRate,
+  AudioGrid grid,
+) sync* {
+  double? kick;
+  for (kick in firstKickSteps(pcm, sampleRate)) {
+    yield null;
+  }
+  yield null;
+  if (kick == null || !grid.bpm.isFinite || grid.bpm <= 0) return;
+  Float64List? levels;
+  for (levels in _stepLevelsSteps(pcm)) {
+    yield null;
+  }
+  final level = levels!;
   final step = _fitStep / sampleRate;
   final beats = grid.beatsPerBar;
   var (on, all, count, bars) = (0.0, 0.0, 0, 0);
@@ -1202,8 +1404,8 @@ int? freeTimeEntryMs(Int16List pcm, int sampleRate, AudioGrid grid) {
       bars + 1,
     );
   }
-  if (bars < 2) return null;
-  return _holds((on: on, all: all, count: count), bars * beats * 1.0)
+  if (bars < 2) return;
+  yield _holds((on: on, all: all, count: count), bars * beats * 1.0)
       ? null
       : (kick * 1000).round();
 }

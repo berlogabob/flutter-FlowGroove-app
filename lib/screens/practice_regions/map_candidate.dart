@@ -260,7 +260,7 @@ _analyseSongRequest((Int16List, int, double?, AudioGrid?, int) request) {
   final grid = detected == null
       ? existingGrid
       : gridOfSong(pcm, detected, durationMs, hintBpm);
-  final structure = grid == null ? null : analyseStructureRequest((pcm, grid));
+  final structure = grid == null ? null : structureSteps((pcm, grid)).last;
   if (structure != null) return (grid: grid, structure: structure, cuts: []);
   final changes = sectionCuts(pcm, 22050, grid: grid);
   final cuts = topSectionCuts(
