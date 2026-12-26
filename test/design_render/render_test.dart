@@ -253,8 +253,15 @@ void main() {
                     ? 'ok'
                     : classified.overflows;
               }
-              if (classified.failures.isNotEmpty) {
-                fail(classified.failures.join('\n'));
+              // An overflow is the yellow and black stripes a user sees. The
+              // matrix run records them for review; the normal run fails.
+              final broken = [
+                ...classified.failures,
+                if (!matrix && classified.overflows.isNotEmpty)
+                  'overflow: ${classified.overflows}',
+              ];
+              if (broken.isNotEmpty) {
+                fail(broken.join('\n'));
               }
             }
             expect(find.byType(ErrorWidget), findsNothing);
