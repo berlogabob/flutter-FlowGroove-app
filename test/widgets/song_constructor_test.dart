@@ -204,6 +204,54 @@ void main() {
       expect(capturedSections!.first.name, equals('Intro'));
     });
 
+    testWidgets('two deleted sections come back in any order', (tester) async {
+      List<Section>? kept;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SongConstructor(
+              embedded: true,
+              initialSections: [
+                Section(id: '1', name: 'Intro'),
+                Section(id: '2', name: 'Verse'),
+              ],
+              onChange: (sections) => kept = sections,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('section_delete_2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('section_delete_1')));
+      await tester.pumpAndSettle();
+      expect(kept, isEmpty);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(kept!.map((s) => s.id), ['1', '2']);
+    });
+
+    testWidgets('Undo after the form is closed does no harm', (tester) async {
+      Widget app(Widget body) => MaterialApp(home: Scaffold(body: body));
+      await tester.pumpWidget(
+        app(
+          SongConstructor(
+            embedded: true,
+            initialSections: [Section(id: '1', name: 'Intro')],
+          ),
+        ),
+      );
+      await tester.drag(find.text('Intro'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(app(const SizedBox()));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('auto-generate creates sections', (tester) async {
       final sections = [Section(id: '1', name: 'Intro')];
 

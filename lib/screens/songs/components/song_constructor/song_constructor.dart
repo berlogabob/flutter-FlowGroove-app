@@ -142,8 +142,11 @@ class _SongConstructorState extends State<SongConstructor> {
       actionLabel: 'Undo',
       analyticsAction: 'section_delete',
       onAction: () {
+        if (!mounted) return;
         setState(() {
-          _sections.insert(index, deletedSection);
+          // Others may have been deleted since.
+          _sections = [..._sections]
+            ..insert(index.clamp(0, _sections.length), deletedSection);
         });
         _notifyChange();
       },
@@ -338,50 +341,15 @@ class _SongConstructorState extends State<SongConstructor> {
                           ],
                         ),
                       ),
+                      // Swipe right edits, and the card stays.
                       confirmDismiss: (direction) async {
                         if (direction == DismissDirection.endToStart) {
-                          // Swipe left - delete with undo snackbar
-                          final sectionIndex = _sections.indexWhere(
-                            (s) => s.id == section.id,
-                          );
-                          if (sectionIndex != -1) {
-                            final deletedSection = _sections[sectionIndex];
-                            setState(() {
-                              _sections = _sections
-                                  .where((s) => s.id != section.id)
-                                  .toList();
-                            });
-                            _notifyChange();
-
-                            if (mounted) {
-                              showAppSnackBar(
-                                context,
-                                'Section "${deletedSection.name}" deleted',
-                                actionLabel: 'Undo',
-                                analyticsAction: 'section_delete',
-                                onAction: () {
-                                  setState(() {
-                                    _sections.insert(
-                                      sectionIndex,
-                                      deletedSection,
-                                    );
-                                  });
-                                  _notifyChange();
-                                },
-                              );
-                            }
-                          }
-                          return true; // Dismiss the item
-                        } else if (direction == DismissDirection.startToEnd) {
-                          // Swipe right - edit
-                          _editSection(section);
-                          return false; // Don't dismiss
+                          return true;
                         }
+                        _editSection(section);
                         return false;
                       },
-                      onDismissed: (direction) {
-                        // Item was dismissed - already handled in confirmDismiss
-                      },
+                      onDismissed: (_) => _deleteSection(section),
                       child: SectionCard(
                         key: ValueKey(section.id),
                         section: section,
