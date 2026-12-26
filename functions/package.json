@@ -5,7 +5,7 @@
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "start": "npm run shell",
-    "deploy": "npm test && firebase deploy --only functions",
+    "deploy": "npm test && npm run test:storage-rules && firebase deploy --only functions",
     "logs": "firebase functions:log",
     "migration:dry-run": "node scripts/library-migration-dry-run.js",
     "migration:write-run": "node scripts/library-migration-write-run.js",

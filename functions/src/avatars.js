@@ -30,6 +30,32 @@ function assertAllowedHost(url, suffixes) {
   }
 }
 
+const PHOTO_TIMEOUT_MS = 15 * 1000;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+async function fetchPhoto(fetchFn, url, what) {
+  const res = await fetchFn(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    throw new functions.https.HttpsError(
+      "internal",
+      `Failed to fetch ${what}: ${res.status}`,
+    );
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of res.body) {
+    size += chunk.length;
+    if (size > MAX_PHOTO_BYTES) {
+      throw new functions.https.HttpsError("internal", `${what} is too large.`);
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 function defaultBucket() {
   return admin.storage().bucket();
 }
@@ -90,14 +116,7 @@ function makeImportTelegramAvatar({ getTelegram, getBucket, fetchImpl } = {}) {
     const fileLink = await telegram.getFileLink(fileId);
     const fetchFn = fetchImpl || fetch;
     assertAllowedHost(fileLink.toString(), ["telegram.org"]);
-    const res = await fetchFn(fileLink.toString(), { redirect: "error" });
-    if (!res.ok) {
-      throw new functions.https.HttpsError(
-        "internal",
-        `Failed to fetch Telegram file: ${res.status}`,
-      );
-    }
-    const buffer = Buffer.from(await res.arrayBuffer());
+    const buffer = await fetchPhoto(fetchFn, fileLink.toString(), "Telegram file");
 
     const bucket = (getBucket || defaultBucket)();
     const filePath = `profile_pictures/${uid}.jpg`;
@@ -167,14 +186,7 @@ function makeImportGoogleAvatar({ getAuth, getBucket, fetchImpl } = {}) {
 
     const fetchFn = fetchImpl || fetch;
     assertAllowedHost(googleUrl, ["googleusercontent.com", "ggpht.com", "google.com"]);
-    const res = await fetchFn(googleUrl, { redirect: "error" });
-    if (!res.ok) {
-      throw new functions.https.HttpsError(
-        "internal",
-        `Failed to fetch Google photo: ${res.status}`,
-      );
-    }
-    const buffer = Buffer.from(await res.arrayBuffer());
+    const buffer = await fetchPhoto(fetchFn, googleUrl, "Google photo");
 
     const bucket = (getBucket || defaultBucket)();
     const filePath = `profile_pictures/${uid}.jpg`;

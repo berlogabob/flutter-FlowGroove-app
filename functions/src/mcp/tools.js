@@ -854,7 +854,8 @@ async function enrichSong(db, uid, args, deps) {
       skipped: {},
       canonicalFields: {},
       sources: {},
-      warnings: [`no metadata match for "${title}" by "${artist}"`],
+      warnings: [(resolved && resolved.error) ||
+        `no metadata match for "${title}" by "${artist}"`],
     };
   }
 

@@ -460,6 +460,12 @@ describe("resolveTrack", () => {
     assert.match(result.error, /title is required/);
   });
 
+  it("says why a title alone finds nothing", async () => {
+    const result = await resolveTrack({ title: "Hurt" }, { sleepImpl: noSleep });
+    assert.equal(result.found, false);
+    assert.match(result.error, /artist is required/);
+  });
+
   it("reuses the cached Spotify token across calls", async () => {
     const { fetchImpl, calls } = makeFetch();
     const args = [

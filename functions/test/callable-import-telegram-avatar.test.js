@@ -34,7 +34,7 @@ function buildSubject(overrides = {}) {
     getTelegram: () => overrides.telegram || fakeTelegram,
     getBucket: () => overrides.bucket || fakeBucket,
     fetchImpl: overrides.fetchImpl ||
-      (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) })),
+      (async () => new Response(new Uint8Array(4))),
   });
   return { fn: functionsTest.wrap(fn), saved, requestedFileIds };
 }
