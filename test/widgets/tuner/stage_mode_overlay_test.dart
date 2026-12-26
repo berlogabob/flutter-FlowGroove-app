@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flowgroove/providers/tuner_provider.dart';
 import 'package:flowgroove/services/audio/pitch_analysis.dart';
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
+import 'package:flowgroove/widgets/app_sheet.dart';
 import 'package:flowgroove/widgets/tuner/stage_mode_overlay.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +16,9 @@ class _Tuner extends TunerNotifier {
 
   @override
   TunerState build() => initial;
+
+  @override
+  TunerState get state => super.state;
 
   void change(TunerState value) => state = value;
 }
@@ -91,5 +97,55 @@ void main() {
       tester.widget<Text>(find.text('+3 cents')).style!.color,
       isNot(MonoPulseColors.successGreen),
     );
+  });
+
+  group('inactivity timer', () {
+    const enabled = TunerState(stageModeEnabled: true);
+    const wait = Duration(seconds: 11);
+
+    testWidgets('turning stage mode off stops an armed timer', (tester) async {
+      final tuner = await _pump(tester, enabled);
+      await tester.tap(find.text('Tuner page'));
+      await tester.pump(const Duration(seconds: 5));
+
+      tuner.toggleStageModeEnabled();
+      await tester.pump(wait);
+
+      expect(tuner.state.stageModeActive, isFalse);
+      tuner.setStageModeActive(active: true);
+      expect(tuner.state.stageModeActive, isFalse);
+    });
+
+    testWidgets('turning stage mode on starts the timer without a touch', (
+      tester,
+    ) async {
+      final tuner = await _pump(tester, const TunerState());
+      tuner.toggleStageModeEnabled();
+      await tester.pump(const Duration(seconds: 9));
+      expect(tuner.state.stageModeActive, isFalse);
+      await tester.pump(const Duration(seconds: 2));
+      expect(tuner.state.stageModeActive, isTrue);
+    });
+
+    testWidgets('an open sheet pauses the timer', (tester) async {
+      final tuner = await _pump(tester, enabled);
+      await tester.tap(find.text('Tuner page'));
+      final page = tester.element(find.text('Tuner page'));
+      unawaited(
+        showAppSheet<void>(
+          context: page,
+          builder: (_) => const SizedBox(height: 200, child: Text('Sheet')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(wait);
+      expect(tuner.state.stageModeActive, isFalse);
+
+      Navigator.of(page).pop();
+      await tester.pumpAndSettle();
+      expect(tuner.state.stageModeActive, isFalse);
+      await tester.pump(wait);
+      expect(tuner.state.stageModeActive, isTrue);
+    });
   });
 }

@@ -1068,7 +1068,7 @@ class TunerNotifier extends Notifier<TunerState> {
   }
 
   void setStageModeActive({required bool active}) {
-    state = state.copyWith(stageModeActive: active);
+    state = state.copyWith(stageModeActive: active && state.stageModeEnabled);
   }
 
   void exitStageMode() => state = state.copyWith(stageModeActive: false);

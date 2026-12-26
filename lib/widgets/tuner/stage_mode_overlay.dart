@@ -27,16 +27,28 @@ class StageModeOverlay extends ConsumerStatefulWidget {
 
 class _StageModeOverlayState extends ConsumerState<StageModeOverlay> {
   Timer? _inactivityTimer;
+  bool _onTop = false;
 
   static const _stageModeTimeout = Duration(seconds: 10);
 
   @override
   void initState() {
     super.initState();
-    // Reset timer when widget is first built
+    // Never open on a black screen left over from the last visit.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _resetInactivityTimer();
+      if (mounted) _onInteraction();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Touches on a sheet above do not reach this widget, so its time does not
+    // count as inactivity.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (onTop == _onTop) return;
+    _onTop = onTop;
+    _restartInactivityTimer();
   }
 
   @override
@@ -45,36 +57,37 @@ class _StageModeOverlayState extends ConsumerState<StageModeOverlay> {
     super.dispose();
   }
 
-  void _resetInactivityTimer() {
-    final state = ref.read(tunerProvider);
-    if (!state.stageModeEnabled) return;
-
+  void _restartInactivityTimer() {
     _inactivityTimer?.cancel();
-    // Ensure stage mode is not active when user interacts
-    if (state.stageModeActive) {
-      ref.read(tunerProvider.notifier).exitStageMode();
-    }
-    _inactivityTimer = Timer(_stageModeTimeout, () {
-      if (mounted) {
-        ref.read(tunerProvider.notifier).setStageModeActive(active: true);
-      }
-    });
+    if (!_onTop || !ref.read(tunerProvider).stageModeEnabled) return;
+    _inactivityTimer = Timer(
+      _stageModeTimeout,
+      () => ref.read(tunerProvider.notifier).setStageModeActive(active: true),
+    );
   }
 
   /// Track any interaction to reset the timer.
   void _onInteraction() {
-    _resetInactivityTimer();
+    final state = ref.read(tunerProvider);
+    if (state.stageModeEnabled && state.stageModeActive) {
+      ref.read(tunerProvider.notifier).exitStageMode();
+    }
+    _restartInactivityTimer();
   }
 
   void _exitStageMode() {
     HapticFeedback.lightImpact();
     ref.read(tunerProvider.notifier).exitStageMode();
-    _resetInactivityTimer();
+    _restartInactivityTimer();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(tunerProvider);
+    ref.listen(
+      tunerProvider.select((state) => state.stageModeEnabled),
+      (_, _) => _restartInactivityTimer(),
+    );
 
     return GestureDetector(
       // Reset timer on any tap/drag
