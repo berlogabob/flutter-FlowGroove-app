@@ -13,6 +13,7 @@ import '../../services/export/pdf_service.dart';
 import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/setlist_actions.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
@@ -152,24 +153,15 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
       message: 'Delete "${setlist.name}" for the whole band?',
     );
     if (!confirmed || !mounted) return;
-    await ref
-        .read(firestoreProvider)
-        .deleteBandSetlist(widget.band.id, setlist.id);
-    // Undo parity with the personal list (#128).
-    if (mounted) {
-      showAppSnackBar(
-        context,
-        'Setlist "${setlist.name}" deleted',
-        actionLabel: 'Undo',
-        analyticsAction: 'setlist_delete',
-        onAction: () async {
-          // restoreSetlist puts the event kit back too.
-          await ref
-              .read(firestoreProvider)
-              .restoreSetlist(setlist, bandId: widget.band.id);
-        },
-      );
-    }
+    final service = ref.read(firestoreProvider);
+    final bandId = widget.band.id;
+    await deleteSetlistWithUndo(
+      context,
+      setlist,
+      delete: () => service.deleteBandSetlist(bandId, setlist.id),
+      // Undo parity with the personal list (#128); puts the event kit back.
+      restore: () => service.restoreSetlist(setlist, bandId: bandId),
+    );
   }
 
   void _viewSetlist(Setlist setlist) {
@@ -347,63 +339,68 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
 
   /// Awaits the first emission: bandSongsProvider is autoDispose, so a cold
   /// `.value` read here was always `loading` → 0 songs → blank exports (#80).
-  Future<List<Song>> _songsForSetlist(Setlist setlist) async {
-    final allSongs = await ref.read(bandSongsProvider(widget.band.id).future);
-    final songsById = {for (final song in allSongs) song.id: song};
-    return setlist.songIds
-        .map((songId) => songsById[songId])
-        .whereType<Song>()
-        .toList();
-  }
+  Future<void> _withSongs(
+    Setlist setlist,
+    Future<void> Function(List<Song> songs) use,
+  ) => withSetlistSongs(
+    context,
+    load: () async {
+      final all = await ref.read(bandSongsProvider(widget.band.id).future);
+      final songsById = {for (final song in all) song.id: song};
+      return setlist.songIds
+          .map((songId) => songsById[songId])
+          .whereType<Song>()
+          .toList();
+    },
+    reload: () => ref.invalidate(bandSongsProvider(widget.band.id)),
+    use: use,
+  );
 
-  Future<void> _openInMetronome(Setlist setlist) async {
-    final songs = await _songsForSetlist(setlist);
-    if (!mounted) return;
-    final loaded = ref
-        .read(metronomeProvider.notifier)
-        .loadSetlistQueue(
-          setlist,
-          availableSongs: songs,
-          sourceBandId: widget.band.id,
-        );
-    if (!loaded) {
-      showAppSnackBar(
-        context,
-        'This setlist is empty or has unavailable songs.',
-      );
-      return;
-    }
-    await context.pushNamed('metronome');
-  }
+  Future<void> _openInMetronome(Setlist setlist) =>
+      _withSongs(setlist, (songs) async {
+        final loaded = ref
+            .read(metronomeProvider.notifier)
+            .loadSetlistQueue(
+              setlist,
+              availableSongs: songs,
+              sourceBandId: widget.band.id,
+            );
+        if (!loaded) {
+          showAppSnackBar(
+            context,
+            'This setlist is empty or has unavailable songs.',
+          );
+          return;
+        }
+        await context.pushNamed('metronome');
+      });
 
   Future<void> _exportPdf(Setlist setlist) async {
     final choice = await pickSetlistPdfExport(context, setlist);
-    if (choice == null) return;
-    try {
-      await PdfService.exportSetlist(
-        setlist,
-        await _songsForSetlist(setlist),
-        layout: choice.layout,
-        performerId: choice.performerId,
-      );
-    } catch (e, stack) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
-      );
-    }
+    if (choice == null || !mounted) return;
+    await _withSongs(setlist, (songs) async {
+      try {
+        await PdfService.exportSetlist(
+          setlist,
+          songs,
+          layout: choice.layout,
+          performerId: choice.performerId,
+        );
+      } catch (e, stack) {
+        if (!mounted) return;
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+        );
+      }
+    });
   }
 
-  Future<void> _shareSetlist(Setlist setlist) async {
-    final songs = await _songsForSetlist(setlist);
-    if (!mounted) return;
-    shareSetlistLinks(context, setlist, songs);
-  }
+  Future<void> _shareSetlist(Setlist setlist) => _withSongs(
+    setlist,
+    (songs) async => shareSetlistLinks(context, setlist, songs),
+  );
 
-  Future<void> _shareAsLinks(Setlist setlist) async {
-    final songs = await _songsForSetlist(setlist);
-    if (!mounted) return;
-    await copySetlistLinks(context, setlist, songs);
-  }
+  Future<void> _shareAsLinks(Setlist setlist) =>
+      _withSongs(setlist, (songs) => copySetlistLinks(context, setlist, songs));
 }

@@ -20,6 +20,39 @@ import '../utils/confirmed_write.dart';
 /// Timeout duration for Firestore operations (10 seconds).
 const _firestoreTimeout = Duration(seconds: 10);
 
+/// Puts back a setlist that was just deleted (the Undo on a swipe-delete).
+///
+/// A normal save drops `eventKit` on purpose (see [Setlist.toJsonForSave]),
+/// so restoring with a save alone brought the setlist back without its stage
+/// plot, rider and people. The kit goes back area by area, through the same
+/// dotted-path writes its editor uses.
+///
+/// All writes are queued at once: offline none of them is answered, and
+/// waiting for the first would leave the kit unwritten.
+Future<void> restoreSetlistIn(
+  SetlistRepository setlists,
+  Setlist setlist, {
+  String? bandId,
+  String? uid,
+}) {
+  final kit = setlist.eventKit;
+  final json = kit == null || kit.isEmpty ? null : kit.toJson();
+  return allWrites([
+    bandId != null
+        ? setlists.saveBandSetlist(setlist, bandId)
+        : setlists.saveSetlist(setlist, uid: uid),
+    if (json != null)
+      for (final area in const ['stage', 'rider', 'people'])
+        setlists.updateEventKitArea(
+          setlistId: setlist.id,
+          area: area,
+          value: json[area],
+          bandId: bandId,
+          uid: uid,
+        ),
+  ]);
+}
+
 /// Firestore service for handling all database operations.
 ///
 /// Provides CRUD operations for songs, bands, and setlists,
@@ -126,35 +159,9 @@ class FirestoreService {
     );
   }
 
-  /// Puts back a setlist that was just deleted (the Undo on a swipe-delete).
-  ///
-  /// A normal save drops `eventKit` on purpose (see [Setlist.toJsonForSave]),
-  /// so restoring with [saveSetlist] alone brought the setlist back without its
-  /// stage plot, rider and people. The kit goes back area by area, through the
-  /// same dotted-path writes its editor uses.
-  Future<void> restoreSetlist(
-    Setlist setlist, {
-    String? bandId,
-    String? uid,
-  }) async {
-    if (bandId != null) {
-      await saveBandSetlist(setlist, bandId);
-    } else {
-      await saveSetlist(setlist, uid: uid);
-    }
-    final kit = setlist.eventKit;
-    if (kit == null || kit.isEmpty) return;
-    final json = kit.toJson();
-    for (final area in const ['stage', 'rider', 'people']) {
-      await updateEventKitArea(
-        setlistId: setlist.id,
-        area: area,
-        value: json[area],
-        bandId: bandId,
-        uid: uid,
-      );
-    }
-  }
+  /// Puts back a setlist that was just deleted, see [restoreSetlistIn].
+  Future<void> restoreSetlist(Setlist setlist, {String? bandId, String? uid}) =>
+      restoreSetlistIn(_setlistRepository, setlist, bandId: bandId, uid: uid);
 
   /// Deletes a setlist from a band's shared collection.
   Future<void> deleteBandSetlist(String bandId, String setlistId) async {

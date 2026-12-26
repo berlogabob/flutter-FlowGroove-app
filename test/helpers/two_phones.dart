@@ -199,13 +199,13 @@ class _Document extends Fake implements DocumentReference<Json> {
   );
 
   @override
+  Future<void> delete() => phone._write({}, (docs) => docs.remove(path));
+
+  @override
   Future<void> update(Map<Object, Object?> data) =>
       phone._write(data.cast<String, dynamic>(), (docs) {
         _update(docs, path, data.cast<String, Object?>());
       });
-
-  @override
-  Future<void> delete() => phone._write(const {}, (docs) => docs.remove(path));
 }
 
 class _Batch extends Fake implements WriteBatch {
@@ -392,6 +392,18 @@ class ServiceOver extends Fake implements FirestoreService {
   @override
   Future<void> saveBandSetlist(Setlist setlist, String bandId) =>
       setlists.saveBandSetlist(setlist, bandId);
+
+  @override
+  Future<void> deleteSetlist(String setlistId, {String? uid}) =>
+      setlists.deleteSetlist(setlistId, uid: uid);
+
+  @override
+  Future<void> deleteBandSetlist(String bandId, String setlistId) =>
+      setlists.deleteBandSetlist(bandId, setlistId);
+
+  @override
+  Future<void> restoreSetlist(Setlist setlist, {String? bandId, String? uid}) =>
+      restoreSetlistIn(setlists, setlist, bandId: bandId, uid: uid);
 
   @override
   Future<void> updateEventKitArea({

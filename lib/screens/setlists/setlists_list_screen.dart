@@ -13,6 +13,7 @@ import '../../services/export/pdf_service.dart';
 import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/setlist_actions.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/confirmation_dialog.dart';
@@ -147,24 +148,15 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
       message: 'Delete "${setlist.name}"?',
     );
     if (!confirmed || !mounted) return;
-    await ref.read(firestoreProvider).deleteSetlist(setlist.id, uid: user.uid);
-
-    // Show snackbar with undo action
-    if (mounted) {
-      showAppSnackBar(
-        context,
-        'Setlist "${setlist.name}" deleted',
-        actionLabel: 'Undo',
-        analyticsAction: 'setlist_delete',
-        onAction: () async {
-          // restoreSetlist, not saveSetlist: a plain save drops the event
-          // kit (stage plot, rider, people).
-          await ref
-              .read(firestoreProvider)
-              .restoreSetlist(setlist, uid: user.uid);
-        },
-      );
-    }
+    final service = ref.read(firestoreProvider);
+    await deleteSetlistWithUndo(
+      context,
+      setlist,
+      delete: () => service.deleteSetlist(setlist.id, uid: user.uid),
+      // restoreSetlist, not saveSetlist: a plain save drops the event kit
+      // (stage plot, rider, people).
+      restore: () => service.restoreSetlist(setlist, uid: user.uid),
+    );
   }
 
   void _handleTap(int index) {
@@ -374,66 +366,71 @@ class _SetlistsListScreenState extends ConsumerState<SetlistsListScreen> {
 
   /// Awaits the first emission instead of a one-shot `.value` read — a cold
   /// read on this screen resolved 0 songs → blank PDF/share/metronome (#80).
-  Future<List<Song>> _songsForSetlist(Setlist setlist) async {
-    final allSongs = await ref.read(songsProvider.future);
-    return allSongs.where((s) => setlist.songIds.contains(s.id)).toList();
-  }
+  Future<void> _withSongs(
+    Setlist setlist,
+    Future<void> Function(List<Song> songs) use,
+  ) => withSetlistSongs(
+    context,
+    load: () async {
+      final all = await ref.read(songsProvider.future);
+      return all.where((s) => setlist.songIds.contains(s.id)).toList();
+    },
+    reload: () => ref.invalidate(songsProvider),
+    use: use,
+  );
 
   void _openEventKit(Setlist setlist) {
     // Personal setlist → bandId null. rootNavigator so the editor's bar doesn't
     // stack under the shell bar.
+    final uid = ref.read(currentUserProvider).value?.uid;
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
-        builder: (_) => EventKitEditorScreen(setlist: setlist),
+        builder: (_) => EventKitEditorScreen(setlist: setlist, ownerUid: uid),
       ),
     );
   }
 
-  Future<void> _openInMetronome(Setlist setlist) async {
-    final songs = await _songsForSetlist(setlist);
-    if (!mounted) return;
-    final loaded = ref
-        .read(metronomeProvider.notifier)
-        .loadSetlistQueue(setlist, availableSongs: songs);
-    if (!loaded) {
-      showAppSnackBar(
-        context,
-        'This setlist is empty or has unavailable songs.',
-      );
-      return;
-    }
-    await context.pushNamed('metronome');
-  }
+  Future<void> _openInMetronome(Setlist setlist) =>
+      _withSongs(setlist, (songs) async {
+        final loaded = ref
+            .read(metronomeProvider.notifier)
+            .loadSetlistQueue(setlist, availableSongs: songs);
+        if (!loaded) {
+          showAppSnackBar(
+            context,
+            'This setlist is empty or has unavailable songs.',
+          );
+          return;
+        }
+        await context.pushNamed('metronome');
+      });
 
-  Future<void> _shareSetlist(Setlist setlist) async {
-    final songs = await _songsForSetlist(setlist);
-    if (!mounted) return;
-    shareSetlistLinks(context, setlist, songs);
-  }
+  Future<void> _shareSetlist(Setlist setlist) => _withSongs(
+    setlist,
+    (songs) async => shareSetlistLinks(context, setlist, songs),
+  );
 
-  Future<void> _copyLinks(Setlist setlist) async {
-    final songs = await _songsForSetlist(setlist);
-    if (!mounted) return;
-    await copySetlistLinks(context, setlist, songs);
-  }
+  Future<void> _copyLinks(Setlist setlist) =>
+      _withSongs(setlist, (songs) => copySetlistLinks(context, setlist, songs));
 
   Future<void> _exportPdf(Setlist setlist) async {
     final choice = await pickSetlistPdfExport(context, setlist);
-    if (choice == null) return;
-    final setlistSongs = await _songsForSetlist(setlist);
-    try {
-      await PdfService.exportSetlist(
-        setlist,
-        setlistSongs,
-        layout: choice.layout,
-        performerId: choice.performerId,
-      );
-    } catch (e, stack) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
-      );
-    }
+    if (choice == null || !mounted) return;
+    await _withSongs(setlist, (songs) async {
+      try {
+        await PdfService.exportSetlist(
+          setlist,
+          songs,
+          layout: choice.layout,
+          performerId: choice.performerId,
+        );
+      } catch (e, stack) {
+        if (!mounted) return;
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+        );
+      }
+    });
   }
 }
