@@ -97,9 +97,12 @@ void registerSettingsChecks() {
       await tapOn(tester, find.text('Save Changes'), 'Save Changes button');
       await pause(tester, 3000);
       final during = (await restDoc('users/$uid/songs/$seedSongId'))['artist'];
-      // A song is saved in a transaction, and disableNetwork() does not hold transactions back on Android,
-      // so the server may have the edit already. Only a real cut of the connection shows the offline case.
-      if (during != before) checkNote = 'the save went out although the SDK network was off; cut the connection of the device to see the offline case. ';
+      // A song is saved in a transaction, and disableNetwork() does not hold transactions back on Android:
+      // the edit is then on the server already and nothing here was offline.
+      if (during == 'Offline Artist') {
+        throw CheckSkip('the save went out although the SDK network was off; check it by hand with the connection of the device cut');
+      }
+      if (during != before) fail('expected the server unchanged while offline; server has "$during"');
       final local = ((await fs.doc('users/$uid/songs/$seedSongId').get(const GetOptions(source: Source.cache))).data() ?? {})['artist'];
       if (local != 'Offline Artist') fail('expected the offline edit in the local cache; cache has "$local"; on screen: ${onScreen()}');
       await fs.enableNetwork();
