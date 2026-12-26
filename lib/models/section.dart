@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/mono_pulse_theme.dart';
 
 /// Model class representing a song section block.
@@ -104,15 +105,23 @@ class Section {
   /// Get color index for section (custom or hash-based default).
   int get colorIndex => colorValue != null ? 0 : name.hashCode.abs() % 14;
 
-  /// Get the color for this section using MonoPulse theme colors.
-  Color get color {
-    if (colorValue != null) {
-      return Color(colorValue!);
-    }
-    final index = colorIndex;
-    return MonoPulseColors.sectionColors[index %
+  /// Colors the user chose for section names, as ARGB. Loaded and saved by
+  /// SectionColorManager; widgets that draw a section listen to it.
+  static final ValueNotifier<Map<String, int>> nameColors = ValueNotifier(
+    const {},
+  );
+
+  /// The color of a section name: the chosen one, else one from its hash.
+  static Color colorForName(String name) {
+    final chosen = nameColors.value[name];
+    if (chosen != null) return Color(chosen);
+    return MonoPulseColors.sectionColors[name.hashCode.abs() %
         MonoPulseColors.sectionColors.length];
   }
+
+  /// This section's own color, else the color of its name.
+  Color get color =>
+      colorValue != null ? Color(colorValue!) : colorForName(name);
 
   /// Get contrasting text color for this section's background using MonoPulse theme.
   ///

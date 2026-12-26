@@ -9,6 +9,7 @@ import '../providers/tuner_provider.dart';
 import '../services/analytics_service.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/snackbar.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/app_filter_chip.dart';
 import '../widgets/app_menu_sheet.dart';
 import '../widgets/tools/tool_mode_switcher.dart';
@@ -161,20 +162,16 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
 
   void _showInstrumentPicker() {
     HapticFeedback.lightImpact();
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) => const InstrumentPicker(),
     );
   }
 
   void _showCustomTuningEditor() {
     HapticFeedback.lightImpact();
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) => CustomTuningEditor(
         bandId: widget.launchContext?.effectiveBandId,
         songId: widget.launchContext?.song.id,
@@ -183,10 +180,8 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
   }
 
   void _showSettings() {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (context) => const TunerSettingsSheet(),
     );
   }
@@ -499,6 +494,7 @@ class _ToneControls extends StatelessWidget {
         DropdownButton<String>(
           value: safeNote,
           dropdownColor: context.mp.surfaceRaised,
+          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
           items: notes
               .map(
                 (value) => DropdownMenuItem(value: value, child: Text(value)),
@@ -511,6 +507,7 @@ class _ToneControls extends StatelessWidget {
         DropdownButton<int>(
           value: safeOctave,
           dropdownColor: context.mp.surfaceRaised,
+          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
           items: List.generate(
             9,
             (value) =>

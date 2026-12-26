@@ -8,6 +8,7 @@ import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_text_field.dart';
@@ -115,7 +116,7 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
             // CSV import needs a band-aware merge; only export is shared.
             AppMenuItem(
               icon: Icons.download,
-              label: 'Export to CSV',
+              label: 'Export songs',
               onTap: () => _exportCsv(songsAsync.value ?? const <Song>[]),
             ),
           ],
@@ -128,7 +129,15 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
             data: (songs) =>
                 _buildContent(context, ref, songs, canEdit, isAdmin),
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error: $e')),
+            error: (e, stack) => Center(
+              child: Text(
+                userMessage(
+                  e,
+                  what: 'Could not load songs.',
+                  stackTrace: stack,
+                ),
+              ),
+            ),
           ),
         ),
         floatingActionButton: canEdit
@@ -236,7 +245,8 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
               ],
             ),
           ),
-        if (contributors.isNotEmpty) const SizedBox(height: MonoPulseSpacing.sm),
+        if (contributors.isNotEmpty)
+          const SizedBox(height: MonoPulseSpacing.sm),
       ],
     );
   }

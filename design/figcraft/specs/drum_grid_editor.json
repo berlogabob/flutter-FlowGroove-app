@@ -1,7 +1,7 @@
 {
   "name": "Drum Grid Editor",
   "page": "Sheets & Dialogs",
-  "source": "lib/widgets/metronome/drum_practice_panel.dart:150",
+  "source": "lib/widgets/metronome/drum_practice_panel.dart:152",
   "slot": 22,
   "body": [
     {

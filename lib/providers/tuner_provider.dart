@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/instrument.dart';
 import '../models/music_mode.dart';
 import '../models/tuner_preset.dart';
+import '../models/user_error.dart';
 import '../providers/auth/auth_provider.dart';
 import '../providers/data/data_providers.dart';
 import '../providers/permissions_provider.dart';
@@ -936,7 +937,7 @@ class TunerNotifier extends Notifier<TunerState> {
         }
       }
     }
-    throw StateError('Sign in before changing synced tuner presets');
+    throw UserStateError('Sign in before changing synced tuner presets');
   }
 
   void _requirePresetAuthority(TunerPreset preset) {
@@ -959,7 +960,7 @@ class TunerNotifier extends Notifier<TunerState> {
     } else if (preset.ownerId == uid) {
       return;
     }
-    throw StateError('Check your permissions before changing this preset');
+    throw UserStateError('Check your permissions before changing this preset');
   }
 
   Future<void> addCustomTuning(

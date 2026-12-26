@@ -15,13 +15,7 @@ class TunerSettingsSheet extends ConsumerWidget {
 
     // Material, not a decorated Container: the SwitchListTiles paint ink on it (F92).
     return Material(
-      color: context.mp.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.large),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.82,
@@ -30,11 +24,9 @@ class TunerSettingsSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MonoPulseSpacing.xl,
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.md,
-                0,
+              padding: const EdgeInsets.only(
+                left: MonoPulseSpacing.xl,
+                right: MonoPulseSpacing.md,
               ),
               child: Row(
                 children: [

@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../services/telegram_service.dart';
 import '../utils/snackbar.dart';
+import 'app_sheet.dart';
 
 /// Curated share sheet: Copy / Share via… / Email / Telegram / WhatsApp.
 ///
@@ -11,7 +13,7 @@ import '../utils/snackbar.dart';
 /// explicit WhatsApp/Telegram tiles use web links (`wa.me` / `t.me`) so they
 /// work on web too, where the native `share_plus` sheet may be unavailable.
 void showShareSheet(BuildContext context, String message, {String? subject}) {
-  showModalBottomSheet<void>(
+  showAppSheet<void>(
     context: context,
     builder: (sheetContext) => SafeArea(
       child: Column(

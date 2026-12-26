@@ -7,6 +7,7 @@ import '../../../models/rehearsal.dart';
 import '../../../providers/data/data_providers.dart';
 import '../../../providers/permissions_provider.dart';
 import '../../../theme/mono_pulse_theme.dart';
+import '../../../utils/user_message.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../../widgets/fab_variants.dart';
@@ -48,9 +49,13 @@ class RehearsalsListScreen extends ConsumerWidget {
           : null,
       body: rehearsalsAsync.when(
         loading: () => const LoadingIndicator(),
-        error: (e, _) => Center(
+        error: (e, stack) => Center(
           child: ErrorBanner(
-            message: e.toString(),
+            message: userMessage(
+              e,
+              what: 'Could not load rehearsals.',
+              stackTrace: stack,
+            ),
             onRetry: () => ref.invalidate(bandRehearsalsProvider(band.id)),
             showRetry: true,
             style: ErrorBannerStyle.card,

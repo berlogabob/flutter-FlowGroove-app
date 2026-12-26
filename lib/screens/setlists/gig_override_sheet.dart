@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/song.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_button.dart';
 import '../songs/components/bpm_selector.dart';
 import '../songs/models/song_form_data.dart';
@@ -21,9 +22,8 @@ Future<GigOverrideResult?> showGigOverrideSheet({
   String? keyOverride,
   int? bpmOverride,
 }) {
-  return showModalBottomSheet<GigOverrideResult>(
+  return showAppSheet<GigOverrideResult>(
     context: context,
-    isScrollControlled: true,
     builder: (context) => GigOverrideSheet(
       song: song,
       keyOverride: keyOverride,
@@ -74,11 +74,14 @@ class _GigOverrideSheetState extends State<GigOverrideSheet> {
     super.dispose();
   }
 
-  String get _songValues {
+  String get _explanation {
     final key = widget.song.ourKey ?? '';
     final bpm = widget.song.ourBPM;
     final parts = [if (key.isNotEmpty) key, if (bpm != null) '$bpm BPM'];
-    return parts.isEmpty ? 'no key or BPM set' : parts.join(' · ');
+    return parts.isEmpty
+        ? '${widget.song.title} has no key or BPM of its own. Changes here '
+              'are only for this gig.'
+        : '${widget.song.title}: the song stays ${parts.join(' · ')}.';
   }
 
   void _save() {
@@ -99,7 +102,6 @@ class _GigOverrideSheetState extends State<GigOverrideSheet> {
       padding: EdgeInsets.only(
         left: MonoPulseSpacing.lg,
         right: MonoPulseSpacing.lg,
-        top: MonoPulseSpacing.lg,
         bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
       ),
       child: Column(
@@ -112,7 +114,7 @@ class _GigOverrideSheetState extends State<GigOverrideSheet> {
           ),
           const SizedBox(height: MonoPulseSpacing.xs),
           Text(
-            '${widget.song.title}: the song stays $_songValues.',
+            _explanation,
             style: MonoPulseTypography.bodySmall.copyWith(
               color: context.mp.textSecondary,
             ),

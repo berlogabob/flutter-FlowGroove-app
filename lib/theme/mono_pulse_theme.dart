@@ -210,6 +210,15 @@ class MonoPulseTheme {
     );
   }
 
+  /// Secondary ink where it reads on the page (4.5:1), else primary. Without it
+  /// an unselected segment falls back to orange and looks selected.
+  static Color _quietInk(MonoPulsePalette p) {
+    final a = p.textSecondary.computeLuminance() + 0.05;
+    final b = p.black.computeLuminance() + 0.05;
+    final ratio = a > b ? a / b : b / a;
+    return ratio >= 4.5 ? p.textSecondary : p.textPrimary;
+  }
+
   static ThemeData _build(MonoPulsePalette p, Brightness brightness) {
     final dark = brightness == Brightness.dark;
     // White-based hover reads on dark; flip to black-based on light.
@@ -336,16 +345,45 @@ class MonoPulseTheme {
             if (states.contains(WidgetState.disabled)) return null;
             return states.contains(WidgetState.selected)
                 ? MonoPulseColors.charcoal
-                : null;
+                : _quietInk(p);
           }),
         ),
       ),
 
-      // Input Fields
+      // Bottom sheets: one surface, one handle (showAppSheet).
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surface,
+        modalBackgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: p.borderDefault,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(MonoPulseRadius.xlarge),
+          ),
+        ),
+      ),
+
+      // Menus and dropdown lists share one surface; their text is onSurface
+      // (= textPrimary). DropdownButton has no theme: it sets dropdownColor.
+      popupMenuTheme: PopupMenuThemeData(
+        color: p.surfaceRaised,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+        ),
+      ),
+      menuTheme: MenuThemeData(style: _menuStyle(p)),
+      dropdownMenuTheme: DropdownMenuThemeData(menuStyle: _menuStyle(p)),
+
+      // Input Fields. They are white in both themes, so hint and icons use the
+      // light ink in both.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: MonoPulseColors.white,
-        hintStyle: TextStyle(color: p.textTertiary),
+        hintStyle: const TextStyle(color: MonoPulseLight.textTertiary),
+        prefixIconColor: MonoPulseLight.textTertiary,
+        suffixIconColor: MonoPulseLight.textTertiary,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
           borderSide: BorderSide(color: p.borderDefault),
@@ -481,6 +519,17 @@ class MonoPulseTheme {
           borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
         ),
         actionTextColor: MonoPulseColors.accentOrange,
+        // Messages sit beside the add button, never on it: the shell shows
+        // them on its own Scaffold, so a page's button cannot move up.
+        behavior: SnackBarBehavior.floating,
+        insetPadding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right:
+              MonoPulseSpacing.massive +
+              MonoPulseSpacing.xxxl +
+              MonoPulseSpacing.sm,
+          bottom: MonoPulseSpacing.lg,
+        ),
       ),
 
       // Dialog
@@ -531,6 +580,16 @@ class MonoPulseTheme {
       ),
     );
   }
+
+  static MenuStyle _menuStyle(MonoPulsePalette p) => MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(p.surfaceRaised),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+      ),
+    ),
+  );
 
   /// Pressed/hover/focus/disabled overlay shared by the button themes.
   static WidgetStateProperty<Color?> _stateOverlay(Color hover) =>

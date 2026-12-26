@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../models/section.dart';
 import '../../../../theme/mono_pulse_theme.dart';
 import '../../../../utils/snackbar.dart';
+import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/custom_button.dart';
 import 'widgets/edit_section_dialog.dart';
 import 'widgets/pill_view.dart';
@@ -101,9 +102,8 @@ class _SongConstructorState extends State<SongConstructor> {
   }
 
   Future<void> _editSection(Section section) async {
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
+    final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
-      isScrollControlled: true,
       builder: (context) => EditSectionDialog(section: section),
     );
 

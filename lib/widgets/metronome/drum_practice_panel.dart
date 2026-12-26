@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../models/midi_pattern.dart';
 import '../../models/song_lab.dart';
+import '../../models/user_error.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/drum_practice_provider.dart';
@@ -17,6 +18,7 @@ import '../../services/analytics_service.dart';
 import '../../services/audio/midi/smf_parser.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/picked_file.dart';
+import '../../utils/user_message.dart';
 import '../custom_button.dart';
 import '../midi/drum_kit_view.dart';
 
@@ -100,7 +102,7 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
 
   void _showError(Object error) {
     // Inline: a snackbar would render behind this bottom sheet.
-    if (mounted) setState(() => _error = '$error');
+    if (mounted) setState(() => _error = userMessage(error));
   }
 
   Future<void> _openEditor([SongLabEntry? entry]) async {
@@ -120,12 +122,12 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
             auth: parent.read(firebaseAuthProvider),
             save: (entry, bandId) {
               if (!parent.read(canEditProvider)) {
-                throw StateError(
+                throw UserStateError(
                   'Cannot save: demo or read-only accounts cannot save patterns.',
                 );
               }
               if (bandId != null && !parent.read(canEditBandProvider(bandId))) {
-                throw StateError(
+                throw UserStateError(
                   'Cannot save: you do not have permission to edit this band.',
                 );
               }
@@ -227,7 +229,7 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
         AnalyticsService.logDrumPatternImported(hitCount: pattern.hits.length),
       );
     } on FormatException catch (error) {
-      _showError(error.message);
+      _showError(UserException(error.message));
     } catch (error) {
       _showError(error);
     } finally {
@@ -277,12 +279,22 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       builder: (context, controller) => SafeArea(
         child: ListView(
           controller: controller,
-          padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.lg,
+            right: MonoPulseSpacing.lg,
+            bottom: MonoPulseSpacing.lg,
+          ),
           children: [
             Text('Drums', style: Theme.of(context).textTheme.titleLarge),
             entries.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Text('Failed to load drums: $error'),
+              error: (error, stack) => Text(
+                userMessage(
+                  error,
+                  what: 'Could not load drums.',
+                  stackTrace: stack,
+                ),
+              ),
               data: (entries) {
                 final midi = entries.where((e) => e.type == LabEntryType.midi);
                 return Column(

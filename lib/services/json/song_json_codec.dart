@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../models/link.dart';
 import '../../models/section.dart';
 import '../../models/song.dart';
+import '../../utils/user_message.dart';
 import '../csv/song_csv_parser.dart' show SongParseResult;
 import '../csv/song_csv_schema.dart' show SongCsvValidation;
 
@@ -81,10 +82,10 @@ class SongJsonCodec {
     dynamic decoded;
     try {
       decoded = json.decode(jsonStr);
-    } catch (e) {
+    } catch (e, stack) {
       return SongParseResult(
         successful: const [],
-        errors: ['Invalid JSON: $e'],
+        errors: [userMessage(e, what: 'Invalid JSON.', stackTrace: stack)],
       );
     }
 
@@ -199,7 +200,13 @@ class SongJsonCodec {
     );
   }
 
-  String? _key(dynamic v, String field, String title, int idx, List<String> errors) {
+  String? _key(
+    dynamic v,
+    String field,
+    String title,
+    int idx,
+    List<String> errors,
+  ) {
     if (v == null) return null;
     final key = v.toString();
     if (!SongCsvValidation.isValidKey(key)) {
@@ -212,7 +219,13 @@ class SongJsonCodec {
     return key;
   }
 
-  int? _bpm(dynamic v, String field, String title, int idx, List<String> errors) {
+  int? _bpm(
+    dynamic v,
+    String field,
+    String title,
+    int idx,
+    List<String> errors,
+  ) {
     if (v == null) return null;
     if (!SongCsvValidation.isValidBpm(v)) {
       errors.add(

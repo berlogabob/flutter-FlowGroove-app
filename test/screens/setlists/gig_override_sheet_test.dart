@@ -18,6 +18,7 @@ void main() {
     WidgetTester tester, {
     String? keyOverride,
     int? bpmOverride,
+    Song? of,
   }) async {
     final results = <GigOverrideResult?>[];
     await tester.pumpWidget(
@@ -28,7 +29,7 @@ void main() {
               onPressed: () async => results.add(
                 await showGigOverrideSheet(
                   context: context,
-                  song: song,
+                  song: of ?? song,
                   keyOverride: keyOverride,
                   bpmOverride: bpmOverride,
                 ),
@@ -57,6 +58,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(results.single, (key: null, bpm: 92));
+  });
+
+  testWidgets('a song without key or BPM gets a whole sentence', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      of: Song(
+        id: 's2',
+        title: 'Bare',
+        artist: 'Nobody',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      ),
+    );
+    expect(
+      find.text(
+        'Bare has no key or BPM of its own. Changes here are only for this '
+        'gig.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('saving the song values sets no override', (tester) async {

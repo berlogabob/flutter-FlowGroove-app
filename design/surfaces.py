@@ -6,7 +6,10 @@ import re
 from pathlib import Path
 
 
-CALL = re.compile(r'\b(GoRoute|showModalBottomSheet|showDialog|DraggableScrollableSheet|show\w*Picker)(?:<[^;()]*>)?\s*\(')
+SHEET_CALLS = ('showModalBottomSheet', 'showAppSheet')
+# The shared helper's definition and its one real call are not surfaces.
+SHEET_HELPER = 'lib/widgets/app_sheet.dart'
+CALL = re.compile(r'\b(GoRoute|showModalBottomSheet|showAppSheet|showDialog|DraggableScrollableSheet|show\w*Picker)(?:<[^;()]*>)?\s*\(')
 METHOD = re.compile(r'\b(?:Future(?:<[^\n]*?>)?|void|Widget|[A-Z]\w*)\s+(\w+)\s*\([^;{}]*\)\s*(?:async\s*)?\{')
 WRAPPERS = {'StatefulBuilder', 'Builder', 'SafeArea', 'Padding', 'Column', 'Row', 'Material',
             'DraggableScrollableSheet', 'Container', 'SizedBox', 'Center', 'Align', 'Expanded',
@@ -95,7 +98,7 @@ def inventory(root: Path) -> list[dict]:
                 continue
             if name.startswith('show') and name.endswith('Picker') and re.search(r'\b(?:Future|void)\s+$', clean[max(0, match.start()-40):match.start()]):
                 continue
-            if name in helpers:
+            if name in helpers or (relative == SHEET_HELPER and name in SHEET_CALLS):
                 continue
             line = clean.count('\n', 0, match.start()) + 1
             end = match.end()
@@ -124,7 +127,7 @@ def inventory(root: Path) -> list[dict]:
                 kind = 'route'
                 spec = route_spec(key) or spec_for(classes.get(widget, relative), line)
             else:
-                kind = ('sheet' if name in ('showModalBottomSheet', 'DraggableScrollableSheet')
+                kind = ('sheet' if name in (*SHEET_CALLS, 'DraggableScrollableSheet')
                         else 'dialog' if name == 'showDialog'
                         else 'system' if name in SYSTEM_PICKERS else 'picker')
                 fallback = re.sub(r'^_?show', '', method) or method

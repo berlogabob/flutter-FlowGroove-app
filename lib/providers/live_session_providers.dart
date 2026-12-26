@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/live_session.dart';
 import '../models/live_transport.dart';
 import '../models/metronome_state.dart';
+import '../models/user_error.dart';
 import '../services/audio/engine/latency_calibration.dart';
 import '../services/server_clock.dart';
 import 'auth/auth_provider.dart';
@@ -51,12 +52,12 @@ class LiveHostController extends Notifier<String?> {
     String? bandId,
   }) async {
     if (_starting || _ending || state != null) {
-      throw StateError('A live session is already active');
+      throw UserStateError('A live session is already active');
     }
     _starting = true;
     try {
       final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
-      if (uid == null) throw StateError('Sign in to host a live session');
+      if (uid == null) throw UserStateError('Sign in to host a live session');
       final repository = ref.read(liveSessionRepositoryProvider);
       _clock = ref.read(serverClockProvider);
       _offset = await _clock.offsetMs();

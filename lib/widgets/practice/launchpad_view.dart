@@ -22,7 +22,9 @@ import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../app_badge.dart';
+import '../app_sheet.dart';
 import '../custom_button.dart';
 import '../live/live_share_sheet.dart';
 import '../midi/arrangement_sheet.dart';
@@ -320,10 +322,8 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                                 t.channel == track.channel,
                           )
                           .firstOrNull;
-                      showModalBottomSheet<void>(
+                      showAppSheet<void>(
                         context: context,
-                        isScrollControlled: true,
-                        showDragHandle: true,
                         builder: (_) => NoteEditorSheet(
                           track: track,
                           notes: track.editedNotes != null
@@ -524,10 +524,8 @@ class _MidiMenu extends ConsumerWidget {
         switch (value) {
           case 'edit':
             unawaited(
-              showModalBottomSheet<void>(
+              showAppSheet<void>(
                 context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
                 builder: (_) => ArrangementSheet(entry: entry, bandId: bandId),
               ),
             );
@@ -620,8 +618,13 @@ class LiveHostBar extends ConsumerWidget {
       );
       if (!context.mounted) return;
       await showLiveShareSheet(context, sessionId: id, onStop: notifier.end);
-    } catch (e) {
-      if (context.mounted) showAppSnackBar(context, 'Could not go live: $e');
+    } catch (e, stack) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not go live.', stackTrace: stack),
+        );
+      }
     }
   }
 

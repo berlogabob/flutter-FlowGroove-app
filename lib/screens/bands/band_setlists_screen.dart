@@ -14,6 +14,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
@@ -254,9 +255,13 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
     return setlistsAsync.when(
       data: _buildContent,
       loading: () => const LoadingIndicator(),
-      error: (e, _) => Center(
+      error: (e, stack) => Center(
         child: ErrorBanner(
-          message: e.toString(),
+          message: userMessage(
+            e,
+            what: 'Could not load setlists.',
+            stackTrace: stack,
+          ),
           onRetry: () => ref.invalidate(bandSetlistsProvider(widget.band.id)),
           showRetry: true,
           style: ErrorBannerStyle.card,
@@ -381,9 +386,12 @@ class _BandSetlistsScreenState extends ConsumerState<BandSetlistsScreen> {
         layout: choice.layout,
         performerId: choice.performerId,
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'Error: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+      );
     }
   }
 

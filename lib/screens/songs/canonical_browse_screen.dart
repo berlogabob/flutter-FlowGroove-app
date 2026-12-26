@@ -8,6 +8,7 @@ import '../../providers/data/data_providers.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/canonical_import.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/standard_screen_scaffold.dart';
@@ -63,10 +64,17 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
         _loading = false;
         _searched = true;
       });
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
       setState(() => _loading = false);
-      showAppSnackBar(context, 'Catalog search failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(
+          e,
+          what: 'Could not search the catalog.',
+          stackTrace: stack,
+        ),
+      );
     }
   }
 
@@ -81,10 +89,13 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
         _imported.add(c.id);
       });
       showAppSnackBar(context, 'Added "${c.title}" to your songs');
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
       setState(() => _importing.remove(c.id));
-      showAppSnackBar(context, 'Import failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not import the song.', stackTrace: stack),
+      );
     }
   }
 

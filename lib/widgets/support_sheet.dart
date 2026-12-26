@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/analytics_service.dart';
 import '../services/telegram_service.dart';
+import 'app_sheet.dart';
 
 /// Support contact menu. One-way links only — no backend, no cost.
 /// Extend by adding another ListTile (e.g. Email, GitHub issue).
@@ -11,7 +12,7 @@ void showSupportSheet(BuildContext context, {String? appVersion}) {
       'Hi FlowGroove support 👋'
       '${appVersion != null ? '\n\n(App version: $appVersion)' : ''}\n\n';
 
-  showModalBottomSheet<void>(
+  showAppSheet<void>(
     context: context,
     builder: (sheetContext) => SafeArea(
       child: Column(

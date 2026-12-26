@@ -31,11 +31,13 @@ import 'providers/practice_stats_provider.dart';
 import 'providers/theme_mode_provider.dart';
 import 'repositories/metronome_session_repository.dart';
 import 'router/app_router.dart';
+import 'screens/songs/components/song_constructor/core/theme/section_color_manager.dart';
 import 'services/analytics_service.dart';
 import 'services/crash_reporting.dart';
 import 'services/metronome_preferences.dart';
 import 'theme/mono_pulse_theme.dart';
 import 'utils/adaptive_text_scale.dart';
+import 'utils/app_locales.dart';
 import 'utils/responsive_breakpoints.dart';
 import 'utils/snackbar.dart';
 import 'widgets/config_error_widget.dart';
@@ -131,6 +133,9 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
   await Hive.openBox<dynamic>('metronome_presets_v1');
   MetronomeSessionRepository.storageReady = true;
   MetronomePreferences.storageReady = true;
+
+  // Section colors chosen by the user, needed by the first song drawn.
+  await SectionColorManager.load();
 
   // Validate configuration BEFORE Firebase initialization
   // This ensures we have valid credentials before proceeding
@@ -351,6 +356,9 @@ class FlowGrooveApp extends ConsumerWidget {
       darkTheme: MonoPulseTheme.theme,
       themeMode: ref.watch(themeModeProvider),
       routerConfig: appRouter,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: appSupportedLocales,
+      localeListResolutionCallback: resolveAppLocale,
       builder: (context, child) {
         // Handle loading state
         // Note: child can be null during initial route resolution

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
@@ -30,6 +32,22 @@ class CrashReporting {
       crashlytics.recordError(error, stack, fatal: true);
       return previousPlatform?.call(error, stack) ?? true;
     };
+  }
+
+  /// Logs an error the app handled itself. Consent and debug builds are
+  /// covered by [setEnabled].
+  static void record(Object error, StackTrace? stack) {
+    debugPrint('Handled error: $error\n${stack ?? ''}');
+    if (!supported) return;
+    try {
+      unawaited(
+        FirebaseCrashlytics.instance
+            .recordError(error, stack)
+            .catchError((Object _) {}),
+      );
+    } catch (_) {
+      // Firebase is not initialised (tests, very early start-up).
+    }
   }
 
   /// Applies the user's consent. Off in debug builds whatever it says.

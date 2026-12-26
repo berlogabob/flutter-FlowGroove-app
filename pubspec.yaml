@@ -104,6 +104,11 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
   flutter_test:
     sdk: flutter
+  button_walk:
+    git:
+      url: https://github.com/anthorum/anthorum
+      path: packages/button_walk
+      ref: 2cdf0f75f85a4fdbf89e0c11480c4b1097fbceda
   integration_test:
     sdk: flutter
   json_serializable: ^6.13.0

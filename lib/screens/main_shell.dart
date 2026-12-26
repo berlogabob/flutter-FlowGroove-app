@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../router/branch_stack_observer.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/app_menu_sheet.dart';
@@ -75,9 +76,11 @@ class _MainShellState extends ConsumerState<MainShell> {
     final i = widget.navigationShell.currentIndex;
     final depths = BranchStackObserver.depths.value;
     if (i >= 0 && i < depths.length && depths[i] > 0) return true;
-    final uri = GoRouter.maybeOf(
-      context,
-    )?.routerDelegate.currentConfiguration.uri.toString();
+    final uri = GoRouter.maybeOf(context)
+        ?.routerDelegate
+        .currentConfiguration
+        .uri
+        .toString();
     return uri != null && !_branchRootLocations.contains(uri);
   }
 
@@ -281,7 +284,7 @@ class _MainShellState extends ConsumerState<MainShell> {
               ),
               AppMenuItem(
                 icon: Icons.history,
-                label: 'Progress',
+                label: 'Practice',
                 onTap: () => context.pushNamed('practice'),
               ),
             ],

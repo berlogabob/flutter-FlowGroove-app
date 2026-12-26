@@ -13,6 +13,7 @@ import '../../../providers/permissions_provider.dart';
 import '../../../services/analytics_service.dart';
 import '../../../services/audio/midi/drum_map.dart';
 import '../../../theme/mono_pulse_theme.dart';
+import '../../../utils/user_message.dart';
 import '../../../widgets/custom_text_field.dart';
 
 const _lanes = <DrumLane, int>{
@@ -182,11 +183,17 @@ class _DrumGridEditorState extends ConsumerState<DrumGridEditor> {
         AnalyticsService.logDrumPatternSaved(hitCount: pattern.hits.length),
       );
       if (mounted) Navigator.of(context).pop(entry);
-    } catch (error) {
+    } catch (error, stack) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save drum pattern: $error'),
+            content: Text(
+              userMessage(
+                error,
+                what: 'Failed to save drum pattern.',
+                stackTrace: stack,
+              ),
+            ),
             behavior: SnackBarBehavior.floating,
             // Float above the pinned Play/Save row instead of covering it.
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
@@ -237,7 +244,9 @@ class _DrumGridEditorState extends ConsumerState<DrumGridEditor> {
                     for (final bars in [1, 2, 3, 4])
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.xs),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: MonoPulseSpacing.xs,
+                          ),
                           child: ChoiceChip(
                             label: FittedBox(
                               fit: BoxFit.scaleDown,

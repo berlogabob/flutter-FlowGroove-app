@@ -7,6 +7,7 @@ import '../../providers/data/data_providers.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/event_share_url.dart';
 import '../../utils/snackbar.dart';
+import '../app_sheet.dart';
 import '../custom_button.dart';
 import '../share_sheet.dart';
 import 'live_roster.dart';
@@ -19,18 +20,16 @@ Future<void> showLiveShareSheet(
   required VoidCallback onStop,
 }) {
   final link = liveSessionUrl(sessionId);
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
     builder: (sheetContext) {
       final text = Theme.of(sheetContext).textTheme;
       return SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            MonoPulseSpacing.xxl,
-            MonoPulseSpacing.sm,
-            MonoPulseSpacing.xxl,
-            MonoPulseSpacing.xxl,
+          padding: const EdgeInsets.only(
+            left: MonoPulseSpacing.xxl,
+            right: MonoPulseSpacing.xxl,
+            bottom: MonoPulseSpacing.xxl,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

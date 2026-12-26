@@ -66,6 +66,9 @@ void main() {
           ],
         );
         await tester.pumpAndSettle();
+        // The Filters row scrolls sideways; the wide test font needs it.
+        await tester.ensureVisible(find.text('Key / BPM'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Key / BPM'));
         await tester.pumpAndSettle();
         // Root-key chips appear once Major or Minor is chosen.

@@ -369,7 +369,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('permission-denied'), findsOneWidget);
+      expect(find.textContaining('Could not load setlists.'), findsOneWidget);
+      expect(find.textContaining('permission-denied'), findsNothing);
       expect(find.text('Retry'), findsOneWidget);
     });
   });

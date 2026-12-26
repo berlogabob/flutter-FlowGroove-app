@@ -6,6 +6,7 @@ import '../../models/midi_song.dart';
 import '../../services/audio/midi/drum_map.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/snackbar.dart';
 
 class NoteEditorSheet extends StatefulWidget {
   const NoteEditorSheet({
@@ -67,9 +68,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
   void _apply() {
     final flat = flatFromNotes(_working);
     if (flat.length > 40000) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Too many notes to save')));
+      showAppSnackBar(context, 'Too many notes to save');
       return;
     }
     widget.onApply(flat);
@@ -97,7 +96,11 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
         .firstOrNull;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

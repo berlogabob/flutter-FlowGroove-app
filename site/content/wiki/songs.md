@@ -6,8 +6,9 @@ title: "Songs"
 
 Your personal song library.
 
-- **Menu (⋯)** in the bottom bar holds the library tools: **Browse catalog**,
-  **Find duplicates**, **Import from CSV**, **Export to CSV**.
+- The three-dot menu at the top of the Songs list holds the library tools:
+  **Browse catalog**, **Find duplicates**, **Paste a list**, **Select songs**,
+  **Import songs**, **Export songs**.
 - The **Key / BPM filter** understands flats and minors — filtering by G# also
   finds songs saved as Ab, and the **Major/Minor** toggle switches the key
   chips. BPM presets match the song's exact Our BPM; songs without one stay

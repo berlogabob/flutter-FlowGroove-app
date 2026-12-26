@@ -18,7 +18,9 @@ import '../../theme/mono_pulse_theme.dart';
 import '../../utils/key_utils.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/song_tags.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_filter_chip.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/first_run_hint.dart';
@@ -227,9 +229,14 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
         try {
           await songRepo.saveSong(song, uid: user.uid);
           addedCount++;
-        } catch (e) {
-          debugPrint('Failed to save song "${song.title}": $e');
-          failures.add('${song.title}: $e');
+        } catch (e, stack) {
+          failures.add(
+            userMessage(
+              e,
+              what: '${song.title}: not saved.',
+              stackTrace: stack,
+            ),
+          );
         } finally {
           completedOperations.value++;
         }
@@ -249,9 +256,14 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
           );
           mergedCount += update.sources.length;
           if (warning != null) warnings.add(warning);
-        } catch (e) {
-          debugPrint('Failed to merge imported song: $e');
-          failures.add('${update.merged.title}: $e');
+        } catch (e, stack) {
+          failures.add(
+            userMessage(
+              e,
+              what: '${update.merged.title}: not merged.',
+              stackTrace: stack,
+            ),
+          );
         } finally {
           completedOperations.value++;
         }
@@ -290,10 +302,14 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
 
       // Refresh songs list
       ref.invalidate(songsProvider);
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
       closeProgress();
-      showAppSnackBar(context, 'Import error: $e', error: true);
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not import the songs.', stackTrace: stack),
+        error: true,
+      );
     }
   }
 
@@ -449,17 +465,8 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     final bpmFieldKey = GlobalKey();
     final bpmController = TextEditingController();
 
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) {
           final state = ref.read(songsFilterSortProvider);
@@ -504,7 +511,11 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
           }
 
           return Padding(
-            padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+            padding: const EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.lg,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -793,63 +804,20 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
                     ),
                   PopupMenuItem<VoidCallback>(
                     value: _handleImport,
-                    child: const Text('Import from CSV'),
+                    child: const Text('Import songs'),
                   ),
                   PopupMenuItem<VoidCallback>(
                     enabled: songs.isNotEmpty,
                     value: songs.isNotEmpty
                         ? () => _handleExport(List<Song>.from(songs))
                         : null,
-                    child: const Text('Export to CSV'),
+                    child: const Text('Export songs'),
                   ),
                 ],
               ),
             ],
           ),
         ),
-
-        // Filter indicators occupy the same slot with or without filters.
-        if (state.keyFilter == null && state.bpmFilter == null)
-          const SizedBox(height: MonoPulseSpacing.massive)
-        else
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: MonoPulseSpacing.lg,
-            ),
-            child: Row(
-              children: [
-                if (state.keyFilter != null)
-                  Chip(
-                    label: Text('Key: ${state.keyFilter}'),
-                    onDeleted: () {
-                      ref
-                          .read(songsFilterSortProvider.notifier)
-                          .setKeyFilter(null);
-                    },
-                    deleteIcon: const Icon(Icons.close, size: 18),
-                  ),
-                if (state.bpmFilter != null) ...[
-                  const SizedBox(width: MonoPulseSpacing.sm),
-                  Chip(
-                    label: Text('BPM: ${state.bpmFilter}'),
-                    onDeleted: () {
-                      ref
-                          .read(songsFilterSortProvider.notifier)
-                          .setBpmFilter(null);
-                    },
-                    deleteIcon: const Icon(Icons.close, size: 18),
-                  ),
-                ],
-                const Spacer(),
-                TextButton(
-                  onPressed: () {
-                    ref.read(songsFilterSortProvider.notifier).clearFilters();
-                  },
-                  child: const Text('Clear'),
-                ),
-              ],
-            ),
-          ),
 
         // Tag cloud filter
         if (songs.isNotEmpty)
@@ -869,27 +837,56 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
           ),
           child: Row(
             children: [
+              // Active filters join this row and scroll sideways, so switching
+              // one on never adds a row (S1/S5).
               Expanded(
-                child: Wrap(
-                  spacing: MonoPulseSpacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text(
-                      'Filters:',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _showFilterOptions,
-                      icon: const Icon(Icons.filter_list, size: 18),
-                      label: const Text('Key / BPM'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: MonoPulseSpacing.md,
-                          vertical: MonoPulseSpacing.sm,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: MonoPulseSpacing.sm,
+                    children: [
+                      Text(
+                        'Filters:',
+                        style: MonoPulseTypography.bodyMedium.copyWith(
+                          fontWeight: MonoPulseTypography.semibold,
                         ),
                       ),
-                    ),
-                  ],
+                      OutlinedButton.icon(
+                        onPressed: _showFilterOptions,
+                        icon: const Icon(Icons.filter_list, size: 18),
+                        label: const Text('Key / BPM'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: MonoPulseSpacing.md,
+                            vertical: MonoPulseSpacing.sm,
+                          ),
+                        ),
+                      ),
+                      if (state.keyFilter != null)
+                        Chip(
+                          label: Text('Key: ${state.keyFilter}'),
+                          onDeleted: () => ref
+                              .read(songsFilterSortProvider.notifier)
+                              .setKeyFilter(null),
+                          deleteIcon: const Icon(Icons.close, size: 18),
+                        ),
+                      if (state.bpmFilter != null)
+                        Chip(
+                          label: Text('BPM: ${state.bpmFilter}'),
+                          onDeleted: () => ref
+                              .read(songsFilterSortProvider.notifier)
+                              .setBpmFilter(null),
+                          deleteIcon: const Icon(Icons.close, size: 18),
+                        ),
+                      if (state.keyFilter != null || state.bpmFilter != null)
+                        TextButton(
+                          onPressed: () => ref
+                              .read(songsFilterSortProvider.notifier)
+                              .clearFilters(),
+                          child: const Text('Clear'),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: MonoPulseSpacing.sm),
@@ -991,7 +988,9 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
   ) {
     return UnifiedItemList<SongItemAdapter>(
       items: songAdapters,
-      padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance), // clear the FAB (F-004)
+      padding: const EdgeInsets.only(
+        bottom: MonoPulseSpacing.fabClearance,
+      ), // clear the FAB (F-004)
       enableReorder: enableReorder,
       onReorder: _handleReorder,
       onDelete: _deleteSongByIndex,
@@ -1087,22 +1086,28 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
               .saveSong(song, uid: user.uid)
               .then<void>(
                 (_) {},
-                onError: (Object e) => showGlobalSnackBar(
-                  'Could not restore "${song.title}": $e',
+                onError: (Object e, StackTrace stack) => showGlobalSnackBar(
+                  userMessage(
+                    e,
+                    what: 'Could not restore "${song.title}".',
+                    stackTrace: stack,
+                  ),
                   error: true,
                 ),
               ),
         ),
       );
-    } on ApiError catch (e) {
-      _handleStreamError(e, StackTrace.current);
-      if (!mounted) return;
-      showAppSnackBar(context, e.message);
     } catch (e, stackTrace) {
-      final error = ApiError.fromException(e, stackTrace: stackTrace);
-      _handleStreamError(error, stackTrace);
+      _handleStreamError(e, stackTrace);
       if (!mounted) return;
-      showAppSnackBar(context, error.message);
+      showAppSnackBar(
+        context,
+        userMessage(
+          e,
+          what: 'Could not delete the song.',
+          stackTrace: stackTrace,
+        ),
+      );
     }
   }
 
@@ -1210,8 +1215,12 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
             for (final song in picked) repo.saveSong(song, uid: user.uid),
           ]).then<void>(
             (_) {},
-            onError: (Object e) => showGlobalSnackBar(
-              'Could not restore the songs: $e',
+            onError: (Object e, StackTrace stack) => showGlobalSnackBar(
+              userMessage(
+                e,
+                what: 'Could not restore the songs.',
+                stackTrace: stack,
+              ),
               error: true,
             ),
           ),

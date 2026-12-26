@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/audio_region.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../widgets/app_sheet.dart';
 
 Future<String?> showSliceEditSheet(
   BuildContext context, {
@@ -12,9 +13,8 @@ Future<String?> showSliceEditSheet(
 }) async {
   final region = regions[i];
   final next = i + 1 < regions.length ? regions[i + 1] : null;
-  final action = await showModalBottomSheet<String>(
+  final action = await showAppSheet<String>(
     context: context,
-    backgroundColor: context.mp.surface,
     builder: (sheetContext) => SafeArea(
       child: SingleChildScrollView(
         child: Column(

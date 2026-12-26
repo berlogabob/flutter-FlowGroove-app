@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/mono_pulse_theme.dart';
+import 'app_sheet.dart';
 import 'custom_button.dart';
 
 class TagInputDialog extends StatefulWidget {
@@ -23,15 +24,8 @@ class TagInputDialog extends StatefulWidget {
     String hintText = 'Enter tag',
     List<String>? suggestions,
   }) {
-    return showModalBottomSheet<List<String>>(
+    return showAppSheet<List<String>>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
       builder: (context) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -87,7 +81,11 @@ class _TagInputDialogState extends State<TagInputDialog> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(MonoPulseSpacing.xl),
+      padding: const EdgeInsets.only(
+        left: MonoPulseSpacing.xl,
+        right: MonoPulseSpacing.xl,
+        bottom: MonoPulseSpacing.xl,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

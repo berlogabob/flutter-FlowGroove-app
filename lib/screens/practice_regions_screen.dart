@@ -38,6 +38,8 @@ import '../services/audio/song_structure.dart' show SongStructure;
 import '../theme/mono_pulse_theme.dart';
 import '../utils/play_mode.dart';
 import '../utils/snackbar.dart';
+import '../utils/user_message.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/confirmation_dialog.dart';
 import '../widgets/stable_slot_text.dart';
 import 'practice_regions/auto_slice_sheet.dart';
@@ -238,11 +240,15 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _applyTempoSpeed(),
         _tempoPrefs.setBool(_tempoPreferenceKey, stretch),
       ]);
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
           context,
-          "Couldn't apply tempo choice: $e",
+          userMessage(
+            e,
+            what: "Couldn't apply the tempo choice.",
+            stackTrace: stack,
+          ),
           error: true,
         );
       }
@@ -396,9 +402,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         }
         await prefs.setBool('practice_setup_seen_${_entry.id}', true);
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, "Couldn't load audio: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't load the audio.", stackTrace: stack),
+          error: true,
+        );
       }
     }
   }
@@ -482,7 +492,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _songMap?.dispose();
     _auditionTimer?.cancel();
     _flushSession();
-    if (_sync) _metronome..stop()..clearSongGridBpm();
+    if (_sync)
+      _metronome
+        ..stop()
+        ..clearSongGridBpm();
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }
@@ -524,9 +537,15 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           _songMapCutMs = null;
         });
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (requireSuccess) rethrow;
-      if (mounted) showAppSnackBar(context, "Couldn't save: $e", error: true);
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't save.", stackTrace: stack),
+          error: true,
+        );
+      }
     }
   }
 
@@ -692,9 +711,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _lastPosMs = target.inMilliseconds;
       });
       if (wasPlaying) unawaited(_player.play());
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, "Couldn't set loop: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't set the loop.", stackTrace: stack),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _changingClip = false);
@@ -819,7 +842,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     final grid = _clickGrid;
     if (!on || grid == null) {
       _flushSession();
-      _metronome..stop()..clearSongGridBpm();
+      _metronome
+        ..stop()
+        ..clearSongGridBpm();
       setState(() => _sync = false);
       return;
     }
@@ -864,12 +889,16 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _withDrums = withDrums;
       });
       if (resumePlayer) _syncLaunch(); // keep playing from the target bar
-    } catch (e) {
+    } catch (e, stack) {
       if (resumePlayer) unawaited(_player.play());
       if (mounted) {
         showAppSnackBar(
           context,
-          "Couldn't start click & drums: $e",
+          userMessage(
+            e,
+            what: "Couldn't start click & drums.",
+            stackTrace: stack,
+          ),
           error: true,
         );
       }
@@ -941,9 +970,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           await _pseek(Duration.zero);
         }
         if (mounted) unawaited(_player.play());
-      } catch (e) {
+      } catch (e, stack) {
         if (!mounted) return;
-        showAppSnackBar(context, "Couldn't change playback: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't change playback.", stackTrace: stack),
+          error: true,
+        );
       }
     }));
   }
@@ -1173,10 +1206,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       );
     }
 
-    final result = await showModalBottomSheet<int>(
+    final result = await showAppSheet<int>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surface,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, sheetSetState) {
           // Re-loop the seam once the marker settles after a change.
@@ -1188,11 +1219,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           void nudge(int delta) =>
               sheetSetState(() => ms = snapped(ms + delta));
           return Padding(
-            padding: EdgeInsets.fromLTRB(
-              MonoPulseSpacing.lg,
-              MonoPulseSpacing.lg,
-              MonoPulseSpacing.lg,
-              MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.lg,
+            padding: EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom:
+                  MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.lg,
             ),
             child: SafeArea(
               child: SingleChildScrollView(
@@ -2074,9 +2105,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       });
       await _applyTempoSpeed();
       await _applyLoop();
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, "Couldn't use new map: $e", error: true);
+        showAppSnackBar(
+          context,
+          userMessage(e, what: "Couldn't use the new map.", stackTrace: stack),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -2595,10 +2630,6 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                     enabled: _loaded && _durationMs > 0,
                     child: const Text('Split at playhead'),
                   ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete recording'),
-                ),
                 if (grid != null)
                   CheckedPopupMenuItem(
                     value: 'snap',
@@ -2615,6 +2646,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                   value: 'analyze',
                   enabled: _canAnalyze && _mapCandidate == null,
                   child: const Text('Analyze song'),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete recording'),
                 ),
               ],
             ],
@@ -2948,13 +2984,16 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   Future<void> _playbackOptions() async {
     if (_busy) return;
     final grid = _entry.grid;
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      backgroundColor: context.mp.surface,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, sheetSetState) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+            padding: const EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.lg,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3168,13 +3207,16 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   Future<MidiPattern?> _songDrumsOrWarn() async {
     final beatsPerBar = _syncGrid.beatsPerBar;
     try {
-      return await _songDrums() ??
-          defaultDrumPattern(beatsPerBar: beatsPerBar);
-    } catch (e) {
+      return await _songDrums() ?? defaultDrumPattern(beatsPerBar: beatsPerBar);
+    } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
           context,
-          "Couldn't load the drum pattern: $e",
+          userMessage(
+            e,
+            what: "Couldn't load the drum pattern.",
+            stackTrace: stack,
+          ),
           error: true,
         );
       }

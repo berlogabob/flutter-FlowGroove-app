@@ -74,4 +74,16 @@ void main() {
       expect(chip.secondaryLabelStyle!.color, MonoPulseColors.charcoal);
     });
   });
+
+  test('unselected segments are quiet, readable ink in both themes', () {
+    for (final theme in [MonoPulseTheme.theme, MonoPulseTheme.lightTheme]) {
+      final ink = theme.segmentedButtonTheme.style!.foregroundColor!.resolve(
+        {},
+      )!;
+      expect(ink, isNot(MonoPulseColors.accentOrange));
+      final a = ink.computeLuminance() + 0.05;
+      final b = theme.scaffoldBackgroundColor.computeLuminance() + 0.05;
+      expect(a > b ? a / b : b / a, greaterThanOrEqualTo(4.5));
+    }
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/live_session.dart';
@@ -160,8 +161,27 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
       loading: () => const Scaffold(body: LoadingIndicator()),
       error: (error, stack) => Scaffold(
         appBar: AppBar(),
-        body: const Center(
-          child: ErrorBanner(message: 'Unable to load the live session'),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(MonoPulseSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ErrorBanner(
+                  message: 'Unable to load the live session',
+                  showRetry: true,
+                  onRetry: () =>
+                      ref.invalidate(liveSessionProvider(widget.sessionId)),
+                ),
+                const SizedBox(height: MonoPulseSpacing.md),
+                CustomButton(
+                  label: 'Open FlowGroove',
+                  variant: ButtonVariant.outline,
+                  onPressed: () => context.go('/main/home'),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
       data: (live) {

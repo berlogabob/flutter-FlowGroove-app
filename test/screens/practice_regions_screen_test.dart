@@ -1234,6 +1234,22 @@ void main() {
     expect(clip?.end, const Duration(seconds: 8));
   });
 
+  testWidgets('Delete note is a full touch target', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(430, 1400);
+    addTearDown(tester.view.reset);
+    await pump(tester, _entry().copyWith(body: '00:02 good entry'));
+
+    final button = find.ancestor(
+      of: find.byTooltip('Delete note'),
+      matching: find.byType(IconButton),
+    );
+    final size = tester.getSize(button);
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+  });
+
   testWidgets('renders two named regions without autoplay', (tester) async {
     await pump(tester, _entry());
     expect(find.text('Practice regions'), findsOneWidget);
@@ -1672,6 +1688,18 @@ void main() {
     await settleAudio(tester);
     expect(repo.saved.single.grid!.offsetMs, 10);
     expect(repo.saved.single.regions, hasLength(2));
+  });
+
+  testWidgets('Tempo grid shows a whole BPM and keeps the stored fraction', (
+    tester,
+  ) async {
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120.25)));
+    await openMore(tester, 'Tempo grid');
+    expect(find.widgetWithText(TextField, '120'), findsOneWidget);
+    await tester.tap(find.text('+10 ms'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settleAudio(tester);
+    expect(repo.saved.single.grid!.bpm, 120.25);
   });
 
   testWidgets('Click & drums is enabled with a fractional-BPM grid', (

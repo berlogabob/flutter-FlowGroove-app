@@ -4,8 +4,9 @@ import '../theme/mono_pulse_theme.dart';
 
 /// Dropdown form field for the white-filled input (design system `input`).
 ///
-/// The selected value, the arrow and the open menu are dark on white in both
-/// themes; the menu is white too because `style` also styles the menu items.
+/// The closed field is dark on white in both themes; the open list is the
+/// theme's menu surface. `style` styles the list, so the selected value gets
+/// its dark ink from `selectedItemBuilder`.
 class AppDropdownField<T> extends StatelessWidget {
   const AppDropdownField({
     super.key,
@@ -26,6 +27,9 @@ class AppDropdownField<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = onChanged == null
+        ? MonoPulseColors.textDisabled
+        : MonoPulseColors.charcoal;
     return Theme(
       data: Theme.of(context)
           .copyWith(disabledColor: MonoPulseColors.textDisabled),
@@ -37,9 +41,24 @@ class AppDropdownField<T> extends StatelessWidget {
         hint: hint,
         isExpanded: isExpanded,
         style: MonoPulseTypography.bodyLarge.copyWith(
-          color: MonoPulseColors.charcoal,
+          color: context.mp.textPrimary,
         ),
-        dropdownColor: MonoPulseColors.white,
+        selectedItemBuilder: (context) => [
+          for (final item in items)
+            DropdownMenuItem<T>(
+              value: item.value,
+              alignment: item.alignment,
+              child: IconTheme.merge(
+                data: IconThemeData(color: ink),
+                child: DefaultTextStyle.merge(
+                  style: MonoPulseTypography.bodyLarge.copyWith(color: ink),
+                  child: item.child,
+                ),
+              ),
+            ),
+        ],
+        dropdownColor: context.mp.surfaceRaised,
+        borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
         iconEnabledColor: MonoPulseColors.charcoal,
         iconDisabledColor: MonoPulseColors.textDisabled,
       ),

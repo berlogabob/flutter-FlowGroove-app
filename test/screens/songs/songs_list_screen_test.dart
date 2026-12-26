@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/beat_mode.dart';
 import 'package:flowgroove/models/setlist.dart';
@@ -6,16 +7,20 @@ import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
+import 'package:flowgroove/repositories/song_repository.dart';
 import 'package:flowgroove/screens/songs/songs_list_screen.dart';
+import 'package:flowgroove/utils/snackbar.dart';
 import 'package:flowgroove/widgets/custom_text_field.dart';
 import 'package:flowgroove/widgets/unified_item/song_card_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/metronome_test_runtime.dart';
+import '../../helpers/mocks.mocks.dart';
 import '../../helpers/routed_test_harness.dart';
 
 AppUser createTestUser() {
@@ -49,6 +54,12 @@ Song createTestSong({
     createdAt: DateTime(2024),
     updatedAt: DateTime(2024),
   );
+}
+
+class _FailingDelete extends Fake implements SongRepository {
+  @override
+  Future<void> deleteSong(String songId, {String? uid}) async =>
+      throw StateError('secret internals');
 }
 
 void main() {
@@ -98,7 +109,7 @@ void main() {
             'Metronome',
             'Tuner',
             'Recorder',
-            'Progress',
+            'Practice',
             'Test User',
             'Settings',
             'Help for this screen',
@@ -120,7 +131,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('Library actions'));
       await tester.pumpAndSettle();
-      for (final label in ['Find duplicates', 'Export to CSV']) {
+      for (final label in ['Find duplicates', 'Export songs']) {
         expect(
           tester
               .widget<PopupMenuItem<VoidCallback>>(
@@ -134,7 +145,7 @@ void main() {
         );
       }
       expect(find.text('Browse catalog'), findsOneWidget);
-      expect(find.text('Import from CSV'), findsOneWidget);
+      expect(find.text('Import songs'), findsOneWidget);
     });
 
     testWidgets('renders songs list screen with title and search', (
@@ -152,6 +163,61 @@ void main() {
       expect(find.text('Search...'), findsOneWidget);
       expect(find.text('Filters:'), findsOneWidget);
       expect(find.byIcon(Icons.sort), findsOneWidget);
+    });
+
+    testWidgets('a failed delete says so without the exception text', (
+      tester,
+    ) async {
+      final user = MockUser();
+      when(user.uid).thenReturn('test-user-id');
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: [
+          ...overridesFor(songs: Stream.value([createTestSong()])),
+          currentUserProvider.overrideWithValue(AsyncValue<User?>.data(user)),
+          songRepositoryProvider.overrideWithValue(_FailingDelete()),
+        ],
+      );
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not delete the song. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('secret internals'), findsNothing);
+    });
+
+    testWidgets('active filters join the Filters row without moving it', (
+      tester,
+    ) async {
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: overridesFor(
+          songs: Stream.value([createTestSong(ourKey: 'G', ourBPM: 100)]),
+        ),
+      );
+      final label = find.text('Filters:');
+      final top = tester.getTopLeft(label).dy;
+      final list = tester.getTopLeft(find.text('Test Song')).dy;
+
+      ProviderScope.containerOf(tester.element(label))
+          .read(songsFilterSortProvider.notifier)
+          .setKeyFilter('G');
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(label).dy, top);
+      expect(tester.getTopLeft(find.text('Test Song')).dy, list);
+      expect(
+        tester.getCenter(find.text('Key: G')).dy,
+        closeTo(tester.getCenter(label).dy, 1),
+      );
     });
 
     testWidgets('create song FAB exposes an accessible action name', (
@@ -522,7 +588,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('No results found'), findsOneWidget);
-      expect(find.text('Try searching for "missing"'), findsOneWidget);
+      expect(
+        find.text('Nothing matches "missing". Try fewer or different words.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -552,6 +621,39 @@ void main() {
         expect(find.text('Browse catalog'), findsOneWidget);
       },
     );
+
+    testWidgets('a message does not cover the add button', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 800);
+      addTearDown(tester.view.reset);
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: overridesFor(songs: Stream.value([])),
+        themeMode: ThemeMode.light,
+      );
+      await tester.pumpAndSettle();
+      showAppSnackBar(
+        tester.element(find.byType(FloatingActionButton)),
+        'Song deleted',
+        actionLabel: 'Undo',
+        onAction: () {},
+      );
+      await tester.pumpAndSettle();
+
+      final message = find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.byType(Material),
+      );
+      expect(find.text('Song deleted'), findsOneWidget);
+      expect(
+        tester
+            .getRect(message.first)
+            .overlaps(tester.getRect(find.byType(FloatingActionButton))),
+        isFalse,
+      );
+    });
 
     testWidgets('navigates to add song from FAB', (tester) async {
       final router = await pumpRoutedTestApp(
@@ -590,7 +692,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Library actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Import from CSV'));
+      await tester.tap(find.text('Import songs'));
       await tester.pump();
       await tester.pumpAndSettle();
 
@@ -612,14 +714,39 @@ void main() {
 
       await tester.tap(find.byTooltip('Library actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Export to CSV'));
+      await tester.tap(find.text('Export songs'));
       await tester.pump();
       await tester.pumpAndSettle();
 
       expect(find.text('Export Songs'), findsOneWidget);
       expect(find.text('Export 1 song(s) to CSV file:'), findsOneWidget);
       expect(find.text('Save to Device'), findsOneWidget);
-      expect(find.text('Share'), findsOneWidget);
+      // Save is the one filled button; Share is the outlined one.
+      expect(find.widgetWithText(OutlinedButton, 'Share'), findsOneWidget);
+      expect(
+        find.widgetWithText(ElevatedButton, 'Save to Device'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('song card menu ends with Delete below a divider', (
+      tester,
+    ) async {
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/songs',
+        overrides: overridesFor(
+          songs: Stream<List<Song>>.value([createTestSong()]),
+        ),
+      );
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      final divider = tester.getCenter(find.byType(PopupMenuDivider)).dy;
+      expect(
+        tester.getCenter(find.text('Quick action…')).dy,
+        lessThan(divider),
+      );
+      expect(tester.getCenter(find.text('Delete')).dy, greaterThan(divider));
     });
 
     testWidgets('shows loading indicator while songs are loading', (

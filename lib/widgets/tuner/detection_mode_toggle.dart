@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../models/instrument.dart';
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
@@ -20,7 +21,8 @@ class DetectionModeToggle extends ConsumerWidget {
 
     return Container(
       height: 56,
-      padding: const EdgeInsets.all(MonoPulseSpacing.xs),
+      // No vertical padding: each pill takes taps over the full height.
+      padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.xs),
       decoration: BoxDecoration(
         color: context.mp.surfaceRaised,
         borderRadius: BorderRadius.circular(MonoPulseRadius.large),
@@ -28,6 +30,7 @@ class DetectionModeToggle extends ConsumerWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Auto mode pill
           _ModeOption(
@@ -73,38 +76,41 @@ class _ModeOption extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: MonoPulseAnimation.durationMedium,
-        curve: MonoPulseAnimation.curveCustom,
-        padding: const EdgeInsets.symmetric(
-          horizontal: MonoPulseSpacing.lg,
-          vertical: MonoPulseSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: isActive ? MonoPulseColors.stone : Colors.transparent,
-          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isActive
-                  ? MonoPulseColors.charcoal
-                  : context.mp.textTertiary,
-            ),
-            const SizedBox(width: MonoPulseSpacing.xs),
-            Text(
-              label,
-              style: MonoPulseTypography.labelMedium.copyWith(
+      child: Center(
+        widthFactor: 1,
+        child: AnimatedContainer(
+          duration: MonoPulseAnimation.durationMedium,
+          curve: MonoPulseAnimation.curveCustom,
+          padding: const EdgeInsets.symmetric(
+            horizontal: MonoPulseSpacing.lg,
+            vertical: MonoPulseSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: isActive ? MonoPulseColors.stone : Colors.transparent,
+            borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
                 color: isActive
                     ? MonoPulseColors.charcoal
                     : context.mp.textTertiary,
-                fontWeight: MonoPulseTypography.semibold,
               ),
-            ),
-          ],
+              const SizedBox(width: MonoPulseSpacing.xs),
+              Text(
+                label,
+                style: MonoPulseTypography.labelMedium.copyWith(
+                  color: isActive
+                      ? MonoPulseColors.charcoal
+                      : context.mp.textTertiary,
+                  fontWeight: MonoPulseTypography.semibold,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

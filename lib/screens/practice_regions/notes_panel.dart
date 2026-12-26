@@ -221,7 +221,6 @@ class _MarkerRow extends StatelessWidget {
           ? null
           : IconButton(
               tooltip: 'Delete note',
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.close, size: 18),
               onPressed: onDelete,
             ),

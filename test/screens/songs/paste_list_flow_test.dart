@@ -96,7 +96,10 @@ void main() {
       expect(find.text('Add 2 songs'), findsOneWidget);
       // Only the unmatched row is NEW.
       expect(
-        find.byWidgetPredicate((w) => w is Visibility && w.visible),
+        find.ancestor(
+          of: find.text('NEW'),
+          matching: find.byWidgetPredicate((w) => w is Visibility && w.visible),
+        ),
         findsOneWidget,
       );
       expect(find.text('Snowman'), findsOneWidget);
@@ -211,7 +214,7 @@ void main() {
       final items = tester
           .widget<MenuItemsScope>(find.byType(MenuItemsScope).first)
           .items;
-      expect(items.map((i) => i.label), ['Paste a list', 'Export to CSV']);
+      expect(items.map((i) => i.label), ['Paste a list', 'Export songs']);
       items.first.onTap!();
       await tester.pumpAndSettle();
       await _pasteAndConfirm(tester, 'Snowman - Sia');

@@ -60,7 +60,6 @@ class _EditSectionDialogState extends State<EditSectionDialog> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(
                 left: MonoPulseSpacing.lg,
-                top: MonoPulseSpacing.lg,
                 right: MonoPulseSpacing.lg,
               ),
               child: Column(

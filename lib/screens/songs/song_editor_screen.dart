@@ -8,7 +8,9 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/chordpro.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_button.dart';
 import 'chordpro_sync_controller.dart';
@@ -104,9 +106,8 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
   }
 
   Future<void> _editSection(Section s) async {
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
+    final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => EditSectionDialog(section: s),
     );
     if (result == null || !mounted) return;
@@ -147,9 +148,8 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
 
   Future<void> _import() async {
     final meta = _sync.meta;
-    final imported = await showModalBottomSheet<ImportedSong>(
+    final imported = await showAppSheet<ImportedSong>(
       context: context,
-      isScrollControlled: true,
       builder: (_) =>
           ImportLyricsDialog(seedTitle: meta.title, seedArtist: meta.artist),
     );
@@ -214,9 +214,12 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
         timeTop: m.timeTop,
         fitOnePage: layout == SetlistPdfLayout.compact,
       );
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted) return;
-      showAppSnackBar(context, 'PDF export failed: $e');
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not export the PDF.', stackTrace: stack),
+      );
     }
   }
 
@@ -262,8 +265,7 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
                     ),
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
-                      hintText:
-                          '{title: …}\n{key: …}\n{start_of_verse: Verse 1}\n[Am]…\n{end_of_verse}',
+                      hintText: '{title: …}\n{key: …}\n{start_of_verse: Verse 1}\n[Am]…\n{end_of_verse}',
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -364,21 +366,19 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
           // Second line: thin proportional song-map graph.
           if (sections.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MonoPulseSpacing.lg,
-                0,
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.md,
+              padding: const EdgeInsets.only(
+                left: MonoPulseSpacing.lg,
+                right: MonoPulseSpacing.lg,
+                bottom: MonoPulseSpacing.md,
               ),
               child: _thinMap(sections),
             )
           else
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MonoPulseSpacing.lg,
-                0,
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.sm,
+              padding: const EdgeInsets.only(
+                left: MonoPulseSpacing.lg,
+                right: MonoPulseSpacing.lg,
+                bottom: MonoPulseSpacing.sm,
               ),
               child: Text(
                 'No sections yet. Type lyrics below with chords in brackets, '

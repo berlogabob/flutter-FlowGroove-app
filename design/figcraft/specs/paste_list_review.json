@@ -1,7 +1,7 @@
 {
   "name": "Review pasted songs",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/songs/components/paste_list/paste_list_flow.dart:74",
+  "source": "lib/screens/songs/components/paste_list/paste_list_flow.dart:64",
   "slot": 36,
   "modal": "sheet",
   "body": [

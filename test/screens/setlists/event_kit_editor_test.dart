@@ -295,7 +295,15 @@ void main() {
       expect(find.text('No share links yet.'), findsNothing);
       first.completeError(StateError('offline'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('offline'), findsOneWidget);
+      // The word "offline" marks a network failure; its own text is not shown.
+      expect(
+        find.text(
+          'Could not load the share links. '
+          'Check your internet connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('offline'), findsNothing);
       expect(find.text('No share links yet.'), findsNothing);
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
@@ -383,7 +391,10 @@ void main() {
       await tester.tap(find.text('Load more'));
       await tester.pumpAndSettle();
       expect(find.text('Ana'), findsOneWidget);
-      expect(find.textContaining('offline'), findsOneWidget);
+      expect(
+        find.textContaining('Check your internet connection'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.text('Ana'), findsOneWidget);
@@ -542,10 +553,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ListTile, 'Ana'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        fieldLabelled(TextField, 'Name'),
-        'Ana Maria',
-      );
+      await tester.enterText(fieldLabelled(TextField, 'Name'), 'Ana Maria');
       await tester.ensureVisible(find.text('Save'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -662,7 +670,7 @@ void main() {
       );
       if (scenario == 'service failure' || scenario == 'clipboard failure') {
         expect(
-          find.textContaining('Could not create the link:'),
+          find.textContaining('Could not create the link.'),
           findsOneWidget,
         );
       }
@@ -804,10 +812,7 @@ void main() {
         });
         await tester.tap(find.widgetWithText(ListTile, 'Ana'));
         await tester.pumpAndSettle();
-        await tester.enterText(
-          fieldLabelled(TextField, 'Name'),
-          'Discard me',
-        );
+        await tester.enterText(fieldLabelled(TextField, 'Name'), 'Discard me');
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         verifyNever(
@@ -830,7 +835,10 @@ void main() {
         await tester.tap(find.text('Add person'));
         await tester.pumpAndSettle();
         await tester.enterText(fieldLabelled(TextField, 'Name'), 'Ana');
-        final role = fieldLabelled(TextField, 'Role (Photographer, Manager, +1…)');
+        final role = fieldLabelled(
+          TextField,
+          'Role (Photographer, Manager, +1…)',
+        );
         await tester.enterText(role, 'client');
         await tester.pumpAndSettle();
         expect(
@@ -954,6 +962,50 @@ void main() {
           uid: anyNamed('uid'),
         ),
       );
+    });
+
+    testWidgets('brand dialog closes cleanly with Done and with Clear', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.byIcon(Icons.add).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Drum kit');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Drum kit').last);
+      await tester.pumpAndSettle();
+
+      for (final action in ['Done', 'Clear']) {
+        final picked = find.byType(InputChip);
+        await tester.ensureVisible(picked);
+        await tester.tap(picked);
+        await tester.pumpAndSettle();
+        expect(find.text('Brand (optional)'), findsOneWidget);
+        await tester.tap(find.text(action).last);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Brand (optional)'), findsNothing);
+      }
+    });
+
+    testWidgets('a suggested role reads as words, never as its id', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('Add person'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldLabelled(TextField, 'Name'), 'Vera');
+      final chip = find.textContaining('Performing Guest');
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pump();
+      expect(find.text('Performing guest'), findsOneWidget);
+      await tester.ensureVisible(find.text('Add'));
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('performing_guest'), findsNothing);
+      expect(find.textContaining('Performing guest'), findsWidgets);
     });
 
     testWidgets('free-typed gear is still accepted', (tester) async {

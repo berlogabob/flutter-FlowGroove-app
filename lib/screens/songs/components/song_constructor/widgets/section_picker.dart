@@ -257,23 +257,24 @@ class _SectionPickerState extends State<SectionPicker>
     final newColor = await showDialog<Color>(
       context: context,
       builder: (context) => Dialog(
-        child: Container(
-          padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
-          child: ColorPickerDialog(
-            sectionName: sectionName,
-            initialColor: currentColor,
-          ),
+        child: ColorPickerDialog(
+          sectionName: sectionName,
+          initialColor: currentColor,
         ),
       ),
     );
+    if (newColor == null) return;
 
-    if (newColor != null && context.mounted) {
-      // Root messenger: the picker dialog is still open and would cover a local one.
-      showGlobalSnackBar(
-        'Color for "$sectionName" updated',
-        backgroundColor: newColor,
-        duration: const Duration(seconds: 2),
-      );
-    }
+    final saved = await _colorManager.setColorForName(sectionName, newColor);
+    if (mounted) setState(() {});
+    // Root messenger: the picker dialog is still open and would cover a local one.
+    showGlobalSnackBar(
+      saved
+          ? 'Color for "$sectionName" updated'
+          : 'Could not save the color for "$sectionName"',
+      error: !saved,
+      backgroundColor: saved ? newColor : null,
+      duration: const Duration(seconds: 2),
+    );
   }
 }

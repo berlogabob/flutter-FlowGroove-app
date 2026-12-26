@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import '../theme/mono_pulse_theme.dart';
 import '../utils/responsive_breakpoints.dart';
+import 'app_sheet.dart';
 import 'wiki_panel.dart';
 
 /// Whether the desktop wiki panel is beside the app. The app column's own
@@ -16,28 +16,23 @@ bool wikiPanelShown(BuildContext context) {
 /// Help on phones and tablets (UX audit P3-10): the wiki page for the screen
 /// under the sheet, the same page the desktop panel shows beside the app.
 Future<void> showHelpSheet(BuildContext context) {
-  final path = GoRouter.maybeOf(context)
-      ?.routerDelegate
-      .currentConfiguration
-      .uri
-      .path;
-  return showModalBottomSheet<void>(
+  final path = _topPath(context);
+  return showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    clipBehavior: Clip.antiAlias,
-    backgroundColor: context.mp.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(MonoPulseRadius.xlarge),
-      ),
-    ),
     builder: (sheetContext) => FractionallySizedBox(
       heightFactor: _helpHeight,
       child: WikiPanel(path: path),
     ),
   );
+}
+
+/// Location of the page on top. `currentConfiguration.uri` stays on the page
+/// below one opened with `pushNamed`; `last` looks inside the shell.
+String? _topPath(BuildContext context) {
+  final config = GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration;
+  if (config == null) return null;
+  final top = config.isEmpty ? null : config.last;
+  return (top is ImperativeRouteMatch ? top.matches.uri : config.uri).path;
 }
 
 /// Share of the screen the help sheet covers.

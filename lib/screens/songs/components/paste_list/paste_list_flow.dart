@@ -15,6 +15,7 @@ import '../../../../theme/mono_pulse_theme.dart';
 import '../../../../utils/snackbar.dart';
 import '../../../../widgets/app_badge.dart';
 import '../../../../widgets/app_card.dart';
+import '../../../../widgets/app_sheet.dart';
 import '../../../../widgets/custom_button.dart';
 import '../../../../widgets/custom_text_field.dart';
 
@@ -42,12 +43,6 @@ Song? matchLibrarySong(List<Song> library, String title, String artist) {
   return null;
 }
 
-const _sheetShape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.vertical(
-    top: Radius.circular(MonoPulseRadius.xlarge),
-  ),
-);
-
 Widget _framed(BuildContext context, Widget child) => Padding(
   padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
   child: SafeArea(child: child),
@@ -61,23 +56,13 @@ Future<List<Song>?> pasteSongs({
   required List<Song> library,
   String? bandId,
 }) async {
-  final text = await showModalBottomSheet<String>(
+  final text = await showAppSheet<String>(
     context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: context.mp.surfaceRaised,
-    shape: _sheetShape,
     builder: (context) => _framed(context, const PasteListInputSheet()),
   );
   if (text == null || !context.mounted) return null;
-  final reviewed = await showModalBottomSheet<List<ReviewedSong>>(
+  final reviewed = await showAppSheet<List<ReviewedSong>>(
     context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: context.mp.surfaceRaised,
-    shape: _sheetShape,
     builder: (context) => _framed(
       context,
       ReviewPastedSongsSheet(

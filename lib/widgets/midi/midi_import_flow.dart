@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../models/user_error.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
@@ -13,6 +14,7 @@ import '../../screens/songs/midi_import_screen.dart';
 import '../../services/analytics_service.dart';
 import '../../services/midi_song_import.dart';
 import '../../utils/picked_file.dart';
+import '../../utils/user_message.dart';
 
 const _uuid = Uuid();
 
@@ -65,7 +67,7 @@ Future<void> pickAndImportMidi(
           title: file.name,
           onSave: (meta) async {
             if (!canImportMidi(ref, bandId)) {
-              throw StateError('You do not have permission to import MIDI');
+              throw UserStateError('You do not have permission to import MIDI');
             }
             final entry = await saveMidiImport(
               bytes: bytes,
@@ -88,7 +90,9 @@ Future<void> pickAndImportMidi(
     );
   } on FormatException {
     await fail('Not a valid MIDI file');
-  } catch (error) {
-    await fail('Could not import MIDI: $error');
+  } catch (error, stack) {
+    await fail(
+      userMessage(error, what: 'Could not import MIDI.', stackTrace: stack),
+    );
   }
 }

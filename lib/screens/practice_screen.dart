@@ -38,7 +38,7 @@ class PracticeScreen extends ConsumerWidget {
         : 'Loading song…';
 
     return ToolScreenScaffold(
-      title: 'Progress',
+      title: 'Practice',
       mainWidget: ListView(
         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
         children: [

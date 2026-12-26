@@ -1075,7 +1075,9 @@ void main() {
       expect(audio.players.values.single.loadedUri, _url);
       expect(
         find.textContaining(
-          action == 'Shrink file' ? 'Trim failed' : 'Split failed',
+          action == 'Shrink file'
+              ? 'Could not trim the recording.'
+              : 'Could not split the recording.',
         ),
         findsOneWidget,
       );
@@ -1197,6 +1199,17 @@ void main() {
     await pump(tester, entry, router: router);
     unawaited(router.push<void>('/take'));
     await settleAudio(tester);
+    // Delete is the last entry, below a divider.
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    final divider = tester.getCenter(find.byType(PopupMenuDivider).last).dy;
+    expect(tester.getCenter(find.text('Auto slice')).dy, lessThan(divider));
+    expect(
+      tester.getCenter(find.text('Delete recording')).dy,
+      greaterThan(divider),
+    );
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
     await openMore(tester, 'Delete recording');
     expect(find.text('Delete recording?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));

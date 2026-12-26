@@ -1,59 +1,57 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../../../models/section.dart';
 import 'app_colors.dart';
 
 /// Manages color assignment for song sections.
 ///
 /// This utility class centralizes all color-related logic for sections,
-/// providing consistent color handling across the application.
+/// providing consistent color handling across the application. Every instance
+/// reads the same device-local choices ([Section.nameColors]).
 class SectionColorManager {
-  /// Cache of assigned colors for section names.
-  final Map<String, Color> _colorCache = {};
+  static const _prefsKey = 'app.section_colors';
+
+  /// Reads the stored choices. Call once before the first frame. Anything
+  /// unreadable is ignored.
+  static Future<void> load() async {
+    final colors = <String, int>{};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = jsonDecode(prefs.getString(_prefsKey) ?? '{}');
+      if (stored is Map) {
+        for (final MapEntry(:key, :value) in stored.entries) {
+          if (key is String && value is int) colors[key] = value;
+        }
+      }
+    } catch (e) {
+      debugPrint('Section colors not loaded: $e');
+    }
+    Section.nameColors.value = colors;
+  }
+
+  /// Stores [color] for every section called [name] that has no color of its
+  /// own. Returns false, changing nothing, when it cannot be saved.
+  Future<bool> setColorForName(String name, Color color) async {
+    final colors = {...Section.nameColors.value, name: color.toARGB32()};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(_prefsKey, jsonEncode(colors))) return false;
+    } catch (e) {
+      debugPrint('Section color not saved: $e');
+      return false;
+    }
+    Section.nameColors.value = colors;
+    return true;
+  }
 
   /// Get color for a section (custom or auto-assigned).
-  Color getColorForSection(Section section) {
-    // Return custom color if set
-    if (section.colorValue != null) {
-      return Color(section.colorValue!);
-    }
-
-    // Return cached color if available
-    if (_colorCache.containsKey(section.name)) {
-      return _colorCache[section.name]!;
-    }
-
-    // Generate and cache new color
-    final color = _generateColorForName(section.name);
-    _colorCache[section.name] = color;
-    return color;
-  }
-
-  /// Generate a color based on section name hash.
-  Color _generateColorForName(String name) {
-    final index =
-        name.hashCode.abs() % SectionColorPalette.sectionColors.length;
-    return SectionColorPalette.getColorAt(index);
-  }
+  Color getColorForSection(Section section) => section.color;
 
   /// Get color for a section name (used in picker).
-  Color getColorForName(String name) {
-    if (_colorCache.containsKey(name)) {
-      return _colorCache[name]!;
-    }
-    final color = _generateColorForName(name);
-    _colorCache[name] = color;
-    return color;
-  }
-
-  /// Clear color cache.
-  void clearCache() {
-    _colorCache.clear();
-  }
-
-  /// Remove a specific name from cache.
-  void removeFromCache(String name) {
-    _colorCache.remove(name);
-  }
+  Color getColorForName(String name) => Section.colorForName(name);
 
   /// Get suggested colors for a section type.
   List<Color> getSuggestedColors(String sectionName) {
@@ -74,13 +72,7 @@ class SectionColorManager {
 /// Extension method to get color from Section directly.
 extension SectionColorExtension on Section {
   /// Get the color for this section using the color manager.
-  Color get color {
-    if (colorValue != null) {
-      return Color(colorValue!);
-    }
-    final index = colorIndex;
-    return SectionColorPalette.getColorAt(index);
-  }
+  Color get color => SectionColorManager().getColorForSection(this);
 
   /// Get contrasting text color for this section's background.
   Color get contrastingTextColor {

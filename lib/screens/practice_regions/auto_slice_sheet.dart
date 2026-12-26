@@ -8,6 +8,7 @@ import '../../services/audio/audio_analysis.dart';
 import '../../services/audio/song_structure.dart'
     show SongStructure, analyseStructure;
 import '../../theme/mono_pulse_theme.dart';
+import '../../widgets/app_sheet.dart';
 
 SongStructure? analyseStructureRequest((Int16List, AudioGrid) request) =>
     _songStructure(request.$1, request.$2);
@@ -37,10 +38,8 @@ Future<Object?> showAutoSliceSheet(
     }
     return pcm;
   });
-  final result = await showModalBottomSheet<Object>(
+  final result = await showAppSheet<Object>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: context.mp.surface,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, sheetSetState) => FutureBuilder<Int16List?>(
         future: mode == 3 && grid != null
@@ -112,7 +111,11 @@ Future<Object?> showAutoSliceSheet(
               ? !loading && structure != null
               : !loading && hasPcm;
           return Padding(
-            padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+            padding: const EdgeInsets.only(
+              left: MonoPulseSpacing.lg,
+              right: MonoPulseSpacing.lg,
+              bottom: MonoPulseSpacing.lg,
+            ),
             child: SafeArea(
               child: SingleChildScrollView(
                 child: Column(
@@ -147,7 +150,7 @@ Future<Object?> showAutoSliceSheet(
                       Text(
                         suggestion == null
                             ? 'Not enough audio to suggest a tempo grid.'
-                            : '${suggestion!.bpm.toStringAsFixed(1)} BPM · downbeat '
+                            : '${suggestion!.bpm.round()} BPM · downbeat '
                                   '${time(suggestion!.firstDownbeatMs)}.'
                                   '${(suggestion!.firstDownbeatMs % 1000).toString().padLeft(3, '0')}',
                       ),

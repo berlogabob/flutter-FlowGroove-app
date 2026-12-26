@@ -10,6 +10,7 @@ import '../../models/api_error.dart';
 import '../../models/band.dart';
 import '../../models/song.dart';
 import '../../models/tuner_launch_context.dart';
+import '../../models/user_error.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
@@ -17,6 +18,7 @@ import '../../providers/permissions_provider.dart';
 import '../../screens/songs/components/paste_list/paste_list_flow.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../app_sheet.dart';
 import 'unified_item_model.dart';
 
 /// Which action is pinned on song cards ('practice' default). Persisted.
@@ -61,7 +63,7 @@ final songQuickActionProvider =
 /// Settings screen (#129).
 Future<void> showQuickActionPicker(BuildContext context, WidgetRef ref) async {
   final current = ref.read(songQuickActionProvider);
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showAppSheet<String>(
     context: context,
     builder: (context) => SafeArea(
       child: RadioGroup<String>(
@@ -186,7 +188,6 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               Icons.add_to_queue,
               () => unawaited(pickBandAndAdd(song, bands)),
             ),
-          if (onDelete != null) ('Delete', Icons.delete_outline, onDelete),
           (
             'Quick action…',
             Icons.push_pin_outlined,
@@ -194,7 +195,9 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               unawaited(pickQuickAction());
             },
           ),
+          if (onDelete != null) ('Delete', Icons.delete_outline, onDelete),
         ],
+        destructiveLast: onDelete != null,
       ),
     ];
   }
@@ -210,16 +213,8 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (targetBands.isEmpty) return _explainNoEditableBand(bands);
     final uid = ref.read(appUserProvider).value?.uid;
     final currentBandId = songActionsBandId;
-    final bandId = await showModalBottomSheet<String>(
+    final bandId = await showAppSheet<String>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -381,7 +376,7 @@ mixin SongCardActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                   ? null
                   : (updatedSong) async {
                       if (!canSave() || updatedSong.id != song.id) {
-                        throw StateError(
+                        throw UserStateError(
                           'Check your permissions before linking this song',
                         );
                       }

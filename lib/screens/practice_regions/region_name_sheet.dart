@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/section.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../widgets/app_badge.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_text_field.dart';
 import 'song_map/song_map_letters.dart';
 
@@ -16,17 +17,8 @@ Future<({String name, bool move})?> showSectionNameSheet(
   final controller = TextEditingController(text: initialName);
   ModalRoute<dynamic>? route;
   String? sameAs;
-  final result = await showModalBottomSheet<({String name, bool move})>(
+  final result = await showAppSheet<({String name, bool move})>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: context.mp.surfaceRaised,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(MonoPulseRadius.xlarge),
-      ),
-    ),
     builder: (sheetContext) {
       route = ModalRoute.of(sheetContext);
       void save() {
@@ -53,11 +45,10 @@ Future<({String name, bool move})?> showSectionNameSheet(
                 bottom: MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  MonoPulseSpacing.lg,
-                  0,
-                  MonoPulseSpacing.lg,
-                  MonoPulseSpacing.xxl,
+                padding: const EdgeInsets.only(
+                  left: MonoPulseSpacing.lg,
+                  right: MonoPulseSpacing.lg,
+                  bottom: MonoPulseSpacing.xxl,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -253,19 +244,17 @@ Future<String?> showRegionNameSheet(
 }) async {
   final controller = TextEditingController(text: initialName);
   ModalRoute<dynamic>? sheetRoute;
-  final name = await showModalBottomSheet<String>(
+  final name = await showAppSheet<String>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: context.mp.surface,
     builder: (sheetContext) {
       sheetRoute = ModalRoute.of(sheetContext);
       return StatefulBuilder(
         builder: (context, sheetSetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            MonoPulseSpacing.lg,
-            MonoPulseSpacing.lg,
-            MonoPulseSpacing.lg,
-            MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.lg,
+          padding: EdgeInsets.only(
+            left: MonoPulseSpacing.lg,
+            right: MonoPulseSpacing.lg,
+            bottom:
+                MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.lg,
           ),
           child: SafeArea(
             child: SingleChildScrollView(

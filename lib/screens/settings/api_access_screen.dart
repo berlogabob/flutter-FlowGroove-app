@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../services/mcp_api_key_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/confirmation_dialog.dart';
@@ -31,12 +33,13 @@ class _ApiAccessScreenState extends State<ApiAccessScreen> {
     _keys = _service.listKeys();
   }
 
-  void _reload() => setState(() { _keys = _service.listKeys(); });
+  void _reload() => setState(() {
+    _keys = _service.listKeys();
+  });
 
   Future<void> _createKey() async {
-    final spec = await showModalBottomSheet<({String scope, String label})>(
+    final spec = await showAppSheet<({String scope, String label})>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => const _CreateKeySheet(),
     );
     if (spec == null || !mounted) return;
@@ -48,8 +51,10 @@ class _ApiAccessScreenState extends State<ApiAccessScreen> {
       if (!mounted) return;
       await _showTokenDialog(token);
       _reload();
-    } catch (e) {
-      _snack('Could not create key: $e');
+    } catch (e, stack) {
+      _snack(
+        userMessage(e, what: 'Could not create the key.', stackTrace: stack),
+      );
     }
   }
 
@@ -101,8 +106,10 @@ class _ApiAccessScreenState extends State<ApiAccessScreen> {
     try {
       await _service.revokeKey(key.id);
       _reload();
-    } catch (e) {
-      _snack('Could not revoke: $e');
+    } catch (e, stack) {
+      _snack(
+        userMessage(e, what: 'Could not revoke the key.', stackTrace: stack),
+      );
     }
   }
 
@@ -246,7 +253,6 @@ class _CreateKeySheetState extends State<_CreateKeySheet> {
       padding: EdgeInsets.only(
         left: MonoPulseSpacing.lg,
         right: MonoPulseSpacing.lg,
-        top: MonoPulseSpacing.lg,
         bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
       ),
       child: Column(

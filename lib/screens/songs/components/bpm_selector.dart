@@ -228,7 +228,8 @@ Widget _keyMiniDropdown(
       value: items.contains(value) ? value : null,
       isExpanded: true,
       underline: const SizedBox(),
-      dropdownColor: context.mp.surfaceOverlay,
+      dropdownColor: context.mp.surfaceRaised,
+      borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
       iconEnabledColor: context.mp.textSecondary,
       items: items
           .map(

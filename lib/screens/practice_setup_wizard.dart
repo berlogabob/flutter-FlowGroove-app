@@ -6,6 +6,8 @@ import '../services/audio/audio_analysis.dart';
 import '../services/audio/audio_markers.dart';
 import '../services/audio/song_structure.dart' show SongStructure;
 import '../theme/mono_pulse_theme.dart';
+import '../utils/snackbar.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/custom_text_field.dart';
 
 class PracticeSetupResult {
@@ -27,11 +29,8 @@ Future<PracticeSetupResult?> showPracticeSetupWizard(
   findSections,
   Future<SongStructure?> Function(AudioGrid grid)? findStructure,
   List<String> songSectionNames = const [],
-}) => showModalBottomSheet<PracticeSetupResult>(
+}) => showAppSheet<PracticeSetupResult>(
   context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: context.mp.surface,
   builder: (_) => _SetupWizard(
     durationMs: durationMs,
     detectGrid: detectGrid,
@@ -236,9 +235,7 @@ class _SetupWizardState extends State<_SetupWizard> {
       await widget.previewGrid(_grid!);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not preview audio.')),
-        );
+        showAppSnackBar(context, 'Could not preview audio.');
       }
     } finally {
       if (mounted) setState(() => _previewing = false);
@@ -477,11 +474,10 @@ class _SetupWizardState extends State<_SetupWizard> {
   Widget build(BuildContext context) => SizedBox(
     height: MediaQuery.sizeOf(context).height * .9,
     child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        MonoPulseSpacing.lg,
-        MonoPulseSpacing.lg,
-        MonoPulseSpacing.lg,
-        MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.md,
+      padding: EdgeInsets.only(
+        left: MonoPulseSpacing.lg,
+        right: MonoPulseSpacing.lg,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + MonoPulseSpacing.md,
       ),
       child: Column(
         children: [

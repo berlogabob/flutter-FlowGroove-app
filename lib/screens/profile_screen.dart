@@ -21,9 +21,11 @@ import '../services/telegram_service.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/music_role_icon.dart';
 import '../utils/responsive_breakpoints.dart';
+import '../widgets/app_sheet.dart';
 import '../widgets/role_picker_widget.dart';
 import '../widgets/standard_screen_scaffold.dart';
 import '../utils/snackbar.dart';
+import '../utils/user_message.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/confirmation_dialog.dart';
 
@@ -147,9 +149,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
       if (!mounted) return;
       setState(() => _profilePhotoPath = null);
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, 'Error uploading photo: $e');
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not upload the photo.',
+            stackTrace: stack,
+          ),
+        );
       }
     }
   }
@@ -176,16 +185,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           )
         : null;
     final uploaded = _photoSource == 'upload' && _avatarUrl != null;
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: context.mp.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(MonoPulseRadius.xlarge),
-        ),
-      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -211,9 +212,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   // Server writes photoURL to users/{uid}; the live doc
                   // stream refreshes all screens.
                   await AvatarFunctionService().importTelegramAvatar();
-                } catch (e) {
+                } catch (e, stack) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Telegram import failed: $e')),
+                    SnackBar(
+                      content: Text(
+                        userMessage(
+                          e,
+                          what: 'Could not import the Telegram photo.',
+                          stackTrace: stack,
+                        ),
+                      ),
+                    ),
                   );
                 }
               },
@@ -234,9 +243,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   final messenger = ScaffoldMessenger.of(context);
                   try {
                     await AvatarFunctionService().importGoogleAvatar();
-                  } catch (e) {
+                  } catch (e, stack) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Google import failed: $e')),
+                      SnackBar(
+                        content: Text(
+                          userMessage(
+                            e,
+                            what: 'Could not import the Google photo.',
+                            stackTrace: stack,
+                          ),
+                        ),
+                      ),
                     );
                   }
                 },
@@ -437,9 +454,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         setState(() => _isEditingName = false);
         showAppSnackBar(context, 'Name updated');
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        showAppSnackBar(context, 'Error updating name: $e');
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not update your name.',
+            stackTrace: stack,
+          ),
+        );
       }
     }
   }
@@ -582,7 +606,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 IconButton(
                                   tooltip: 'Edit name',
                                   icon: const Icon(Icons.edit, size: 16),
-                                  visualDensity: VisualDensity.compact,
                                   onPressed: () {
                                     _nameController.text = displayName == 'User'
                                         ? ''
@@ -838,9 +861,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         if (mounted) {
           showAppSnackBar(context, 'Roles updated');
         }
-      } catch (e) {
+      } catch (e, stack) {
         if (mounted) {
-          showAppSnackBar(context, 'Error updating roles: $e');
+          showAppSnackBar(
+            context,
+            userMessage(
+              e,
+              what: 'Could not update your roles.',
+              stackTrace: stack,
+            ),
+          );
         }
       }
     }
@@ -925,11 +955,10 @@ class _DangerZoneState extends State<_DangerZone> {
           AnimatedCrossFade(
             firstChild: const SizedBox(width: double.infinity),
             secondChild: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MonoPulseSpacing.lg,
-                0,
-                MonoPulseSpacing.lg,
-                MonoPulseSpacing.md,
+              padding: const EdgeInsets.only(
+                left: MonoPulseSpacing.lg,
+                right: MonoPulseSpacing.lg,
+                bottom: MonoPulseSpacing.md,
               ),
               child: Align(
                 alignment: Alignment.centerLeft,

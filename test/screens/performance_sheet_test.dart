@@ -44,6 +44,32 @@ void main() {
     expect(find.byType(PerformanceSheetScreen), findsNothing);
   });
 
+  testWidgets('scroll speed reads as a percent in a fixed slot', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: PerformanceSheetScreen(
+            title: 'Song',
+            sections: [Section(id: 's0', name: 'Verse', chordChart: '[Am]La')],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final plus = find.byTooltip('Faster');
+    final before = tester.getTopLeft(plus);
+    expect(find.text('100%'), findsOneWidget);
+
+    await tester.tap(plus);
+    await tester.pump();
+    expect(find.text('100%'), findsNothing);
+    expect(find.textContaining('%'), findsOneWidget);
+    expect(find.textContaining('px/s'), findsNothing);
+    expect(tester.getTopLeft(plus), before);
+  });
+
   testWidgets('empty state shows action buttons', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(

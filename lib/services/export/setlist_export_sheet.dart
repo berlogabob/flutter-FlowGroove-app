@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/event_kit.dart';
 import '../../models/lineup.dart';
 import '../../models/setlist.dart';
+import '../../widgets/app_sheet.dart';
 import 'pdf_service.dart';
 
 /// Bottom sheet that lets the user pick a setlist PDF layout.
@@ -46,7 +47,7 @@ Future<({SetlistPdfLayout layout, String? performerId})?> pickSetlistPdfExport(
     for (final person in setlist.eventKit?.people ?? const <EventPerson>[])
       if (assigned.containsKey(person.id)) person,
   ];
-  final performer = await showModalBottomSheet<EventPerson>(
+  final performer = await showAppSheet<EventPerson>(
     context: context,
     builder: (context) => SafeArea(
       child: ListView(
@@ -88,7 +89,7 @@ Future<SetlistPdfLayout?> _pickPdfLayout(
   bool withEventGuide = false,
   bool withPerformer = false,
 }) {
-  return showModalBottomSheet<SetlistPdfLayout>(
+  return showAppSheet<SetlistPdfLayout>(
     context: context,
     builder: (context) => SafeArea(
       // Scrolls: with every option enabled the list outgrows small screens.

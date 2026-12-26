@@ -2,7 +2,7 @@
  "name": "Live share sheet · Jam",
  "page": "Song Map",
  "mode": "dark",
- "source": "lib/widgets/live/live_share_sheet.dart:22",
+ "source": "lib/widgets/live/live_share_sheet.dart:23",
  "slot": 26,
  "state": "a jam (no song): the host picks their part and sees who joined",
  "body": [

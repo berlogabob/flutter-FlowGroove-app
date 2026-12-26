@@ -9,6 +9,7 @@ import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import 'pending_event_claim.dart';
@@ -88,7 +89,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
       unawaited(AnalyticsService.logSignup(signupMethod: 'email'));
       await _goToPendingTarget();
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, stack) {
       String message;
       switch (e.code) {
         case 'email-already-in-use':
@@ -98,9 +99,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         case 'weak-password':
           message = 'Password is too weak';
         case 'operation-not-allowed':
-          message = 'Email/password auth is not enabled. Go to Firebase Console → Authentication → Sign-in method → enable Email/Password';
+          message = 'Sign-up with email is not available right now.';
         default:
-          message = 'Error: ${e.code} - ${e.message}';
+          message = userMessage(
+            e,
+            what: 'Could not create the account.',
+            stackTrace: stack,
+          );
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -110,11 +115,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text(
+              userMessage(
+                e,
+                what: 'Could not create the account.',
+                stackTrace: stack,
+              ),
+            ),
             duration: const Duration(seconds: 10),
           ),
         );

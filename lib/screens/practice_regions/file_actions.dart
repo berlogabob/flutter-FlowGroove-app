@@ -170,8 +170,18 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
       await _reloadEditedAudio(newUrl, newDurationMs);
       if (!mounted) return;
       showAppSnackBar(context, 'Trimmed');
-    } catch (e) {
-      if (mounted) showAppSnackBar(context, 'Trim failed: $e', error: true);
+    } catch (e, stack) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not trim the recording.',
+            stackTrace: stack,
+          ),
+          error: true,
+        );
+      }
     } finally {
       if (mounted) _update(() => _busy = false);
     }
@@ -296,8 +306,18 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
       await _reloadEditedAudio(firstUrl, firstMs);
       if (!mounted) return;
       showAppSnackBar(context, 'Split — the rest is a new recording');
-    } catch (e) {
-      if (mounted) showAppSnackBar(context, 'Split failed: $e', error: true);
+    } catch (e, stack) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not split the recording.',
+            stackTrace: stack,
+          ),
+          error: true,
+        );
+      }
     } finally {
       if (mounted) _update(() => _busy = false);
     }
@@ -355,8 +375,18 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
           subject: _entry.title ?? 'Audio note',
         ),
       );
-    } catch (e) {
-      if (mounted) showAppSnackBar(context, 'Share failed: $e', error: true);
+    } catch (e, stack) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not share the recording.',
+            stackTrace: stack,
+          ),
+          error: true,
+        );
+      }
     } finally {
       if (mounted) _update(() => _busy = false);
     }
@@ -393,8 +423,18 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
           .deleteEntry(_entry.songId, _entry.id, bandId: widget.bandId);
       if (url != null) await _deleteReplacedAudio(url);
       if (mounted) context.pop();
-    } catch (e) {
-      if (mounted) showAppSnackBar(context, 'Delete failed: $e', error: true);
+    } catch (e, stack) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(
+            e,
+            what: 'Could not delete the recording.',
+            stackTrace: stack,
+          ),
+          error: true,
+        );
+      }
     } finally {
       if (mounted) _update(() => _busy = false);
     }

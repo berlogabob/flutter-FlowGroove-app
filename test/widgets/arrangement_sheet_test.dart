@@ -237,7 +237,7 @@ void main() {
     await _pump(tester, _entry(), repository);
     await _save(tester);
 
-    expect(find.textContaining('Save failed'), findsOneWidget);
+    expect(find.text('Could not save. Please try again.'), findsOneWidget);
     expect(find.byType(ArrangementSheet), findsOneWidget);
     repository.fail = false;
     await _save(tester);

@@ -145,6 +145,10 @@ class ApiError implements Exception {
 
     final errorString = e.toString().toLowerCase();
 
+    if (errorString.contains('permission-denied')) {
+      return ApiError.permission(exception: e, stackTrace: stackTrace);
+    }
+
     // Network-related errors
     if (errorString.contains('socket') ||
         errorString.contains('network') ||
@@ -195,11 +199,7 @@ class ApiError implements Exception {
     }
 
     // Default to unknown
-    return ApiError.unknown(
-      message: 'An unexpected error occurred: $e',
-      exception: e,
-      stackTrace: stackTrace,
-    );
+    return ApiError.unknown(exception: e, stackTrace: stackTrace);
   }
 
   /// The type of error that occurred.

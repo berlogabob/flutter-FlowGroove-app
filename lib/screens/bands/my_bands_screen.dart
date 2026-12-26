@@ -316,11 +316,14 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
           ),
         ],
         if (bands.isNotEmpty)
-          CustomButton(
-            icon: Icons.group_add_outlined,
-            label: 'Join band',
-            onPressed: () => context.pushNamed('join-band'),
-            variant: ButtonVariant.outline,
+          Padding(
+            padding: const EdgeInsets.only(top: MonoPulseSpacing.lg),
+            child: CustomButton(
+              icon: Icons.group_add_outlined,
+              label: 'Join band',
+              onPressed: () => context.pushNamed('join-band'),
+              variant: ButtonVariant.outline,
+            ),
           ),
         // Unified filter/sort widget
         Padding(

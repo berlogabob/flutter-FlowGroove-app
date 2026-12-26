@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/mono_pulse_theme.dart';
 import 'custom_button.dart';
 
@@ -61,7 +62,7 @@ class EmptyState extends StatelessWidget {
       icon: Icons.search_off,
       message: 'No results found',
       hint: query != null
-          ? 'Try searching for "$query"'
+          ? 'Nothing matches "$query". Try fewer or different words.'
           : 'Try different keywords',
     );
   }
@@ -94,49 +95,52 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: iconSize,
-            color: iconColor ?? context.mp.textTertiary,
-          ),
-          const SizedBox(height: MonoPulseSpacing.lg),
-          Text(
-            message,
-            style: MonoPulseTypography.headlineSmall,
-            textAlign: TextAlign.center,
-          ),
-          if (hint != null) ...[
-            const SizedBox(height: MonoPulseSpacing.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: MonoPulseSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: iconSize,
+              color: iconColor ?? context.mp.textTertiary,
+            ),
+            const SizedBox(height: MonoPulseSpacing.lg),
             Text(
-              hint!,
-              style: MonoPulseTypography.bodyMedium.copyWith(
-                color: context.mp.textTertiary,
-              ),
+              message,
+              style: MonoPulseTypography.headlineSmall,
               textAlign: TextAlign.center,
             ),
+            if (hint != null) ...[
+              const SizedBox(height: MonoPulseSpacing.sm),
+              Text(
+                hint!,
+                style: MonoPulseTypography.bodyMedium.copyWith(
+                  color: context.mp.textTertiary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: MonoPulseSpacing.xxl),
+              CustomButton(
+                onPressed: onAction,
+                icon: Icons.add,
+                label: actionLabel!,
+                variant: ButtonVariant.outline,
+              ),
+            ],
+            if (secondaryActionLabel != null && onSecondaryAction != null) ...[
+              const SizedBox(height: MonoPulseSpacing.sm),
+              CustomButton(
+                onPressed: onSecondaryAction,
+                icon: Icons.group_add,
+                label: secondaryActionLabel!,
+                variant: ButtonVariant.outline,
+              ),
+            ],
           ],
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: MonoPulseSpacing.xxl),
-            CustomButton(
-              onPressed: onAction,
-              icon: Icons.add,
-              label: actionLabel!,
-              variant: ButtonVariant.outline,
-            ),
-          ],
-          if (secondaryActionLabel != null && onSecondaryAction != null) ...[
-            const SizedBox(height: MonoPulseSpacing.sm),
-            CustomButton(
-              onPressed: onSecondaryAction,
-              icon: Icons.group_add,
-              label: secondaryActionLabel!,
-              variant: ButtonVariant.outline,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

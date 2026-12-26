@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,13 +7,17 @@ import '../../models/event_access.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../services/analytics_service.dart';
+import '../../services/crash_reporting.dart';
 
 import '../../services/event_share_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/music_role_icon.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/app_dropdown_field.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
 import 'event_kit_editor_screen.dart';
 
@@ -48,6 +53,7 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   EventView? _view;
   String? _error;
   bool _loading = true;
+  bool _canRetry = false;
 
   @override
   void initState() {
@@ -77,10 +83,23 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
         _view = view;
         _loading = false;
       });
-    } catch (e) {
+    } catch (e, stack) {
+      CrashReporting.record(e, stack);
       if (!mounted) return;
+      // What the server says when it refuses the link itself; see
+      // functions/src/events.js. Anything else may work on a second try.
+      final refused =
+          e is FirebaseFunctionsException &&
+          const {
+            'permission-denied',
+            'not-found',
+            'invalid-argument',
+          }.contains(e.code);
       setState(() {
-        _error = 'This link is not valid any more. Ask the band for a new one.';
+        _canRetry = !refused;
+        _error = refused
+            ? 'This link is not valid any more. Ask the band for a new one.'
+            : 'Could not open this event. Check your internet connection and try again.';
         _loading = false;
       });
     }
@@ -104,9 +123,8 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   Future<void> _suggest() async {
     final view = _view;
     if (view == null) return;
-    final result = await showModalBottomSheet<_SuggestionDraft>(
+    final result = await showAppSheet<_SuggestionDraft>(
       context: context,
-      isScrollControlled: true,
       builder: (_) => _SuggestSheet(view: view),
     );
     if (result == null ||
@@ -146,10 +164,22 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(MonoPulseSpacing.xl),
-            child: Text(
-              _error ?? 'Something went wrong.',
-              textAlign: TextAlign.center,
-              style: MonoPulseTypography.bodyMedium,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ErrorBanner(
+                  message: _error ?? 'Something went wrong.',
+                  style: ErrorBannerStyle.card,
+                  onRetry: _load,
+                  showRetry: _canRetry,
+                ),
+                const SizedBox(height: MonoPulseSpacing.md),
+                CustomButton(
+                  label: 'Open FlowGroove',
+                  variant: ButtonVariant.outline,
+                  onPressed: () => context.go('/main/home'),
+                ),
+              ],
             ),
           ),
         ),
@@ -187,9 +217,16 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
                         .claimShare(widget.token!);
                     editorOwnerUid = claimed['ownerUid'] as String? ?? ownerUid;
                     editorBandId = claimed['bandId'] as String? ?? bandId;
-                  } catch (e) {
+                  } catch (e, stack) {
                     if (context.mounted) {
-                      showAppSnackBar(context, 'Could not open event kit: $e');
+                      showAppSnackBar(
+                        context,
+                        userMessage(
+                          e,
+                          what: 'Could not open the event kit.',
+                          stackTrace: stack,
+                        ),
+                      );
                     }
                     return;
                   }
@@ -493,7 +530,11 @@ class _SuggestSheetState extends State<_SuggestSheet> {
     padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
     child: SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+        padding: const EdgeInsets.only(
+          left: MonoPulseSpacing.lg,
+          right: MonoPulseSpacing.lg,
+          bottom: MonoPulseSpacing.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

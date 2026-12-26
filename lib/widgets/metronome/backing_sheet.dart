@@ -1,10 +1,10 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/song_lab.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/midi_hidden_provider.dart';
+import '../app_sheet.dart';
 import '../midi/arrangement_sheet.dart';
 import '../midi/midi_import_flow.dart';
 import '../midi/midi_song_panel.dart';
@@ -29,12 +29,7 @@ class BackingSheet extends ConsumerWidget {
 
     void open(Widget Function(BuildContext) builder) {
       Navigator.of(context).pop();
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: builder,
-      );
+      showAppSheet<void>(context: context, builder: builder);
     }
 
     return SafeArea(

@@ -1,7 +1,7 @@
 {
   "name": "Profile: Link Telegram",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/profile_screen.dart:308",
+  "source": "lib/screens/profile_screen.dart:325",
   "slot": 0,
   "modal": "dialog",
   "body": [

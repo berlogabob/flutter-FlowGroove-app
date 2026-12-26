@@ -118,6 +118,7 @@ class _SongExportDialogState extends State<SongExportDialog> {
               onPressed: _exportAndShare,
               icon: Icons.share,
               label: 'Share',
+              variant: ButtonVariant.outline,
             ),
           ],
         ),

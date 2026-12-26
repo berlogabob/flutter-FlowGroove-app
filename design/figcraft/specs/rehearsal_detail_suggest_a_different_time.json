@@ -1,7 +1,7 @@
 {
   "name": "Rehearsal detail: Suggest a different time",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:132",
+  "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:145",
   "slot": 9,
   "modal": "dialog",
   "body": [

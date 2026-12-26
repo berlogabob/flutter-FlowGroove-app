@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../services/analytics_service.dart';
@@ -54,6 +56,15 @@ void showAppSnackBar(
   if (actionLabel != null && analyticsAction != null) {
     AnalyticsService.logUndoShown(action: analyticsAction);
   }
+  // A sheet covers every Scaffold's snackbar, so a message raised from inside
+  // one is drawn over it instead.
+  final route = ModalRoute.of(context);
+  if (actionLabel == null &&
+      route is ModalBottomSheetRoute &&
+      route.isCurrent) {
+    _showOverSheet(context, message, error: error);
+    return;
+  }
   final messenger = ScaffoldMessenger.of(context);
   _hideUnlessUndoPending(messenger);
   final hasAction = actionLabel != null && onAction != null;
@@ -83,6 +94,80 @@ void showAppSnackBar(
       _pendingUndo[messenger] = (_pendingUndo[messenger] ?? 1) - 1;
     });
   }
+}
+
+OverlayEntry? _sheetMessage;
+
+void _showOverSheet(
+  BuildContext context,
+  String message, {
+  required bool error,
+}) {
+  if (_sheetMessage?.mounted ?? false) _sheetMessage!.remove();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _SheetMessage(
+      message: message,
+      error: error,
+      onDone: () {
+        if (entry.mounted) entry.remove();
+      },
+    ),
+  );
+  _sheetMessage = entry;
+  Overlay.of(context, rootOverlay: true).insert(entry);
+}
+
+class _SheetMessage extends StatefulWidget {
+  const _SheetMessage({
+    required this.message,
+    required this.error,
+    required this.onDone,
+  });
+
+  final String message;
+  final bool error;
+  final VoidCallback onDone;
+
+  @override
+  State<_SheetMessage> createState() => _SheetMessageState();
+}
+
+class _SheetMessageState extends State<_SheetMessage> {
+  // Cancelled with the widget, so nothing fires after the app is gone.
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 4), widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Semantics(
+          liveRegion: true,
+          child: SnackBar(
+            content: Text(widget.message),
+            // Nothing to keep clear over a sheet: full width, as before.
+            behavior: SnackBarBehavior.fixed,
+            backgroundColor: widget.error ? MonoPulseColors.error : null,
+            animation: kAlwaysCompleteAnimation,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Action snackbars (Undo) still showing or queued, per messenger.

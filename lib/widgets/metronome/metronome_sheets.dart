@@ -8,22 +8,12 @@ import '../../models/tempo_ramp.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../app_sheet.dart';
 import '../custom_text_field.dart';
 
 /// Shared bottom-sheet launcher for the metronome tool panels.
 Future<void> _showSheet(BuildContext context, Widget child) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: context.mp.blackSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(MonoPulseRadius.xlarge),
-      ),
-    ),
-    builder: (_) => child,
-  );
+  return showAppSheet<void>(context: context, builder: (_) => child);
 }
 
 /// Consistent header + scrollable body wrapper for a tool sheet.
@@ -39,24 +29,12 @@ class _SheetScaffold extends StatelessWidget {
       padding: EdgeInsets.only(
         left: MonoPulseSpacing.lg,
         right: MonoPulseSpacing.lg,
-        top: MonoPulseSpacing.md,
         bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.mp.borderDefault,
-                borderRadius: BorderRadius.circular(MonoPulseRadius.handle),
-              ),
-            ),
-          ),
-          const SizedBox(height: MonoPulseSpacing.lg),
           Text(
             title,
             style: MonoPulseTypography.headlineSmall.copyWith(
