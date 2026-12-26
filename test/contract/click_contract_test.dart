@@ -44,28 +44,13 @@ const _grid = 'joins a shared grid at the next tick';
 /// test fails when a line here is no longer true: that task deletes the line.
 /// Never add one.
 const _known = <String, Map<String, String>>{
-  'fallback': {
-    'the count-in is heard': 'C5',
-    _atOnce: 'C5',
-    _reason: 'C5',
-    _grid: 'C5',
-    _delay: 'C9',
-  },
-  'web': {
-    'the count-in is heard': 'C5',
-    'a tempo change keeps the place in the bar': 'C5',
-    'a new volume and accent are heard on the next click': 'C5',
-    _atOnce: 'C5',
-    _reason: 'C5',
-    _grid: 'C5',
-    _delay: 'C9',
-  },
+  'fallback': {_delay: 'C9'},
+  'web': {_delay: 'C9'},
   'android': {
     '30 BPM': 'C6',
     '1 BPM': 'C6',
     'the count-in is heard': 'C6',
     _silentReported: 'C6',
-    _reason: 'C6',
     _grid: 'C6',
     _delay: 'C9',
   },

@@ -70,7 +70,8 @@ void main() {
   ) async {
     final clicks = await play(tester, 120, const Duration(seconds: 10));
 
-    expect(clicks, hasLength(20));
+    // The first one at once, the last one at 10 s.
+    expect(clicks, hasLength(21));
     for (var i = 1; i < clicks.length; i++) {
       expect(clicks[i] - clicks[i - 1], closeTo(500000, 1000));
     }

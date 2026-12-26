@@ -40,11 +40,13 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
     return engine;
   }
   BackingWebHooks? hooks;
+  WebAudioLookaheadPlaybackClient? webClick;
   if (kIsWeb) {
     final client = ref.read(metronomePlaybackClientProvider);
     final audio = ref.read(metronomeAudioClientProvider);
     if (client is WebAudioLookaheadPlaybackClient &&
         audio is WebAudioMetronomeAudioClient) {
+      webClick = client;
       hooks = (
         context: audio.audioContextForBacking(),
         barTimeSeconds: client.barTimeSeconds,
@@ -55,6 +57,9 @@ final backingEngineProvider = Provider<BackingEngine>((ref) {
     }
   }
   final engine = createBackingEngine(hooks: hooks);
+  // The click starts at once: a pad on its first bar cannot wait for the
+  // engine's next look at the clock.
+  if (engine is WebBackingScheduler) webClick?.onGridMoved = engine.pump;
   ref.onDispose(() => unawaited(engine.dispose()));
   return engine;
 });

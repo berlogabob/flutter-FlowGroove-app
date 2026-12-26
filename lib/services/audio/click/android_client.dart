@@ -1,12 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show
-        TargetPlatform,
-        VoidCallback,
-        debugPrint,
-        defaultTargetPlatform,
-        kIsWeb;
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 
 import '../backing_engine.dart';
@@ -26,7 +21,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
 
   MetronomePlaybackConfig? _config;
   MetronomePlaybackTickCallback? _onTick;
-  VoidCallback? _onStopped;
+  ClickStoppedCallback? _onStopped;
   bool _usingFallback = false;
   bool _isRunning = false;
   int _lastTickIndex = -1;
@@ -38,7 +33,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
   Future<void> start(
     MetronomePlaybackConfig config, {
     required MetronomePlaybackTickCallback onTick,
-    VoidCallback? onStopped,
+    ClickStoppedCallback? onStopped,
     int initialTick = -1,
   }) async {
     _config = config;
@@ -149,7 +144,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
   Future<void> _startFallback(
     MetronomePlaybackConfig config,
     MetronomePlaybackTickCallback onTick,
-    VoidCallback? onStopped,
+    ClickStoppedCallback? onStopped,
     int initialTick,
   ) {
     return _fallback.start(

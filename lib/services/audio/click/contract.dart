@@ -19,6 +19,9 @@ import '../../../models/metronome_state.dart';
 //          [MetronomePlaybackConfig.grid] the engine joins that grid at the
 //          next tick, even in the middle of a song, and corrects its own drift
 //          on a bar line. Joining late, resuming and reconnecting are the same.
+//          Tick n of a grid is heard at startMs + n *
+//          [MetronomePlaybackConfig.exactIntervalMicros];
+//          the count-in is the first bars of the grid.
 // Report   Every tick, silent ones too, is reported when it is heard, not
 //          when it is queued.
 // Errors   An engine that cannot play stops, and calls onStopped once with a
@@ -136,13 +139,13 @@ class MetronomePlaybackConfig {
 
   int get totalTicks => _safeAccentBeats * _safeRegularBeats;
 
-  Duration get interval {
-    final micros =
-        60000000 / (exactBpm ?? bpm).clamp(1, 600) / _safeRegularBeats;
-    return Duration(microseconds: micros.round());
-  }
+  Duration get interval => Duration(microseconds: exactIntervalMicros.round());
 
-  MetronomePlaybackTick tickForIndex(int tickIndex) {
+  /// One tick, not rounded: what a shared grid is counted with.
+  double get exactIntervalMicros =>
+      60000000 / (exactBpm ?? bpm).clamp(1, 600) / _safeRegularBeats;
+
+  MetronomePlaybackTick tickForIndex(int tickIndex, {bool isCountIn = false}) {
     final normalizedIndex = _normalizeTickIndex(tickIndex);
     final subdivisionCount = _safeRegularBeats;
     final beatIndex = normalizedIndex ~/ subdivisionCount;
@@ -173,6 +176,7 @@ class MetronomePlaybackConfig {
       shouldPlay: shouldPlay,
       frequency: frequency,
       gain: gain,
+      isCountIn: isCountIn,
     );
   }
 
