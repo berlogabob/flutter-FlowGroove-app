@@ -102,7 +102,7 @@ class DiffLintTests(unittest.TestCase):
 
     @staticmethod
     def git(repo, *args):
-        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=repo, check=True, capture_output=True)
 
 
 if __name__ == "__main__":
