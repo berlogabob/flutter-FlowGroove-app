@@ -777,7 +777,7 @@
     "kind": "dialog",
     "source": "lib/screens/setlists/create_setlist_screen.dart:588",
     "widget": "ConfirmationDialog",
-    "spec": "design/figcraft/specs/confirmation_dialog.json"
+    "spec": "design/figcraft/specs/create_setlist_discard_changes.json"
   },
   {
     "key": "event_kit_editor_screen.ShareInventory",
@@ -791,7 +791,7 @@
     "kind": "dialog",
     "source": "lib/screens/setlists/event_kit_editor_screen.dart:1455",
     "widget": "ConfirmationDialog",
-    "spec": "design/figcraft/specs/confirmation_dialog.json"
+    "spec": "design/figcraft/specs/event_kit_editor_revoke_share_link.json"
   },
   {
     "key": "event_kit_editor_screen._addToZone",
