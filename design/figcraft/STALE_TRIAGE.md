@@ -56,7 +56,7 @@ A = sample data; B = UI copy. The user approved pruning stale UI copy from the s
 | 🗂️ Manager | event_kit_editor_sheet_l191 | A | Add to spec-only sample data. |
 | Basement Static | home_sheet_l112 | A | Add to spec-only sample data. |
 | Cedar & Rue | home_sheet_l112 | A | Add to spec-only sample data. |
-| [C]For love is [G]the thing that [Am]keeps me breathing | import_lyrics_dialog | A | Add to spec-only sample data. |
+| [C]The night is [G]the hour when [Am]the harbour sleeps | import_lyrics_dialog | A | Add to spec-only sample data. |
 | The Midnight Grooves | join_welcome | A | Add to spec-only sample data. |
 | Wonderwall rehearsal | practice_regions | A | Add to spec-only sample data. |
 | 3 proposed times | rehearsals_list | A | Add to spec-only sample data. |
@@ -99,9 +99,9 @@ A = sample data; B = UI copy. The user approved pruning stale UI copy from the s
 | 170 BPM ✓ | song_map_song_light | B | Prune: combined label absent; tempo and selection are separately rendered. (pruned). |
 | Rapido | song_map_tempo_sheet | A | Song title; added to spec-only sample data. |
 | Rapido | song_map_tempo_sheet_light | A | Song title; added to spec-only sample data. |
-| And all the roads we have to walk | song_page | A | Add to spec-only sample data. |
-| That they're gonna throw it back to you | song_page | A | Add to spec-only sample data. |
-| Today is gonna be the day | song_page | A | Add to spec-only sample data. |
+| Over the hills the lanterns glow | song_page | A | Add to spec-only sample data. |
+| And the paper boats are turning slow | song_page | A | Add to spec-only sample data. |
+| Morning on the quiet river | song_page | A | Add to spec-only sample data. |
 | 123 | songs_list | A | Add to spec-only sample data. |
 | A Thousand Lights | songs_list | A | Add to spec-only sample data. |
 | Burning Bridges | songs_list | A | Add to spec-only sample data. |
