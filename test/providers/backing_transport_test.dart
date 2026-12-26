@@ -12,6 +12,7 @@ import 'package:flowgroove/providers/data/backing_transport_provider.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/data/midi_song_provider.dart';
 import 'package:flowgroove/services/audio/backing_engine.dart';
+import 'package:flowgroove/services/audio/click/contract.dart';
 import 'package:flowgroove/utils/pad_state.dart';
 import 'package:flowgroove/utils/play_mode.dart';
 import 'package:flowgroove/utils/quantize.dart';
@@ -575,6 +576,19 @@ void main() {
       await transport.attachPattern(defaultDrumPattern(), 120);
       expect(engine.loads.last.names, ['Drums']);
       expect(engine.gains[0], 1);
+    },
+  );
+
+  test(
+    'the backing is on the grid of a click with a fractional tempo',
+    () async {
+      metro.state = metro.state.copyWith(exactBpm: 98.5);
+      await transport.attach(entry(), sections);
+      expect(engine.loads.single.renderBpm, 98.5);
+      expect(
+        engine.loads.single.intervalMicros,
+        MetronomePlaybackConfig.fromState(metro.state).interval.inMicroseconds,
+      );
     },
   );
 

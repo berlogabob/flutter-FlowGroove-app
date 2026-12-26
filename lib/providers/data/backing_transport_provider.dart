@@ -21,6 +21,7 @@ import '../../models/song_lab.dart';
 import '../../services/audio/audio_analysis.dart' show songOnClick;
 import '../../services/audio/backing_engine.dart';
 import '../../services/audio/backing_engine_factory.dart';
+import '../../services/audio/click/contract.dart';
 import '../../services/audio/midi/backing_stem_builder.dart';
 import '../../services/audio/midi/diagnostic_stem.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
@@ -301,6 +302,21 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     }
   }
 
+  /// The bars of the click, by its own rule: stems on any other grid are not
+  /// heard. [songBpm] is the tempo of a song the click follows.
+  ({double bpm, int ticks, int interval}) _clickGrid([double? songBpm]) {
+    final metro = ref.read(metronomeProvider);
+    final bpm = songBpm ?? metro.exactBpm ?? metro.bpm.toDouble();
+    final click = MetronomePlaybackConfig.fromState(
+      metro.copyWith(exactBpm: bpm),
+    );
+    return (
+      bpm: bpm,
+      ticks: click.totalTicks,
+      interval: click.interval.inMicroseconds,
+    );
+  }
+
   /// For a long render: lets the screen draw, and ends a render that a newer
   /// one has replaced.
   Future<void> Function() _giveWay(int generation) => () async {
@@ -329,15 +345,14 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     int generation,
   ) async {
     final metro = ref.read(metronomeProvider);
-    final ticks = metro.beatsPerMeasure * metro.regularBeats;
-    final interval = (60000000 / metro.bpm / metro.regularBeats).round();
+    final (bpm: clickBpm, :ticks, :interval) = _clickGrid();
     final sampleRate = await _engine.engineSampleRate();
     await preloadDrumSamples();
     if (!ref.mounted || generation != _generation) return;
     final patternBars =
         pattern.bars *
         pattern.beatsPerBar *
-        metro.bpm /
+        clickBpm /
         (bpm * metro.beatsPerMeasure);
     final nearestBar = patternBars.round();
     final bars = (patternBars - nearestBar).abs() < 1e-9
@@ -362,7 +377,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
       ],
       names: const ['Drums'],
       sampleRate: sampleRate,
-      renderBpm: metro.bpm.toDouble(),
+      renderBpm: clickBpm,
       ticksPerBar: ticks,
       intervalMicros: interval,
     );
@@ -431,9 +446,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
   ) async {
     final metro = ref.read(metronomeProvider);
     final channels = pcmChannels[audio] ?? 1;
-    final tempo = bpm ?? metro.bpm.toDouble();
-    final ticks = metro.beatsPerMeasure * metro.regularBeats;
-    final interval = (60000000 / tempo / metro.regularBeats).round();
+    final (bpm: tempo, :ticks, :interval) = _clickGrid(bpm);
     final sampleRate = await _engine.engineSampleRate();
     if (drums != null) await preloadDrumSamples();
     if (!ref.mounted || generation != _generation) return;
@@ -576,11 +589,8 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     final song = await ref.read(midiSongProvider(entry).future);
     if (!ref.mounted || generation != _generation) return;
     if (song == null) throw StateError('No MIDI song attached');
-    final metro = ref.read(metronomeProvider);
-    final bpm = metro.bpm.toDouble();
+    final (:bpm, :ticks, :interval) = _clickGrid();
     final sampleRate = await _engine.engineSampleRate();
-    final ticks = metro.beatsPerMeasure * metro.regularBeats;
-    final interval = (60000000 / bpm / metro.regularBeats).round();
     final stems = await buildBackingStems(
       song: song,
       meta: entry.midiSong,
@@ -717,13 +727,13 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
 
   Future<void> _renderDiagnostic(int generation) async {
     const bars = 4;
-    final metro = ref.read(metronomeProvider);
+    final (:bpm, :ticks, :interval) = _clickGrid();
     final sampleRate = await _engine.engineSampleRate();
     final stems = diagnosticStems(
       sampleRate: sampleRate,
-      intervalMicros: (60000000 / metro.bpm / metro.regularBeats).round(),
-      ticksPerBar: metro.beatsPerMeasure * metro.regularBeats,
-      renderBpm: metro.bpm.toDouble(),
+      intervalMicros: interval,
+      ticksPerBar: ticks,
+      renderBpm: bpm,
       bars: bars,
     );
     await _serialize(() async {
