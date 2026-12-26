@@ -412,6 +412,41 @@ void main() {
       expect(state.hasUnsavedChanges, isFalse);
     });
 
+    test('the save button tells a waiting save from a failed one', () async {
+      final notifier = container.read(songFormStateProvider.notifier)
+        ..updateTitle('Song');
+      final offline = _ThrowingSongRepository(ApiError.network());
+      expect(await notifier.saveSong(songRepo: offline, uid: 'user-1'), isTrue);
+      expect(notifier.savedOffline, isTrue);
+      expect(container.read(songFormStateProvider).error, isNull);
+
+      final online = _RecordingSongRepository();
+      await notifier.saveSong(songRepo: online, uid: 'user-1');
+      expect(notifier.savedOffline, isFalse);
+    });
+
+    test('offline, a new linked song is failed: nothing is queued', () async {
+      final notifier = container.read(songFormStateProvider.notifier)
+        ..selectSuggestion(
+          const SongSuggestion(
+            id: 'canonical-1',
+            title: 'Song One',
+            artist: 'Artist One',
+            source: SuggestionSource.canonical,
+            type: SuggestionType.exact,
+            canonicalSongId: 'canonical-1',
+          ),
+        );
+      final offline = _ThrowingSongRepository(ApiError.network());
+      expect(
+        await notifier.saveSong(songRepo: offline, uid: 'user-1'),
+        isFalse,
+      );
+      final state = container.read(songFormStateProvider);
+      expect(state.error, isNotNull);
+      expect(state.hasUnsavedChanges, isTrue);
+    });
+
     test('offline edit to a linked song is failed and stays dirty', () async {
       // Linked songs are updated in a transaction, which is never queued
       // offline: saying "queued" here lost the edit.
