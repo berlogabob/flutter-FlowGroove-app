@@ -139,4 +139,34 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('First Song'), findsOneWidget);
   });
+
+  testWidgets('Undo returns to the song the setlist was on', (tester) async {
+    final queue = [
+      for (var i = 1; i <= 8; i++)
+        songs.first.copyWith(id: 'song-$i', title: 'Song $i'),
+    ];
+    final setlist = Setlist(
+      id: 'setlist-1',
+      bandId: '',
+      name: 'Show Set',
+      songIds: [for (final song in queue) song.id],
+      createdAt: createdAt,
+      updatedAt: createdAt,
+    );
+    final state = MetronomeState.initial().copyWith(
+      loadedSetlist: setlist,
+      loadedSetlistSongs: queue,
+      currentSetlistIndex: 6,
+    );
+    await tester.pumpWidget(buildWidget(state: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Clear loaded song'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Song 7'), findsOneWidget);
+    expect(find.textContaining('Show Set • 7 / 8'), findsOneWidget);
+  });
 }
