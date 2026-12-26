@@ -15,6 +15,10 @@ class AudioEngine {
 
   Object? get audioContext => null;
 
+  double get outputLatency => 0;
+
+  void playOverSilentSwitch({required bool on}) {}
+
   void scheduleClick({
     required double atTime,
     required String waveType,
