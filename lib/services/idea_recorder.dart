@@ -12,6 +12,7 @@ import '../providers/permissions_provider.dart';
 import '../screens/songs/components/lab_recording_sheet.dart';
 import '../services/analytics_service.dart';
 import '../services/audio/audio_note_edit.dart';
+import '../services/audio/audio_note_recorder.dart';
 import '../services/audio/unsent_takes.dart';
 import '../utils/confirmed_write.dart';
 import '../utils/snackbar.dart';
@@ -85,8 +86,33 @@ Future<void> captureIdea(
     showAppSnackBar(context, _accessChanged);
     return;
   }
-  final result = await showLabRecordingSheet(context, autoStart: autoStart);
-  if (result == null) return;
+  final drafts = <TakeDraft>[];
+  final result = await showLabRecordingSheet(
+    context,
+    autoStart: autoStart,
+    newDraft: () {
+      final draft = store.draft(
+        UnsentTake(
+          id: _uuid.v4(),
+          uid: uid!,
+          songId: songId ?? ideaInboxSongId,
+          bandId: bandId,
+          ext: AudioNoteRecorder.extension,
+          createdAt: DateTime.now(),
+        ),
+      );
+      drafts.add(draft);
+      return draft;
+    },
+  );
+  if (result == null) {
+    // The sheet deletes what the person threw away. What is left was cut off
+    // with the sheet, so it is offered on the Recorder page.
+    for (final draft in drafts) {
+      unawaited(draft.close());
+    }
+    return;
+  }
   final parts = result.parts.isEmpty ? [result] : result.parts;
   final takes = [
     for (final part in parts)
@@ -111,6 +137,9 @@ Future<void> captureIdea(
     // Every part first: a failure on one must not lose the ones after it.
     for (var i = 0; i < takes.length; i++) {
       await store.keep(takes[i], parts[i].bytes);
+    }
+    for (final draft in drafts) {
+      unawaited(draft.close(discard: true));
     }
     if (!context.mounted) return;
     await _send(context, ref, store, takes, multiple: result.parts.isNotEmpty);
