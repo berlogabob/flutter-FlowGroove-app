@@ -618,9 +618,8 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
   // "Same as last time" offers to repeat (UX audit P1-7).
   'rehearsal_new': () => [
     ...kKeyOverrides['rehearsal_edit']!(),
-    bandRehearsalsProvider(
-      'band1',
-    ).overrideWith((ref) => Stream.value([_thursdayRehearsal])),
+    bandRehearsalsProvider('band1')
+        .overrideWith((ref) => Stream.value([_thursdayRehearsal])),
   ],
   'rehearsal_edit': () => _rehearsalOverrides(
     _thursdayRehearsal,
@@ -670,9 +669,8 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
   ],
   // The band setlist page shows the requests inbox: a band with none shows nothing.
   'band_setlist_view': () => [
-    setlistSuggestionsProvider(
-      ('band1', 'setlist1'),
-    ).overrideWith((ref) => Stream.value(const [])),
+    setlistSuggestionsProvider(('band1', 'setlist1'))
+        .overrideWith((ref) => Stream.value(const [])),
   ],
   'band_setlist_view_live': () => [
     ...kKeyOverrides['band_setlist_view']!(),
@@ -766,6 +764,15 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
     ),
   ],
   'recorder': () => [
+    // Record is offered to someone who is signed in.
+    ..._profileOverrides(),
+    firebaseAuthProvider.overrideWith((ref) {
+      final user = MockUser();
+      when(user.uid).thenReturn('test-user-id');
+      final auth = MockFirebaseAuth();
+      when(auth.currentUser).thenReturn(user);
+      return auth;
+    }),
     labEntriesProvider((ideaInboxSongId, null)).overrideWith(
       (ref) => Stream.value([
         _recording(
