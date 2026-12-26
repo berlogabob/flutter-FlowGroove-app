@@ -27,23 +27,24 @@ class MainActivity : FlutterActivity() {
     // True from the moment bindService is requested until unbind, so we never
     // double-bind (which would require matched double-unbind).
     private var bound = false
-    // Args captured when 'start' arrives before the service has connected; applied
+    // A 'start' that arrived before the service has connected; played and answered
     // in onServiceConnected. Closes the start/connect race.
-    private var pendingStartArgs: Map<*, *>? = null
-    private val stoppedListener: () -> Unit = {
-        channel?.invokeMethod("stopped", null)
+    private var pendingStart: Pair<Map<*, *>, MethodChannel.Result>? = null
+    private val stoppedListener: (String?) -> Unit = { reason ->
+        channel?.invokeMethod("stopped", mapOf("reason" to reason))
+    }
+    private val tickListener: (Int) -> Unit = { index ->
+        runOnUiThread { channel?.invokeMethod("tick", mapOf("index" to index)) }
     }
 
     private val connection = object : android.content.ServiceConnection {
         override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
             val svc = (binder as? MetronomeForegroundService.MetronomeBinder)?.getService()
             service = svc
-            svc?.tickListener = { index ->
-                runOnUiThread { channel?.invokeMethod("tick", mapOf("index" to index)) }
-            }
-            pendingStartArgs?.let { args ->
-                svc?.startPlayback(args)
-                pendingStartArgs = null
+            svc?.tickListener = tickListener
+            pendingStart?.let { (args, result) ->
+                pendingStart = null
+                answerStart(result) { checkNotNull(svc) { "No metronome service" }.startPlayback(args) }
             }
         }
 
@@ -199,22 +200,24 @@ class MainActivity : FlutterActivity() {
                     synchronized(backing) { backing.load(emptyMap(), 120.0, 4, 500_000.0) }
                     result.success(null)
                 }
-                "start" -> handleMetronomeCall(call, result) { args ->
-                    ensureServiceStartedAndBound()
-                    val svc = service
-                    if (svc != null) {
-                        svc.startPlayback(args)
-                    } else {
-                        // Service not connected yet — apply on connect.
-                        pendingStartArgs = args
+                "start" -> {
+                    dropPendingStart()
+                    val args = call.arguments as? Map<*, *>
+                    answerStart(result) {
+                        requireNotNull(args) { "Expected metronome config map" }
+                        ensureServiceStartedAndBound()
+                        val svc = service
+                        if (svc == null) pendingStart = args to result
+                        svc?.startPlayback(args)
                     }
                 }
                 "update" -> handleMetronomeCall(call, result) { args ->
+                    pendingStart = pendingStart?.copy(first = args)
                     service?.updatePlayback(args)
                 }
                 "stop" -> {
-                    pendingStartArgs = null
-                    service?.stopPlayback()
+                    dropPendingStart()
+                    service?.stopPlayback(notifyFlutter = false)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -244,11 +247,35 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Answers a 'start': whether the click plays protected, or the error. [start] gives
+     * null when the answer has to wait for the service.
+     */
+    private fun answerStart(result: MethodChannel.Result, start: () -> Boolean?) {
+        try {
+            start()?.let { result.success(it) }
+        } catch (error: Exception) {
+            result.error("metronome_error", error.message, null)
+        }
+    }
+
+    /** A start that was stopped, or started again, before the service was there. */
+    private fun dropPendingStart() {
+        pendingStart?.second?.success(true)
+        pendingStart = null
+    }
+
+    /** Only our own listener: a newer Activity may already have set its own. */
+    private fun dropTicks() {
+        service?.let { if (it.tickListener === tickListener) it.tickListener = null }
+    }
+
     private fun bindIfNeeded() {
         if (bound) return
         val intent = Intent(this, MetronomeForegroundService::class.java)
-        bindService(intent, connection, Context.BIND_AUTO_CREATE)
-        bound = true
+        bound = bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        // Even a refused binding has to be given back.
+        if (!bound) unbindService(connection)
     }
 
     private fun ensureServiceStartedAndBound() {
@@ -262,29 +289,32 @@ class MainActivity : FlutterActivity() {
             startService(intent)
         }
         bindIfNeeded()
+        check(bound) { "Could not reach the metronome service" }
     }
 
     override fun onStart() {
         super.onStart()
-        // Re-bind on return to foreground so tick callbacks reach the UI again
-        // (reattaches to a service that may still be playing in the background).
+        // Reattaches to a service that may still be playing.
         bindIfNeeded()
+        service?.tickListener = tickListener
     }
 
     override fun onStop() {
-        // Unbind (do NOT stop the service) so playback continues in background.
-        if (bound) {
-            // The stop listener stays: a stop from the notification or a
-            // call while in the background must still reach Flutter.
-            service?.tickListener = null
-            unbindService(connection)
-            bound = false
-            service = null
-        }
+        // Ticks draw a screen nobody sees now. The binding stays: Dart runs on, and
+        // its stop and update must reach the service with the screen off.
+        dropTicks()
         super.onStop()
     }
 
     override fun onDestroy() {
+        dropPendingStart()
+        if (bound) {
+            // Unbind (do NOT stop the service) so playback continues without us.
+            dropTicks()
+            unbindService(connection)
+            bound = false
+            service = null
+        }
         audioRouteEmitter?.dispose()
         audioRouteEmitter = null
         val backing = AndroidMetronomeEngine.backingFor(applicationContext)

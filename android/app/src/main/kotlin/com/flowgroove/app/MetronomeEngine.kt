@@ -122,6 +122,40 @@ internal class PendingConfig {
 }
 
 /**
+ * Writes [size] samples to a track and returns how many it took: fewer only when
+ * [running] ended. A write of 0 means the system is re-creating the track after a
+ * route change (Bluetooth drop/connect); the same samples are tried again, so click
+ * and backing stay one stream. A negative one is a dead track: [rebuild] it, or throw.
+ */
+internal inline fun writeAll(
+    size: Int,
+    running: () -> Boolean,
+    write: (offset: Int) -> Int,
+    waitForRoute: () -> Unit,
+    rebuild: (offset: Int, written: Int) -> Boolean
+): Int {
+    var offset = 0
+    var stalls = 0
+    while (offset < size && running()) {
+        val written = write(offset)
+        if (written > 0) {
+            offset += written
+            stalls = 0
+        } else if (written == 0 && stalls < MAX_WRITE_STALLS) {
+            stalls++
+            waitForRoute()
+        } else if (rebuild(offset, written)) {
+            stalls = 0
+        } else {
+            throw IllegalStateException("AudioTrack write returned $written")
+        }
+    }
+    return offset
+}
+
+internal const val MAX_WRITE_STALLS = 300 // x10 ms = 3 s
+
+/**
  * Sample-accurate click renderer — a Kotlin port of the Dart `PcmClickRenderer`
  * (lib/services/audio/engine/pcm_click_renderer.dart). Generates a 40 ms
  * exp-decayed click at a given frequency and wave type so the native
@@ -186,7 +220,8 @@ internal class ClickRenderer(private val sampleRate: Int) {
 internal class AndroidMetronomeEngine(
     private val context: Context,
     private val onTick: (Int) -> Unit,
-    private val onStopped: () -> Unit
+    /** Null when it was asked to stop, else the name of Dart's ClickStopReason. */
+    private val onStopped: (reason: String?) -> Unit
 ) {
     private val mainHandler = Handler(context.mainLooper)
     // Vibrating is a binder call; the render thread has only ~2 bursts of slack.
@@ -229,19 +264,19 @@ internal class AndroidMetronomeEngine(
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> stopWithoutJoin()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> stopWithoutJoin("interrupted")
             else -> Unit
         }
     }
 
-    private fun stopWithoutJoin() {
+    private fun stopWithoutJoin(reason: String) {
         running?.set(false)
         running = null
         renderThread = null
         synchronized(backing) { backing.endSession() }
         releaseWakeLock()
         abandonAudioFocus()
-        mainHandler.post { onStopped() }
+        mainHandler.post { onStopped(reason) }
     }
 
     private val vibrator: Vibrator by lazy {
@@ -253,14 +288,12 @@ internal class AndroidMetronomeEngine(
         }
     }
 
+    /** Throws when there is no sound output. */
     fun start(args: Map<*, *>) {
         stop(notifyFlutter = false)
         val parsed = NativeMetronomeConfig.from(args)
         pendingConfig.take()
-        val track = buildTrack() ?: run {
-            Log.e(TAG, "AudioTrack init failed")
-            return
-        }
+        val track = checkNotNull(buildTrack()) { "No sound output" }
         acquireWakeLock()
         requestAudioFocus()
         val sessionRunning = AtomicBoolean(true)
@@ -299,7 +332,7 @@ internal class AndroidMetronomeEngine(
         // The render thread releases its own track in renderLoop's finally; stop()
         // never touches the track, so a timed-out join can't race a release.
         if (notifyFlutter) {
-            mainHandler.post { onStopped() }
+            mainHandler.post { onStopped(null) }
         }
     }
 
@@ -533,45 +566,34 @@ internal class AndroidMetronomeEngine(
                     it.finish()
                 }
             }
-            var offset = 0
-            var stalls = 0
-            while (offset < pcm.size && running.get()) {
-                val written = track.write(pcm, offset, pcm.size - offset)
-                if (written > 0) {
-                    offset += written
-                    stalls = 0
-                    continue
-                }
-                // 0 = the system is re-creating the track after a route change
-                // (Bluetooth drop/connect); the same frames are retried, so the
-                // click and backing stay one stream. Negative = a dead track:
-                // rebuild it once per event, then give up.
-                if (written == 0 && stalls < MAX_WRITE_STALLS) {
-                    stalls++
-                    Thread.sleep(WRITE_STALL_SLEEP_MS)
-                    continue
-                }
-                if (rebuilds < MAX_TRACK_REBUILDS) {
-                    val replacement = buildTrack(
-                        if (channelCount == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
-                    )
+            val offset = writeAll(
+                size = pcm.size,
+                running = running::get,
+                write = { track.write(pcm, it, pcm.size - it) },
+                waitForRoute = { Thread.sleep(WRITE_STALL_SLEEP_MS) },
+                rebuild = { from, written ->
+                    val replacement = if (rebuilds < MAX_TRACK_REBUILDS) {
+                        buildTrack(
+                            if (channelCount == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
+                        )
+                    } else {
+                        null
+                    }
                     if (replacement != null && replacement.channelCount == channelCount) {
                         Log.w(TAG, "AudioTrack write returned $written; rebuilt track after route change")
                         rebuilds++
                         releaseTrack(track)
                         track = replacement
-                        headBase = framesWritten + offset / channelCount
+                        headBase = framesWritten + from / channelCount
                         tsValid = false
                         track.play()
-                        stalls = 0
-                        continue
+                        true
+                    } else {
+                        replacement?.release()
+                        false
                     }
-                    replacement?.release()
                 }
-                Log.e(TAG, "AudioTrack write error: $written")
-                running.set(false)
-                break
-            }
+            )
             framesWritten += offset / channelCount
 
                 val now = System.nanoTime()
@@ -621,7 +643,7 @@ internal class AndroidMetronomeEngine(
             Log.e(TAG, "render loop error", e)
             // Tell Flutter, or it keeps showing a playing metronome with no sound.
             mainHandler.post {
-                if (this@AndroidMetronomeEngine.running === running) stopWithoutJoin()
+                if (this@AndroidMetronomeEngine.running === running) stopWithoutJoin("outputLost")
             }
         } finally {
             AndroidMetronomeEngine.syncCapture?.let {
@@ -785,7 +807,6 @@ internal class AndroidMetronomeEngine(
 
     companion object {
         private const val TIMESTAMP_REFRESH_NANOS = 100_000_000L
-        private const val MAX_WRITE_STALLS = 300 // x10 ms = 3 s
         private const val WRITE_STALL_SLEEP_MS = 10L
         private const val MAX_TRACK_REBUILDS = 5
         private const val TAG = "FlowGrooveMetronome"

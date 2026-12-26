@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 
+import '../../../utils/snackbar.dart';
 import '../backing_engine.dart';
 import 'contract.dart';
 import 'fallback_client.dart';
@@ -26,6 +27,9 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
   bool _isRunning = false;
   int _lastTickIndex = -1;
 
+  // Bumped by start and stop: an answer that comes after one of them is old.
+  int _session = 0;
+
   bool get _canUseNative =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -36,40 +40,45 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     ClickStoppedCallback? onStopped,
     int initialTick = -1,
   }) async {
+    final session = ++_session;
     _config = config;
     _onTick = onTick;
     _onStopped = onStopped;
     _lastTickIndex = initialTick;
     _isRunning = true;
 
-    if (!_canUseNative || _usingFallback) {
-      await _startFallback(config, onTick, onStopped, initialTick);
+    if (!_canUseNative) {
+      _usingFallback = true;
+      await _startFallback(initialTick);
       return;
     }
 
+    // Every start tries the phone's own engine again.
+    if (_usingFallback) {
+      _usingFallback = false;
+      unawaited(_fallback.stop());
+    }
     try {
-      await _channel.invokeMethod<void>(
+      final protected = await _channel.invokeMethod<bool>(
         'start',
         config.toPlatformMap(initialTick: initialTick),
       );
+      if (protected == false && session == _session && _isRunning) {
+        showGlobalSnackBar('The click may stop when the screen is off.');
+      }
     } catch (error) {
       debugPrint('[MetronomePlayback] Native start failed: $error');
-      _usingFallback = true;
-      await _startFallback(config, onTick, onStopped, initialTick);
+      await _fallBack(session, initialTick);
     }
   }
 
   @override
   Future<void> update(MetronomePlaybackConfig config) async {
     _config = config;
-
     if (!_isRunning) return;
+    if (_usingFallback) return _fallback.update(config);
 
-    if (!_canUseNative || _usingFallback) {
-      await _fallback.update(config);
-      return;
-    }
-
+    final session = _session;
     try {
       await _channel.invokeMethod<void>(
         'update',
@@ -77,16 +86,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
       );
     } catch (error) {
       debugPrint('[MetronomePlayback] Native update failed: $error');
-      _usingFallback = true;
-      try {
-        await _channel.invokeMethod<void>('stop');
-      } catch (_) {
-        // Best-effort native stop before falling back to the Flutter scheduler.
-      }
-      final onTick = _onTick;
-      if (onTick != null) {
-        await _startFallback(config, onTick, _onStopped, _lastTickIndex);
-      }
+      await _fallBack(session, _lastTickIndex);
     }
   }
 
@@ -95,12 +95,9 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     _config = config;
     _lastTickIndex = -1;
     if (!_isRunning) return;
+    if (_usingFallback) return _fallback.resetPhase(config);
 
-    if (!_canUseNative || _usingFallback) {
-      await _fallback.resetPhase(config);
-      return;
-    }
-
+    final session = _session;
     try {
       await _channel.invokeMethod<void>(
         'update',
@@ -109,29 +106,20 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
       );
     } catch (error) {
       debugPrint('[MetronomePlayback] Native phase reset failed: $error');
-      _usingFallback = true;
-      final onTick = _onTick;
-      if (onTick != null) {
-        await _startFallback(config, onTick, _onStopped, -1);
-      }
+      // After the last tick of a bar: a new one, without counting in again.
+      await _fallBack(session, config.totalTicks - 1);
     }
   }
 
   @override
   Future<void> stop() async {
+    _session++;
     final wasRunning = _isRunning;
     _isRunning = false;
     _onTick = null;
     _onStopped = null;
     await _fallback.stop();
-
-    if (_canUseNative && wasRunning) {
-      try {
-        await _channel.invokeMethod<void>('stop');
-      } catch (error) {
-        debugPrint('[MetronomePlayback] Native stop failed: $error');
-      }
-    }
+    if (_canUseNative && wasRunning) await _stopNative();
   }
 
   @override
@@ -141,24 +129,46 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     _fallback.dispose();
   }
 
-  Future<void> _startFallback(
-    MetronomePlaybackConfig config,
-    MetronomePlaybackTickCallback onTick,
-    ClickStoppedCallback? onStopped,
-    int initialTick,
-  ) {
-    return _fallback.start(
-      config,
-      onTick: onTick,
-      onStopped: onStopped,
-      initialTick: initialTick,
-    );
+  Future<void> _stopNative() async {
+    try {
+      await _channel.invokeMethod<void>('stop');
+    } catch (error) {
+      debugPrint('[MetronomePlayback] Native stop failed: $error');
+    }
+  }
+
+  /// The phone's engine did not answer: ends it, or two clicks could run, and
+  /// goes on with the click timed in Dart, until the next start.
+  Future<void> _fallBack(int session, int initialTick) async {
+    if (session != _session || !_isRunning || _usingFallback) return;
+    _usingFallback = true;
+    await _stopNative();
+    if (session != _session) return;
+    await _startFallback(initialTick);
+    if (session == _session && _isRunning) {
+      showGlobalSnackBar(
+        'The click runs in a simpler mode. Keep the screen on.',
+      );
+    }
+  }
+
+  Future<void> _startFallback(int initialTick) => _fallback.start(
+    _config!,
+    onTick: _onTick!,
+    onStopped: _stopped,
+    initialTick: initialTick,
+  );
+
+  void _stopped([ClickStopReason? reason]) {
+    if (!_isRunning) return;
+    _isRunning = false;
+    _onStopped?.call(reason);
   }
 
   Future<dynamic> _handleNativeCall(MethodCall call) async {
+    final arguments = call.arguments;
     switch (call.method) {
       case 'tick':
-        final arguments = call.arguments;
         if (arguments is Map) {
           final index = (arguments['index'] as num?)?.toInt();
           final config = _config;
@@ -170,9 +180,12 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
         }
         return null;
       case 'stopped':
-        if (_isRunning) {
-          _isRunning = false;
-          _onStopped?.call();
+        if (!_usingFallback) {
+          _stopped(
+            ClickStopReason.values.asNameMap()[arguments is Map
+                ? arguments['reason']
+                : null],
+          );
         }
         return null;
       case 'backingState':

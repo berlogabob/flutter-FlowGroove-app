@@ -7,6 +7,7 @@ import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +51,31 @@ class EngineReliabilityTest {
         assertEquals(90.0, taken.bpm, 0.0)
         assertTrue(taken.resetPhase)
         assertNull(pending.take())
+    }
+
+    @Test
+    fun aDeadOutputIsAnErrorNotAQuietEnd() {
+        assertThrows(IllegalStateException::class.java) {
+            writeAll(10, { true }, { -6 }, {}, { _, _ -> false })
+        }
+        assertThrows(IllegalStateException::class.java) {
+            writeAll(10, { true }, { 0 }, {}, { _, _ -> false })
+        }
+    }
+
+    @Test
+    fun aWriteGoesOnAfterAStallAndARebuild() {
+        val answers = ArrayDeque(listOf(4, 0, -6, 6))
+        var waits = 0
+        val rebuiltAt = mutableListOf<Int>()
+        val written = writeAll(
+            10, { true }, { answers.removeFirst() }, { waits++ }, { from, _ -> rebuiltAt.add(from) }
+        )
+        assertEquals(10, written)
+        assertEquals(1, waits)
+        assertEquals(listOf(4), rebuiltAt)
+        // Stop is no error.
+        assertEquals(0, writeAll(10, { false }, { -6 }, {}, { _, _ -> false }))
     }
 
     @Test
