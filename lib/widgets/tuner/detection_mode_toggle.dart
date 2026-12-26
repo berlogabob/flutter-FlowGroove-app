@@ -127,43 +127,48 @@ class _ModeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Center(
-        widthFactor: 1,
-        child: AnimatedContainer(
-          duration: MonoPulseAnimation.durationMedium,
-          curve: MonoPulseAnimation.curveCustom,
-          padding: const EdgeInsets.symmetric(
-            horizontal: MonoPulseSpacing.lg,
-            vertical: MonoPulseSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: isActive ? MonoPulseColors.stone : Colors.transparent,
-            borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isActive
-                    ? MonoPulseColors.charcoal
-                    : context.mp.textTertiary,
-              ),
-              const SizedBox(width: MonoPulseSpacing.xs),
-              Text(
-                label,
-                style: MonoPulseTypography.labelMedium.copyWith(
+    return Semantics(
+      container: true,
+      button: true,
+      selected: isActive,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Center(
+          widthFactor: 1,
+          child: AnimatedContainer(
+            duration: MonoPulseAnimation.durationMedium,
+            curve: MonoPulseAnimation.curveCustom,
+            padding: const EdgeInsets.symmetric(
+              horizontal: MonoPulseSpacing.lg,
+              vertical: MonoPulseSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: isActive ? MonoPulseColors.stone : Colors.transparent,
+              borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
                   color: isActive
                       ? MonoPulseColors.charcoal
                       : context.mp.textTertiary,
-                  fontWeight: MonoPulseTypography.semibold,
                 ),
-              ),
-            ],
+                const SizedBox(width: MonoPulseSpacing.xs),
+                Text(
+                  label,
+                  style: MonoPulseTypography.labelMedium.copyWith(
+                    color: isActive
+                        ? MonoPulseColors.charcoal
+                        : context.mp.textTertiary,
+                    fontWeight: MonoPulseTypography.semibold,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

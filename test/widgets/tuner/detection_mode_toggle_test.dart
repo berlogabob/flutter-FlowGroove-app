@@ -29,6 +29,27 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a screen reader hears which pill is chosen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const Scaffold(body: Center(child: DetectionModeToggle())),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Auto')),
+      isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Manual')),
+      isSemantics(isButton: true, isSelected: false, hasTapAction: true),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('Manual listens for the chosen string only', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(360, 640);

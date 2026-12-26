@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/instrument.dart';
+import '../../models/tuner_preset.dart';
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/snackbar.dart';
 import '../app_sheet.dart';
+import '../confirmation_dialog.dart';
 
 /// Instrument Picker - Bottom sheet for selecting instrument and tuning.
 ///
@@ -77,6 +80,14 @@ class InstrumentPicker extends ConsumerWidget implements SheetWithClose {
                         : instrument.tunings,
                     isSelected: isSelected,
                     isExpanded: isSelected,
+                    selectedTuningId: state.selectedTuning?.id,
+                    customIds: {for (final t in state.customTunings) t.id},
+                    onDelete: (tuning) => _delete(
+                      context,
+                      notifier,
+                      tuning,
+                      scope: state.customTuningScopes[tuning.id],
+                    ),
                     onTap: () {
                       HapticFeedback.mediumImpact();
                       notifier.selectInstrument(instrument);
@@ -97,6 +108,30 @@ class InstrumentPicker extends ConsumerWidget implements SheetWithClose {
   }
 }
 
+Future<void> _delete(
+  BuildContext context,
+  TunerNotifier notifier,
+  Tuning tuning, {
+  TunerPresetScope? scope,
+}) async {
+  final confirmed = await ConfirmationDialog.showDeleteDialog(
+    context,
+    title: 'Delete tuning',
+    message: scope == TunerPresetScope.band
+        ? 'Delete "${tuning.name}" for the whole band?'
+        : 'Delete "${tuning.name}"?',
+  );
+  if (!confirmed) return;
+  try {
+    await notifier.removeCustomTuning(tuning.id);
+  } catch (error) {
+    debugPrint('Unable to delete a tuner preset: $error');
+    // A snackbar would show behind the sheet, so the sheet closes first.
+    if (context.mounted) Navigator.of(context).pop();
+    showGlobalSnackBar('The tuning could not be deleted.', error: true);
+  }
+}
+
 class _InstrumentTile extends StatelessWidget {
   const _InstrumentTile({
     required this.instrument,
@@ -105,6 +140,9 @@ class _InstrumentTile extends StatelessWidget {
     required this.isExpanded,
     required this.onTap,
     required this.onTuningSelected,
+    required this.selectedTuningId,
+    required this.customIds,
+    required this.onDelete,
   });
   final Instrument instrument;
   final List<Tuning> tunings;
@@ -112,6 +150,9 @@ class _InstrumentTile extends StatelessWidget {
   final bool isExpanded;
   final VoidCallback onTap;
   final void Function(Tuning) onTuningSelected;
+  final String? selectedTuningId;
+  final Set<String> customIds;
+  final void Function(Tuning) onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -180,9 +221,23 @@ class _InstrumentTile extends StatelessWidget {
                         horizontal: MonoPulseSpacing.xxxl,
                         vertical: MonoPulseSpacing.xs,
                       ),
-                      child: _TuningChip(
-                        tuning: tuning,
-                        onTap: () => onTuningSelected(tuning),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _TuningChip(
+                              tuning: tuning,
+                              selected: tuning.id == selectedTuningId,
+                              onTap: () => onTuningSelected(tuning),
+                            ),
+                          ),
+                          if (customIds.contains(tuning.id))
+                            IconButton(
+                              tooltip: 'Delete ${tuning.name}',
+                              icon: const Icon(Icons.delete_outline),
+                              color: context.mp.textTertiary,
+                              onPressed: () => onDelete(tuning),
+                            ),
+                        ],
                       ),
                     ),
                   )
@@ -216,57 +271,71 @@ class _InstrumentTile extends StatelessWidget {
 }
 
 class _TuningChip extends StatelessWidget {
-  const _TuningChip({required this.tuning, required this.onTap});
+  const _TuningChip({
+    required this.tuning,
+    required this.selected,
+    required this.onTap,
+  });
   final Tuning tuning;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: MonoPulseSpacing.lg,
-          vertical: MonoPulseSpacing.md,
-        ),
-        decoration: BoxDecoration(
-          color: context.mp.surfaceRaised,
-          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
-          border: Border.all(color: context.mp.borderSubtle),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.tune_outlined, color: context.mp.textTertiary, size: 18),
-            const SizedBox(width: MonoPulseSpacing.md),
-            Expanded(
-              child: Text(
-                tuning.name,
-                style: MonoPulseTypography.bodyMedium.copyWith(
-                  color: context.mp.textSecondary,
-                ),
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: MonoPulseSpacing.lg,
+            vertical: MonoPulseSpacing.md,
+          ),
+          decoration: BoxDecoration(
+            color: context.mp.surfaceRaised,
+            borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+            border: Border.all(color: context.mp.borderSubtle),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.tune_outlined,
+                color: context.mp.textTertiary,
+                size: 18,
               ),
-            ),
-            const SizedBox(width: MonoPulseSpacing.sm),
-            // Leave enough room for tuning names beside the notes.
-            Flexible(
-              flex: 0,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-                ),
+              const SizedBox(width: MonoPulseSpacing.md),
+              Expanded(
                 child: Text(
-                  tuning.notes.join(' · '),
-                  textAlign: TextAlign.end,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: MonoPulseTypography.labelSmall.copyWith(
-                    color: context.mp.textTertiary,
+                  tuning.name,
+                  style: MonoPulseTypography.bodyMedium.copyWith(
+                    color: context.mp.textSecondary,
                   ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: MonoPulseSpacing.sm),
+              // Leave enough room for tuning names beside the notes.
+              Flexible(
+                flex: 0,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                  ),
+                  child: Text(
+                    tuning.notes.join(' · '),
+                    textAlign: TextAlign.end,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: MonoPulseTypography.labelSmall.copyWith(
+                      color: context.mp.textTertiary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
