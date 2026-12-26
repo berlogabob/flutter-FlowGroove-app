@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import '../../models/song.dart';
 import '../../models/song_duplicate.dart';
 import 'match_scorer.dart';
@@ -46,12 +48,12 @@ class SongDuplicateDetector {
 
   SongDuplicateCandidate? compare(Song source, Song candidate) {
     final exactIdentity = _hasSharedIdentity(source, candidate);
+    final title = SongNormalizer.identityTitle(source.title);
     final exactNames =
-        SongNormalizer.normalizeTitle(source.title) ==
-            SongNormalizer.normalizeTitle(candidate.title) &&
+        title.isNotEmpty &&
+        title == SongNormalizer.identityTitle(candidate.title) &&
         SongNormalizer.normalizeArtist(source.artist) ==
-            SongNormalizer.normalizeArtist(candidate.artist) &&
-        SongNormalizer.normalizeTitle(source.title).isNotEmpty;
+            SongNormalizer.normalizeArtist(candidate.artist);
 
     final rawScore = MatchScorer.calculate(
       inputTitle: source.title,
@@ -60,7 +62,11 @@ class SongDuplicateDetector {
       inputAlbum: source.album,
       existingSong: candidate,
     );
-    final score = exactIdentity || exactNames ? 100.0 : rawScore.total;
+    // The fuzzy score compares shortened titles, so on its own it never makes
+    // two songs exact.
+    final score = exactIdentity || exactNames
+        ? 100.0
+        : min(rawScore.total, MatchThresholds.EXACT_MATCH - 0.5);
     if (score < MatchThresholds.REQUIRE_REVIEW) return null;
 
     final variantMismatch =
