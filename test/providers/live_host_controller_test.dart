@@ -15,6 +15,7 @@ import 'package:flowgroove/providers/live_session_providers.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart'
     show SharedBeat;
 import 'package:flowgroove/repositories/live_session_repository.dart';
+import 'package:flowgroove/services/cache_service.dart';
 import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/server_clock.dart';
 import 'package:flowgroove/utils/live_clock.dart';
@@ -26,6 +27,11 @@ import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_provider_test.mocks.dart';
+
+class _Cache extends Fake implements CacheService {
+  @override
+  Future<void> clearAllUserCache(String uid) async {}
+}
 
 class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   final updates = <LiveTransport>[];
@@ -195,6 +201,41 @@ void main() {
       'sessionId': null,
       'endedSessionId': 'session',
     });
+  });
+
+  test('sign-out ends the live session while still signed in', () async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final endedAtSignOut = <String>[];
+    when(auth.signOut()).thenAnswer((_) async {
+      endedAtSignOut.addAll(repository.ended);
+    });
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        authStateProvider.overrideWith((ref) => Stream.value(null)),
+        cacheServiceProvider.overrideWithValue(_Cache()),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(FakeMetronome.new),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => 1000, now: () => 1000),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container
+        .read(liveHostControllerProvider.notifier)
+        .start(liveJamSong(container.read(metronomeProvider)));
+
+    await container.read(appUserProvider.notifier).signOut();
+
+    expect(endedAtSignOut, ['session']);
+    expect(container.read(liveHostControllerProvider), isNull);
   });
 
   testWidgets('what the host publishes follows the shared clock', (
