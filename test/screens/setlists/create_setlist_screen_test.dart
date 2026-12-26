@@ -253,7 +253,8 @@ void main() {
 
       expect(
         find.text(
-          'Could not save the shared setlist. Check your band permissions and try again.',
+          'Band setlist "Shared Gig" is not saved. '
+          'You do not have permission to do this.',
         ),
         findsOneWidget,
       );

@@ -160,7 +160,7 @@ void main() {
     await save(tester);
     await tester.pump(const Duration(seconds: 11));
     // Both pages of the closing transition show the one message.
-    expect(find.textContaining('queued'), findsWidgets);
+    expect(find.textContaining('is saved on this phone'), findsWidgets);
 
     phone2((now) => now.copyWith(title: 'Renamed'));
     phone1.reconnect();

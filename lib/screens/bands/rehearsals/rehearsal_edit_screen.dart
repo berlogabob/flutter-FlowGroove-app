@@ -9,11 +9,10 @@ import '../../../models/setlist.dart';
 import '../../../providers/auth/auth_provider.dart';
 import '../../../providers/data/data_providers.dart';
 import '../../../services/analytics_service.dart';
+import '../../../services/save_state.dart';
 import '../../../theme/mono_pulse_theme.dart';
-import '../../../utils/confirmed_write.dart';
 import '../../../utils/member_label.dart';
 import '../../../utils/snackbar.dart';
-import '../../../utils/user_message.dart';
 import '../../../widgets/app_card.dart';
 import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/custom_button.dart';
@@ -26,6 +25,7 @@ import 'rehearsal_format.dart';
 import 'rehearsal_presets.dart';
 
 /// Create or edit a rehearsal proposal (candidate slots + members + setlist).
+/// Saved through [Saves], which also keeps the text if it is refused.
 class RehearsalEditScreen extends ConsumerStatefulWidget {
   const RehearsalEditScreen({required this.band, this.rehearsal, super.key});
 
@@ -224,27 +224,27 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
 
     final repository = ref.read(rehearsalRepositoryProvider);
     var bothChanged = const <String>{};
-    final Future<void> write;
+    // Built here and only sent by [write], which can run again later.
+    final Future<void> Function() write;
     if (existing == null) {
-      write = repository.saveRehearsal(
-        Rehearsal(
-          id: _uuid.v4(),
-          bandId: widget.band.id,
-          createdBy: uid,
-          title: title,
-          candidateSlots: _slots,
-          requiredMemberUids: requiredUids,
-          optionalMemberUids: optionalUids,
-          setlistId: _setlistId,
-          setlistScope: _setlistId == null ? null : Rehearsal.scopeBand,
-          location: location,
-          notes: notes,
-          responseDeadline: _responseDeadline,
-          venueType: _venueType,
-          createdAt: now,
-          updatedAt: now,
-        ),
+      final created = Rehearsal(
+        id: _saveId,
+        bandId: widget.band.id,
+        createdBy: uid,
+        title: title,
+        candidateSlots: [..._slots],
+        requiredMemberUids: requiredUids,
+        optionalMemberUids: optionalUids,
+        setlistId: _setlistId,
+        setlistScope: _setlistId == null ? null : Rehearsal.scopeBand,
+        location: location,
+        notes: notes,
+        responseDeadline: _responseDeadline,
+        venueType: _venueType,
+        createdAt: now,
+        updatedAt: now,
       );
+      write = () => repository.saveRehearsal(created);
     } else {
       // Whatever was left alone is passed on exactly as stored: a tidied-up
       // copy would count as a change and be saved over someone else's.
@@ -252,58 +252,60 @@ class _RehearsalEditScreenState extends ConsumerState<RehearsalEditScreen> {
       final samePlace =
           sameVenue && _location.text == (existing.location ?? '');
       final sameSetlist = _setlistId == existing.setlistId;
-      write = repository
-          .saveRehearsalEdit(
-            existing.copyWith(
-              bandId: widget.band.id,
-              title: _title.text == existing.title ? existing.title : title,
-              candidateSlots: _slots,
-              requiredMemberUids: requiredUids,
-              optionalMemberUids: optionalUids,
-              setlistId: _setlistId,
-              setlistScope: sameSetlist
-                  ? existing.setlistScope
-                  : (_setlistId == null ? null : Rehearsal.scopeBand),
-              location: samePlace ? existing.location : location,
-              notes: _notes.text == (existing.notes ?? '')
-                  ? existing.notes
-                  : notes,
-              responseDeadline: _responseDeadline,
-              venueType: sameVenue ? existing.venueType : _venueType,
-              updatedAt: now,
-            ),
-            original: existing,
-          )
+      final edited = existing.copyWith(
+        bandId: widget.band.id,
+        title: _title.text == existing.title ? existing.title : title,
+        candidateSlots: [..._slots],
+        requiredMemberUids: requiredUids,
+        optionalMemberUids: optionalUids,
+        setlistId: _setlistId,
+        setlistScope: sameSetlist
+            ? existing.setlistScope
+            : (_setlistId == null ? null : Rehearsal.scopeBand),
+        location: samePlace ? existing.location : location,
+        notes: _notes.text == (existing.notes ?? '') ? existing.notes : notes,
+        responseDeadline: _responseDeadline,
+        venueType: sameVenue ? existing.venueType : _venueType,
+        updatedAt: now,
+      );
+      write = () => repository
+          .saveRehearsalEdit(edited, original: existing)
           .then((result) => bothChanged = result);
     }
 
-    try {
-      final ack = await awaitServerAck(write);
-      if (existing == null) {
-        AnalyticsService.logRehearsalCreated(bandId: widget.band.id);
-      }
-      if (!mounted) return;
-      if (ack == WriteAck.queued) {
-        _snack(
-          'No connection — "$title" is queued and will sync when '
-          "you're back online",
+    final result = await ref
+        .read(savesProvider.notifier)
+        .save(
+          account: uid,
+          id: _saveId,
+          what: title == 'Rehearsal' ? title : 'Rehearsal "$title"',
+          text: [
+            title,
+            for (final slot in _slots) formatSlotRange(slot),
+            ?location,
+            ?notes,
+          ].join('\n'),
+          write: write,
         );
-      } else if (bothChanged.isNotEmpty) {
-        _snack(bothChangedMessage(bothChanged));
-      }
-      context.pop();
-    } catch (e, stack) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      _snack(
-        userMessage(
-          e,
-          what: 'Could not save the rehearsal.',
-          stackTrace: stack,
-        ),
-      );
+    if (existing == null && result.state != SaveState.notSaved) {
+      AnalyticsService.logRehearsalCreated(bandId: widget.band.id);
     }
+    if (!mounted) return;
+    if (result.state == SaveState.notSaved) {
+      setState(() => _saving = false);
+      _snack(result.message);
+      return;
+    }
+    _snack(
+      bothChanged.isEmpty
+          ? result.message
+          : '${result.message}. ${bothChangedMessage(bothChanged)}',
+    );
+    context.pop();
   }
+
+  /// Also the new rehearsal's id, so saving twice makes one rehearsal.
+  final _saveId = _uuid.v4();
 
   void _snack(String msg) => showAppSnackBar(context, msg);
 

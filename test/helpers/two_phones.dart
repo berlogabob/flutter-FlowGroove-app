@@ -49,6 +49,14 @@ class FakePhone extends Fake implements FirebaseFirestore {
   /// Set to refuse reads of the current document, as for an invited guest.
   bool readsRefused = false;
 
+  /// Set to have the server refuse every write, as for a removed member.
+  bool writesRefused = false;
+
+  void _send(void Function(Map<String, Json>) apply) {
+    if (writesRefused) throw _error('permission-denied');
+    apply(server.docs);
+  }
+
   /// This phone receives what the server holds now.
   void sync() {
     local
@@ -61,7 +69,7 @@ class FakePhone extends Fake implements FirebaseFirestore {
     online = true;
     for (final (apply, done) in _queue) {
       try {
-        apply(server.docs);
+        _send(apply);
         done.complete();
       } on FirebaseException catch (e) {
         done.completeError(e);
@@ -83,7 +91,7 @@ class FakePhone extends Fake implements FirebaseFirestore {
       _queue.add((apply, done));
       return done.future;
     }
-    return Future.sync(() => apply(server.docs));
+    return Future.sync(() => _send(apply));
   }
 
   @override
@@ -100,9 +108,7 @@ class FakePhone extends Fake implements FirebaseFirestore {
     if (!online) throw _error('unavailable');
     final transaction = _Transaction(this);
     final result = await transactionHandler(transaction);
-    for (final apply in transaction.pending) {
-      apply(server.docs);
-    }
+    transaction.pending.forEach(_send);
     return result;
   }
 }

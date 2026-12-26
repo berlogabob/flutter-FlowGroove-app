@@ -132,7 +132,7 @@ void main() {
     phone1.online = false;
     await changeDescription(tester, 'New notes');
     await tester.pump(const Duration(seconds: 11));
-    expect(find.textContaining('is queued'), findsOneWidget);
+    expect(find.textContaining('is saved on this phone'), findsOneWidget);
 
     phone2(
       (now) => now.copyWith(
