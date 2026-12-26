@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/canonical_song.dart';
+import '../../models/song.dart';
 import '../../providers/data/data_providers.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/canonical_import.dart';
@@ -171,13 +172,19 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
             'joins the catalog for everyone.',
       );
     }
+    // Until the library has loaded, Add could make a second copy.
+    final library = ref.watch(songsProvider);
+    final checking = library.isLoading && !library.hasValue;
+    final owned = {
+      for (final song in library.value ?? const <Song>[]) song.canonicalSongId,
+    };
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance),
       itemCount: _results.length,
       itemBuilder: (context, i) {
         final c = _results[i];
-        final busy = _importing.contains(c.id);
-        final done = _imported.contains(c.id);
+        final busy = checking || _importing.contains(c.id);
+        final done = _imported.contains(c.id) || owned.contains(c.id);
         return ListTile(
           title: Text(c.displayTitle),
           subtitle: Text(_subtitle(c)),
