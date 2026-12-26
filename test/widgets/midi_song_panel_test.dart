@@ -136,6 +136,13 @@ class _Repository extends FirestoreLabRepository {
     if (fail) throw StateError('Save failed');
     saved.add((entry, bandId));
   }
+
+  @override
+  Future<void> saveChanges(
+    SongLabEntry before,
+    SongLabEntry after, {
+    String? bandId,
+  }) => saveEntry(after, bandId: bandId);
 }
 
 Future<void> _pump(
@@ -246,6 +253,31 @@ void main() {
       );
     }
   }
+
+  testWidgets('a mixer save leaves the arrangement as it is', (tester) async {
+    final plain = _entry();
+    final entry = plain.copyWith(
+      midiSong: plain.midiSong!.copyWith(startBar: 3, endBehavior: 'stop'),
+    );
+    final practice = _Practice(entry);
+    final repository = _Repository();
+    await _pump(tester, practice, repository, canEdit: true);
+    // Read from the file again: tracks as edited, arrangement as in no entry.
+    await practice.persist!(
+      entry.copyWith(
+        midiSong: MidiSongMeta(
+          ppq: 480,
+          initialBpm: 120,
+          tracks: [_tracks.first.copyWith(mute: true), _tracks.last],
+        ),
+      ),
+    );
+
+    final saved = repository.saved.single.$1.midiSong!;
+    expect(saved.tracks.first.mute, isTrue);
+    expect(saved.startBar, 3);
+    expect(saved.endBehavior, 'stop');
+  });
 
   testWidgets('volume, solo and Play/Stop update their providers', (
     tester,

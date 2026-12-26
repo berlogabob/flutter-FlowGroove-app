@@ -18,6 +18,7 @@ import '../../providers/data/midi_hidden_provider.dart';
 import '../../providers/data/midi_song_provider.dart';
 import '../../providers/live_session_providers.dart';
 import '../../providers/permissions_provider.dart';
+import '../../repositories/firestore_lab_repository.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../theme/mono_pulse_theme.dart';
@@ -56,24 +57,12 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
   String? _attachedKey;
   MidiSongData? _lastSong;
   Timer? _saveDebounce;
-  SongLabEntry? _working;
   final _console = GlobalKey<State<TrackConsole>>();
 
-  // Only what changes the rendered audio; mute/volume edits must not re-render.
-  static String _renderKey(SongLabEntry e) {
-    final m = e.midiSong;
-    if (m == null) return e.id;
-    return [
-      e.id,
-      m.fileUrl,
-      m.startBar,
-      m.useFileTempo,
-      m.sectionMap.map((s) => '${s.sectionId}.${s.startBar}.${s.bars}').join(),
-      for (final t in m.tracks)
-        if (t.roleOverride != null || t.programOverride != null)
-          '${t.index}.${t.channel}.${t.roleOverride?.name}.${t.programOverride}',
-    ].join('|');
-  }
+  /// The entry with the mixer and note edits made here. It is ahead of
+  /// [LaunchpadView.entry] until they are saved and come back.
+  late SongLabEntry _working;
+  late LabEntryEdits _edits;
 
   @override
   void dispose() {
@@ -81,35 +70,40 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
     super.dispose();
   }
 
-  SongLabEntry _withTracks(List<MidiTrackMeta> visible, {SongLabEntry? base}) {
-    final entry =
-        base ?? (_working?.id == widget.entry.id ? _working! : widget.entry);
-    final all = [...entry.midiSong!.tracks];
+  /// The working entry with these console tracks; the silent ones stay.
+  SongLabEntry _withTracks(List<MidiTrackMeta> visible) {
+    final all = [..._working.midiSong!.tracks];
     for (final t in visible) {
       final i = all.indexWhere(
         (a) => a.index == t.index && a.channel == t.channel,
       );
       i >= 0 ? all[i] = t : all.add(t);
     }
-    return entry.copyWith(midiSong: entry.midiSong!.copyWith(tracks: all));
+    final midi = _working.midiSong!.copyWith(tracks: all);
+    return _working.copyWith(midiSong: midi);
   }
 
   void _persist(SongLabEntry updated) {
+    setState(() => _working = updated);
     final bandId = updated.bandId;
     final canEdit = bandId == null
         ? ref.read(canEditProvider)
         : ref.read(canEditBandProvider(bandId));
     if (!canEdit) return;
     _saveDebounce?.cancel();
-    _saveDebounce = Timer(const Duration(milliseconds: 600), () {
-      unawaited(
-        ref.read(labRepositoryProvider).saveEntry(updated, bandId: bandId),
-      );
-    });
+    _saveDebounce = Timer(const Duration(milliseconds: 600), _saveNow);
+  }
+
+  /// Sends the edits that still wait for the debounce, if any.
+  void _saveNow() {
+    if (_saveDebounce == null) return;
+    _saveDebounce!.cancel();
+    _saveDebounce = null;
+    final repo = ref.read(labRepositoryProvider);
+    unawaited(_edits.save(repo, _working, bandId: _working.bandId));
   }
 
   Future<void> _reRender(SongLabEntry updated) async {
-    _working = updated;
     _attachedKey = _renderKey(updated);
     _persist(updated);
     final transport = ref.read(backingTransportProvider.notifier);
@@ -129,15 +123,21 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
   @override
   void initState() {
     super.initState();
+    _edits = LabEntryEdits(_working = widget.entry);
     _scheduleAttach();
   }
 
   @override
   void didUpdateWidget(LaunchpadView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entry.id != widget.entry.id) _lastSong = null;
-    if (_renderKey(oldWidget.entry) != _renderKey(widget.entry)) {
-      _working = null;
+    if (oldWidget.entry.id != widget.entry.id) {
+      _saveNow();
+      _lastSong = null;
+      _edits = LabEntryEdits(_working = widget.entry);
+    } else if (!identical(oldWidget.entry, widget.entry)) {
+      // Someone else's change, or a save of ours coming back: edits that
+      // still wait here stay on top of it.
+      _working = _edits.rebase(_working, widget.entry);
     }
     if (_renderKey(oldWidget.entry) != _renderKey(widget.entry) &&
             _renderKey(widget.entry) != _attachedKey ||
@@ -203,7 +203,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
         : metro.bpm.toDouble();
     final consoleTracks = <MidiTrackMeta>[];
     if (song != null) {
-      final settings = buildMidiSongMeta(song, previous: widget.entry.midiSong);
+      final settings = buildMidiSongMeta(song, previous: _working.midiSong);
       consoleTracks.addAll(settings.tracks.where((t) => t.noteCount > 0));
     }
     // Play starts where the music starts, not on a silent lead-in section.
@@ -342,11 +342,11 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
                                 bars: span.bars,
                               ),
                           ],
-                          onApply: (flat) => unawaited(
-                            _reRender(
-                              _withTracks([track.copyWith(editedNotes: flat)]),
-                            ),
-                          ),
+                          onApply: (flat) {
+                            final now = _current(_working, track);
+                            final edited = now.copyWith(editedNotes: flat);
+                            unawaited(_reRender(_withTracks([edited])));
+                          },
                         ),
                       );
                     },
@@ -566,6 +566,29 @@ final _launchpadMetro = Provider(
     ),
   ),
 );
+
+/// Only what changes the rendered audio; mute/volume edits must not re-render.
+String _renderKey(SongLabEntry e) {
+  final m = e.midiSong;
+  if (m == null) return e.id;
+  return [
+    e.id,
+    m.fileUrl,
+    m.startBar,
+    m.useFileTempo,
+    m.sectionMap.map((s) => '${s.sectionId}.${s.startBar}.${s.bars}').join(),
+    for (final t in m.tracks)
+      if (t.roleOverride != null || t.programOverride != null)
+        '${t.index}.${t.channel}.${t.roleOverride?.name}.${t.programOverride}',
+  ].join('|');
+}
+
+/// [track] as [entry] has it now, for an edit that started a while ago.
+MidiTrackMeta _current(SongLabEntry entry, MidiTrackMeta track) =>
+    entry.midiSong!.tracks
+        .where((t) => t.index == track.index && t.channel == track.channel)
+        .firstOrNull ??
+    track;
 
 /// Host's live-session bar above the pads: Go live, or LIVE + QR + End.
 /// Going live with no song loaded starts a jam: tempo, beat and roster.

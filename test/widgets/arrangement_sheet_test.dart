@@ -82,6 +82,13 @@ class _Repository extends FirestoreLabRepository {
     if (fail) throw StateError('Save failed');
     saved.add((entry, bandId));
   }
+
+  @override
+  Future<void> saveChanges(
+    SongLabEntry before,
+    SongLabEntry after, {
+    String? bandId,
+  }) => saveEntry(after, bandId: bandId);
 }
 
 Future<void> _pump(
