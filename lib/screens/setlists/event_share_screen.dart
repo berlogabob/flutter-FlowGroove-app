@@ -18,6 +18,7 @@ import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_sheet.dart';
+import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
@@ -56,6 +57,9 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   String? _error;
   bool _loading = true;
   bool _canRetry = false;
+
+  /// The guest agreed to tie this link to their account.
+  bool _claimAgreed = false;
 
   /// The newest load decides what is shown.
   int _loads = 0;
@@ -178,9 +182,12 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     final uid = ref.read(currentUserProvider).value?.uid;
     final Setlist setlist;
     try {
-      // The owner's own link is not an invitation: claiming it would put the
-      // owner in the guest's place on the roster.
-      if (widget.token != null && !_isOwner(uid, ownerUid, bandId)) {
+      // A link is an invitation for a guest: the owner and the band only look
+      // at it, and a guest is asked before it is tied to their account.
+      if (widget.token != null &&
+          !_isOwner(uid, ownerUid, bandId) &&
+          !await _isBandMember(bandId)) {
+        if (!mounted || !await _agreesToClaim(view)) return;
         final claimed = await ref
             .read(eventShareServiceProvider)
             .claimShare(widget.token!);
@@ -220,6 +227,35 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
 
   static bool _isOwner(String? uid, String? ownerUid, String? bandId) =>
       uid != null && bandId == null && uid == ownerUid;
+
+  /// False when it cannot be told; the server never ties a link to a member.
+  Future<bool> _isBandMember(String? bandId) async {
+    if (bandId == null) return false;
+    // Listened to while waiting, as in [_storedSetlist].
+    final keepAlive = ref.listenManual(bandsProvider, (_, _) {});
+    try {
+      return isEventGuestOf(await ref.read(bandsProvider.future), bandId) ==
+          false;
+    } catch (_) {
+      return false;
+    } finally {
+      keepAlive.close();
+    }
+  }
+
+  Future<bool> _agreesToClaim(EventView view) async {
+    if (_claimAgreed) return true;
+    final name = view.viewerName;
+    return _claimAgreed = await ConfirmationDialog.showConfirmDialog(
+      context,
+      title: 'Use this link with your account?',
+      message:
+          'This link was made for ${name.isEmpty ? 'one guest' : name}. If you '
+          'go on, it belongs to your account and nobody else can use it to '
+          'edit.',
+      confirmLabel: 'Use my account',
+    );
+  }
 
   /// The owner's own copy of the event.
   ///

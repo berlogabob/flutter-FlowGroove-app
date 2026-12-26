@@ -7,6 +7,7 @@
 // chords would pass just as well with the scoping removed entirely.
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/event_access.dart';
 import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/setlist.dart';
@@ -143,6 +144,17 @@ void main() {
       expect(find.byTooltip('Event kit'), findsOneWidget);
       await tester.tap(find.byTooltip('Event kit'));
       await tester.pumpAndSettle();
+      // Nothing is tied to the account before the person agrees.
+      expect(calls, ['getEventView']);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls, ['getEventView']);
+      expect(find.byType(EventKitEditorScreen), findsNothing);
+
+      await tester.tap(find.byTooltip('Event kit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use my account'));
+      await tester.pumpAndSettle();
       expect(calls, ['getEventView', 'claimEventShare']);
       final editor = tester.widget<EventKitEditorScreen>(
         find.byType(EventKitEditorScreen),
@@ -154,6 +166,54 @@ void main() {
       expect(editor.isMember, isFalse);
     },
   );
+
+  testWidgets('a band member looks at a guest link without taking it', (
+    tester,
+  ) async {
+    final user = MockUser();
+    when(user.uid).thenReturn('member');
+    final calls = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(AsyncValue<User?>.data(user)),
+          bandsProvider.overrideWith(
+            (ref) => Stream.value([
+              Band(
+                id: 'band-1',
+                name: 'Band',
+                createdBy: 'member',
+                createdAt: DateTime(2026),
+                memberUids: const ['member'],
+              ),
+            ]),
+          ),
+          eventShareServiceProvider.overrideWithValue(
+            EventShareService(
+              invoker: (name, args) async {
+                calls.add(name);
+                return {
+                  'bandId': 'band-1',
+                  'setlistId': 'sl1',
+                  'name': 'Club gig',
+                  'viewer': {
+                    'access': {'stage': 'view'},
+                  },
+                  'stage': <String, dynamic>{},
+                };
+              },
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: EventShareScreen(token: 'guest-link')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Event kit'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventKitEditorScreen), findsOneWidget);
+    expect(calls, ['getEventView']);
+  });
 
   group('the owner opens the event kit from their own link', () {
     final stored = Setlist(

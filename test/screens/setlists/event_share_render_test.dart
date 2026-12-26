@@ -542,6 +542,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Event kit'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Use my account'));
+    await tester.pumpAndSettle();
     expect(find.text('Back'), findsOneWidget);
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
