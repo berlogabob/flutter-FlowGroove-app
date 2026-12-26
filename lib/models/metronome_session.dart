@@ -26,9 +26,8 @@ class MetronomeSession {
     return MetronomeSession(
       id: json['id'] as String? ?? '',
       startedAt: DateTime.parse(json['startedAt'] as String),
-      endedAt: json['endedAt'] == null
-          ? null
-          : DateTime.parse(json['endedAt'] as String),
+      // A bad end time costs that field, not the session.
+      endedAt: DateTime.tryParse(json['endedAt'] as String? ?? ''),
       presetId: json['presetId'] as String?,
       songId: json['songId'] as String?,
       songTitle: json['songTitle'] as String?,
@@ -43,11 +42,10 @@ class MetronomeSession {
       usedCountIn: json['usedCountIn'] as bool? ?? false,
       regionName: json['regionName'] as String?,
       loopReps: (json['loopReps'] as num?)?.toInt() ?? 0,
-      completion: json['completion'] == null
-          ? null
-          : MetronomeSessionCompletion.values.firstWhere(
-              (value) => value.name == json['completion'],
-            ),
+      // A newer app may write a value this one does not know.
+      completion: MetronomeSessionCompletion.values
+          .where((value) => value.name == json['completion'])
+          .firstOrNull,
     );
   }
 

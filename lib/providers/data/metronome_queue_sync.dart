@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -112,11 +114,16 @@ class MetronomeQueueSync {
     // Nothing changed (same order, same per-song settings, same position).
     if (index == state.currentSetlistIndex &&
         _queueEquals(state.loadedSetlistSongs, resolved)) {
-      // Metadata-only change (e.g. rename): refresh the setlist object so
-      // banners show the new name, without reshuffling or resetting the
-      // click (#91).
-      if (state.loadedSetlist?.name != freshSetlist.name) {
-        writeState(state.copyWith(loadedSetlist: freshSetlist));
+      // The click is the same: show a new name (#91), key, title or sections
+      // without resetting it.
+      if (state.loadedSetlist?.name != freshSetlist.name ||
+          !_sameDetails(state.loadedSetlistSongs, resolved)) {
+        writeState(
+          state.copyWith(
+            loadedSetlist: freshSetlist,
+            loadedSetlistSongs: List.unmodifiable(resolved),
+          ),
+        );
       }
       return;
     }
@@ -148,6 +155,27 @@ class MetronomeQueueSync {
     }
     return true;
   }
+
+  /// What is shown of a song but does not change the click. Both lists have
+  /// the same songs in the same order.
+  bool _sameDetails(List<Song> a, List<Song> b) {
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.title != y.title ||
+          x.ourKey != y.ourKey ||
+          x.originalKey != y.originalKey ||
+          x.updatedAt != y.updatedAt ||
+          !listEquals(_sections(x), _sections(y))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  List<String> _sections(Song song) => [
+    for (final section in song.sections) jsonEncode(section.toJson()),
+  ];
 
   bool _beatModesEqual(List<List<BeatMode>> a, List<List<BeatMode>> b) {
     if (a.length != b.length) return false;

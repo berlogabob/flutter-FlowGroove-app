@@ -69,6 +69,9 @@ class _Collection extends Fake implements CollectionReference<_Json> {
   @override
   Query<_Json> orderBy(Object field, {bool descending = false}) => this;
 
+  @override
+  Query<_Json> limit(int limit) => this;
+
   /// Only used by the repository to look documents up by id; the caller picks
   /// what it needs from the result.
   @override
