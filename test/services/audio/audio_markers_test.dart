@@ -120,6 +120,32 @@ void main() {
     );
   });
 
+  test('UTF-16 chapter titles keep every letter in either byte order', () {
+    List<int> units(String s, {required bool big}) => [
+      for (final u in s.codeUnits)
+        ...big ? [u >> 8, u & 255] : [u & 255, u >> 8],
+    ];
+    for (final body in [
+      // Encoding 1 with each byte order mark, with and without a terminator.
+      [1, 0xFF, 0xFE, ...units('Verse', big: false), 0, 0],
+      [1, 0xFF, 0xFE, ...units('Verse', big: false)],
+      [1, 0xFE, 0xFF, ...units('Verse', big: true), 0, 0],
+      // Encoding 2 is big endian and has no mark.
+      [2, ...units('Verse', big: true), 0, 0],
+    ]) {
+      final chap = _frame('CHAP', [
+        ...ascii.encode('c0'),
+        0,
+        ...List.filled(16, 0),
+        ..._frame('TIT2', body),
+      ]);
+      final tag = Uint8List.fromList([
+        ...ascii.encode('ID3'), 3, 0, 0, 0, 0, 0, chap.length, ...chap, //
+      ]);
+      expect(readAudioMarkers(tag).single.name, 'Verse', reason: '$body');
+    }
+  });
+
   test('anything else yields no markers', () {
     expect(readAudioMarkers(Uint8List(0)), isEmpty);
     expect(
