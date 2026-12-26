@@ -1195,6 +1195,74 @@ void main() {
       expect(find.text('Add person'), findsOneWidget);
     });
 
+    testWidgets('the rider sheet has an Add button', (tester) async {
+      final firestore = await pump(tester);
+      await tester.scrollUntilVisible(find.text('Add rider item'), 150);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add rider item'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'XLR cables');
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      final rider = writesTo(firestore, 'rider').single! as List;
+      expect((rider.single as Map)['label'], 'XLR cables');
+    });
+
+    testWidgets('the keyboard coming up keeps the rider text', (tester) async {
+      await pump(tester);
+      await tester.scrollUntilVisible(find.text('Add rider item'), 150);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add rider item'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'XLR');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(find.text('XLR'), findsOneWidget);
+    });
+
+    testWidgets('a band person opens the edit sheet for a band editor only', (
+      tester,
+    ) async {
+      final withAna = setlist.copyWith(
+        eventKit: const EventKit(
+          // Added from "Who plays this song": no access yet.
+          people: [EventPerson(id: 'p1', name: 'Ana', role: 'Violin')],
+        ),
+      );
+      final firestore = await pump(
+        tester,
+        bandWriter: true,
+        withSetlist: withAna,
+        shareService: EventShareService(invoker: (_, _) async => {}),
+      );
+      await tester.ensureVisible(find.widgetWithText(ListTile, 'Ana'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Ana'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit crew / guest'), findsOneWidget);
+      final info = find.byKey(const ValueKey('access-eventInfo'));
+      await tester.ensureVisible(info);
+      await tester.tap(find.descendant(of: info, matching: find.text('View')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved =
+          (writesTo(firestore, 'people').single! as List).single as Map;
+      expect(saved['id'], 'p1');
+      expect(saved['access'], {'eventInfo': 'view'});
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        access: const {'eventInfo': 'view'},
+        withSetlist: withAna,
+      );
+      final row = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Ana'));
+      expect(row.onTap, isNull);
+    });
+
     testWidgets('rider item toggles done and persists', (tester) async {
       final firestore = await pump(tester);
 

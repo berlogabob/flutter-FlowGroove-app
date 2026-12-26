@@ -385,7 +385,9 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                   dense: true,
                   leading: const Icon(Icons.badge_outlined),
                   title: Text(p.name),
-                  onTap: widget.bandId == null ? () => _editPerson(p) : null,
+                  onTap: _canEdit(EventArea.eventInfo)
+                      ? () => _editPerson(p)
+                      : null,
                   subtitle: Text(
                     [
                       EventRole.label(p.role),
@@ -1563,31 +1565,49 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
   );
 }
 
-class _AddRiderSheet extends StatelessWidget {
+class _AddRiderSheet extends StatefulWidget {
   const _AddRiderSheet();
 
   @override
-  Widget build(BuildContext context) {
-    final controller = TextEditingController();
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(
-          left: MonoPulseSpacing.lg,
-          right: MonoPulseSpacing.lg,
-          bottom: MonoPulseSpacing.lg,
-        ),
-        child: CustomTextField(
-          label: 'Rider item (e.g. XLR cables ×4)',
-          controller: controller,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(context, v.trim()),
-        ),
-      ),
-    );
+  State<_AddRiderSheet> createState() => _AddRiderSheetState();
+}
+
+class _AddRiderSheetState extends State<_AddRiderSheet> {
+  final _label = TextEditingController();
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
   }
+
+  void _add() {
+    final label = _label.text.trim();
+    if (label.isNotEmpty) Navigator.pop(context, label);
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.only(
+      left: MonoPulseSpacing.lg,
+      right: MonoPulseSpacing.lg,
+      bottom: MediaQuery.of(context).viewInsets.bottom + MonoPulseSpacing.lg,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        CustomTextField(
+          label: 'Rider item (e.g. XLR cables ×4)',
+          controller: _label,
+          autofocus: true,
+          onSubmitted: (_) => _add(),
+        ),
+        const SizedBox(height: MonoPulseSpacing.lg),
+        CustomButton(onPressed: _add, label: 'Add'),
+      ],
+    ),
+  );
 }
 
 class _SuggestionCandidatesEditor extends ConsumerStatefulWidget {
