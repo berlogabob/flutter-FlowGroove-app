@@ -159,7 +159,8 @@ double _rmsDb(Float64List samples) {
   if (maxTau <= minTau) return (null, 0);
 
   final difference = Float64List(maxTau + 1);
-  for (var tau = minTau; tau <= maxTau; tau++) {
+  // From 1, not minTau: the running mean below counts every shorter lag.
+  for (var tau = 1; tau <= maxTau; tau++) {
     var sum = 0.0;
     final limit = samples.length - tau;
     for (var index = 0; index < limit; index++) {

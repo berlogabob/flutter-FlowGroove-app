@@ -48,6 +48,22 @@ void main() {
       expect(_centsBetween(result.frequencyHz!, frequency).abs(), lessThan(1));
     });
 
+    test('detects a note at the upper limit of the range', () {
+      // Its period is the shortest one searched: 21 samples.
+      const frequency = 44100 / 21.2;
+      final result = PitchAnalysisResult.fromMap(
+        analysePitchFrame(<String, Object?>{
+          'bytes': _sineWave(frequency, sampleRate: 44100),
+          'sampleRate': 44100.0,
+          'noiseFloorDb': -70.0,
+          'minFrequency': 35.0,
+          'maxFrequency': 2100.0,
+        }),
+      );
+
+      expect(_centsBetween(result.frequencyHz!, frequency).abs(), lessThan(5));
+    });
+
     test('rejects silence below the noise floor', () {
       final result = PitchAnalysisResult.fromMap(
         analysePitchFrame(<String, Object?>{
