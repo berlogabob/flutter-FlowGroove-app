@@ -119,6 +119,7 @@ class MetronomePlaybackConfig {
       hapticsEnabled: state.hapticsEnabled,
       subdivisionGain: state.subdivisionGain,
       countInBars: state.countInBars,
+      outputDelayMs: state.outputDelayMs,
     );
   }
 

@@ -402,10 +402,36 @@ internal fun readPcm16(file: File): ShortArray {
     return samples
 }
 
+private val wirelessTypes = setOf(
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+    AudioDeviceInfo.TYPE_BLE_HEADSET,
+    AudioDeviceInfo.TYPE_BLE_SPEAKER,
+    AudioDeviceInfo.TYPE_HEARING_AID,
+)
+private val cableTypes = setOf(
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+    AudioDeviceInfo.TYPE_USB_HEADSET,
+    AudioDeviceInfo.TYPE_USB_DEVICE,
+)
+
 /**
- * Emits the active audio output route ("bluetooth" | "wired" | "speaker") over an
+ * The route ("bluetooth", "wired" or "speaker") and the name of the output that plays,
+ * from the type and name of every connected one. The speaker has no name.
+ * shortcut: two connected headphones give the first, until Android 13 is the oldest
+ * supported and `getAudioDevicesForAttributes` can say which one plays.
+ */
+internal fun currentOutput(outputs: List<Pair<Int, String>>): Pair<String, String> {
+    outputs.firstOrNull { it.first in wirelessTypes }?.let { return "bluetooth" to it.second }
+    outputs.firstOrNull { it.first in cableTypes }?.let { return "wired" to it.second }
+    return "speaker" to ""
+}
+
+/**
+ * Emits the active audio output, its route and its name ([currentOutput]), over an
  * [EventChannel] whenever the set of connected audio devices changes, so the Dart
- * metronome scheduler can recover its stream when Bluetooth connects/disconnects.
+ * metronome knows which sound delay applies.
  */
 private class AudioRouteEmitter(
     private val context: Context
@@ -418,7 +444,7 @@ private class AudioRouteEmitter(
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (audioManager == null) {
-            mainHandler.post { events.success("speaker") }
+            mainHandler.post { events.success(mapOf("route" to "speaker", "name" to "")) }
             return
         }
 
@@ -450,27 +476,9 @@ private class AudioRouteEmitter(
     }
 
     private fun emitCurrentRoute(audioManager: AudioManager, events: EventChannel.EventSink) {
-        val route = classifyRoute(audioManager)
-        mainHandler.post { events.success(route) }
-    }
-
-    private fun classifyRoute(audioManager: AudioManager): String {
-        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-
-        val isBluetooth = outputs.any { device ->
-            device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-        }
-        if (isBluetooth) return "bluetooth"
-
-        val isWired = outputs.any { device ->
-            device.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                device.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                device.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                device.type == AudioDeviceInfo.TYPE_USB_DEVICE
-        }
-        if (isWired) return "wired"
-
-        return "speaker"
+        val (route, name) = currentOutput(
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type to it.productName.toString() }
+        )
+        mainHandler.post { events.success(mapOf("route" to route, "name" to name)) }
     }
 }

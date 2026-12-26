@@ -1,8 +1,32 @@
+import 'package:flowgroove/models/metronome_state.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart'
     show MetronomePlaybackClient;
+import 'package:flowgroove/services/audio/click/contract.dart'
+    show MetronomePlaybackConfig;
+import 'package:flowgroove/services/audio/engine/audio_route_monitor.dart';
+import 'package:flowgroove/services/audio/engine/latency_calibration.dart';
+import 'package:flowgroove/services/audio/engine/sinks/soloud_sink.dart';
 import 'package:flowgroove/services/audio/engine/unified_engine_playback_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../helpers/fake_audio_sink.dart';
+
+class _Speaker extends FakeAudioSink implements NativeSoLoudSink {
+  @override
+  int get deviceSampleRate => 48000;
+  @override
+  void signalDeviceChanged() {}
+  @override
+  Future<void> close() async {}
+}
+
+class _NoRoute implements AudioRouteMonitor {
+  @override
+  AudioRoute get current => AudioRoute.speaker;
+  @override
+  Stream<AudioRoute> get routeChanges => const Stream.empty();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +43,36 @@ void main() {
 
   test('construct + dispose without starting does not throw', () {
     expect(() => UnifiedEnginePlaybackClient()..dispose(), returnsNormally);
+  });
+
+  testWidgets('an offset set in Settings is heard with the next Play', (
+    tester,
+  ) async {
+    final speaker = _Speaker();
+    final from = tester.binding.clock.now();
+    final client = UnifiedEnginePlaybackClient(
+      sink: speaker,
+      routeMonitor: _NoRoute(),
+      clockMicros: () =>
+          tester.binding.clock.now().difference(from).inMicroseconds,
+    );
+    await tester.pump();
+    final prefs = await SharedPreferences.getInstance();
+    LatencyCalibration(prefs: prefs).setUserOffsetMs(100);
+
+    await client.start(
+      MetronomePlaybackConfig.fromState(MetronomeState.initial()),
+      onTick: (_) {},
+    );
+    await tester.pump(const Duration(milliseconds: 1500));
+    final sound = [for (final chunk in speaker.pushed) ...chunk];
+    client.dispose();
+    await tester.pump(const Duration(seconds: 1));
+
+    // 120 BPM: the third click is due after 1000 ms, and 100 ms early.
+    final around = sound.sublist(850 * 48, 1100 * 48);
+    final first = around.indexWhere((sample) => sample.abs() > 0.05);
+    expect(850 + first / 48, closeTo(900, 3));
   });
 
   // NOTE on route-handling (Fix 1 + 2) test coverage:

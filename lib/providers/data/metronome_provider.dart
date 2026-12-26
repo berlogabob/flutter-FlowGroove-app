@@ -26,6 +26,7 @@ import '../../services/metronome_preferences.dart';
 import '../../services/wakelock_controller.dart';
 import '../../utils/snackbar.dart';
 import '../haptics_provider.dart';
+import '../output_delay_provider.dart';
 import '../permissions_provider.dart';
 import 'metronome_queue_sync.dart';
 
@@ -82,9 +83,17 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     ref.listen<bool>(hapticsEnabledProvider, (_, enabled) {
       if (state.hapticsEnabled != enabled) setHapticsEnabled(enabled);
     });
+    ref.listen<int>(outputDelayProvider.select((output) => output.delayMs), (
+      _,
+      delayMs,
+    ) {
+      state = state.copyWith(outputDelayMs: delayMs);
+      if (state.isPlaying) unawaited(_updatePlaybackSafely());
+    });
 
     return _savedSettings().copyWith(
       hapticsEnabled: ref.read(hapticsEnabledProvider),
+      outputDelayMs: ref.read(outputDelayProvider).delayMs,
     );
   }
 

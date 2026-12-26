@@ -27,6 +27,7 @@ import 'providers/auth/auth_provider.dart';
 import 'providers/data/data_providers.dart';
 import 'providers/keep_screen_on_provider.dart';
 import 'providers/metronome_runtime_providers.dart';
+import 'providers/output_delay_provider.dart';
 import 'providers/practice_stats_provider.dart';
 import 'providers/theme_mode_provider.dart';
 import 'repositories/metronome_session_repository.dart';
@@ -249,6 +250,10 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
   // Apply the global "share usage analytics" preference (default on). Same
   // lazy-provider-construction pattern as keepScreenOnProvider above.
   rootContainer.read(analyticsConsentProvider);
+
+  // The click allows for headphones that sound late: load their delay, and
+  // follow the output.
+  unawaited(rootContainer.read(outputDelayProvider.notifier).start());
 
   // Pre-initialize audio engine for instant first beat (deferred to avoid blocking startup)
   if (!kIsWeb) {

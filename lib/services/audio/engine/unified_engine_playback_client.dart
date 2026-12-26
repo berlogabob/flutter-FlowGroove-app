@@ -113,10 +113,11 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (_disposed) return;
+      final before = _cal.userOffsetMs;
       _cal = LatencyCalibration(prefs: prefs);
       _calLoaded = true;
       // If already running, push refreshed latency.
-      if (_config != null) {
+      if (_config != null && _cal.userOffsetMs != before) {
         _scheduler.update(_renderConfig(_config!));
       }
     } catch (e) {
@@ -145,6 +146,8 @@ class UnifiedEnginePlaybackClient implements MetronomePlaybackClient {
     _tickIndex = initialTick;
     _countInTicks = 0;
     _sawFirstRoute = false;
+    // The offset may have been changed in Settings since the last Play.
+    unawaited(_loadCalibration());
 
     await _scheduler.start(_renderConfig(config));
     _startUiTick(config);
