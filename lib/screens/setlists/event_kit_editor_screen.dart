@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/band.dart';
@@ -32,6 +34,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/share_sheet.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/confirmation_dialog.dart';
 import 'both_changed_message.dart';
@@ -281,11 +284,11 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
     );
   }
 
-  /// Mint a link for one person and copy it.
+  /// Mint a link for one person and show it, to copy or share.
   ///
-  /// The raw token comes back exactly once — only its hash is stored — so it is
-  /// put on the clipboard immediately and shown for as long as the snackbar
-  /// lasts. Losing it just means minting another.
+  /// The raw token comes back exactly once — only its hash is stored — so the
+  /// sheet is the only place to take it from. Losing it just means minting
+  /// another.
   Future<void> _share(EventPerson person) async {
     final bandId = widget.bandId;
     if (person.access.isEmpty) {
@@ -306,15 +309,19 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
             setlistId: widget.setlist.id,
             participantId: person.id,
           );
-      final link = eventShareUrl(token);
-      await Clipboard.setData(ClipboardData(text: link));
       await AnalyticsService.logEventShareCreated();
       if (!mounted) return;
-      showAppSnackBar(
-        context,
-        'Link for ${person.name} copied — they will see '
-        '${_areaSummary(person.access)}.',
+      final summary = 'they will see ${_areaSummary(person.access)}.';
+      final copied = await showAppSheet<bool>(
+        context: context,
+        builder: (_) => _NewLinkSheet(
+          name: person.name,
+          link: eventShareUrl(token),
+          summary: summary,
+        ),
       );
+      if (copied != true || !mounted) return;
+      showAppSnackBar(context, 'Link for ${person.name} copied — $summary');
     } catch (e, stack) {
       if (mounted) {
         showAppSnackBar(
@@ -1585,7 +1592,7 @@ class _ShareInventoryDialogState extends State<_ShareInventoryDialog> {
                                 : share.name,
                           ),
                           subtitle: Text(
-                            '${share.role.isEmpty ? 'No role' : EventRole.label(share.role)} ·${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}',
+                            '${share.role.isEmpty ? 'No role' : EventRole.label(share.role)} ·${share.access.entries.map((e) => '${e.key}: ${e.value}').join(', ')} · ${_revoked.contains(share.tokenId) ? 'revoked' : share.state} · ${share.createdAt?.toLocal().toString().split(' ').first ?? 'Date unavailable'}${_linkHistory(share)}',
                           ),
                           trailing:
                               share.state == 'active' &&
@@ -1664,6 +1671,107 @@ class _AddRiderSheetState extends State<_AddRiderSheet> {
         ),
         const SizedBox(height: MonoPulseSpacing.lg),
         CustomButton(onPressed: _add, label: 'Add'),
+      ],
+    ),
+  );
+}
+
+/// Who made a link and when it was last opened, as far as the server says.
+String _linkHistory(EventShareSummary share) {
+  final name = share.createdByName;
+  final by = share.createdByLeft
+      ? '${name.isEmpty ? 'someone' : name} (left the band)'
+      : name;
+  final opened = share.lastOpenedAt;
+  return [
+    if (by.isNotEmpty) '\nMade by $by',
+    if (opened != null)
+      '\nLast opened ${DateFormat('d MMM yyyy').format(opened.toLocal())}'
+    else if (share.openCount == 0)
+      '\nNot opened yet',
+  ].join();
+}
+
+/// A new link, to copy or to share. Closes with true once copied.
+class _NewLinkSheet extends StatelessWidget {
+  const _NewLinkSheet({
+    required this.name,
+    required this.link,
+    required this.summary,
+  });
+
+  final String name;
+  final String link;
+  final String summary;
+
+  Future<void> _copy(BuildContext context) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: link));
+      if (context.mounted) Navigator.pop(context, true);
+    } catch (e, stack) {
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not copy the link.', stackTrace: stack),
+      );
+    }
+  }
+
+  Future<void> _share(BuildContext context) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: link, sharePositionOrigin: shareOrigin(context)),
+      );
+    } catch (e, stack) {
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(e, what: 'Could not share.', stackTrace: stack),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.only(
+      left: MonoPulseSpacing.lg,
+      right: MonoPulseSpacing.lg,
+      bottom: MonoPulseSpacing.lg,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Link for $name', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: MonoPulseSpacing.sm),
+        Text(
+          'With this link $summary The link is shown only now. If you lose '
+          'it, make a new one.',
+          style: MonoPulseTypography.bodySmall,
+        ),
+        const SizedBox(height: MonoPulseSpacing.md),
+        SelectableText(link, style: MonoPulseTypography.bodyMedium),
+        const SizedBox(height: MonoPulseSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: CustomButton(
+                onPressed: () => _copy(context),
+                icon: Icons.link,
+                label: 'Copy',
+              ),
+            ),
+            const SizedBox(width: MonoPulseSpacing.md),
+            Expanded(
+              child: CustomButton(
+                onPressed: () => _share(context),
+                icon: Icons.share,
+                label: 'Share',
+                variant: ButtonVariant.outline,
+              ),
+            ),
+          ],
+        ),
       ],
     ),
   );

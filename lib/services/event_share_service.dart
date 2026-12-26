@@ -261,6 +261,10 @@ class EventShareSummary {
     required this.createdAt,
     required this.expiresAt,
     required this.state,
+    this.createdByName = '',
+    this.createdByLeft = false,
+    this.openCount,
+    this.lastOpenedAt,
   });
 
   final String tokenId;
@@ -271,6 +275,16 @@ class EventShareSummary {
   final Map<String, String> access;
   final DateTime? createdAt;
   final DateTime? expiresAt;
+
+  /// Who made the link; empty when unknown.
+  final String createdByName;
+
+  /// That person is not in the band any more.
+  final bool createdByLeft;
+
+  /// Null when the server does not count yet.
+  final int? openCount;
+  final DateTime? lastOpenedAt;
 }
 
 class EventSharePage {
@@ -339,6 +353,16 @@ class EventSharePage {
           createdAt: date(row['createdAt']),
           expiresAt: date(row['expiresAt']),
           state: row['state'] as String,
+          createdByName: switch (row['createdByName']) {
+            final String name => name,
+            _ => '',
+          },
+          createdByLeft: row['createdByLeft'] == true,
+          openCount: switch (row['openCount']) {
+            final num count => count.toInt(),
+            _ => null,
+          },
+          lastOpenedAt: DateTime.tryParse('${row['lastOpenedAt']}'),
         ),
       );
     }

@@ -473,6 +473,50 @@ void main() {
     },
   );
 
+  testWidgets('the list of links says who made one and when it was opened', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      personal: true,
+      ownerUid: 'u1',
+      shareService: EventShareService(
+        invoker: (name, args) async => name == 'getEventView'
+            ? {}
+            : {
+                'shares': [
+                  {
+                    ...shareRow('a', 'Ana'),
+                    'createdByName': 'Vera',
+                    'createdByLeft': true,
+                    'openCount': 3,
+                    'lastOpenedAt': '2026-12-20T12:00:00.000Z',
+                  },
+                  {
+                    ...shareRow('b', 'Bob'),
+                    'createdByName': 'Max',
+                    'createdByLeft': false,
+                    'openCount': 0,
+                    'lastOpenedAt': null,
+                  },
+                  // An older server sends neither.
+                  shareRow('c', 'Cleo'),
+                ],
+                'hasMore': false,
+                'nextCursor': null,
+              },
+      ),
+    );
+    await tester.ensureVisible(find.text('Share links inventory'));
+    await tester.tap(find.text('Share links inventory'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Made by Vera (left the band)'), findsOneWidget);
+    expect(find.textContaining('Last opened 20 Dec 2026'), findsOneWidget);
+    expect(find.textContaining('Made by Max'), findsOneWidget);
+    expect(find.textContaining('Not opened yet'), findsOneWidget);
+    expect(find.textContaining('Made by'), findsNWidgets(2));
+  });
+
   testWidgets(
     'share inventory revoke cancel failure and success isolate selected link',
     (tester) async {
@@ -606,6 +650,13 @@ void main() {
         'setlistId': 'sl1',
         'participantId': added['id'],
       });
+      expect(
+        find.text('https://flowgroove.app/event#t=personal.secret'),
+        findsOneWidget,
+      );
+      expect(find.text('Share'), findsOneWidget);
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
       expect(copiedLink, 'https://flowgroove.app/event#t=personal.secret');
       expect(analyticsEvents, [
         [
@@ -713,6 +764,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(share);
         await tester.pumpAndSettle();
+        if (scenario != 'service failure' && scenario != 'no access') {
+          await tester.tap(find.text('Copy'));
+          await tester.pumpAndSettle();
+        }
       }
       expect(creates, scenario == 'guest' || scenario == 'no access' ? 0 : 1);
       if (scenario == 'analytics failure' || scenario == 'consent off') {
@@ -723,7 +778,8 @@ void main() {
       }
       expect(
         events,
-        scenario == 'analytics failure'
+        // The link exists even when the clipboard refuses it.
+        scenario == 'analytics failure' || scenario == 'clipboard failure'
             ? [
                 [
                   {'eventName': 'event_share_created', 'parameters': null},
@@ -731,9 +787,16 @@ void main() {
               ]
             : isEmpty,
       );
-      if (scenario == 'service failure' || scenario == 'clipboard failure') {
+      if (scenario == 'service failure') {
         expect(
           find.textContaining('Could not create the link.'),
+          findsOneWidget,
+        );
+      }
+      if (scenario == 'clipboard failure') {
+        expect(find.textContaining('Could not copy the link.'), findsOneWidget);
+        expect(
+          find.text('https://flowgroove.app/event#t=private.secret'),
           findsOneWidget,
         );
       }
