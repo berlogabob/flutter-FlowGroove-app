@@ -303,28 +303,28 @@
   {
     "key": "band_about_screen.MemberActions",
     "kind": "sheet",
-    "source": "lib/screens/bands/band_about_screen.dart:501",
+    "source": "lib/screens/bands/band_about_screen.dart:466",
     "widget": "MemberActions",
     "spec": "design/figcraft/specs/band_about_sheet_l519.json"
   },
   {
     "key": "band_about_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/bands/band_about_screen.dart:638",
+    "source": "lib/screens/bands/band_about_screen.dart:608",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/band_about_remove_member.json"
   },
   {
     "key": "create_band_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/bands/create_band_screen.dart:165",
+    "source": "lib/screens/bands/create_band_screen.dart:173",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/create_band_discard_changes.json"
   },
   {
     "key": "create_band_screen.InviteCodeField",
     "kind": "dialog",
-    "source": "lib/screens/bands/create_band_screen.dart:180",
+    "source": "lib/screens/bands/create_band_screen.dart:188",
     "widget": "InviteCodeField",
     "spec": "design/figcraft/specs/create_band_band_created.json"
   },
@@ -361,14 +361,14 @@
   {
     "key": "the_band_screen.EditNameDialog",
     "kind": "dialog",
-    "source": "lib/screens/bands/the_band_screen.dart:315",
+    "source": "lib/screens/bands/the_band_screen.dart:316",
     "widget": "EditNameDialog",
     "spec": "design/figcraft/specs/the_band_edit_band_name.json"
   },
   {
     "key": "the_band_screen.EditDescriptionDialog",
     "kind": "dialog",
-    "source": "lib/screens/bands/the_band_screen.dart:389",
+    "source": "lib/screens/bands/the_band_screen.dart:385",
     "widget": "EditDescriptionDialog",
     "spec": "design/figcraft/specs/the_band_edit_description.json"
   },
@@ -1252,7 +1252,7 @@
   {
     "key": "share_sheet.AppSheet",
     "kind": "sheet",
-    "source": "lib/widgets/share_sheet.dart:16",
+    "source": "lib/widgets/share_sheet.dart:24",
     "widget": "AppSheet",
     "spec": "design/figcraft/specs/share_sheet_copy_to_clipboard.json"
   },
