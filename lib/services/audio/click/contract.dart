@@ -47,6 +47,10 @@ typedef ClickStoppedCallback = void Function([ClickStopReason? reason]);
 /// clock that `nowMs` reads.
 typedef ClickGrid = ({int startMs, int Function() nowMs});
 
+/// The tempo and the bar of a live session. Without a grid the engine plays
+/// them from the beat it is on.
+typedef SharedBeat = ({double bpm, int beatsPerBar, ClickGrid? grid});
+
 typedef MetronomePlaybackTickCallback = void Function(
   MetronomePlaybackTick tick,
 );
@@ -93,11 +97,16 @@ class MetronomePlaybackConfig {
     this.grid,
   });
 
-  factory MetronomePlaybackConfig.fromState(MetronomeState state) {
+  /// With a [beat], that beat in place of the state's own tempo and bar.
+  factory MetronomePlaybackConfig.fromState(
+    MetronomeState state, {
+    SharedBeat? beat,
+  }) {
     return MetronomePlaybackConfig(
-      bpm: state.bpm,
-      exactBpm: state.exactBpm,
-      accentBeats: state.accentBeats,
+      bpm: beat?.bpm.round() ?? state.bpm,
+      exactBpm: beat?.bpm ?? state.exactBpm,
+      grid: beat?.grid,
+      accentBeats: beat?.beatsPerBar ?? state.accentBeats,
       regularBeats: state.regularBeats,
       beatModes: state.beatModes,
       waveType: state.waveType,

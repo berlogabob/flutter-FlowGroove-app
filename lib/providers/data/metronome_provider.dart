@@ -48,6 +48,10 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   bool _debouncePending = false;
   Timer? _rampTimer;
 
+  /// The beat of a live session, from a bar line of it until Stop. Tempo and
+  /// bar changed here wait until the session takes them over.
+  SharedBeat? _sharedBeat;
+
   /// Counts the starts, so that a late one does not touch the next.
   int _run = 0;
   MetronomeSession? _activeSession;
@@ -140,6 +144,17 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     unawaited(_wakelock.enable());
   }
 
+  /// What the engine is to play now.
+  MetronomePlaybackConfig get playbackConfig =>
+      MetronomePlaybackConfig.fromState(state, beat: _sharedBeat);
+
+  /// Hands tempo and bar to a live session, or takes them back with null.
+  void shareBeat(SharedBeat? beat) {
+    if (!state.isPlaying || _sharedBeat == beat) return;
+    _sharedBeat = beat;
+    unawaited(_updatePlaybackSafely());
+  }
+
   /// Stop the metronome
   void stop() {
     if (!state.isPlaying) return;
@@ -156,6 +171,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       playbackPhase: MetronomePlaybackPhase.stopped,
     );
     _finishSession(completion);
+    _sharedBeat = null;
     stopTempoRamp();
 
     // Apply any live setlist update that arrived while we were playing.
@@ -290,10 +306,9 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     );
     updateAccentPatternFromTimeSignature();
 
-    if (resetPhase && state.isPlaying) {
-      unawaited(
-        _playbackClient.resetPhase(MetronomePlaybackConfig.fromState(state)),
-      );
+    // In a live session the new song begins on everyone's next bar line.
+    if (resetPhase && state.isPlaying && _sharedBeat == null) {
+      unawaited(_playbackClient.resetPhase(playbackConfig));
     } else {
       _syncPlaybackConfig();
     }
@@ -686,7 +701,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       // Stopped, or started again, while the permission was being asked.
       if (run != _run || !ref.mounted || !state.isPlaying) return;
       await _playbackClient.start(
-        MetronomePlaybackConfig.fromState(state),
+        playbackConfig,
         onTick: _handlePlaybackTick,
         onStopped: _handlePlaybackStopped,
         initialTick: initialTick,
@@ -721,7 +736,7 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
   Future<void> _updatePlaybackSafely() async {
     try {
-      await _playbackClient.update(MetronomePlaybackConfig.fromState(state));
+      await _playbackClient.update(playbackConfig);
     } catch (error) {
       debugPrint('[MetronomeNotifier] Playback update failed: $error');
     }

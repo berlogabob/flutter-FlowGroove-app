@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flowgroove/models/live_session.dart';
 import 'package:flowgroove/models/live_transport.dart';
 import 'package:flowgroove/models/metronome_state.dart';
@@ -9,11 +12,16 @@ import 'package:flowgroove/providers/data/backing_transport_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/live_session_providers.dart';
+import 'package:flowgroove/providers/metronome_runtime_providers.dart'
+    show SharedBeat;
 import 'package:flowgroove/repositories/live_session_repository.dart';
 import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/server_clock.dart';
+import 'package:flowgroove/utils/live_clock.dart';
+import 'package:flowgroove/utils/snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +35,11 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   final hostRoles = <String>[];
   final createdBandIds = <String?>[];
   final setBands = <String>[];
+
+  /// Set to keep every write without an answer, as with no network.
+  Completer<void>? noAnswer;
+  Object? endError;
+  LiveTransport? created;
 
   @override
   Future<void> setBand(String id, String bandId) async {
@@ -48,12 +61,14 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
     String? bandId,
   }) async {
     createdBandIds.add(bandId);
+    created = transport;
     return 'session';
   }
 
   @override
   Future<void> updateTransport(String id, LiveTransport transport) async {
     updates.add(transport);
+    await noAnswer?.future;
   }
 
   @override
@@ -69,11 +84,14 @@ class FakeLiveSessionRepository extends Fake implements LiveSessionRepository {
   @override
   Future<void> heartbeat(String id) async {
     heartbeats.add(id);
+    await noAnswer?.future;
   }
 
   @override
   Future<void> end(String id) async {
     ended.add(id);
+    if (endError case final error?) throw error;
+    await noAnswer?.future;
   }
 }
 
@@ -83,7 +101,14 @@ class FakeBackingTransport extends BackingTransportNotifier {
 
   void setBar(int bar) => state = state.copyWith(songBar: bar);
   void spans(List<SectionSpan> spans) => state = state.copyWith(spans: spans);
-  void queue(String id) => state = state.copyWith(queuedId: id);
+  void queue(String id, {int? atBar}) =>
+      state = state.copyWith(queuedId: id, queuedAtBar: atBar);
+  void pad(String id, int bar) => state = state.copyWith(
+    playingId: id,
+    queuedId: null,
+    queuedAtBar: null,
+    songBar: bar,
+  );
 }
 
 class FakeMetronome extends MetronomeNotifier {
@@ -96,7 +121,17 @@ class FakeMetronome extends MetronomeNotifier {
       state = state.copyWith(currentSetlistIndex: index, bpm: 130);
   void beat(int beat) => state = state.copyWith(currentBeat: beat);
   void tempo(int bpm) => state = state.copyWith(bpm: bpm);
-  void play() => state = state.copyWith(isPlaying: true);
+  void exactTempo(double bpm) =>
+      state = state.copyWith(bpm: bpm.round(), exactBpm: bpm);
+  void play() => state = state.copyWith(isPlaying: true, currentBeat: -1);
+
+  final shared = <SharedBeat?>[];
+  @override
+  void shareBeat(SharedBeat? beat) => shared.add(beat);
+
+  /// The click is heard: part [index] of bar [bar].
+  void tick(int index, {int bar = 0}) =>
+      state = state.copyWith(currentBeat: index, completedBars: bar);
 }
 
 void main() {
@@ -646,5 +681,227 @@ void main() {
     expect(repository.setBands, ['band']);
     expect(repository.songs, hasLength(2));
     await controller.end();
+  });
+
+  group('a host', () {
+    late FakeLiveSessionRepository repository;
+    late FakeMetronome metronome;
+    late FakeBackingTransport backing;
+    late StreamController<User?> signIns;
+    late MockFirebaseAuth auth;
+    late ProviderContainer container;
+    late LiveHostController controller;
+    var now = 0;
+
+    Future<void> goLive(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      now = 40000;
+      repository = FakeLiveSessionRepository();
+      metronome = FakeMetronome();
+      backing = FakeBackingTransport();
+      signIns = StreamController<User?>.broadcast();
+      auth = MockFirebaseAuth();
+      final user = MockUser();
+      when(user.uid).thenReturn('host');
+      when(auth.currentUser).thenReturn(user);
+      when(auth.authStateChanges()).thenAnswer((_) => signIns.stream);
+      container = ProviderContainer(
+        overrides: [
+          firebaseAuthProvider.overrideWithValue(auth),
+          liveSessionRepositoryProvider.overrideWithValue(repository),
+          serverClockProvider.overrideWithValue(
+            ServerClock(fetchServerMs: () async => now, now: () => now),
+          ),
+          backingTransportProvider.overrideWith(() => backing),
+          metronomeProvider.overrideWith(() => metronome),
+        ],
+      );
+      controller = container.read(liveHostControllerProvider.notifier);
+      await tester.pumpWidget(
+        MaterialApp(
+          scaffoldMessengerKey: rootScaffoldMessengerKey,
+          home: const Scaffold(),
+        ),
+      );
+      await controller.start(liveJamSong(container.read(metronomeProvider)));
+      await tester.pump();
+    }
+
+    Future<void> leave(WidgetTester tester) async {
+      container.dispose();
+      await signIns.close();
+      await tester.pump(const Duration(minutes: 1));
+    }
+
+    testWidgets('without network sends only the newest position later', (
+      tester,
+    ) async {
+      await goLive(tester);
+      final offline = repository.noAnswer = Completer<void>();
+      for (final bpm in [100, 110, 90, 140]) {
+        metronome.tempo(bpm);
+        await tester.pump();
+      }
+      expect(repository.updates, hasLength(1));
+      await tester.pump(LiveSession.heartbeatInterval * 5);
+      expect(repository.heartbeats, hasLength(1));
+
+      repository.noAnswer = null;
+      offline.complete();
+      await tester.pump();
+      expect(repository.updates, hasLength(2));
+      expect(repository.updates.last.bpm, 140);
+      await leave(tester);
+    });
+
+    testWidgets('without network can still end, and is told', (tester) async {
+      await goLive(tester);
+      repository.noAnswer = Completer<void>();
+      metronome.tempo(100);
+      await tester.pump();
+      unawaited(controller.end());
+      await tester.pump(const Duration(seconds: 6));
+      expect(repository.ended, ['session']);
+      expect(container.read(liveHostControllerProvider), isNull);
+      expect(find.textContaining("You're offline"), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('is told when End is refused, and stays live', (tester) async {
+      await goLive(tester);
+      repository.endError = StateError('refused');
+      await controller.end();
+      await tester.pump();
+      expect(container.read(liveHostControllerProvider), 'session');
+      expect(
+        find.textContaining('Could not end the live session'),
+        findsOneWidget,
+      );
+      await leave(tester);
+    });
+
+    testWidgets('who signs out hosts no more', (tester) async {
+      await goLive(tester);
+      when(auth.currentUser).thenReturn(null);
+      signIns.add(null);
+      await tester.pump();
+      expect(container.read(liveHostControllerProvider), isNull);
+      await tester.pump(LiveSession.heartbeatInterval * 2);
+      expect(repository.heartbeats, isEmpty);
+      metronome.tempo(100);
+      await tester.pump();
+      expect(repository.updates, isEmpty);
+      await leave(tester);
+    });
+
+    testWidgets('sends the exact tempo of a song', (tester) async {
+      await goLive(tester);
+      metronome.exactTempo(169.6);
+      await tester.pump();
+      expect(repository.updates.last.bpm, 169.6);
+      await leave(tester);
+    });
+
+    testWidgets(
+      'announces a new tempo for a bar line, with what comes before',
+      (tester) async {
+        await goLive(tester);
+        metronome.play();
+        now += 100;
+        metronome.tick(0);
+        await tester.pump();
+        expect(repository.updates.last.anchorServerMs, 40100);
+
+        // Bar 3 begins in 300 ms: too soon to tell everyone.
+        now = 40100 + 5700;
+        metronome.tempo(60);
+        await tester.pump();
+        var sent = repository.updates.last;
+        expect((sent.bpm, sent.anchorBar, sent.anchorServerMs), (60, 4, 48100));
+        expect(sent.before!.bpm, 120);
+        expect(livePosition(sent, now).bar, 2);
+
+        // Changed again before that: the same bar line.
+        metronome.tempo(80);
+        await tester.pump();
+        sent = repository.updates.last;
+        expect((sent.bpm, sent.anchorBar, sent.anchorServerMs), (80, 4, 48100));
+        expect(sent.before!.bpm, 120);
+        await leave(tester);
+      },
+    );
+
+    testWidgets('counts the next song from its first bar line', (tester) async {
+      await goLive(tester);
+      final made = DateTime(2020);
+      metronome.play();
+      metronome.tick(0);
+      now += 1000;
+      metronome.loadSongTempo(
+        Song(
+          id: '1',
+          title: 'Next',
+          artist: '',
+          ourBPM: 90,
+          createdAt: made,
+          updatedAt: made,
+        ),
+      );
+      await tester.pump();
+      final sent = repository.songs.single.transport;
+      expect((sent.bpm, sent.anchorBar, sent.anchorServerMs), (90, 0, 42000));
+      expect(sent.before!.anchorBar, 0);
+      await leave(tester);
+    });
+
+    testWidgets('with a pad playing changes the tempo at the next click', (
+      tester,
+    ) async {
+      await goLive(tester);
+      metronome.play();
+      metronome.tick(0);
+      backing.pad('verse', 0);
+      now += 600;
+      metronome.tempo(60);
+      await tester.pump();
+      final sent = repository.updates.last;
+      // Beat 3 stays where it was, at 41000; the beats after it take longer.
+      expect(sent.before, isNull);
+      expect(sent.anchorServerMs, 41000 - 2000);
+      await leave(tester);
+    });
+
+    testWidgets('tells the bar of a waiting pad in the bars of the song', (
+      tester,
+    ) async {
+      await goLive(tester);
+      metronome.play();
+      metronome.tick(0);
+      now += 2 * 2000;
+      metronome.tick(0, bar: 2);
+      backing.pad('chorus', 8);
+      backing.queue('verse', atBar: 4);
+      await tester.pump();
+      final sent = repository.updates.last;
+      expect((sent.anchorBar, sent.queuedAtBar), (8, 10));
+      await leave(tester);
+    });
+
+    testWidgets('corrects the beat when its click has drifted', (tester) async {
+      await goLive(tester);
+      metronome.play();
+      metronome.tick(0);
+      await tester.pump();
+      final before = repository.updates.length;
+      for (var beat = 1; beat <= 8; beat++) {
+        // 8 ms late for good; one report comes much later than that.
+        now = 40000 + beat * 500 + (beat == 3 ? 90 : 8);
+        metronome.tick(beat % 4, bar: beat ~/ 4);
+        await tester.pump();
+      }
+      expect(repository.updates, hasLength(before + 1));
+      expect(repository.updates.last.anchorServerMs, 40008);
+      await leave(tester);
+    });
   });
 }

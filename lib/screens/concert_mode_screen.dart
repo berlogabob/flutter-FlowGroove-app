@@ -81,11 +81,11 @@ class _ConcertModeScreenState extends ConsumerState<ConcertModeScreen>
     return ScreenWakelock(
       controller: ref.watch(wakelockProvider),
       isPlaying: state.isPlaying,
+      // From the notifier: in a live session it knows the beat that everyone
+      // plays.
       onWebResume: () => ref
           .read(metronomePlaybackClientProvider)
-          .resetPhase(
-            MetronomePlaybackConfig.fromState(ref.read(metronomeProvider)),
-          ),
+          .resetPhase(ref.read(metronomeProvider.notifier).playbackConfig),
       child: Scaffold(
         backgroundColor: context.mp.black,
         body: MetronomeKeyboardShortcuts(
