@@ -3,14 +3,12 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/live_session.dart';
 import '../models/live_transport.dart';
 import '../models/metronome_state.dart';
 import '../models/user_error.dart';
 import '../repositories/firestore_timeout.dart';
-import '../services/audio/engine/latency_calibration.dart';
 import '../services/server_clock.dart';
 import '../utils/live_clock.dart';
 import '../utils/snackbar.dart';
@@ -44,7 +42,6 @@ class LiveHostController extends Notifier<String?> {
   late ServerClock _clock;
   bool _clockHeld = false;
   int _offset = 0;
-  int _latency = 0;
   EventLink? _eventLink;
   String? _bandId;
 
@@ -108,8 +105,6 @@ class LiveHostController extends Notifier<String?> {
       _clock.addListener(_onClock);
       _clockHeld = true;
       _offset = await _clock.offsetMs();
-      final prefs = await SharedPreferences.getInstance();
-      _latency = LatencyCalibration(prefs: prefs).userOffsetMs;
       _click = LiveBeat(nowMs: () => _now, play: notifier.shareBeat);
       _beat = null;
       if (ref.read(metronomeProvider).isPlaying) _beatStarted();
@@ -195,7 +190,7 @@ class LiveHostController extends Notifier<String?> {
   }
 
   /// The session's time.
-  int get _now => _clock.serverNow(_offset) - _latency;
+  int get _now => _clock.serverNow(_offset);
 
   void _onMetronome(MetronomeState? previous, MetronomeState next) {
     final newSong =
