@@ -74,9 +74,49 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       if (state.hapticsEnabled != enabled) setHapticsEnabled(enabled);
     });
 
-    return MetronomeState.initial().copyWith(
+    return _savedSettings().copyWith(
       hapticsEnabled: ref.read(hapticsEnabledProvider),
     );
+  }
+
+  /// The settings of the last visit; the defaults when there are none.
+  MetronomeState _savedSettings() {
+    final initial = MetronomeState.initial();
+    final saved = _preferences.loadManualSettings();
+    try {
+      double? number(String key) => (saved[key] as num?)?.toDouble();
+      final beats = _clampBeats(
+        number('accentBeats')?.toInt() ?? initial.accentBeats,
+      );
+      final timeSignature =
+          TimeSignature.fromString(saved['timeSignature'] as String? ?? '') ??
+          TimeSignature(
+            numerator: beats,
+            denominator: initial.timeSignature.denominator,
+          );
+      return initial.copyWith(
+        bpm: _clampBpm(number('bpm')?.toInt() ?? initial.bpm),
+        timeSignature: timeSignature,
+        accentPattern: _accentPatternFor(timeSignature),
+        accentBeats: beats,
+        regularBeats: _clampBeats(
+          number('regularBeats')?.toInt() ?? initial.regularBeats,
+        ),
+        beatModes: beatModesFromJson(saved['beatModes']),
+        waveType: saved['waveType'] as String?,
+        volume: number('volume')?.clamp(0.0, 1.0),
+        accentEnabled: saved['accentEnabled'] as bool?,
+        accentFrequency: number('accentFrequency'),
+        beatFrequency: number('beatFrequency'),
+        accentBeatFrequency: number('accentBeatFrequency'),
+        subdivisionGain: number('subdivisionGain')?.clamp(0.5, 2.0),
+        countInBars: number('countInBars')?.toInt().clamp(0, 4),
+        visualFlashEnabled: saved['visualFlashEnabled'] as bool?,
+      );
+    } catch (error) {
+      debugPrint('Metronome settings are damaged: $error');
+      return initial;
+    }
   }
 
   /// Start the metronome
@@ -131,17 +171,16 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     if (source != BpmSource.tempoRamp) stopTempoRamp();
     state = state.copyWith(bpm: clampedBpm, bpmSource: source);
     _syncPlaybackConfig();
-    _persistManualSettings();
   }
 
   void setSongGridBpm(double bpm) {
-    setBpm(bpm.round());
+    setBpm(bpm.round(), source: BpmSource.song);
     state = state.copyWith(exactBpm: bpm);
     _syncPlaybackConfig();
   }
 
   void clearSongGridBpm() {
-    if (state.exactBpm != null) setBpm(state.bpm);
+    if (state.exactBpm != null) setBpm(state.bpm, source: BpmSource.song);
   }
 
   /// Set number of BEATS (top row, first number of time signature)
@@ -200,17 +239,12 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       return; // At limit, don't update
     }
 
-    stopTempoRamp();
-    state = state.copyWith(bpm: newBpm, bpmSource: BpmSource.manual);
-    _syncPlaybackConfig();
+    setBpm(newBpm);
   }
 
   /// Fine adjustment for tempo (+1, +5, +10 buttons)
   void adjustTempoFine(int delta) {
-    final newBpm = _clampBpm(state.bpm + delta);
-    stopTempoRamp();
-    state = state.copyWith(bpm: newBpm, bpmSource: BpmSource.manual);
-    _syncPlaybackConfig();
+    setBpm(state.bpm + delta);
   }
 
   /// Load tempo and metronome settings from a song
@@ -397,6 +431,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       loadedSetlist: null,
       loadedSetlistSongs: const [],
       currentSetlistIndex: 0,
+      // What is on the screen now is the user's own again.
+      bpmSource: BpmSource.manual,
     );
   }
 
@@ -536,7 +572,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     final clampedBars = bars.clamp(0, 4);
     state = state.copyWith(countInBars: clampedBars);
     _syncPlaybackConfig();
-    _persistManualSettings();
   }
 
   void setVisualFlashEnabled(bool enabled) {
@@ -563,7 +598,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
       activePresetName: preset.name,
     );
     _syncPlaybackConfig();
-    unawaited(_preferences.saveLastPresetId(preset.id));
   }
 
   void startTempoRamp(TempoRamp ramp) {
@@ -605,17 +639,15 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
   /// Update accent pattern from time signature
   void updateAccentPatternFromTimeSignature() {
-    final ts = state.timeSignature;
-    List<bool> accentPattern;
-
-    if (ts.numerator == 6 && ts.denominator == 8) {
-      accentPattern = [true, true];
-    } else {
-      accentPattern = List.generate(ts.numerator, (index) => index == 0);
-    }
-
-    state = state.copyWith(accentPattern: accentPattern);
+    state = state.copyWith(
+      accentPattern: _accentPatternFor(state.timeSignature),
+    );
   }
+
+  List<bool> _accentPatternFor(TimeSignature ts) =>
+      ts.numerator == 6 && ts.denominator == 8
+      ? [true, true]
+      : List.generate(ts.numerator, (index) => index == 0);
 
   /// Play test sound
   Future<void> playTest() async {
@@ -699,7 +731,10 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     }
   }
 
+  /// Every changed setting comes through here: it is saved for the next visit
+  /// and sent to the engine.
   void _syncPlaybackConfig() {
+    _persistManualSettings();
     if (!state.isPlaying) return;
     if (_debouncePending) return;
     _debouncePending = true;
@@ -843,19 +878,28 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   void _persistManualSettings() {
-    // Tap tempo is as deliberate as typing a number — persist it too. Only
-    // transient sources (song load, setlist, tempo ramp) skip the prefs.
-    if (state.bpmSource != BpmSource.manual &&
-        state.bpmSource != BpmSource.tapTempo) {
-      return;
-    }
+    // The tempo and the bar of a song belong to that song; the tempo of a ramp
+    // is only passing by.
+    final ownBar =
+        state.activeSong == null &&
+        state.bpmSource != BpmSource.song &&
+        state.bpmSource != BpmSource.setlist;
     unawaited(
       _saveManualSettingsSafely(<String, dynamic>{
-        'bpm': state.bpm,
-        'accentBeats': state.accentBeats,
-        'regularBeats': state.regularBeats,
+        if (ownBar && state.bpmSource != BpmSource.tempoRamp) 'bpm': state.bpm,
+        if (ownBar) ...{
+          'timeSignature': state.timeSignature.displayName,
+          'accentBeats': state.accentBeats,
+          'regularBeats': state.regularBeats,
+          'beatModes': beatModesToJson(state.beatModes),
+        },
         'waveType': state.waveType,
         'volume': state.volume,
+        'accentEnabled': state.accentEnabled,
+        'accentFrequency': state.accentFrequency,
+        'beatFrequency': state.beatFrequency,
+        'accentBeatFrequency': state.accentBeatFrequency,
+        'subdivisionGain': state.subdivisionGain,
         'countInBars': state.countInBars,
         'hapticsEnabled': state.hapticsEnabled,
         'visualFlashEnabled': state.visualFlashEnabled,
@@ -864,7 +908,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   }
 
   Future<void> _saveManualSettingsSafely(Map<String, dynamic> settings) async {
-    if (!MetronomePreferences.storageReady) return;
     try {
       await _preferences.saveManualSettings(settings);
     } catch (error) {

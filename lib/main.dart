@@ -133,7 +133,7 @@ Licensed under the LGPL. lamejs is loaded as a separate, unmodified script
   await Hive.openBox<dynamic>(MetronomeSessionRepository.boxName);
   await Hive.openBox<dynamic>('metronome_presets_v1');
   MetronomeSessionRepository.storageReady = true;
-  MetronomePreferences.storageReady = true;
+  await MetronomePreferences.open();
 
   // Section colors chosen by the user, needed by the first song drawn.
   await SectionColorManager.load();

@@ -4,8 +4,10 @@ import 'package:flowgroove/models/metronome_state.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/tempo_ramp.dart';
+import 'package:flowgroove/models/time_signature.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/metronome_runtime_providers.dart';
+import 'package:flowgroove/services/metronome_preferences.dart';
 import 'package:flowgroove/utils/snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -245,6 +247,104 @@ void main() {
         ..stop();
       await pumpEventQueue();
       expect(runtime.playback.isRunning, isFalse);
+    });
+  });
+
+  group('after a restart', () {
+    /// The app starts again on the same phone.
+    Future<void> restart() async {
+      container.dispose();
+      runtime = MetronomeTestRuntime();
+      container = newContainer();
+      await MetronomePreferences.open();
+      container.read(metronomeProvider);
+      await pumpEventQueue();
+    }
+
+    test('the last settings are back', () async {
+      await restart();
+      metronome()
+        ..setBpm(87)
+        ..setTimeSignature(const TimeSignature(numerator: 6, denominator: 8))
+        ..setRegularBeats(3)
+        ..setBeatMode(1, 2, BeatMode.silent)
+        ..setCountInBars(2)
+        ..setVisualFlashEnabled(false)
+        ..setWaveType('square')
+        ..setVolume(0.8)
+        ..setAccentFrequency(1500)
+        ..setBeatFrequency(700)
+        ..setAccentBeatFrequency(2500)
+        ..setSubdivisionGain(1.1);
+      await restart();
+
+      expect(state().bpm, 87);
+      expect(
+        state().timeSignature,
+        const TimeSignature(numerator: 6, denominator: 8),
+      );
+      expect(state().accentBeats, 2);
+      expect(state().regularBeats, 3);
+      expect(state().beatModes[1][2], BeatMode.silent);
+      expect(state().countInBars, 2);
+      expect(state().visualFlashEnabled, isFalse);
+      expect(state().waveType, 'square');
+      expect(state().volume, 0.8);
+      expect(state().accentFrequency, 1500);
+      expect(state().beatFrequency, 700);
+      expect(state().accentBeatFrequency, 2500);
+      expect(state().subdivisionGain, 1.1);
+      expect(state().isPlaying, isFalse);
+    });
+
+    test('a song leaves the own tempo alone, its sound is kept', () async {
+      await restart();
+      metronome()
+        ..setBpm(87)
+        ..loadSongTempo(_song('a', bpm: 150, accentBeats: 3))
+        ..setBpm(152)
+        ..setVolume(0.9);
+      await restart();
+      expect(state().bpm, 87);
+      expect(state().accentBeats, 4);
+      expect(state().volume, 0.9);
+    });
+
+    test('the song grid of a practice page is not the own tempo', () async {
+      await restart();
+      metronome()
+        ..setBpm(87)
+        ..setSongGridBpm(133.4)
+        ..setTimeSignature(TimeSignature.waltz)
+        ..clearSongGridBpm();
+      await restart();
+      expect(state().bpm, 87);
+      expect(state().accentBeats, 4);
+    });
+
+    test('settings saved by an older app are read', () async {
+      SharedPreferences.setMockInitialValues({
+        'metronome.last_manual_settings':
+            '{"bpm":999,"accentBeats":3,"regularBeats":2,"waveType":"square",'
+            '"volume":1,"countInBars":1,"hapticsEnabled":true,'
+            '"visualFlashEnabled":false}',
+      });
+      await restart();
+      expect(state().bpm, 400);
+      expect(state().accentBeats, 3);
+      expect(state().timeSignature, TimeSignature.waltz);
+      expect(state().volume, 1);
+      expect(state().accentFrequency, 1600);
+    });
+
+    test('damaged settings give the defaults', () async {
+      for (final text in ['{', '[]', '{"bpm":"fast"}']) {
+        SharedPreferences.setMockInitialValues({
+          'metronome.last_manual_settings': text,
+        });
+        await restart();
+        expect(state().bpm, 120, reason: text);
+      }
     });
   });
 }

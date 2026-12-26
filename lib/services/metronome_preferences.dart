@@ -1,41 +1,40 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// The metronome's own settings, kept on this device.
 class MetronomePreferences {
-  static const _presetKey = 'metronome.last_preset_id';
   static const _settingsKey = 'metronome.last_manual_settings';
-  static const _engineKey = 'metronome.engine_mode';
-  static bool storageReady = false;
+  static SharedPreferences? _store;
 
-  Future<SharedPreferences> get _preferences => SharedPreferences.getInstance();
-
-  Future<String?> loadLastPresetId() async =>
-      (await _preferences).getString(_presetKey);
-
-  Future<void> saveLastPresetId(String? id) async {
-    final preferences = await _preferences;
-    if (id == null) {
-      await preferences.remove(_presetKey);
-    } else {
-      await preferences.setString(_presetKey, id);
+  /// Called once at start-up, so the metronome can read its settings at once.
+  /// Without it nothing is read or saved.
+  static Future<void> open() async {
+    try {
+      _store = await SharedPreferences.getInstance();
+    } catch (error) {
+      debugPrint('Metronome settings are not available: $error');
     }
   }
 
-  Future<Map<String, dynamic>?> loadManualSettings() async {
-    final value = (await _preferences).getString(_settingsKey);
-    if (value == null) return null;
-    return Map<String, dynamic>.from(jsonDecode(value) as Map);
+  /// Empty when nothing was saved or the text is damaged.
+  Map<String, dynamic> loadManualSettings() {
+    try {
+      final value = _store?.getString(_settingsKey);
+      if (value == null) return {};
+      return Map<String, dynamic>.from(jsonDecode(value) as Map);
+    } catch (error) {
+      debugPrint('Unable to read metronome settings: $error');
+      return {};
+    }
   }
 
-  Future<void> saveManualSettings(Map<String, dynamic> settings) async {
-    await (await _preferences).setString(_settingsKey, jsonEncode(settings));
-  }
-
-  Future<String?> loadEngineMode() async =>
-      (await _preferences).getString(_engineKey);
-
-  Future<void> saveEngineMode(String mode) async {
-    await (await _preferences).setString(_engineKey, mode);
+  /// Saves [changes]; settings that are not in it keep their saved value.
+  Future<void> saveManualSettings(Map<String, dynamic> changes) async {
+    await _store?.setString(
+      _settingsKey,
+      jsonEncode({...loadManualSettings(), ...changes}),
+    );
   }
 }
