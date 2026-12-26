@@ -174,6 +174,7 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
               songId: widget.songId,
               bandId: widget.bandId,
               entry: entry,
+              dirty: dirty,
             ),
           ),
         ),
@@ -206,7 +207,6 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       _error = null;
     });
     try {
-      // Any file keeps native pickers compatible; the SMF parser validates it.
       // ignore: avoid_redundant_argument_values
       final file = await FilePicker.pickFile(type: FileType.any);
       if (file == null) return;
@@ -474,6 +474,7 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
 }
 
 /// The drum pattern in an imported file, and whether later bars were left out.
+/// The picker takes any file, so this is where it is validated.
 Future<(MidiPattern, bool)> _readDrums(PlatformFile file) async {
   final bytes = await readPickedBytes(file);
   var cut = false;

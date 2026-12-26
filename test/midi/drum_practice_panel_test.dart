@@ -386,7 +386,7 @@ void main() {
         await tester.ensureVisible(find.text('Import .mid'));
         await tester.tap(find.text('Import .mid'));
         await tester.pumpAndSettle();
-        expect(find.text('Truncated MIDI data'), findsOneWidget);
+        expect(find.text('Not a valid MIDI file'), findsOneWidget);
         expect(repo.saved, hasLength(1));
         expect(tester.takeException(), isNull);
       },
