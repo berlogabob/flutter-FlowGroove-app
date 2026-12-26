@@ -583,15 +583,14 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       return null;
     }
 
-    // Get songs for comparison
-    List<Song> songsToCheck;
-    if (bandId != null) {
-      // Get band's songs from repository
-      songsToCheck = await songRepo.getBandSongs(bandId);
-    } else {
-      // Get user's personal songs
-      songsToCheck = await songRepo.getSongs(uid);
-    }
+    // The list on this phone first: without a network the server never answers.
+    final onPhone = bandId != null ? bandSongsProvider(bandId) : songsProvider;
+    final songsToCheck =
+        (ref.exists(onPhone) ? ref.read(onPhone).value : null) ??
+        await (bandId != null
+                ? songRepo.getBandSongs(bandId)
+                : songRepo.getSongs(uid))
+            .timeout(const Duration(seconds: 3));
 
     // Check each song for similarity
     for (final song in songsToCheck) {

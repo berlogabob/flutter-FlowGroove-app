@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeSongRepository extends Fake implements SongRepository {
   final writes = <Song>[];
   List<Song> library = [];
+
+  /// What the lists on this phone show; null while they load.
+  List<Song>? onPhone;
   int reads = 0;
   Completer<void>? gate;
   Completer<void>? readGate;
@@ -50,9 +53,12 @@ class FakeSongRepository extends Fake implements SongRepository {
   @override
   Future<List<Song>> getBandSongs(String bandId) => _read();
   @override
-  Stream<List<Song>> watchSongs(String uid) => const Stream.empty();
+  Stream<List<Song>> watchSongs(String uid) => _watch();
   @override
-  Stream<List<Song>> watchBandSongs(String bandId) => const Stream.empty();
+  Stream<List<Song>> watchBandSongs(String bandId) => _watch();
+
+  Stream<List<Song>> _watch() =>
+      onPhone == null ? const Stream.empty() : Stream.value(onPhone!);
 }
 
 /// Answers every catalog request with [id], after [gate] when set.

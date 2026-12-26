@@ -2,7 +2,7 @@
   {
     "key": "song_form_provider.DuplicateWarning",
     "kind": "dialog",
-    "source": "lib/providers/song_form_provider.dart:676",
+    "source": "lib/providers/song_form_provider.dart:675",
     "widget": "DuplicateWarning",
     "spec": "design/figcraft/specs/song_form_provider_similar_song_exists.json"
   },
