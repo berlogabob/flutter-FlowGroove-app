@@ -936,14 +936,14 @@
   {
     "key": "paste_list_flow.PasteListInputSheet",
     "kind": "sheet",
-    "source": "lib/screens/songs/components/paste_list/paste_list_flow.dart:59",
+    "source": "lib/screens/songs/components/paste_list/paste_list_flow.dart:62",
     "widget": "PasteListInputSheet",
     "spec": "design/figcraft/specs/paste_list_input.json"
   },
   {
     "key": "paste_list_flow.ReviewPastedSongsSheet",
     "kind": "sheet",
-    "source": "lib/screens/songs/components/paste_list/paste_list_flow.dart:64",
+    "source": "lib/screens/songs/components/paste_list/paste_list_flow.dart:67",
     "widget": "ReviewPastedSongsSheet",
     "spec": "design/figcraft/specs/paste_list_review.json"
   },
@@ -1055,7 +1055,7 @@
   {
     "key": "songs_list_screen.AppFilterChip",
     "kind": "sheet",
-    "source": "lib/screens/songs/songs_list_screen.dart:468",
+    "source": "lib/screens/songs/songs_list_screen.dart:467",
     "widget": "AppFilterChip",
     "spec": "design/figcraft/specs/songs_list_filter_options.json"
   },
@@ -1136,12 +1136,12 @@
   {
     "key": "confirmation_dialog.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/widgets/confirmation_dialog.dart:85",
+    "source": "lib/widgets/confirmation_dialog.dart:87",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json",
     "sources": [
-      "lib/widgets/confirmation_dialog.dart:85",
-      "lib/widgets/confirmation_dialog.dart:104"
+      "lib/widgets/confirmation_dialog.dart:87",
+      "lib/widgets/confirmation_dialog.dart:107"
     ]
   },
   {
@@ -1315,7 +1315,7 @@
   {
     "key": "song_card_actions.QuickActionPicker",
     "kind": "sheet",
-    "source": "lib/widgets/unified_item/song_card_actions.dart:66",
+    "source": "lib/widgets/unified_item/song_card_actions.dart:67",
     "widget": "QuickActionPicker",
     "spec": "design/figcraft/specs/song_card_actions_quick_action.json"
   }
