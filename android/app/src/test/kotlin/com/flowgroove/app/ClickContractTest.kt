@@ -192,6 +192,46 @@ class ClickContractTest {
     }
 
     @Test
+    fun theOutputDelayMovesTheClickNotTheReport() {
+        val example = data.getJSONObject("delay")
+        val delay = example.getInt("outputDelayMs")
+        val want = example.getDouble("clickBeforeReportMs")
+        val args = args(example.getJSONObject("setup"))
+        val delayed = NativeMetronomeConfig.from(args + mapOf("outputDelayMs" to delay), rate)
+
+        // On its own beat the first click is whole and at once, its report comes later.
+        val player = Player(ClickTimeline(delayed, rate))
+        player.until(1_200.0)
+        assertEquals(listOf(0L, 500L, 1000L), player.onsets.map { Math.round(ms(it)) })
+        player.checkSound("first click", player.onsets.first(), "main", delayed.volume.toDouble())
+        val reports = player.onsets.map { onset ->
+            (onset until onset + rate).first { player.timeline.heard(it) >= onset } - onset
+        }
+        for (late in reports) assertEquals(want, ms(late), tolerance)
+
+        // Another delay while it plays leaves no gap and starts no new bar.
+        player.timeline.change(delayed.copy(initialTick = 2, latencyOffsetFrames = 0), player.frame)
+        player.until(2_700.0)
+        assertEquals(
+            listOf(0L, 500L, 1000L, 1500L, 2000L, 2500L), player.onsets.map { Math.round(ms(it)) }
+        )
+        assertEquals(listOf(0, 1, 2, 3, 0, 1), player.ticks.map { it.index })
+
+        // On a shared beat the click leaves early and is heard on the beat.
+        val shared = data.getJSONObject("grid")
+        val ago = shared.getLong("startedMsAgo")
+        val grid = SharedGrid(5_000 - ago, -ago * 1_000_000, 500_000.0)
+        val joined = Player(ClickTimeline(delayed.copy(grid = grid), rate))
+        joined.timeline.read(FrameClock(0, 0), 0)
+        joined.until(800.0)
+        assertEquals(listOf(370.0 - want, 870.0 - want), joined.onsets.map { Math.round(ms(it)).toDouble() })
+        // A new delay moves it on the beat it follows.
+        joined.timeline.change(delayed.copy(grid = grid, latencyOffsetFrames = 0), joined.frame)
+        joined.until(1_900.0)
+        assertEquals(listOf(1370L, 1870L), joined.onsets.drop(2).map { Math.round(ms(it)) })
+    }
+
+    @Test
     fun theCountInIsTheFirstBarsOfTheSharedGrid() {
         val config = config(JSONObject("""{"beats": 2, "countInBars": 2}"""))
         // 1.2 s old: in the second of two count-in bars of 1 s.

@@ -42,7 +42,7 @@ internal fun firstTickAtOrAfter(
  * A tempo or accent change keeps the bar phase: the next tick sounds where the old
  * grid had it, with the same index, so beat 3 stays beat 3 and the bar numbers that
  * Dart schedules launches by still fall on downbeats. Only a phase reset or a new
- * meter or latency starts a new bar, numbered [nextBar].
+ * meter starts a new bar, numbered [nextBar].
  */
 internal fun rebaseGrid(
     active: NativeMetronomeConfig,
@@ -61,9 +61,7 @@ internal fun rebaseGrid(
         framesWritten, gridStartTick, oldInterval, sampleRate, epochFrame, activeBars, active.ticksPerBar
     )
     val newInterval = next.intervalMicros.toDouble()
-    val keepPhase = !next.resetPhase &&
-        next.ticksPerBar == active.ticksPerBar &&
-        next.latencyOffsetFrames == active.latencyOffsetFrames
+    val keepPhase = !next.resetPhase && next.ticksPerBar == active.ticksPerBar
     if (keepPhase) {
         val nextTickFrame = absoluteTickFrame(
             nextTick, oldInterval, sampleRate, epochFrame, activeBars, active.ticksPerBar
@@ -79,7 +77,7 @@ internal fun rebaseGrid(
     }
     val barTick = nextBar.toLong() * next.ticksPerBar
     return GridAnchor(
-        epochFrame = framesWritten - next.latencyOffsetFrames -
+        epochFrame = framesWritten -
             absoluteTickFrame(barTick, newInterval, sampleRate, 0L, nextBars, next.ticksPerBar),
         gridStartTick = barTick,
         oldGridEndTick = nextTick,
@@ -119,7 +117,7 @@ internal class ClickTimeline(
     private val renderer = ClickRenderer(sampleRate)
     private val lock = GridLock(sampleRate)
     private var clock: FrameClock? = null
-    private var grid = Grid(initial, -initial.latencyOffsetFrames, 0L, songBars(initial))
+    private var grid = Grid(initial, 0L, 0L, songBars(initial))
 
     // The replaced grid, until the tails of its last ticks have rung out.
     private var tail: Grid? = null
@@ -136,6 +134,9 @@ internal class ClickTimeline(
     var waiting = initial.grid != null
         private set
 
+    /** The frame the listener hears while the phone says that it plays [head]. */
+    fun heard(head: Long): Long = head - config.latencyOffsetFrames
+
     val ticks = ArrayDeque<HeardTick>()
     val bars = ArrayDeque<Pair<Long, Int>>()
 
@@ -147,13 +148,14 @@ internal class ClickTimeline(
         when {
             shared != null && (
                 waiting || next.resetPhase || old.grid?.startMs != shared.startMs ||
-                    old.grid.intervalMicros != shared.intervalMicros || old.ticksPerBar != next.ticksPerBar
+                    old.grid.intervalMicros != shared.intervalMicros || old.ticksPerBar != next.ticksPerBar ||
+                    old.latencyOffsetFrames != next.latencyOffsetFrames
                 ) -> join(next, frame)
             waiting -> {
                 waiting = false
                 grid = Grid(
                     next.copy(initialTick = -1, resetPhase = false),
-                    frame - next.latencyOffsetFrames, 0L, songBars(next)
+                    frame, 0L, songBars(next)
                 )
             }
             // Haptics, volume or wave only: keep the grid and its accent phase.

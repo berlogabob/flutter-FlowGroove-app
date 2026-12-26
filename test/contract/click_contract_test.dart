@@ -44,9 +44,9 @@ const _grid = 'joins a shared grid at the next tick';
 /// test fails when a line here is no longer true: that task deletes the line.
 /// Never add one.
 const _known = <String, Map<String, String>>{
-  'fallback': {_delay: 'C9'},
-  'web': {_delay: 'C9'},
-  'android': {_delay: 'C9'},
+  'fallback': {},
+  'web': {},
+  'android': {},
   'ios': {
     'a tempo with decimals': 'C13',
     'the count-in is heard': 'C13',
@@ -235,6 +235,7 @@ class _AndroidRig extends _Rig {
   int _next = 0;
   double _nextAt = 0;
   int _countInTicks = 0;
+  int get _delayMs => _args['outputDelayMs'] as int? ?? 0;
 
   @override
   final heard = <_Click>[];
@@ -267,7 +268,8 @@ class _AndroidRig extends _Rig {
           : 0;
       if (_args['grid'] case final Map<Object?, Object?> grid) {
         final interval = (grid['intervalMicros']! as double) / 1000;
-        final age = (grid['sharedMs']! as int) - (grid['startMs']! as int);
+        final age =
+            (grid['sharedMs']! as int) - (grid['startMs']! as int) + _delayMs;
         _next = (age / interval).ceil();
         _nextAt += _next * interval - age;
       }
@@ -297,13 +299,16 @@ class _AndroidRig extends _Rig {
             .clamp(0, 1),
       ));
     }
-    unawaited(
-      _messenger.handlePlatformMessage(
-        _channel.name,
-        _channel.codec.encodeMethodCall(
-          MethodCall('tick', {'index': index, 'countIn': isCountIn}),
+    Timer(
+      Duration(milliseconds: _delayMs),
+      () => unawaited(
+        _messenger.handlePlatformMessage(
+          _channel.name,
+          _channel.codec.encodeMethodCall(
+            MethodCall('tick', {'index': index, 'countIn': isCountIn}),
+          ),
+          (_) {},
         ),
-        (_) {},
       ),
     );
     _nextAt += min(_args['intervalMicros']! as int, _longestMicros) / 1000;
@@ -686,9 +691,37 @@ final _rules = <String, Future<String?> Function(WidgetTester, String)>{
     await run.end();
     final early = [for (var i = 1; i < 3; i++) run.ticks[i].ms - heard[i].ms];
     final want = example['clickBeforeReportMs'] as num;
-    return early.every((ms) => (ms - want).abs() <= _ms('reportMs'))
-        ? null
-        : 'clicks ${_show(early)} ms before their report, wanted $want';
+    if (!early.every((ms) => (ms - want).abs() <= _ms('reportMs'))) {
+      return 'clicks ${_show(early)} ms before their report, wanted $want';
+    }
+    // On a shared beat the click leaves early and is reported on the beat.
+    final shared = _data['grid'] as _Json;
+    final beats = [
+      for (final click in shared['clicksFromStart'] as List<dynamic>)
+        (click as List<dynamic>).first as num,
+    ];
+    final other = _Run(tester, engine);
+    await other.start(
+      _config(
+        shared['setup'] as _Json,
+        outputDelayMs: example['outputDelayMs'] as int,
+        grid: (
+          startMs: 5000 - (shared['startedMsAgo'] as int),
+          nowMs: () => 5000 + other.rig.ms.round(),
+        ),
+      ),
+    );
+    await other.until(beats.last + 60.0);
+    final clicks = other.rig.heard;
+    await other.end();
+    for (var i = 0; i < beats.length; i++) {
+      if ((clicks[i].ms + want - beats[i]).abs() > _ms('toleranceMs') ||
+          (other.ticks[i].ms - beats[i]).abs() > _ms('reportMs')) {
+        return 'click ${clicks[i].ms}, report ${other.ticks[i].ms}, '
+            'shared beat ${beats[i]}';
+      }
+    }
+    return null;
   },
   _grid: (tester, engine) async {
     final example = _data['grid'] as _Json;

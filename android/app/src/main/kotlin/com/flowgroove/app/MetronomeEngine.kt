@@ -50,6 +50,7 @@ internal data class NativeMetronomeConfig(
     val ticks: List<NativeMetronomeTick>,
     val bpm: Double = 120.0,
     val ticksPerBar: Int = 4,
+    /** How late the output sounds beyond what the phone reports, as the user measured it. */
     val latencyOffsetFrames: Long = 0L,
     /** Dart's resetPhase: start a new bar instead of keeping the bar phase. */
     val resetPhase: Boolean = false,
@@ -58,7 +59,7 @@ internal data class NativeMetronomeConfig(
     val grid: SharedGrid? = null
 ) {
     companion object {
-        fun from(args: Map<*, *>): NativeMetronomeConfig {
+        fun from(args: Map<*, *>, sampleRate: Int = 48_000): NativeMetronomeConfig {
             val ticks = (args["ticks"] as? List<*>)?.mapNotNull { rawTick ->
                 val tickMap = rawTick as? Map<*, *> ?: return@mapNotNull null
                 NativeMetronomeTick(
@@ -89,7 +90,7 @@ internal data class NativeMetronomeConfig(
                     .also { require(it.isFinite() && it > 0) { "Invalid bpm" } },
                 ticksPerBar = ((args["ticksPerBar"] as? Number)?.toInt() ?: ticks.size)
                     .also { require(it > 0) { "Invalid ticksPerBar" } },
-                latencyOffsetFrames = (args["latencyOffsetFrames"] as? Number)?.toLong() ?: 0L,
+                latencyOffsetFrames = ((args["outputDelayMs"] as? Number)?.toLong() ?: 0L) * sampleRate / 1000,
                 resetPhase = args["resetPhase"] as? Boolean ?: false,
                 countInBars = (args["countInBars"] as? Number)?.toInt() ?: 0,
                 grid = (args["grid"] as? Map<*, *>)?.let { SharedGrid.from(it) }
@@ -295,7 +296,7 @@ internal class AndroidMetronomeEngine(
     /** Throws when there is no sound output. */
     fun start(args: Map<*, *>) {
         stop(notifyFlutter = false)
-        val parsed = NativeMetronomeConfig.from(args)
+        val parsed = NativeMetronomeConfig.from(args, sampleRate)
         pendingConfig.take()
         val track = checkNotNull(buildTrack()) { "No sound output" }
         acquireWakeLock()
@@ -313,7 +314,7 @@ internal class AndroidMetronomeEngine(
     fun update(args: Map<*, *>) {
         if (running?.get() == true) {
             // Picked up at the next chunk boundary; keeps playback gapless.
-            pendingConfig.put(NativeMetronomeConfig.from(args))
+            pendingConfig.put(NativeMetronomeConfig.from(args, sampleRate))
         }
     }
 
@@ -564,11 +565,12 @@ internal class AndroidMetronomeEngine(
                     Log.i(TAG, "ui lead behind head: ${(rawHead - head) * 1000 / sampleRate} ms (timestamp=$tsValid)")
                     nextLeadLogNanos = now + 5_000_000_000L
                 }
-                while (timeline.bars.isNotEmpty() && timeline.bars.first().first <= head) {
+                val heard = timeline.heard(head)
+                while (timeline.bars.isNotEmpty() && timeline.bars.first().first <= heard) {
                     val (_, index) = timeline.bars.removeFirst()
                     mainHandler.post { onBar?.invoke(index) }
                 }
-                while (timeline.ticks.isNotEmpty() && timeline.ticks.first().frame <= head) {
+                while (timeline.ticks.isNotEmpty() && timeline.ticks.first().frame <= heard) {
                     val tick = timeline.ticks.removeFirst()
                     mainHandler.post { onTick(tick.index, tick.isCountIn) }
                     if (tick.vibrate) hapticHandler.post { vibrate() }

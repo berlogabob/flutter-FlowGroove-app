@@ -151,6 +151,7 @@ class PlatformMetronomePlaybackClient implements MetronomePlaybackClient {
     return {
       ...config.toPlatformMap(initialTick: initialTick),
       'countInBars': config.countInBars,
+      'outputDelayMs': config.outputDelayMs,
       if (grid != null)
         'grid': {
           'startMs': grid.startMs,

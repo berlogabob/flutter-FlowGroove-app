@@ -28,7 +28,8 @@ import '../../../models/metronome_state.dart';
 //          [ClickStopReason]. It never goes on ticking without sound.
 // Delay    The click is played early by the delay the engine knows of itself
 //          plus [MetronomePlaybackConfig.outputDelayMs]. The report is not
-//          moved.
+//          moved: it comes when the click is heard. Without a grid the click
+//          has no other beat to be early for, so only the report waits.
 
 /// Why an engine stopped by itself.
 enum ClickStopReason {
@@ -136,7 +137,8 @@ class MetronomePlaybackConfig {
   final double subdivisionGain; // relative loudness of subdivision cells
   final int countInBars;
 
-  /// How late the current output sounds, as the user measured it.
+  /// How late the current output sounds beyond what the engine knows, as the
+  /// user measured it. Never negative.
   final int outputDelayMs;
 
   /// The shared beat to join, or null to start one's own.

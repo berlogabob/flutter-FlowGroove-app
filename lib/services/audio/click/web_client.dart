@@ -281,8 +281,13 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
     _queue.add((at: at, tick: tick));
   }
 
-  double _untilHeard(double at, double now) =>
-      at + _webAudio.engine.outputLatency - now;
+  /// From the context's clock to the ear: what the browser tells and what the
+  /// user measured on top.
+  double get _latency =>
+      _webAudio.engine.outputLatency +
+      (playbackConfig?.outputDelayMs ?? 0) / 1000;
+
+  double _untilHeard(double at, double now) => at + _latency - now;
 
   /// Wakes [_reportHeard] when the oldest tick in the queue is heard.
   void _aimReport(double now) {
@@ -304,7 +309,7 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
   }
 
   double _readSharedZero(double now, ClickGrid grid) =>
-      now - _webAudio.engine.outputLatency - grid.nowMs() / 1000;
+      now - _latency - grid.nowMs() / 1000;
 
   /// When tick [number] of the shared grid is due on the context's clock.
   double _gridTime(int number, double sharedZero) {

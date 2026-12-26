@@ -219,6 +219,7 @@ class FlutterMetronomePlaybackClient implements MetronomePlaybackClient {
   ) =>
       config.grid != null &&
       (old.grid?.startMs != config.grid!.startMs ||
+          old.outputDelayMs != config.outputDelayMs ||
           old.exactIntervalMicros != config.exactIntervalMicros ||
           old.totalTicks != config.totalTicks);
 
@@ -236,7 +237,9 @@ class FlutterMetronomePlaybackClient implements MetronomePlaybackClient {
     final config = _config!;
     final grid = config.grid!;
     final interval = config.exactIntervalMicros;
-    final elapsed = (grid.nowMs() - grid.startMs) * 1000.0;
+    // What is played now is heard that much later.
+    final elapsed =
+        (grid.nowMs() + config.outputDelayMs - grid.startMs) * 1000.0;
     nextTick = gridTickNear(
       elapsed: elapsed,
       planned: planned.inMicroseconds.toDouble(),
@@ -254,8 +257,15 @@ class FlutterMetronomePlaybackClient implements MetronomePlaybackClient {
     nextTick += scheduler.lastSkippedTicks;
     final tick = tickAt(nextTick++);
     if (tick.shouldPlay) unawaited(_playClick(tick));
-    report(tick);
     final config = _config!;
+    if (config.outputDelayMs == 0) {
+      report(tick);
+    } else {
+      final session = _session;
+      Timer(Duration(milliseconds: config.outputDelayMs), () {
+        if (session == _session) report(tick);
+      });
+    }
     if (isPlaying && config.grid != null && nextTick % config.totalTicks == 0) {
       _joinGrid(config.interval);
     }
