@@ -566,6 +566,18 @@ void main() {
     });
   });
 
+  test(
+    'a drum loop starts at full volume after a song with quiet drums',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      await transport.attach(entry(), sections);
+      transport.setStemVolume('Drums', 0.2);
+      await transport.attachPattern(defaultDrumPattern(), 120);
+      expect(engine.loads.last.names, ['Drums']);
+      expect(engine.gains[0], 1);
+    },
+  );
+
   test('stop during tempo rendering cancels automatic resume', () {
     inFakeTime((async) {
       finish(async, transport.attach(entry(), sections));

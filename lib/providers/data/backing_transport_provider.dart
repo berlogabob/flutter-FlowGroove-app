@@ -318,6 +318,7 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
     _entry = null;
     _resumeId = null;
     _muted.clear();
+    _volume.clear();
     _solo = null;
     await _prepare(_beginRender(), (g) => _renderPattern(pattern, bpm, g));
   }
