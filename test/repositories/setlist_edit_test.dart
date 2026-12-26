@@ -135,6 +135,32 @@ void main() {
     expect(stored().items.map((i) => i.id).toSet(), {'a', 'b', 'c', 'd'});
   });
 
+  test('one phone reorders offline, another adds a song: both stay', () async {
+    server
+      ..put(_path, {...opened.toJsonForSave(), 'rev': 1})
+      ..checksRevision = true;
+    phone
+      ..sync()
+      ..online = false;
+    final other = FirestoreSetlistRepository(
+      firestore: FakePhone(server),
+      auth: signedIn('u2'),
+    );
+    final reorder = repository.saveSetlistEdit(
+      opened.copyWith(items: opened.items.reversed.toList()),
+      original: opened,
+    );
+    await pumpEventQueue();
+    await other.saveSetlistEdit(withSong(opened, 'c'), original: opened);
+    phone.reconnect();
+    await reorder;
+    expect(stored().items.map((i) => i.id).toSet(), {'a', 'b', 'c'});
+    expect(stored().items.map((i) => i.id).where((id) => id != 'c'), [
+      'b',
+      'a',
+    ]);
+  });
+
   test('no answer from the server: queued after a few seconds', () {
     fakeAsync((async) {
       phone
