@@ -45,7 +45,7 @@ class SongCsvSerializer {
     // Map header to value
     for (final header in headers) {
       final value = _getValueForHeader(song, header);
-      row.add(value ?? '');
+      row.add(SongCsvSchema.escapeCell(value ?? ''));
     }
 
     return row;

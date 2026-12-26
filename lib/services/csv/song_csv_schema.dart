@@ -182,6 +182,19 @@ class SongCsvSchema {
       .toLowerCase()
       .replaceAll(RegExp('[^a-z0-9]'), '');
 
+  // A spreadsheet runs a cell that starts with one of these as a formula; an
+  // apostrophe in front keeps it text. Apostrophes before it are counted too,
+  // so that a cell comes back exactly as it was.
+  static final _formula = RegExp(r"^'*[=+\-@\t\r]");
+
+  static String escapeCell(String cell) =>
+      _formula.hasMatch(cell) ? "'$cell" : cell;
+
+  static String unescapeCell(String cell) =>
+      cell.startsWith("'") && _formula.hasMatch(cell)
+      ? cell.substring(1)
+      : cell;
+
   /// Encode beat modes to compact string format.
   /// Format: "{{4,2},{[1,0,0,0],[1,0,0,0]}}"
   static String encodeBeatModes(

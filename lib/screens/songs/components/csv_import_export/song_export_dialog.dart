@@ -34,6 +34,7 @@ class _SongExportDialogState extends State<SongExportDialog> {
   final SongCsvService _service = SongCsvService();
   bool _isLoading = false;
   bool _exported = false;
+  bool _failed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +95,15 @@ class _SongExportDialogState extends State<SongExportDialog> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (_failed) ...[
+          Text(
+            'Export failed. Please try again.',
+            style: MonoPulseTypography.bodyMedium.copyWith(
+              color: MonoPulseColors.error,
+            ),
+          ),
+          const SizedBox(height: MonoPulseSpacing.lg),
+        ],
         Text(
           'Export ${widget.songs.length} song(s) to CSV file:',
           style: MonoPulseTypography.titleMedium.copyWith(
@@ -188,7 +198,8 @@ class _SongExportDialogState extends State<SongExportDialog> {
     final success = await _service.exportToFile(widget.songs);
     if (!mounted) return;
     setState(() {
-      _exported = success;
+      _exported = success ?? false;
+      _failed = success == false;
       _isLoading = false;
     });
   }
@@ -206,6 +217,7 @@ class _SongExportDialogState extends State<SongExportDialog> {
     if (!mounted) return;
     setState(() {
       _exported = success;
+      _failed = !success;
       _isLoading = false;
     });
     if (success) {

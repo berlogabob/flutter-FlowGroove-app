@@ -140,7 +140,9 @@ class SongCsvParser {
     // Map headers to values
     for (int i = 0; i < headers.length && i < row.length; i++) {
       final header = headers[i];
-      if (header != null) songData[header] = row[i];
+      if (header != null) {
+        songData[header] = SongCsvSchema.unescapeCell(row[i]);
+      }
     }
 
     // Parse core fields
@@ -314,13 +316,6 @@ class SongCsvParser {
       errors,
       lineNumber,
     );
-    final bandId = _getStringValue(
-      songData,
-      SongCsvSchema.bandId,
-      errors,
-      lineNumber,
-    );
-
     final accentBeats =
         _getIntValue(songData, SongCsvSchema.accentBeats, errors, lineNumber) ??
         4;
@@ -424,7 +419,6 @@ class SongCsvParser {
         links: links,
         notes: notes,
         tags: tags,
-        bandId: bandId,
         spotifyUrl: spotifyUrl,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
