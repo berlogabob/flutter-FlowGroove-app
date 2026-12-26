@@ -6,6 +6,27 @@ Play Store `versionCode`).
 
 ## Unreleased
 
+## 0.43.0+2390 — 2026-12-26
+
+Two people can work on the same band, song, setlist or rehearsal without losing anything, also offline. The metronome, tuner, recorder and live sessions say what is going on when something fails.
+
+- **Working together:** changes made on two phones to one song, setlist, rehearsal, band, event kit or recording are all kept. A save without a connection says that it waits on this phone.
+- **Nothing typed is lost:** forms, sheets and imports ask before they drop what you typed, and offer **Retry** when a save fails. Deleted parts of a song's structure come back with **Undo**.
+- **Lists** say when they are loading or could not be loaded, instead of looking empty. One damaged song, tuning or entry no longer hides the others.
+- **Sound delay:** in Settings, each headphone or speaker keeps its own delay. A 30-second tap test or a slider sets it.
+- **Metronome:** the count-in is heard in the browser, tempos under 40 play as shown, and a tempo ramp reaches its target. It says why when the sound fails.
+- **Live sessions:** host and followers change on the same bar line. A follower's click goes on when the network is lost.
+- **Tuner:** Manual has one button per string. Your own tunings can be deleted, and the microphone goes off when you leave.
+- **Recorder and Song Lab:** a recording survives a call, a locked screen or a crash. Long recordings can be split into parts on every phone, tablet and Mac.
+- **Deleted songs:** their notes and recordings are kept for 30 days, then removed.
+- **Setlists and gigs:** a gig has a start time and can be added to your calendar. PDFs work offline and print the key and tempo set for the gig.
+- **Event pages** show chords, words and notes. New links open a sheet with Copy and Share.
+- **Rehearsals:** cancelling asks first and shows Cancelled. One reminder arrives before a gig or rehearsal.
+- **Merge songs:** songs that only look alike are no longer offered as duplicates, and a merge keeps setlists and Song Lab.
+- **Import and export** keep every field of a song and names in any alphabet.
+- **Large text and landscape:** Home, songs, tuner and band pages fit. Screen readers can name the beat, tuner and colour controls.
+- **AI assistants:** key, tempo and Spotify link set by an assistant show in the app, and long lists can be read to the end.
+
 ## 0.42.0+2389 — 2026-12-26
 
 One look for sheets and menus, plain error messages, saved section colours, and a working Lab export.

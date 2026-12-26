@@ -1,7 +1,7 @@
 # FlowGroove Architecture
 
 **Last Updated:** July 5, 2026  
-**Version:** 0.42.0 (parts of this page are older; the code is the authority)
+**Version:** 0.43.0 (parts of this page are older; the code is the authority)
 
 ## Overview
 
