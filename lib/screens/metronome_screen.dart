@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../models/metronome_runtime_state.dart';
 import '../models/metronome_state.dart';
 import '../providers/auth/auth_provider.dart';
 import '../providers/data/data_providers.dart';
@@ -25,9 +26,9 @@ import '../providers/wakelock_provider.dart';
 import '../repositories/repositories.dart' show SongRepository;
 import '../services/analytics_service.dart';
 import '../services/power_reliability.dart';
+import '../services/save_state.dart';
 import '../services/wakelock_controller.dart';
 import '../utils/snackbar.dart' show showGlobalSnackBar;
-import '../utils/user_message.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/metronome/backing_sheet.dart';
@@ -68,6 +69,12 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     with WidgetsBindingObserver {
   late final MetronomeNotifier _metronome;
   Timer? _tempoSaveDebounce;
+
+  /// The tempo the user set that is not written yet.
+  MetronomeState? _pendingTempo;
+
+  /// Outlives the screen, so a save can finish after the user has left.
+  late final ProviderContainer _container;
   bool _reliabilityChecked = false;
 
   @override
@@ -76,6 +83,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     // Once per visit; the route builder re-ran on every router rebuild.
     AnalyticsService.logToolOpened(tool: 'metronome');
     _metronome = ref.read(metronomeProvider.notifier);
+    _container = ProviderScope.containerOf(context, listen: false);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_showCutOffNoticeIfNeeded());
@@ -93,24 +101,48 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
   /// settles on a tempo (tap, dial, or typed). Silent on success; the
   /// explicit ⋮ "Save to …" item remains for everything else.
   void _scheduleTempoAutoSave(bool canEditSource) {
+    final state = ref.read(metronomeProvider);
+    // A ramp step is practice, not the song's new tempo, also after the ramp
+    // stopped on it. A tempo the user set before the ramp still goes out.
+    if (state.activeTempoRamp != null ||
+        state.bpmSource == BpmSource.tempoRamp) {
+      return;
+    }
+    // Another song came in before the debounce ran out.
+    if (_pendingTempo?.activeSong?.id != state.activeSong?.id) _flushTempo();
     _tempoSaveDebounce?.cancel();
-    if (!canEditSource) return;
-    _tempoSaveDebounce = Timer(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      final state = ref.read(metronomeProvider);
-      final song = state.activeSong;
-      if (song == null) return;
-      // Playing a setlist is a gig or rehearsal: a tempo nudge there is for
-      // tonight, not a new tempo for the song in every setlist and for every
-      // bandmate. The explicit ⋮ "Save to …" item still saves it.
-      if (state.loadedSetlist != null) return;
-      if (state.bpm == (song.ourBPM ?? song.originalBPM)) return;
-      _saveMetronomeToSong(context, _metronome, state, silent: true);
+    _pendingTempo = null;
+    final song = state.activeSong;
+    // Playing a setlist is a gig or rehearsal: a tempo nudge there is for
+    // tonight, not a new tempo for the song in every setlist and for every
+    // bandmate. The explicit ⋮ "Save to …" item still saves it.
+    if (!canEditSource || song == null || state.loadedSetlist != null) return;
+    if (state.bpm == (song.ourBPM ?? song.originalBPM)) return;
+    _pendingTempo = state;
+    _tempoSaveDebounce = Timer(const Duration(seconds: 2), _flushTempo);
+  }
+
+  /// Writes the pending tempo now.
+  void _flushTempo() {
+    _tempoSaveDebounce?.cancel();
+    final pending = _pendingTempo;
+    if (pending == null) return;
+    _pendingTempo = null;
+    // Not at once: no provider may change while the tree is being torn down.
+    scheduleMicrotask(() {
+      final live = _container.read(metronomeProvider);
+      // Meter changes made since are part of the save, unless the metronome
+      // has moved on to another song or tempo.
+      final same =
+          live.activeSong?.id == pending.activeSong!.id &&
+          live.bpm == pending.bpm;
+      unawaited(_saveMetronomeToSong(same ? live : pending, silent: true));
     });
   }
 
   @override
   void deactivate() {
+    _flushTempo();
     WidgetsBinding.instance.addPostFrameCallback((_) => _stopSafely());
     super.deactivate();
   }
@@ -126,6 +158,11 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The system may end the app before the debounce does.
+    if (state != AppLifecycleState.resumed &&
+        state != AppLifecycleState.inactive) {
+      _flushTempo();
+    }
     // Android plays from a foreground service so a concert survives screen-off;
     // stopping here only desyncs the UI from the still-running native engine.
     if (!kIsWeb &&
@@ -207,6 +244,15 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
       }
     }
 
+    // A new song needs an account that may write, not a loaded song. It goes
+    // to the band only for someone who may edit that band's songs.
+    final canCreate = ref.watch(canEditProvider);
+    final newSongBandId =
+        state.sourceBandId != null &&
+            ref.watch(canEditBandProvider(state.sourceBandId!))
+        ? state.sourceBandId
+        : null;
+
     // Auto-persist a changed tempo to the loaded song (band-aware, debounced)
     // — a tapped or typed tempo used to evaporate unless the user found the
     // ⋮ "Save to …" item.
@@ -239,6 +285,8 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
             metronome,
             state,
             canEditSource: canEditSource,
+            canCreate: canCreate,
+            newSongBandId: newSongBandId,
           ),
           mainWidget: MetronomeKeyboardShortcuts(
             child: _MetronomePerformanceSurface(
@@ -262,6 +310,8 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     MetronomeNotifier metronome,
     MetronomeState state, {
     required bool canEditSource,
+    required bool canCreate,
+    required String? newSongBandId,
   }) {
     return [
       // Concert Mode — full-screen stage view (Mono Pulse).
@@ -326,7 +376,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
           icon: Icons.save_outlined,
           label: "Save to '${state.activeSong!.title}'",
           onTap: canEditSource
-              ? () => _saveMetronomeToSong(context, metronome, state)
+              ? () => _saveMetronomeToSong(state)
               : () => _showErrorSnackBar(
                   context,
                   'Only band editors can save to this song',
@@ -336,72 +386,98 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
       AppMenuItem(
         icon: Icons.add_circle_outline,
         label: 'Save New Song',
-        onTap: canEditSource ? () => _navigateToSaveSong(context, state) : null,
+        onTap: canCreate
+            ? () => _navigateToSaveSong(context, state, newSongBandId)
+            : null,
       ),
     ];
   }
 
-  /// Save current metronome settings to the loaded song. [silent] is the
-  /// debounced auto-save path: no success toast, errors still surface.
+  /// Save [from]'s tempo and meter to its song. [silent] is the debounced
+  /// auto-save path: no success toast, errors still surface. It may run after
+  /// the screen is gone, so it reads through [_container], not `ref`.
   Future<void> _saveMetronomeToSong(
-    BuildContext context,
-    MetronomeNotifier metronome,
-    MetronomeState state, {
+    MetronomeState from, {
     bool silent = false,
   }) async {
-    if (ref.read(isDemoUserProvider)) return;
-    final updatedSong = metronome.saveMetronomeToSong();
-    if (updatedSong == null) {
-      if (!silent) _showErrorSnackBar(context, 'No song loaded');
+    if (_container.read(isDemoUserProvider)) return;
+    if (!silent) {
+      _tempoSaveDebounce?.cancel();
+      _pendingTempo = null;
+    }
+
+    void report(String message, {required bool error}) {
+      if (!mounted) {
+        // The auto-save often ends after the user has left: the root
+        // messenger keeps the failure visible instead of dropping it.
+        showGlobalSnackBar(message, error: error);
+      } else if (error) {
+        _showErrorSnackBar(context, message);
+      } else {
+        _showSuccessSnackBar(context, message);
+      }
+    }
+
+    final song = from.activeSong;
+    if (song == null) {
+      if (!silent) report('No song loaded', error: true);
+      return;
+    }
+    final user = _container.read(firebaseAuthProvider).currentUser;
+    if (user == null) {
+      if (!silent) report('Not signed in', error: true);
       return;
     }
 
-    try {
-      // Get current user
-      final user = ref.read(firebaseAuthProvider).currentUser;
-      if (user == null) {
-        if (!silent) _showErrorSnackBar(context, 'Not signed in');
-        return;
-      }
-
-      final repository = ref.read(songRepositoryProvider);
-      final toWrite = await _rebaseOnLatest(
-        repository,
-        updatedSong,
-        bandId: state.sourceBandId,
-        uid: user.uid,
-      );
-      await awaitServerAck(
-        state.sourceBandId != null
-            ? repository.updateBandSong(toWrite, state.sourceBandId!)
-            : repository.updateSong(toWrite, uid: user.uid),
-      );
-      await _refreshSavedRevision(
-        repository,
-        updatedSong,
-        bandId: state.sourceBandId,
-        uid: user.uid,
-      );
-
-      if (!context.mounted || silent) return;
-      _showSuccessSnackBar(
-        context,
-        "Saved metronome settings to '${updatedSong.title}'",
-      );
-    } catch (e, stack) {
-      final message = userMessage(
-        e,
-        what: 'Could not save metronome settings.',
-        stackTrace: stack,
-      );
-      if (!context.mounted) {
-        // The debounced auto-save regularly fires after navigating away —
-        // the root messenger keeps the failure visible instead of dropping it.
-        showGlobalSnackBar(message, error: true);
-        return;
-      }
-      _showErrorSnackBar(context, message);
+    final updatedSong = song.copyWith(
+      accentBeats: from.accentBeats,
+      regularBeats: from.regularBeats,
+      beatModes: from.beatModes,
+      ourBPM: from.bpm,
+      updatedAt: DateTime.now(),
+    );
+    if (_container.read(metronomeProvider).activeSong?.id == song.id) {
+      _metronome.replaceActiveSong(updatedSong);
     }
+
+    final repository = _container.read(songRepositoryProvider);
+    final bandId = from.sourceBandId;
+    final result = await _container
+        .read(savesProvider.notifier)
+        .save(
+          account: user.uid,
+          id: 'tempo-${song.id}',
+          what: 'Tempo of "${song.title}"',
+          text: '${from.bpm} BPM',
+          write: () async {
+            final toWrite = await _rebaseOnLatest(
+              repository,
+              updatedSong,
+              bandId: bandId,
+              uid: user.uid,
+            );
+            await (bandId != null
+                ? repository.updateBandSong(toWrite, bandId)
+                : repository.updateSong(toWrite, uid: user.uid));
+          },
+        );
+    if (result.state == SaveState.notSaved) {
+      report(result.message, error: true);
+      return;
+    }
+    await _refreshSavedRevision(
+      repository,
+      updatedSong,
+      bandId: bandId,
+      uid: user.uid,
+    );
+    if (silent) return;
+    report(
+      result.state == SaveState.synced
+          ? "Saved metronome settings to '${updatedSong.title}'"
+          : result.message,
+      error: false,
+    );
   }
 
   /// The song as stored now, with only this screen's fields (tempo, meter,
@@ -450,16 +526,14 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
           ? await repository.getBandSongs(bandId)
           : await repository.getSongs(uid);
       final fresh = songs.where((song) => song.id == saved.id).firstOrNull;
-      final active = ref.read(metronomeProvider).activeSong;
+      final active = _container.read(metronomeProvider).activeSong;
       if (fresh == null || active == null || active.id != saved.id) return;
-      ref
-          .read(metronomeProvider.notifier)
-          .replaceActiveSong(
-            active.copyWith(
-              latestCommitId: fresh.latestCommitId,
-              libraryBaseRevision: fresh.libraryBaseRevision,
-            ),
-          );
+      _metronome.replaceActiveSong(
+        active.copyWith(
+          latestCommitId: fresh.latestCommitId,
+          libraryBaseRevision: fresh.libraryBaseRevision,
+        ),
+      );
     } on Object {
       // Best effort: the next save surfaces a real conflict honestly.
     }
@@ -491,9 +565,13 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     );
   }
 
-  void _navigateToSaveSong(BuildContext context, MetronomeState state) {
+  void _navigateToSaveSong(
+    BuildContext context,
+    MetronomeState state,
+    String? bandId,
+  ) {
     context.goAddSong(
-      bandId: state.sourceBandId,
+      bandId: bandId,
       initialFormData: SongFormData(
         ourBpm: state.bpm.toString(),
         accentBeats: state.accentBeats,

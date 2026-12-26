@@ -1,5 +1,6 @@
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/song.dart';
+import 'package:flowgroove/models/tempo_ramp.dart';
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
@@ -7,12 +8,14 @@ import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/repositories/repositories.dart';
 import 'package:flowgroove/screens/metronome_screen.dart';
+import 'package:flowgroove/services/save_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/metronome_test_runtime.dart';
 import '../helpers/mocks.mocks.dart';
@@ -52,6 +55,7 @@ void main() {
     );
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       runtime = MetronomeTestRuntime();
       mockAuth = MockFirebaseAuth();
       mockFirebaseUser = MockUser();
@@ -290,5 +294,140 @@ void main() {
         verifyNever(mockSongRepository.updateBandSong(any, any));
       },
     );
+
+    testWidgets('a running ramp, or one just stopped, saves nothing', (
+      tester,
+    ) async {
+      await pumpLoadedScreen(
+        tester,
+        song: buildSong(),
+        extraOverrides: const [],
+      );
+      final metronome = container.read(metronomeProvider.notifier);
+
+      metronome.startTempoRamp(
+        const TempoRamp(
+          id: 'ramp',
+          name: 'Ramp',
+          startBpm: 60,
+          targetBpm: 120,
+          stepBpm: 5,
+          cadence: TempoRampCadence.bars,
+          every: 1,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 3));
+      metronome.stopTempoRamp();
+      await tester.pump(const Duration(seconds: 3));
+
+      verifyNever(mockSongRepository.updateSong(any, uid: anyNamed('uid')));
+    });
+
+    testWidgets('leaving at once still saves the new tempo', (tester) async {
+      await pumpLoadedScreen(
+        tester,
+        song: buildSong(),
+        extraOverrides: const [],
+      );
+
+      container.read(metronomeProvider.notifier).setBpm(140);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: SizedBox()),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 3));
+
+      final saved = verify(mockSongRepository.updateSong(captureAny, uid: uid))
+          .captured
+          .cast<Song>();
+      expect(saved.single.ourBPM, 140);
+    });
+
+    testWidgets('loading another song at once still saves the first one', (
+      tester,
+    ) async {
+      await pumpLoadedScreen(
+        tester,
+        song: buildSong(),
+        extraOverrides: const [],
+      );
+      final metronome = container.read(metronomeProvider.notifier);
+
+      metronome.setBpm(140);
+      await tester.pump(const Duration(milliseconds: 500));
+      metronome.loadSongTempo(
+        buildSong(ourBPM: 90).copyWith(id: 'song-2', title: 'Next Song'),
+      );
+      await tester.pump(const Duration(seconds: 3));
+
+      final saved = verify(mockSongRepository.updateSong(captureAny, uid: uid))
+          .captured
+          .cast<Song>();
+      expect(saved.single.id, 'song-1');
+      expect(saved.single.ourBPM, 140);
+      expect(container.read(metronomeProvider).activeSong!.id, 'song-2');
+    });
+
+    testWidgets('a refused tempo is kept and reported', (tester) async {
+      when(mockSongRepository.updateSong(any, uid: anyNamed('uid')))
+          .thenAnswer((_) async => throw Exception('refused'));
+      await pumpLoadedScreen(
+        tester,
+        song: buildSong(),
+        extraOverrides: [
+          currentUserProvider.overrideWithValue(
+            AsyncValue.data(mockFirebaseUser),
+          ),
+          isDemoUserProvider.overrideWith((ref) => false),
+        ],
+      );
+      final saves = container.listen(savesProvider, (_, _) {});
+
+      container.read(metronomeProvider.notifier).setBpm(140);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: SizedBox()),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 3));
+
+      verify(mockSongRepository.updateSong(any, uid: uid)).called(1);
+      expect(saves.read().refused.single.text, '140 BPM');
+    });
+
+    testWidgets('Save New Song is offered with no song loaded', (tester) async {
+      container = ProviderContainer(
+        // Firebase is not there in a test; do not keep retrying.
+        retry: (_, _) => null,
+        overrides: [
+          ...runtime.overrides,
+          appUserProvider.overrideWith(
+            () => _TestAppUserNotifier(
+              AppUser(uid: uid, createdAt: DateTime(2024)),
+            ),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: MetronomeScreen()),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+
+      final row = find.ancestor(
+        of: find.text('Save New Song'),
+        matching: find.byType(ListTile),
+      );
+      expect(tester.widget<ListTile>(row).onTap, isNotNull);
+    });
   });
 }
