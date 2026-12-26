@@ -98,16 +98,20 @@ class FakeMetronomePlaybackClient implements MetronomePlaybackClient {
   bool isRunning = false;
   MetronomePlaybackConfig? lastConfig;
   MetronomePlaybackTickCallback? _onTick;
-  void Function()? _onStopped;
+  ClickStoppedCallback? _onStopped;
+
+  /// Thrown by [start], like an engine that finds no sound output.
+  Error? startError;
 
   @override
   Future<void> start(
     MetronomePlaybackConfig config, {
     required MetronomePlaybackTickCallback onTick,
-    void Function()? onStopped,
+    ClickStoppedCallback? onStopped,
     int initialTick = -1,
   }) async {
     startCalls += 1;
+    if (startError case final error?) throw error;
     isRunning = true;
     lastConfig = config;
     _onTick = onTick;
@@ -147,8 +151,8 @@ class FakeMetronomePlaybackClient implements MetronomePlaybackClient {
     onTick(config.tickForIndex(index));
   }
 
-  void emitStopped() {
-    _onStopped?.call();
+  void emitStopped([ClickStopReason? reason]) {
+    _onStopped?.call(reason);
   }
 }
 

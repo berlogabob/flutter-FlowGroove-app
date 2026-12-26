@@ -25,6 +25,7 @@ import '../../services/audio/audio_focus_manager.dart';
 import '../../services/last_practice_context.dart';
 import '../../services/metronome_preferences.dart';
 import '../../services/wakelock_controller.dart';
+import '../../utils/snackbar.dart';
 import '../haptics_provider.dart';
 import '../permissions_provider.dart';
 import 'metronome_queue_sync.dart';
@@ -47,6 +48,9 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   Timer? _debounceTimer;
   bool _debouncePending = false;
   Timer? _rampTimer;
+
+  /// Counts the starts, so that a late one does not touch the next.
+  int _run = 0;
   MetronomeSession? _activeSession;
   Stopwatch? _sessionStopwatch;
 
@@ -105,13 +109,17 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     if (!state.isPlaying) return;
 
     unawaited(_playbackClient.stop());
+    _leavePlaying(MetronomeSessionCompletion.stopped);
+  }
 
+  /// Everything that ends with the click, whoever stopped it.
+  void _leavePlaying(MetronomeSessionCompletion completion) {
     state = state.copyWith(
       isPlaying: false,
       currentBeat: 0,
       playbackPhase: MetronomePlaybackPhase.stopped,
     );
-    _finishSession(MetronomeSessionCompletion.stopped);
+    _finishSession(completion);
     stopTempoRamp();
 
     // Apply any live setlist update that arrived while we were playing.
@@ -651,16 +659,22 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
   int _clampBeats(int count) => count.clamp(1, 12);
 
   Future<void> _startPlaybackSafely({required int initialTick}) async {
+    final run = ++_run;
     try {
       await _ensureNotificationPermission();
+      // Stopped, or started again, while the permission was being asked.
+      if (run != _run || !ref.mounted || !state.isPlaying) return;
       await _playbackClient.start(
         MetronomePlaybackConfig.fromState(state),
         onTick: _handlePlaybackTick,
-        onStopped: ([_]) => _handlePlaybackStopped(),
+        onStopped: _handlePlaybackStopped,
         initialTick: initialTick,
       );
     } catch (error) {
       debugPrint('[MetronomeNotifier] Playback start failed: $error');
+      if (run != _run || !ref.mounted || !state.isPlaying) return;
+      unawaited(_playbackClient.stop().catchError((Object _) {}));
+      _handlePlaybackStopped(ClickStopReason.cannotStart);
     }
   }
 
@@ -729,11 +743,22 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     );
   }
 
-  void _handlePlaybackStopped() {
-    if (!state.isPlaying) return;
-    state = state.copyWith(isPlaying: false, currentBeat: 0);
-    _finishSession(MetronomeSessionCompletion.playbackError);
-    unawaited(_wakelock.disable());
+  void _handlePlaybackStopped([ClickStopReason? reason]) {
+    if (!ref.mounted || !state.isPlaying) return;
+    _leavePlaying(MetronomeSessionCompletion.playbackError);
+    // No reason: Stop in the phone's notification, which needs no message.
+    if (reason == null) return;
+    showGlobalSnackBar(switch (reason) {
+      ClickStopReason.cannotStart => "The click couldn't start. Try again.",
+      ClickStopReason.blocked =>
+        'The sound is blocked. Allow sound, then press play.',
+      ClickStopReason.outputLost =>
+        'The sound output was lost. Press play to go on.',
+      ClickStopReason.interrupted =>
+        'Another app took the sound. Press play to go on.',
+      ClickStopReason.stoppedBySystem =>
+        'The system stopped the click. Press play to go on.',
+    }, error: true);
   }
 
   void _cleanup() {

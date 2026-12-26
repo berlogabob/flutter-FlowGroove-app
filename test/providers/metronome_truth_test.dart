@@ -1,11 +1,15 @@
 import 'package:flowgroove/models/beat_mode.dart';
+import 'package:flowgroove/models/metronome_runtime_state.dart';
 import 'package:flowgroove/models/metronome_state.dart';
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/tempo_ramp.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
+import 'package:flowgroove/providers/metronome_runtime_providers.dart';
+import 'package:flowgroove/utils/snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/metronome_test_runtime.dart';
@@ -170,6 +174,77 @@ void main() {
       metronome().loadSongTempo(_song('b', accentBeats: 99, regularBeats: -1));
       expect(state().accentBeats, 12);
       expect(state().regularBeats, 1);
+    });
+  });
+
+  group('when the sound fails', () {
+    Future<void> pumpApp(WidgetTester tester) => tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: rootScaffoldMessengerKey,
+        home: const Scaffold(),
+      ),
+    );
+
+    final noPermissionAsked = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    void expectStopped() {
+      expect(state().isPlaying, isFalse);
+      expect(state().playbackPhase, MetronomePlaybackPhase.stopped);
+      expect(state().activeTempoRamp, isNull);
+      expect(runtime.wakelock.isEnabled, isFalse);
+    }
+
+    testWidgets('at the start: Stopped, and it says so', (tester) async {
+      await pumpApp(tester);
+      runtime.playback.startError = StateError('no output');
+      metronome().start();
+      await tester.pumpAndSettle();
+      expectStopped();
+      expect(find.text("The click couldn't start. Try again."), findsOneWidget);
+
+      // The next try plays.
+      runtime.playback.startError = null;
+      metronome().start();
+      await tester.pump();
+      expect(state().isPlaying, isTrue);
+      expect(runtime.playback.isRunning, isTrue);
+      metronome().stop();
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    }, variant: noPermissionAsked);
+
+    testWidgets('while playing: Stopped, and it says why', (tester) async {
+      await pumpApp(tester);
+      metronome()
+        ..start()
+        ..startTempoRamp(_ramp(TempoRampCadence.seconds));
+      await tester.pump();
+      runtime.playback.emitTick(0);
+      runtime.playback.emitStopped(ClickStopReason.outputLost);
+      await tester.pumpAndSettle();
+      expectStopped();
+      expect(
+        find.text('The sound output was lost. Press play to go on.'),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    }, variant: noPermissionAsked);
+
+    testWidgets('Stop in the notification needs no message', (tester) async {
+      await pumpApp(tester);
+      metronome().start();
+      await tester.pump();
+      runtime.playback.emitStopped();
+      await tester.pumpAndSettle();
+      expectStopped();
+      expect(find.byType(SnackBar), findsNothing);
+    }, variant: noPermissionAsked);
+
+    test('Stop before the engine has started keeps it silent', () async {
+      metronome()
+        ..start()
+        ..stop();
+      await pumpEventQueue();
+      expect(runtime.playback.isRunning, isFalse);
     });
   });
 }
