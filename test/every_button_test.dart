@@ -27,6 +27,7 @@ import 'helpers/metronome_test_runtime.dart';
 import 'helpers/mocks.dart';
 import 'helpers/mocks.mocks.dart';
 import 'helpers/routed_test_harness.dart';
+import 'repositories/mock_repositories.dart' show MockSetlistRepository;
 
 void main() {
   final folder = walkFolder();
@@ -99,6 +100,7 @@ class _FlowGroove extends WalkApp {
       bandSongsProvider('band1').overrideWith((ref) => Stream.value(band)),
       labRepositoryProvider.overrideWith((ref) => _Lab()),
       rehearsalRepositoryProvider.overrideWith((ref) => _Rehearsals()),
+      setlistRepositoryProvider.overrideWith((ref) => MockSetlistRepository()),
       songRepositoryProvider.overrideWith((ref) => _Songs()),
     ];
     // The renders freeze the metronome and the backing track; here they run,
@@ -215,6 +217,12 @@ class _Songs extends Fake implements SongRepository {
 class _Rehearsals extends Fake implements RehearsalRepository {
   @override
   Future<void> saveRehearsal(Rehearsal rehearsal) async {}
+
+  @override
+  Future<Set<String>> saveRehearsalEdit(
+    Rehearsal edited, {
+    required Rehearsal original,
+  }) async => const {};
 
   @override
   Future<void> deleteRehearsal(String bandId, String rehearsalId) async {}

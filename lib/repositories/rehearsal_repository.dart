@@ -18,8 +18,16 @@ abstract class RehearsalRepository {
     String rehearsalId,
   );
 
-  /// Creates or updates a rehearsal.
+  /// Writes a whole rehearsal; for a new one. Edits use [saveRehearsalEdit].
   Future<void> saveRehearsal(Rehearsal rehearsal);
+
+  /// Saves what [edited] changed since [original], and nothing else, on top of
+  /// the newest stored copy. Returns, in words for the user, what someone else
+  /// had changed too; this edit's version of it was kept.
+  Future<Set<String>> saveRehearsalEdit(
+    Rehearsal edited, {
+    required Rehearsal original,
+  });
 
   /// Deletes a rehearsal.
   Future<void> deleteRehearsal(String bandId, String rehearsalId);
