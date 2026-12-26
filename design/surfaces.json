@@ -1313,11 +1313,46 @@
     "spec": "design/figcraft/specs/bpm_input_overlay_sheet_l15.json"
   },
   {
+    "key": "delay_sheet_busy",
+    "kind": "state",
+    "source": "lib/widgets/metronome/delay_sheet.dart:1",
+    "widget": "Sound delay: Metronome plays",
+    "spec": "design/figcraft/specs/delay_sheet_busy.json"
+  },
+  {
+    "key": "delay_sheet_click",
+    "kind": "state",
+    "source": "lib/widgets/metronome/delay_sheet.dart:1",
+    "widget": "Sound delay: Checking",
+    "spec": "design/figcraft/specs/delay_sheet_click.json"
+  },
+  {
+    "key": "delay_sheet_done",
+    "kind": "state",
+    "source": "lib/widgets/metronome/delay_sheet.dart:1",
+    "widget": "Sound delay: After the test",
+    "spec": "design/figcraft/specs/delay_sheet_done.json"
+  },
+  {
+    "key": "delay_sheet_testing",
+    "kind": "state",
+    "source": "lib/widgets/metronome/delay_sheet.dart:1",
+    "widget": "Sound delay: Testing",
+    "spec": "design/figcraft/specs/delay_sheet_testing.json"
+  },
+  {
+    "key": "delay_sheet_web",
+    "kind": "state",
+    "source": "lib/widgets/metronome/delay_sheet.dart:1",
+    "widget": "Sound delay: Browser",
+    "spec": "design/figcraft/specs/delay_sheet_web.json"
+  },
+  {
     "key": "delay_sheet.DelaySheet",
     "kind": "sheet",
-    "source": "lib/widgets/metronome/delay_sheet.dart:17",
+    "source": "lib/widgets/metronome/delay_sheet.dart:16",
     "widget": "DelaySheet",
-    "spec": null
+    "spec": "design/figcraft/specs/delay_sheet.json"
   },
   {
     "key": "drum_practice_panel._openEditor",

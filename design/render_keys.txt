@@ -163,3 +163,9 @@ rehearsal_detail_cancelled
 songs_list_waiting
 songs_list_not_saved
 practice_unreadable
+delay_sheet
+delay_sheet_testing
+delay_sheet_done
+delay_sheet_click
+delay_sheet_busy
+delay_sheet_web

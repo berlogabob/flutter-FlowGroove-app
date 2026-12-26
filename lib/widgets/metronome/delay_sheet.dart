@@ -11,8 +11,7 @@ import '../../theme/mono_pulse_theme.dart';
 import '../app_sheet.dart';
 import '../custom_button.dart';
 
-/// The delay test and slider for the current sound output. Only where
-/// [OutputDelayNotifier.perOutput] is true.
+/// The delay test and slider for the current sound output.
 Future<void> showDelaySheet(BuildContext context) =>
     showAppSheet<void>(context: context, builder: (_) => const DelaySheet());
 
@@ -225,11 +224,17 @@ class _DelaySheetState extends ConsumerState<DelaySheet> {
             const SizedBox(height: MonoPulseSpacing.md),
             Semantics(
               liveRegion: true,
-              // The line break keeps the place of a second line.
-              child: Text(
-                '${busy ? 'Stop the metronome to test. The slider works while '
-                          'it plays.' : _message}\n',
-                maxLines: 2,
+              child: Stack(
+                children: [
+                  // Keeps the place of a second line.
+                  const ExcludeSemantics(child: Text('\n')),
+                  Text(
+                    busy
+                        ? 'Stop the metronome to test. The slider works while it plays.'
+                        : _message,
+                    maxLines: 2,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: MonoPulseSpacing.md),

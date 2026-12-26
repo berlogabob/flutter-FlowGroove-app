@@ -108,7 +108,6 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
     final keepScreenOn = ref.watch(keepScreenOnProvider);
     final haptics = ref.watch(hapticsEnabledProvider);
     final delayMs = ref.watch(outputDelayProvider).delayMs;
-    final outputDelay = ref.read(outputDelayProvider.notifier);
     final analyticsConsent = ref.watch(analyticsConsentProvider);
     final themeMode = ref.watch(themeModeProvider);
 
@@ -256,30 +255,22 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen>
                   Icons.timer_outlined,
                   color: MonoPulseColors.accentOrange,
                 ),
-                title: const Text('Audio latency offset'),
+                title: const Text('Sound delay'),
                 subtitle: const Text(
                   'Shift the metronome click if your audio route lags',
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      tooltip: 'Decrease latency',
-                      icon: const Icon(Icons.remove),
-                      onPressed: () => outputDelay.set(delayMs - 10),
+                    Text(
+                      '$delayMs ms',
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    Text('$delayMs ms'),
-                    IconButton(
-                      tooltip: 'Increase latency',
-                      icon: const Icon(Icons.add),
-                      onPressed: () => outputDelay.set(delayMs + 10),
-                    ),
+                    const SizedBox(width: MonoPulseSpacing.sm),
+                    const Icon(Icons.chevron_right),
                   ],
                 ),
-                // Without an output of its own a delay cannot be tested.
-                onTap: outputDelay.perOutput
-                    ? () => showDelaySheet(context)
-                    : null,
+                onTap: () => showDelaySheet(context),
               ),
               if (_isAndroid)
                 ListTile(

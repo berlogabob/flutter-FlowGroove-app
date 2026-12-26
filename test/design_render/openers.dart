@@ -61,6 +61,7 @@ import 'package:flowgroove/widgets/confirmation_dialog.dart';
 import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flowgroove/widgets/metronome/backing_sheet.dart';
 import 'package:flowgroove/widgets/metronome/bpm_input_overlay.dart';
+import 'package:flowgroove/widgets/metronome/delay_sheet.dart';
 import 'package:flowgroove/widgets/metronome/drum_practice_panel.dart';
 import 'package:flowgroove/widgets/metronome/metronome_sheets.dart';
 import 'package:flowgroove/widgets/metronome/reliability_sheet.dart';
@@ -234,7 +235,48 @@ Opener _createSetlist({required bool date}) => Opener(
   },
 );
 
+/// The Sound delay sheet, with one of its buttons pressed.
+Opener _soundDelay({String? press}) => Opener(
+  (context, _, _) => showDelaySheet(context),
+  route: '/main/settings',
+  then: press == null
+      ? null
+      : (tester) async {
+          await tester.tap(find.text(press));
+          renderDelayClick.emitTick(0);
+        },
+);
+
+/// Real path: the whole tap test, every tap 240 ms late.
+Opener _soundDelayTested() {
+  var now = 0;
+  return Opener(
+    (context, _, _) => showAppSheet<void>(
+      context: context,
+      builder: (_) => DelaySheet(now: () => now),
+    ),
+    route: '/main/settings',
+    then: (tester) async {
+      await tester.tap(find.text('Start the test'));
+      await tester.pump();
+      for (var i = 0; i < 12; i++) {
+        renderDelayClick.emitTick(i);
+        now += 240;
+        await tester.tap(find.text('Tap here'));
+        now += 760;
+      }
+      await tester.pump(const Duration(seconds: 30));
+    },
+  );
+}
+
 final kOpeners = <String, Opener>{
+  'delay_sheet': _soundDelay(),
+  'delay_sheet_testing': _soundDelay(press: 'Start the test'),
+  'delay_sheet_done': _soundDelayTested(),
+  'delay_sheet_click': _soundDelay(press: 'Play the click'),
+  'delay_sheet_busy': _soundDelay(),
+  'delay_sheet_web': _soundDelay(),
   'live_follow': _liveFollow(),
   'live_follow_nearly': _liveFollow(),
   'live_follow_out': _liveFollow(),

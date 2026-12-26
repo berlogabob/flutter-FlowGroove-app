@@ -22,5 +22,6 @@ Settings sits right under your profile.
   app; switch it off any time and nothing is sent.
 - **AI access (MCP)** — create API keys to connect your own AI
   (see [AI & Import](../ai-and-import/)).
-- **Audio latency offset** — if your Bluetooth speaker makes the metronome
-  click feel late, nudge it here (±10 ms steps).
+- **Sound delay** — if Bluetooth headphones or a speaker make the metronome
+  click feel late, tap along for 30 seconds or move the slider. The delay is
+  kept for each output, on this device.

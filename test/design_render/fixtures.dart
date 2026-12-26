@@ -29,6 +29,7 @@ import 'package:flowgroove/providers/data/drum_practice_provider.dart';
 import 'package:flowgroove/repositories/live_session_repository.dart';
 import 'package:flowgroove/repositories/metronome_session_repository.dart';
 import 'package:flowgroove/repositories/setlist_repository.dart';
+import 'package:flowgroove/services/audio/engine/latency_calibration.dart';
 import 'package:flowgroove/services/audio/midi/drum_map.dart';
 import 'package:flowgroove/services/audio/midi/drum_player.dart';
 import 'package:flowgroove/providers/data/midi_song_provider.dart';
@@ -38,6 +39,8 @@ import 'package:flowgroove/providers/haptics_provider.dart';
 import 'package:flowgroove/providers/homework_provider.dart';
 import 'package:flowgroove/providers/keep_screen_on_provider.dart';
 import 'package:flowgroove/providers/live_session_providers.dart';
+import 'package:flowgroove/providers/metronome_runtime_providers.dart';
+import 'package:flowgroove/providers/output_delay_provider.dart';
 import 'package:flowgroove/providers/practice_stats_provider.dart';
 import 'package:flowgroove/providers/theme_mode_provider.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
@@ -679,7 +682,50 @@ class _TunerIn extends TunerNotifier {
   Future<void> stopAll() async {}
 }
 
+/// What the click of the Sound delay sheet plays on; an opener makes it tick.
+late FakeMetronomePlaybackClient renderDelayClick;
+
+/// The Sound delay sheet with wireless headphones on.
+List<Object> _soundDelay({int ms = 0, bool isWeb = false}) {
+  renderDelayClick = FakeMetronomePlaybackClient();
+  return [
+    metronomePlaybackClientProvider.overrideWithValue(renderDelayClick),
+    outputDelayProvider.overrideWith(
+      () => _RenderOutputDelay(ms, isWeb: isWeb),
+    ),
+  ];
+}
+
+class _RenderOutputDelay extends OutputDelayNotifier {
+  _RenderOutputDelay(this._ms, {required super.isWeb});
+
+  final int _ms;
+
+  @override
+  OutputDelay build() => (
+    output: (
+      route: AudioRoute.bluetooth,
+      name: isWeb ? '' : 'Travel Headphones',
+    ),
+    delayMs: _ms,
+  );
+}
+
+class _PlayingMetronome extends MetronomeNotifier {
+  @override
+  MetronomeState build() => MetronomeState.initial().copyWith(isPlaying: true);
+}
+
 final Map<String, List<Object> Function()> kKeyOverrides = {
+  'delay_sheet': _soundDelay,
+  'delay_sheet_testing': _soundDelay,
+  'delay_sheet_done': _soundDelay,
+  'delay_sheet_click': () => _soundDelay(ms: 240),
+  'delay_sheet_busy': () => [
+    ..._soundDelay(ms: 240),
+    metronomeProvider.overrideWith(_PlayingMetronome.new),
+  ],
+  'delay_sheet_web': () => _soundDelay(isWeb: true),
   'live_follow': _live,
   'live_follow_nearly': () => _live(roundTrip: 120),
   'live_follow_out': () => _live(roundTrip: null),

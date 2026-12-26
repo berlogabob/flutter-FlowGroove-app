@@ -109,28 +109,27 @@ void main() {
     expect(controller.isEnabled, isFalse);
   });
 
-  testWidgets(
-    'no battery setup tile is shown off Android, including web',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = kIsWeb
-          ? TargetPlatform.android
-          : TargetPlatform.iOS;
-      SharedPreferences.setMockInitialValues({});
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: AppSettingsScreen())),
-      );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Audio latency offset'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Keep timing reliable'), findsNothing);
-      expect(find.textContaining('Checking —'), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      debugDefaultTargetPlatformOverride = null;
-    },
-  );
+  testWidgets('no battery setup tile is shown off Android, including web', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = kIsWeb
+        ? TargetPlatform.android
+        : TargetPlatform.iOS;
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: AppSettingsScreen())),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Sound delay'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Keep timing reliable'), findsNothing);
+    expect(find.textContaining('Checking —'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   testWidgets('Android tile checks state and requests only when tapped', (
     tester,
