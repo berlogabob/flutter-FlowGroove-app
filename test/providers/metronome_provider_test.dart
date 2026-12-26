@@ -464,7 +464,7 @@ void main() {
 
         final state = container.read(metronomeProvider);
         expect(state.loadedSetlist, equals(setlist));
-        // Note: loadedSong may or may not be cleared depending on implementation
+        expect(state.loadedSong, isNull);
       });
     });
 
