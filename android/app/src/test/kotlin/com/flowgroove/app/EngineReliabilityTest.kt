@@ -1,7 +1,11 @@
 package com.flowgroove.app
 
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,5 +50,27 @@ class EngineReliabilityTest {
         assertEquals(90.0, taken.bpm, 0.0)
         assertTrue(taken.resetPhase)
         assertNull(pending.take())
+    }
+
+    @Test
+    fun theSyncRecordingIsWrittenAwayFromTheSoundThread() {
+        val wav = File.createTempFile("sync_capture", ".wav")
+        val done = CountDownLatch(1)
+        var writer: Thread? = null
+        val file = object : File(wav.path) {
+            override fun getParentFile(): File? {
+                writer = Thread.currentThread()
+                done.countDown()
+                return super.getParentFile()
+            }
+        }
+        val capture = SyncCapture(file, sampleRate = 48_000, maxFrames = 4)
+        assertTrue(capture.add(shortArrayOf(1, 9, 2, 9, 3, 9, 4, 9), channels = 2))
+        capture.finish()
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertNotEquals(Thread.currentThread(), writer)
+        writer!!.join(5_000)
+        assertEquals(listOf<Byte>(1, 0, 2, 0, 3, 0, 4, 0), wav.readBytes().drop(44))
+        wav.delete()
     }
 }

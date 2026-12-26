@@ -529,8 +529,8 @@ internal class AndroidMetronomeEngine(
             }
             AndroidMetronomeEngine.syncCapture?.let {
                 if (it.add(pcm, channelCount)) {
-                    it.finish()
                     AndroidMetronomeEngine.syncCapture = null
+                    it.finish()
                 }
             }
             var offset = 0
@@ -625,8 +625,8 @@ internal class AndroidMetronomeEngine(
             }
         } finally {
             AndroidMetronomeEngine.syncCapture?.let {
-                it.finish()
                 AndroidMetronomeEngine.syncCapture = null
+                it.finish()
             }
             running.set(false)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
