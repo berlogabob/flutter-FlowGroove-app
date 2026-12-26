@@ -459,7 +459,7 @@
   {
     "key": "file_actions.ConfirmationDialog#3",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions/file_actions.dart:446",
+    "source": "lib/screens/practice_regions/file_actions.dart:448",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
@@ -611,72 +611,72 @@
     "spec": "design/figcraft/specs/song_map_tempo_light.json"
   },
   {
+    "key": "practice_regions_screen.ConfirmationDialog",
+    "kind": "dialog",
+    "source": "lib/screens/practice_regions_screen.dart:1070",
+    "widget": "ConfirmationDialog",
+    "spec": "design/figcraft/specs/practice_regions_replace_n_regions.json"
+  },
+  {
     "key": "practice_regions_replace_n_regions",
     "kind": "state",
-    "source": "lib/screens/practice_regions_screen.dart:1061",
+    "source": "lib/screens/practice_regions_screen.dart:1070",
     "widget": "Practice regions: Replace N regions?",
     "spec": "design/figcraft/specs/practice_regions_replace_n_regions.json"
   },
   {
-    "key": "practice_regions_screen.ConfirmationDialog",
-    "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:1062",
-    "widget": "ConfirmationDialog",
-    "spec": "design/figcraft/specs/practice_regions_replace_n_regions.json"
-  },
-  {
-    "key": "practice_regions_fine_tune",
-    "kind": "state",
-    "source": "lib/screens/practice_regions_screen.dart:1208",
-    "widget": "Practice regions: Fine-tune",
-    "spec": "design/figcraft/specs/practice_regions_fine_tune.json"
-  },
-  {
     "key": "practice_regions_screen.playSeam",
     "kind": "sheet",
-    "source": "lib/screens/practice_regions_screen.dart:1209",
+    "source": "lib/screens/practice_regions_screen.dart:1217",
     "widget": "playSeam",
     "spec": "design/figcraft/specs/practice_regions_fine_tune.json"
   },
   {
-    "key": "practice_regions_save_new_section_map",
+    "key": "practice_regions_fine_tune",
     "kind": "state",
-    "source": "lib/screens/practice_regions_screen.dart:2123",
-    "widget": "Practice regions: Save the new section map?",
-    "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
+    "source": "lib/screens/practice_regions_screen.dart:1217",
+    "widget": "Practice regions: Fine-tune",
+    "spec": "design/figcraft/specs/practice_regions_fine_tune.json"
   },
   {
     "key": "practice_regions_screen._leaveWithCandidate",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2125",
+    "source": "lib/screens/practice_regions_screen.dart:2133",
     "widget": "_leaveWithCandidate",
     "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
   },
   {
-    "key": "practice_regions_replace_n_sections",
+    "key": "practice_regions_save_new_section_map",
     "kind": "state",
-    "source": "lib/screens/practice_regions_screen.dart:2275",
-    "widget": "Practice regions: Replace N sections?",
-    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
+    "source": "lib/screens/practice_regions_screen.dart:2133",
+    "widget": "Practice regions: Save the new section map?",
+    "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
   },
   {
     "key": "practice_regions_screen.ConfirmationDialog#2",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2278",
+    "source": "lib/screens/practice_regions_screen.dart:2286",
     "widget": "ConfirmationDialog",
+    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
+  },
+  {
+    "key": "practice_regions_replace_n_sections",
+    "kind": "state",
+    "source": "lib/screens/practice_regions_screen.dart:2286",
+    "widget": "Practice regions: Replace N sections?",
     "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
   },
   {
     "key": "practice_regions_screen._playbackOptions",
     "kind": "sheet",
-    "source": "lib/screens/practice_regions_screen.dart:2987",
+    "source": "lib/screens/practice_regions_screen.dart:2995",
     "widget": "_playbackOptions",
     "spec": "design/figcraft/specs/practice_regions_speed_n.json"
   },
   {
     "key": "practice_regions_speed_n",
     "kind": "state",
-    "source": "lib/screens/practice_regions_screen.dart:2987",
+    "source": "lib/screens/practice_regions_screen.dart:2995",
     "widget": "Practice regions: Speed N%",
     "spec": "design/figcraft/specs/practice_regions_speed_n.json"
   },
@@ -736,21 +736,21 @@
   {
     "key": "recorder_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/recorder_screen.dart:170",
+    "source": "lib/screens/recorder_screen.dart:192",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "recorder_screen._linkToSong",
     "kind": "sheet",
-    "source": "lib/screens/recorder_screen.dart:312",
+    "source": "lib/screens/recorder_screen.dart:339",
     "widget": "_linkToSong",
     "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
   },
   {
     "key": "recorder_link_recording_to_song",
     "kind": "state",
-    "source": "lib/screens/recorder_screen.dart:312",
+    "source": "lib/screens/recorder_screen.dart:339",
     "widget": "Recorder: Link recording to song",
     "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
   },
@@ -997,39 +997,46 @@
     "spec": "design/figcraft/specs/performance_sheet_you_already_have_a_song_map.json"
   },
   {
+    "key": "song_lab_screen.MidiSongPanel",
+    "kind": "sheet",
+    "source": "lib/screens/songs/song_lab_screen.dart:1037",
+    "widget": "MidiSongPanel",
+    "spec": "design/figcraft/specs/midi_song_panel.json"
+  },
+  {
     "key": "song_lab_screen.build",
     "kind": "system",
-    "source": "lib/screens/songs/song_lab_screen.dart:1101",
+    "source": "lib/screens/songs/song_lab_screen.dart:1345",
     "widget": "build",
     "spec": null
   },
   {
     "key": "song_lab_screen._migrateNotesIfNeeded",
     "kind": "sheet",
-    "source": "lib/screens/songs/song_lab_screen.dart:150",
+    "source": "lib/screens/songs/song_lab_screen.dart:169",
     "widget": "_migrateNotesIfNeeded",
     "spec": "design/figcraft/specs/song_lab_sheet_l144.json"
   },
   {
     "key": "song_lab_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/songs/song_lab_screen.dart:260",
+    "source": "lib/screens/songs/song_lab_screen.dart:378",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
-    "key": "song_lab_screen._composeTask",
+    "key": "song_lab_screen._saveVersion",
     "kind": "sheet",
-    "source": "lib/screens/songs/song_lab_screen.dart:708",
-    "widget": "_composeTask",
-    "spec": "design/figcraft/specs/song_lab_sheet_l664.json"
+    "source": "lib/screens/songs/song_lab_screen.dart:488",
+    "widget": "_saveVersion",
+    "spec": "design/figcraft/specs/song_lab_sheet_l332.json"
   },
   {
-    "key": "song_lab_screen.MidiSongPanel",
+    "key": "song_lab_screen._composeTask",
     "kind": "sheet",
-    "source": "lib/screens/songs/song_lab_screen.dart:838",
-    "widget": "MidiSongPanel",
-    "spec": "design/figcraft/specs/midi_song_panel.json"
+    "source": "lib/screens/songs/song_lab_screen.dart:899",
+    "widget": "_composeTask",
+    "spec": "design/figcraft/specs/song_lab_sheet_l664.json"
   },
   {
     "key": "songs_list_screen.SongImportDialog",
@@ -1224,7 +1231,7 @@
   {
     "key": "arrangement_sheet.build",
     "kind": "sheet",
-    "source": "lib/widgets/midi/arrangement_sheet.dart:143",
+    "source": "lib/widgets/midi/arrangement_sheet.dart:146",
     "widget": "build",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },
@@ -1238,21 +1245,21 @@
   {
     "key": "midi_song_panel.build",
     "kind": "sheet",
-    "source": "lib/widgets/midi/midi_song_panel.dart:49",
+    "source": "lib/widgets/midi/midi_song_panel.dart:52",
     "widget": "build",
     "spec": "design/figcraft/specs/midi_song_panel.json"
   },
   {
     "key": "launchpad_view.NoteEditorSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:325",
+    "source": "lib/widgets/practice/launchpad_view.dart:328",
     "widget": "NoteEditorSheet",
     "spec": "design/figcraft/specs/note_editor_sheet.json"
   },
   {
     "key": "launchpad_view.ArrangementSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:527",
+    "source": "lib/widgets/practice/launchpad_view.dart:530",
     "widget": "ArrangementSheet",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },
