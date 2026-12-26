@@ -142,6 +142,7 @@ class FirestoreLabRepository {
     if (!labUpdateNeedsStored(update)) return doc.update(_fields(update));
     await savePatch(
       doc: doc,
+      account: null, // Not numbered, so nothing to keep.
       changes: (stored) => _merged(before, after, stored),
       numbered: false,
     );

@@ -163,6 +163,7 @@ class FirestoreRehearsalRepository implements RehearsalRepository {
       _requireAuth();
       await savePatch(
         doc: _col(edited.bandId).doc(edited.id),
+        account: _auth.currentUser?.uid,
         changes: changes,
         ask: AskAboutTexts(_textWords, before: before, after: after),
         restore: after,

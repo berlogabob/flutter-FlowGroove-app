@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/api_error.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
+import 'package:flowgroove/repositories/doc_patch.dart' show savePatch;
 import 'package:flowgroove/repositories/firestore_timeout.dart';
+import 'package:flowgroove/repositories/waiting_edits.dart';
 import 'package:flowgroove/services/connectivity_service.dart';
 import 'package:flowgroove/services/save_state.dart';
 import 'package:flowgroove/utils/snackbar.dart';
@@ -13,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../helpers/two_phones.dart' show signedIn;
+import '../helpers/two_phones.dart';
 
 final _denied = ApiError.permission(message: 'You may not change this.');
 
@@ -24,12 +26,17 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   /// A page of the app, freshly started by [uid].
-  Future<void> start(WidgetTester tester, {String uid = 'u1'}) async {
+  Future<void> start(
+    WidgetTester tester, {
+    String uid = 'u1',
+    FakePhone? phone,
+  }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     SharedPreferences.resetStatic();
     container = ProviderContainer(
       overrides: [
         offlineProvider.overrideWithValue(false),
+        if (phone != null) firebaseFirestoreProvider.overrideWithValue(phone),
         currentUserProvider.overrideWithValue(
           AsyncValue<User?>.data(signedIn(uid).currentUser),
         ),
@@ -129,6 +136,46 @@ void main() {
     expect(kept(), ['All my words']);
     expect(find.textContaining('is not saved'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an edit refused after a restart is shown to its author only', (
+    tester,
+  ) async {
+    deviceNetwork('wifi');
+    const path = 'bands/b1/setlists/l1';
+    final server = FakeServer()
+      ..checksRevision = true
+      ..put(path, {'name': 'Gig', 'description': 'Old', 'rev': 1});
+    var phone = FakePhone(server)..online = false;
+    unawaited(
+      savePatch(
+        doc: phone.doc(path),
+        account: 'u1',
+        changes: (_) => {'description': 'Mine'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    phone = phone.restarted();
+    WaitingEdit.restart();
+    server.docs[path]!.addAll({'description': 'His', 'rev': 2});
+    phone.reconnect();
+
+    await start(tester, uid: 'u2', phone: phone);
+    expect(kept(), isEmpty);
+
+    // Connected, but the server cannot be reached yet.
+    phone.online = false;
+    await start(tester, phone: phone);
+    expect(kept(), isEmpty);
+    phone.online = true;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(kept(), ['description: Mine']);
+    expect(find.text('Not saved: Setlist "Gig"'), findsOneWidget);
+    expect(server.docs[path]!['description'], 'His');
+
+    await start(tester, phone: phone);
+    expect(kept(), ['description: Mine']);
   });
 
   testWidgets('Try again sends it and clears it', (tester) async {

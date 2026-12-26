@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/auth/auth_provider.dart';
+import '../repositories/waiting_edits.dart';
 import '../utils/confirmed_write.dart';
 import '../utils/snackbar.dart';
 import '../utils/user_message.dart';
@@ -107,8 +108,9 @@ class SavesState {
 /// cannot be seen.
 ///
 /// Not a sync engine: Firestore queues the writes. After a restart it still
-/// sends them, but no longer tells us the answer, so a write refused only
-/// then is not noticed here.
+/// sends them, but no longer tells us the answer. For edits made with
+/// `savePatch` [resendWaitingEdits] then looks what became of them; a refused
+/// write of another kind is not noticed here.
 class Saves extends Notifier<SavesState> {
   static String _key(String account) => 'unsaved_texts.$account';
 
@@ -124,8 +126,43 @@ class Saves extends Notifier<SavesState> {
     final account = _account = ref.watch(
       currentUserProvider.select((user) => user.value?.uid),
     );
-    if (account != null) unawaited(_load(account));
+    if (account != null) {
+      unawaited(_load(account));
+      unawaited(_resend(account));
+    }
     return const SavesState();
+  }
+
+  final _resending = <String>{};
+
+  /// Edits from before the app was closed. Tried until there is a connection.
+  Future<void> _resend(String account) async {
+    bool signedIn() => ref.mounted && account == _account;
+    if (!_resending.add(account)) return;
+    try {
+      while (signedIn()) {
+        try {
+          return await resendWaitingEdits(
+            account: account,
+            firestore: () => ref.read(firebaseFirestoreProvider),
+            signedIn: signedIn,
+            handOver: ({required id, required what, required text}) => _edit(
+              account,
+              (items) => [
+                for (final item in items)
+                  if (item.id != id) item,
+                UnsavedText(id: id, what: what, text: text),
+              ],
+            ),
+          );
+        } catch (e) {
+          debugPrint('[Saves] waiting edits are tried again: $e');
+        }
+        await Future<void>.delayed(const Duration(minutes: 1));
+      }
+    } finally {
+      _resending.remove(account);
+    }
   }
 
   /// Runs [write] and reports where the change is after at most 10 seconds.

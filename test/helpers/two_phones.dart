@@ -37,15 +37,13 @@ class FakeServer {
   /// the database rules can.
   bool checksRevision = false;
 
-  void _check(String path, Json? before) {
-    final stored = before?['rev'];
-    final edited = docs[path]?['revOf'];
-    if (!checksRevision || stored == null || edited == null) return;
-    // An app that does not know the number leaves it as it is.
-    if (docs[path]!['rev'] == stored || edited == stored) return;
-    docs[path] = before!;
-    throw _error('permission-denied');
-  }
+  /// isMadeOnStoredCopy() in firestore.rules.
+  bool _refuses(Json? before, Json? after) =>
+      checksRevision &&
+      before != null &&
+      after?['rev'] != null &&
+      after!['rev'] != before['rev'] &&
+      after['revOf'] != before['rev'];
 
   void put(String path, Json data) => docs[path] = _copy(data);
 }
@@ -79,10 +77,34 @@ class FakePhone extends Fake implements FirebaseFirestore {
     if (writesRefused) throw _error('permission-denied');
     final before = {for (final e in server.docs.entries) e.key: _copy(e.value)};
     apply(server.docs);
-    for (final path in before.keys) {
-      server._check(path, before[path]);
+    if (before.keys.any((p) => server._refuses(before[p], server.docs[p]))) {
+      // All documents of the write or none.
+      server.docs
+        ..clear()
+        ..addAll(before);
+      throw _error('permission-denied');
     }
   }
+
+  /// The app is closed and started again: the queue is still there, but nobody
+  /// hears the answers any more.
+  FakePhone restarted() => FakePhone(server)
+    ..online = online
+    ..local.clear()
+    ..local.addAll(local)
+    .._queue.addAll([
+      for (final (apply, _) in _queue)
+        (apply, Completer<void>()..future.ignore()),
+    ]);
+
+  @override
+  Future<void> waitForPendingWrites() =>
+      Future.wait([for (final (_, done) in _queue) done.future])
+          .then((_) {}, onError: (_) {});
+
+  @override
+  DocumentReference<Json> doc(String documentPath) =>
+      _Document(this, documentPath);
 
   /// This phone receives what the server holds now.
   void sync() {
@@ -332,6 +354,11 @@ Json _deepMerge(Json old, Json body) => {
         : e.value,
 };
 
+const _increment = FieldValueType.incrementInteger;
+
+MethodChannelFieldValue _delegate(FieldValue value) =>
+    FieldValuePlatform.getDelegate(value) as MethodChannelFieldValue;
+
 void _update(Map<String, Json> docs, String path, Map<String, Object?> data) {
   final doc = docs[path];
   if (doc == null) throw _error('not-found');
@@ -342,13 +369,13 @@ void _update(Map<String, Json> docs, String path, Map<String, Object?> data) {
       if (target[part] is! Map) target[part] = <String, dynamic>{};
       target = target[part] as Json;
     }
-    if (value == FieldValue.increment(1)) {
-      target[parts.last] = (target[parts.last] as int? ?? 0) + 1;
+    if (value is FieldValue && _delegate(value).type == _increment) {
+      target[parts.last] =
+          (target[parts.last] as int? ?? 0) + (_delegate(value).value as int);
     } else if (value == FieldValue.delete()) {
       target.remove(parts.last);
     } else if (value is FieldValue) {
-      final union =
-          FieldValuePlatform.getDelegate(value) as MethodChannelFieldValue;
+      final union = _delegate(value);
       assert(union.type == FieldValueType.arrayUnion);
       target[parts.last] = {
         ...?target[parts.last] as List?,
