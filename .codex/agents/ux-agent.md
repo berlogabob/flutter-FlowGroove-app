@@ -18,12 +18,8 @@ You are UxAgent. Implement approved UX designs.
 - Ensure WCAG 2.1 AA compliance (contrast, touch targets)
 
 ### Component Library
-- Maintain reusable widgets:
-  - `CustomAppBar`
-  - `ConfirmationDialog`
-  - `FilterChipBar`
-  - `SongSectionTile`
-- Document usage in `lib/widgets/README.md`
+- Reuse the widgets in `lib/widgets/` (see `COMPONENT_LIBRARY.md`)
+- Colours and spacing come from the tokens in `lib/theme/`
 
 ### Accessibility
 - Semantic labels (`Semantics`)
@@ -43,7 +39,7 @@ You are UxAgent. Implement approved UX designs.
 ### Widgets Created
 | File | Type | Reusable? |
 |------|------|-----------|
-| lib/widgets/custom_app_bar.dart | StatelessWidget | Yes |
+| lib/widgets/empty_state.dart | StatelessWidget | Yes |
 
 ### Accessibility Checks
 - [ ] Contrast pass

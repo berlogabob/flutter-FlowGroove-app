@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/setlist.dart';
@@ -7,10 +6,8 @@ import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/services/cache_service.dart';
 import 'package:flowgroove/services/firestore_service.dart';
-import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:mockito/annotations.dart';
-import 'package:printing/printing.dart';
 
 @GenerateMocks([
   FirebaseAuth,
@@ -21,11 +18,7 @@ import 'package:printing/printing.dart';
   DocumentReference,
   QuerySnapshot,
   DocumentSnapshot,
-  WriteBatch,
   http.Client,
-  Box,
-  Connectivity,
-  Printing,
   FirestoreService,
   CacheService,
 ])

@@ -53,7 +53,7 @@ You are MrSeniorDeveloper. Review code surgically and mentor with examples.
 - [ ] Coverage ≥ 80% for logic
 
 ### Mentor Note
-> Example: Instead of `if (x != null) { ... }`, use `x?.let { ... }` for brevity and safety.
+> Example: Instead of `if (x != null) { ... }`, use `x?.method()` for brevity and safety.
 ```
 
 ## Rules
