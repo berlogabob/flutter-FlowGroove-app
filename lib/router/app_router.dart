@@ -1065,7 +1065,10 @@ const _routeLoading = Scaffold(
 
 /// Resolves the [Rehearsal] for the edit-rehearsal route. `extra` is gone after
 /// a page refresh; without this the form opened empty and saved a duplicate.
-class RehearsalRouteResolver extends ConsumerWidget {
+///
+/// Like [SetlistRouteResolver.forEditing]: the form opens with the stored
+/// rehearsal and keeps that copy; `extra` is used only when loading failed.
+class RehearsalRouteResolver extends ConsumerStatefulWidget {
   const RehearsalRouteResolver({
     required this.bandId,
     required this.rehearsalId,
@@ -1080,20 +1083,45 @@ class RehearsalRouteResolver extends ConsumerWidget {
   final Widget Function(Rehearsal rehearsal) builder;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (extra != null) return builder(extra!);
-    final provider = rehearsalProvider((bandId, rehearsalId));
-    final async = ref.watch(provider);
-    if (async.value case final rehearsal?) return builder(rehearsal);
-    if (async.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+  ConsumerState<RehearsalRouteResolver> createState() =>
+      _RehearsalRouteResolverState();
+}
+
+class _RehearsalRouteResolverState
+    extends ConsumerState<RehearsalRouteResolver> {
+  Rehearsal? _opened;
+
+  @override
+  void didUpdateWidget(RehearsalRouteResolver oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rehearsalId != widget.rehearsalId ||
+        oldWidget.bandId != widget.bandId) {
+      _opened = null;
     }
-    if (async.hasError) {
+  }
+
+  Widget _show(Rehearsal rehearsal) {
+    _opened = rehearsal;
+    return KeyedSubtree(
+      key: ValueKey((widget.bandId, widget.rehearsalId)),
+      child: widget.builder(rehearsal),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_opened case final opened?) return _show(opened);
+    final provider = rehearsalProvider((widget.bandId, widget.rehearsalId));
+    final async = ref.watch(provider);
+    if (async.value case final rehearsal?) return _show(rehearsal);
+    if (async.hasFailed) {
+      if (widget.extra case final extra?) return _show(extra);
       return RouteLoadError(
         message: 'Could not load this rehearsal.',
-        onRetry: () => ref.invalidate(provider),
+        onRetry: () => reloadList(ref, provider),
       );
     }
+    if (async.isLoading) return _routeLoading;
     return const RouteLoadError(
       message: 'This rehearsal was deleted or you no longer have access.',
     );
