@@ -313,6 +313,8 @@ class TunerNotifier extends Notifier<TunerState> {
             .clamp(1, 20),
         sensitivity: sensitivity.clamp(0.0, 100.0),
         droneEnabled: values['droneEnabled'] as bool? ?? false,
+        hapticEnabled: values['hapticEnabled'] as bool? ?? true,
+        stageModeEnabled: values['stageModeEnabled'] as bool? ?? false,
         recentPresetIds:
             (values['recentPresetIds'] as List<String>?) ?? const [],
         transpositionSemitones:
@@ -749,6 +751,7 @@ class TunerNotifier extends Notifier<TunerState> {
 
   void toggleHapticFeedback() {
     state = state.copyWith(hapticEnabled: !state.hapticEnabled);
+    unawaited(_preferences.saveHapticEnabled(value: state.hapticEnabled));
   }
 
   void triggerHaptic(String type) {
@@ -1146,6 +1149,7 @@ class TunerNotifier extends Notifier<TunerState> {
       stageModeEnabled: !state.stageModeEnabled,
       stageModeActive: false,
     );
+    unawaited(_preferences.saveStageModeEnabled(value: state.stageModeEnabled));
   }
 
   void setStageModeActive({required bool active}) {

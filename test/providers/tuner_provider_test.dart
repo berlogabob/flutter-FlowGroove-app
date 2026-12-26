@@ -91,6 +91,31 @@ class _Microphone implements AudioInput {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('haptic feedback and stage mode survive a restart', () async {
+    SharedPreferences.setMockInitialValues({});
+    Future<TunerState> restart({bool toggle = false}) async {
+      final container = ProviderContainer();
+      final notifier = container.read(tunerProvider.notifier);
+      await pumpEventQueue();
+      if (toggle) {
+        notifier
+          ..toggleHapticFeedback()
+          ..toggleStageModeEnabled();
+        await pumpEventQueue();
+      }
+      final state = container.read(tunerProvider);
+      container.dispose();
+      return state;
+    }
+
+    final first = await restart();
+    expect((first.hapticEnabled, first.stageModeEnabled), (true, false));
+    await restart(toggle: true);
+    final restored = await restart();
+    expect((restored.hapticEnabled, restored.stageModeEnabled), (false, true));
+    expect(restored.stageModeActive, isFalse);
+  });
+
   group('Microphone', () {
     late _Microphone microphone;
     late ProviderContainer container;
