@@ -396,17 +396,37 @@ class _SongLabScreenState extends ConsumerState<SongLabScreen> {
   }
 
   Future<void> _exportMarkdown() async {
-    final entries = await ref.read(labEntriesProvider(_key).future);
-    final tasks = await ref.read(labTasksProvider(_key).future);
-    final versions = await ref.read(labVersionsProvider(_key).future);
-    final md = buildLabMarkdown(
-      song: widget.song,
-      entries: entries,
-      tasks: tasks,
-      versions: versions,
-    );
-    final ok = await shareLabMarkdown(md, widget.song.title);
-    if (!ok && mounted) showAppSnackBar(context, 'Export failed');
+    // The open tab watches only its own list; without a listener the others
+    // are disposed while they load.
+    final held = [
+      ref.listenManual(labEntriesProvider(_key), (_, _) {}),
+      ref.listenManual(labTasksProvider(_key), (_, _) {}),
+      ref.listenManual(labVersionsProvider(_key), (_, _) {}),
+    ];
+    try {
+      final md = buildLabMarkdown(
+        song: widget.song,
+        entries: await ref.read(labEntriesProvider(_key).future),
+        tasks: await ref.read(labTasksProvider(_key).future),
+        versions: await ref.read(labVersionsProvider(_key).future),
+      );
+      final ok = await shareLabMarkdown(md, widget.song.title);
+      if (!ok && mounted) showAppSnackBar(context, 'Export failed');
+    } catch (e, stackTrace) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        userMessage(
+          e,
+          what: 'Could not export the history.',
+          stackTrace: stackTrace,
+        ),
+      );
+    } finally {
+      for (final list in held) {
+        list.close();
+      }
+    }
   }
 
   @override

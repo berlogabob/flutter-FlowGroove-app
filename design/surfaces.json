@@ -964,7 +964,7 @@
   {
     "key": "song_lab_screen.build",
     "kind": "system",
-    "source": "lib/screens/songs/song_lab_screen.dart:1081",
+    "source": "lib/screens/songs/song_lab_screen.dart:1101",
     "widget": "build",
     "spec": null
   },
@@ -985,14 +985,14 @@
   {
     "key": "song_lab_screen._composeTask",
     "kind": "sheet",
-    "source": "lib/screens/songs/song_lab_screen.dart:688",
+    "source": "lib/screens/songs/song_lab_screen.dart:708",
     "widget": "_composeTask",
     "spec": "design/figcraft/specs/song_lab_sheet_l664.json"
   },
   {
     "key": "song_lab_screen.MidiSongPanel",
     "kind": "sheet",
-    "source": "lib/screens/songs/song_lab_screen.dart:818",
+    "source": "lib/screens/songs/song_lab_screen.dart:838",
     "widget": "MidiSongPanel",
     "spec": "design/figcraft/specs/midi_song_panel.json"
   },
