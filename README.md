@@ -21,18 +21,17 @@ This repository also contains the Hugo marketing site, Firebase functions (inclu
 3. Create a band and add your first song
 4. Invite bandmates; updates sync automatically
 
-### GitHub Pages Preview: Safe Dual Deploy
+### GitHub Pages Preview
 
-This is the safe path for previewing the Hugo site and Flutter app together:
+Publishes the Flutter app to the `docs/` root:
 
 ```bash
-make -f Makefile.hugo deploy-all
+make deploy-pages
 ```
 
-URLs:
+- Flutter app: `https://berlogabob.github.io/flutter-FlowGroove-app/`
 
-- Landing page: `https://berlogabob.github.io/flutter-FlowGroove-app/`
-- Flutter app: `https://berlogabob.github.io/flutter-FlowGroove-app/app/`
+To look at the Hugo site, run it locally: `make -f Makefile.hugo serve`. `make -f Makefile.hugo deploy-all` is not a working preview: it copies the app to `docs/app/`, which git ignores, so the pushed preview has no new app.
 
 ### Flutter-Only GitHub Pages Publish
 
@@ -92,12 +91,12 @@ Deploy target:
 - Drag-and-drop setlists with per-gig overrides for key, BPM, notes, and order
 - Practice dashboard (Home) + Practice screen: weekly minutes, streak, 7-day graph, time-per-song split and a session logbook — fed automatically by metronome sessions
 - Dark and light MonoPulse themes (ThemeExtension palette; system-follow supported)
-- Offline-first data flow with Hive-backed local caching
+- Offline-first data flow with Firestore's local cache
 - Firebase Auth, Firestore, and Storage integration
 - In-app account deletion (Google Play compliant), removing all associated data
 - Paste a list: add songs from a pasted text list (notes app, chat) to a setlist, the song library or a band's song list, with a review step; a row without an artist matches a library song by title
 - CSV and FlowGroove Song JSON import/export (documented, AI-ready schema; paste auto-detects format) plus PDF export
-- Search-to-autofill from MusicBrainz (type the artist too to rank the right recording first), enriched with tempo/key from Deezer and lyrics from lyrics.ovh (split into Verse/Chorus sections); accepting a match drops in tappable provenance links (MusicBrainz, Spotify, YouTube, chords, lyrics); your own library is excluded from suggestions
+- Search-to-autofill from MusicBrainz (type the artist too to rank the right recording first), enriched with the tempo from Deezer and lyrics from lyrics.ovh (split into Verse/Chorus sections); accepting a match drops in tappable provenance links (MusicBrainz, Spotify, YouTube, chords, lyrics); your own library is excluded from suggestions
 - Bring-your-own-AI: copy a prompt for ChatGPT/Claude/Gemini, or connect an agent via MCP — a one-click remote OAuth connector (spike) or a per-user API key + local server — FlowGroove pays no AI tokens
 - Responsive desktop/mobile layout
 
@@ -124,7 +123,7 @@ Deploy target:
 
 - Flutter web with Android/iOS-ready build paths
 - Firebase Auth, Firestore, Storage, and Functions
-- Hive offline storage
+- Firestore offline persistence
 - Riverpod state management
 - go_router navigation
 - PDF and printing support
@@ -143,19 +142,12 @@ Deploy target:
 - `memory/` - protected project memory bank retained at the repo root
 - `oldarchive/` - archived Qwen context, exports, reports, snapshots, and legacy support files
 
-### Current File Counts
-
-- `lib/`: 240 Dart files
-- `test/`: 97 Dart test files
-- `site/`: 247 files
-- `docs/`: 127 files
-
 ## Common Commands
 
 | Command | Purpose | Notes |
 |---|---|---|
 | `make -f Makefile.hugo serve` | Run Hugo locally | Local landing-page development |
-| `make -f Makefile.hugo deploy-all` | GitHub Pages dual deploy | Safe preview path |
+| `make deploy-pages` | GitHub Pages preview of the Flutter app | Keeps the other files in `docs/` |
 | `make deploy-test` | Flutter-only GitHub Pages publish | Overwrites `docs/` root |
 | `make deploy-stable` | Production deploy | Hugo to `flowgroove.app` via FTP; Flutter web to `app.flowgroove.app` via Firebase Hosting; FTP `/app/` is a redirect page |
 | `make build-android` | Build APK | Demo config by default |
@@ -174,7 +166,6 @@ The Flutter app’s current visual tokens, component patterns, and implementatio
 - [README.md](README.md)
 - [ARCHITECTURE.md](ARCHITECTURE.md)
 - [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
-- [docs/README.md](docs/README.md)
 - [CHANGELOG.md](CHANGELOG.md)
 
 ### User Guides (Wiki)
@@ -188,14 +179,6 @@ The in-app help panel and the public wiki share one source: [`site/content/wiki/
 - [memory/README.md](memory/README.md)
 - [memory/CRITICAL_PROBLEMS.md](memory/CRITICAL_PROBLEMS.md)
 - [.codex/README.md](.codex/README.md)
-
-### Existing Reports
-
-- [docs/fix-verification-report.md](docs/fix-verification-report.md)
-- [docs/performance-fixes-summary.md](docs/performance-fixes-summary.md)
-- [docs/tuner-debug-report.md](docs/tuner-debug-report.md)
-- [docs/tuner-testing-summary.md](docs/tuner-testing-summary.md)
-- [docs/tuner-ux-enhancement-summary.md](docs/tuner-ux-enhancement-summary.md)
 
 ## Roadmap
 

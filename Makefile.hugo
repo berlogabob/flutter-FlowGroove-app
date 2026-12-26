@@ -6,7 +6,7 @@
 # Quick Start:
 #   make hugo-build    → Build Hugo landing page to docs/
 #   make app-build     → Build Flutter app to docs/app/
-#   make deploy-all    → Build both + deploy to GitHub Pages
+#   make deploy-all    → do not use: docs/app/ is git-ignored, see make deploy-pages in Makefile
 #   make serve         → Run Hugo local dev server
 
 .PHONY: help hugo-build app-build deploy-all serve clean clean-app
@@ -26,7 +26,7 @@ help:
 	@echo ""
 	@echo "  make hugo-build    # Build Hugo landing page → docs/"
 	@echo "  make app-build     # Build Flutter app → docs/app/"
-	@echo "  make deploy-all    # Build both + deploy to GitHub Pages"
+	@echo "  make deploy-all    # Do not use: docs/app/ is git-ignored, use make deploy-pages"
 	@echo "  make serve         # Hugo local dev server"
 	@echo ""
 	@echo "📋 Architecture:"

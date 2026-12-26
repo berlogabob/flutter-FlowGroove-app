@@ -535,16 +535,12 @@ separate proposal-vs-event split.
 
 ### GitHub Pages Preview
 
-Safe dual deploy:
-
 ```bash
-make -f Makefile.hugo deploy-all
+make deploy-pages
 ```
 
-Result:
-
-- `docs/` root -> Hugo landing page
-- `docs/app/` -> Flutter web app
+Result: `docs/` root -> Flutter web app; hand-written files in `docs/` stay.
+`make -f Makefile.hugo deploy-all` is not a working preview: it copies the app to `docs/app/`, which git ignores, so the pushed preview has no new app.
 
 ### Flutter-Only GitHub Pages Publish
 

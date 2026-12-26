@@ -7,23 +7,17 @@
 
 There are three distinct deployment paths in this repo.
 
-### 1. GitHub Pages Preview: Hugo + Flutter
-
-Safe preview path:
+### 1. GitHub Pages Preview
 
 ```bash
-make -f Makefile.hugo deploy-all
+make deploy-pages
 ```
 
-Publishes:
+Publishes the Flutter web app to the `docs/` root and keeps the other files there.
 
-- Hugo landing page to `docs/`
-- Flutter web app to `docs/app/`
+- Flutter app: `https://berlogabob.github.io/flutter-FlowGroove-app/`
 
-URLs:
-
-- `https://berlogabob.github.io/flutter-FlowGroove-app/`
-- `https://berlogabob.github.io/flutter-FlowGroove-app/app/`
+`make -f Makefile.hugo deploy-all` is not a working preview: it copies the app to `docs/app/`, which git ignores, so the pushed preview has no new app.
 
 ### 2. GitHub Pages Flutter-Only Publish
 
@@ -44,6 +38,12 @@ Publishes:
 - Hugo landing page to `https://flowgroove.app/` via FTP
 - Flutter web app to `https://app.flowgroove.app/` via Firebase Hosting
 - FTP `/app/` is only a redirect page to `app.flowgroove.app`
+
+`make hugo-build-prod` checks the built site (links, assets, dates, theme script) and stops the deploy on a fault.
+
+### iOS invite and event links
+
+`site/static/.well-known/apple-app-site-association` already claims `/join` and `/event`, but the iOS app has no associated domains: that needs a paid Apple account. Until then these links open the browser on an iPhone, also with the app installed.
 
 ## Configuration Sources
 

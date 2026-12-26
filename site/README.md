@@ -42,16 +42,8 @@ hugo server -D
 
 ## GitHub Pages Preview
 
-Safe dual deploy:
-
-```bash
-make -f Makefile.hugo deploy-all
-```
-
-Result:
-
-- `docs/` root -> Hugo landing page
-- `docs/app/` -> Flutter web app
+GitHub Pages shows the Flutter app only (`make deploy-pages`). Look at this site locally.
+`make -f Makefile.hugo deploy-all` is not a working preview: it copies the app to `docs/app/`, which git ignores, so the pushed preview has no new app.
 
 ## Production Deploy
 
@@ -64,7 +56,7 @@ make deploy-stable
 Result:
 
 - `site/public/` -> `flowgroove.app/`
-- `build/web/` -> `flowgroove.app/app/`
+- `build/web/` -> `app.flowgroove.app` (Firebase Hosting)
 
 ## Important Note
 

@@ -31,6 +31,7 @@ docs/app/
 
 # Hugo build output (generated, not tracked)
 site/public/
+site/.hugo_build.lock
 
 # Editor temp files (vim, emacs, etc.)
 .*!
