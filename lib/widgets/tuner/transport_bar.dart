@@ -132,6 +132,11 @@ class _MainActionButton extends StatelessWidget {
           ),
           child: Stack(
             alignment: Alignment.center,
+            // With large text the label reaches up into the button: draw it
+            // whole. At normal size the stack clips as before.
+            clipBehavior: MediaQuery.textScalerOf(context).scale(1) > 1.15
+                ? Clip.none
+                : Clip.hardEdge,
             children: [
               if (isStarting)
                 const SizedBox(
@@ -149,6 +154,9 @@ class _MainActionButton extends StatelessWidget {
                   bottom: -18,
                   child: Text(
                     label,
+                    // The room under the button holds no more than this.
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3),
                     style: MonoPulseTypography.labelSmall.copyWith(
                       color: context.mp.textSecondary,
                     ),
@@ -292,24 +300,26 @@ class _CalibrationButton extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: context.mp.borderSubtle, width: 1.5),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.tune,
-                  color: MonoPulseColors.accentOrange,
-                  size: 18,
-                ),
-                Text(
-                  'A4 ${referenceHz.round()}',
-                  maxLines: 1,
-                  style: MonoPulseTypography.labelSmall.copyWith(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.tune,
                     color: MonoPulseColors.accentOrange,
-                    fontWeight: MonoPulseTypography.medium,
+                    size: 18,
                   ),
-                ),
-              ],
+                  Text(
+                    'A4 ${referenceHz.round()}',
+                    maxLines: 1,
+                    style: MonoPulseTypography.labelSmall.copyWith(
+                      color: MonoPulseColors.accentOrange,
+                      fontWeight: MonoPulseTypography.medium,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
