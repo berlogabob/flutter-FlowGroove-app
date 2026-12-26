@@ -189,6 +189,99 @@ class FirestoreSongRepository implements SongRepository {
   }
 
   @override
+  Future<bool> updateSongFields(
+    String songId, {
+    Map<String, dynamic> fields = const {},
+    List<String> addTags = const [],
+    String? uid,
+    String? bandId,
+  }) async {
+    final unknown = fields.keys.toSet().difference(SongDeltaField.allowed);
+    if (unknown.isNotEmpty) {
+      throw ArgumentError.value(unknown, 'fields', 'Not a song field');
+    }
+    try {
+      if (bandId != null) _requireAuth();
+      final userId = bandId != null ? _currentUserId : uid ?? _currentUserId;
+      final docRef = bandId != null
+          ? _bandSongDoc(bandId, songId)
+          : _userSongDoc(userId, songId);
+
+      final data = await _knownData(docRef);
+      if (data == null) {
+        throw ApiError.notFound(message: 'This song was not found.');
+      }
+      if (_isLinkedSongData(data)) {
+        await _updateLinkedSongFields(
+          docRef: docRef,
+          fields: fields,
+          addTags: addTags,
+          authorId: userId,
+        );
+        return false;
+      }
+      if ((data['canonicalSongId'] as String? ?? '').isNotEmpty) {
+        // Linked by an old version, in a shape that is no longer accepted:
+        // store it in the current one.
+        final latest = await docRef
+            .get(const GetOptions(source: Source.server))
+            .timeout(_firestoreTimeout);
+        final json = {...?latest.data(), ...fields, 'id': songId};
+        json['tags'] = {...?json['tags'] as List?, ...addTags}.toList();
+        await _updateLinkedSong(
+          song: Song.fromJson(json),
+          docRef: docRef,
+          ownerType: bandId != null ? 'band' : 'user',
+          ownerId: bandId ?? userId,
+          authorId: userId,
+        );
+        return false;
+      }
+
+      try {
+        await docRef
+            .update({
+              ...fields,
+              if (addTags.isNotEmpty) 'tags': FieldValue.arrayUnion(addTags),
+              'updatedAt': DateTime.now().toIso8601String(),
+            })
+            .timeout(_firestoreTimeout);
+        return false;
+      } on TimeoutException {
+        return true;
+      }
+    } on TimeoutException catch (e, stackTrace) {
+      throw ApiError.network(
+        message:
+            'Request timed out. Please check your connection and try again.',
+        exception: e,
+        stackTrace: stackTrace,
+      );
+    } on FirebaseException catch (e, stackTrace) {
+      throw switch (e.code) {
+        'permission-denied' => ApiError.permission(
+          message: 'You do not have permission to update this song.',
+          exception: e,
+          stackTrace: stackTrace,
+        ),
+        'not-found' => ApiError.notFound(
+          message: 'This song was not found.',
+          exception: e,
+          stackTrace: stackTrace,
+        ),
+        'unavailable' => ApiError.network(
+          message: 'No connection. Please try again when you are online.',
+          exception: e,
+          stackTrace: stackTrace,
+        ),
+        _ => ApiError.fromException(e, stackTrace: stackTrace),
+      };
+    } catch (e, stackTrace) {
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    }
+  }
+
+  @override
   Future<void> revertSongToCanonical(Song song, {String? uid}) async {
     try {
       final userId = uid ?? _currentUserId;
@@ -957,6 +1050,84 @@ class FirestoreSongRepository implements SongRepository {
               SetOptions(mergeFields: json.keys.toList()),
             );
           }
+          transaction.set(
+            docRef.collection('commits').doc(commitId),
+            commit.toJson(),
+          );
+        })
+        .timeout(_firestoreTimeout);
+  }
+
+  /// What the device knows about [docRef], or else the server; null when there
+  /// is no such document. The device's copy answers at once without a
+  /// connection.
+  Future<Map<String, dynamic>?> _knownData(
+    DocumentReference<Map<String, dynamic>> docRef,
+  ) async {
+    try {
+      final cached = await docRef.get(const GetOptions(source: Source.cache));
+      if (cached.exists) return cached.data();
+    } on FirebaseException {
+      // Not on the device: ask the server.
+    }
+    final doc = await docRef.get().timeout(_firestoreTimeout);
+    return doc.exists ? doc.data() : null;
+  }
+
+  Future<void> _updateLinkedSongFields({
+    required DocumentReference<Map<String, dynamic>> docRef,
+    required Map<String, dynamic> fields,
+    required List<String> addTags,
+    required String authorId,
+  }) async {
+    await _firestore
+        .runTransaction((transaction) async {
+          final doc = await transaction.get(docRef);
+          final data = doc.exists ? doc.data() : null;
+          if (data == null || !_isLinkedSongData(data)) {
+            throw ApiError.notFound(message: 'This song was not found.');
+          }
+          final existing = LibrarySong.fromJson(data);
+          if (existing.isDeleted) {
+            throw ApiError.notFound(message: 'This song was not found.');
+          }
+
+          final changes = SongDelta(
+            values: {
+              ...fields,
+              if (addTags.isNotEmpty)
+                SongDeltaField.tags: {
+                  ...?existing.delta.tags,
+                  ...addTags,
+                }.toList(),
+            },
+          );
+          final commitId = docRef.collection('commits').doc().id;
+          final now = DateTime.now();
+          final commit = SongCommit(
+            id: commitId,
+            parentCommitId: existing.latestCommitId,
+            canonicalSongId: existing.canonicalSongId,
+            baseRevision: existing.baseRevision,
+            delta: SongDelta(
+              values: {...existing.delta.values, ...changes.values},
+            ),
+            operation: 'update',
+            authorId: authorId,
+            message: 'Update linked song',
+            clientMutationId: _uuid.v4(),
+            createdAt: now,
+          );
+
+          transaction.update(docRef, {
+            for (final entry in changes.toJson().entries) ...{
+              'delta.${entry.key}': entry.value,
+              'materialized.${entry.key}': entry.value,
+            },
+            'materialized.updatedAt': now.toIso8601String(),
+            'latestCommitId': commitId,
+            'updatedAt': now.toIso8601String(),
+          });
           transaction.set(
             docRef.collection('commits').doc(commitId),
             commit.toJson(),

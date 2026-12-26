@@ -30,6 +30,15 @@ class _FakeSongRepository implements SongRepository {
   Future<void> updateSong(Song song, {String? uid}) async {}
 
   @override
+  Future<bool> updateSongFields(
+    String songId, {
+    Map<String, dynamic> fields = const {},
+    List<String> addTags = const [],
+    String? uid,
+    String? bandId,
+  }) async => false;
+
+  @override
   Future<void> revertSongToCanonical(Song song, {String? uid}) async {}
 
   @override

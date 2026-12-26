@@ -200,6 +200,15 @@ class _Lab extends Fake implements FirestoreLabRepository {
 
 class _Songs extends Fake implements SongRepository {
   @override
+  Future<bool> updateSongFields(
+    String songId, {
+    Map<String, dynamic> fields = const {},
+    List<String> addTags = const [],
+    String? uid,
+    String? bandId,
+  }) async => false;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 

@@ -1170,14 +1170,20 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
     final added = SongTags.normalizeAll(result);
     final repo = ref.read(songRepositoryProvider);
     try {
-      for (final song in picked) {
-        final tags = {...song.tags, ...added}.toList();
-        if (tags.length == song.tags.length) continue;
-        await repo.saveSong(song.copyWith(tags: tags), uid: user.uid);
-      }
+      // All at once: without a connection each one waits for a timeout.
+      final waiting = await Future.wait([
+        for (final song in picked)
+          if (!song.tags.toSet().containsAll(added))
+            repo.updateSongFields(song.id, addTags: added, uid: user.uid),
+      ]);
       if (!mounted) return;
       setState(() => _selected = null);
-      showAppSnackBar(context, 'Tagged ${picked.length} songs');
+      showAppSnackBar(
+        context,
+        waiting.contains(true)
+            ? "No connection. The tags will be saved online when you're back."
+            : 'Tagged ${picked.length} songs',
+      );
     } catch (e, stackTrace) {
       if (!mounted) return;
       showAppSnackBar(

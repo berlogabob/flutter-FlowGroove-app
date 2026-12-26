@@ -48,6 +48,91 @@ void main() {
 
   Future<Song> stored() async => (await repo.getSongs('u1')).single;
 
+  group('updateSongFields', () {
+    test('of a linked song changes only those fields, with a history '
+        'entry', () async {
+      await repo.saveSong(song().copyWith(notes: 'Slow', tags: ['ready']));
+      final before = firestore.docs[_path]!;
+      final parent = before['latestCommitId'];
+      (before['materialized'] as Map)['title'] = 'Only in the stored copy';
+
+      final waits = await repo.updateSongFields(
+        's1',
+        fields: {'defaultTuningPresetId': 'guitar:drop_d'},
+        addTags: ['live', 'ready'],
+      );
+
+      expect(waits, isFalse);
+      final read = await stored();
+      expect(read.tags, ['ready', 'live']);
+      expect(read.defaultTuningPresetId, 'guitar:drop_d');
+      expect(read.notes, 'Slow');
+      final after = firestore.docs[_path]!;
+      final materialized = after['materialized'] as Map;
+      expect(materialized['title'], 'Only in the stored copy');
+      expect(materialized['tags'], ['ready', 'live']);
+      expect(materialized['defaultTuningPresetId'], 'guitar:drop_d');
+      final commit =
+          firestore.docs['$_path/commits/${after['latestCommitId']}']!;
+      expect(commit['parentCommitId'], parent);
+      expect(commit['authorId'], 'u1');
+      expect((commit['delta'] as Map)['notes'], 'Slow');
+      expect((commit['delta'] as Map)['tags'], ['ready', 'live']);
+    });
+
+    test('writes a band song to the band', () async {
+      const path = 'bands/b1/songs/s1';
+      firestore.docs[path] = song(canonicalSongId: null).toJson();
+      await repo.updateSongFields('s1', addTags: ['live'], bandId: 'b1');
+      expect(firestore.docs[path]!['tags'], ['live']);
+      expect(firestore.docs[_path], isNull);
+    });
+
+    test(
+      'stores a song linked by an old version in the current shape',
+      () async {
+        firestore.docs[_path] = song().copyWith(notes: 'Slow').toJson();
+        await repo.updateSongFields('s1', addTags: ['live']);
+        expect(firestore.docs[_path]!['schemaVersion'], 2);
+        final read = await stored();
+        expect(read.notes, 'Slow');
+        expect(read.tags, ['live']);
+      },
+    );
+
+    test('of a linked song without a connection is a network error', () async {
+      await repo.saveSong(song());
+      firestore.offline = true;
+      await expectLater(
+        repo.updateSongFields('s1', addTags: ['live']),
+        throwsA(isA<ApiError>().having((e) => e.isNetwork, 'network', true)),
+      );
+    });
+
+    test('does not bring a deleted song back', () async {
+      final notFound = throwsA(
+        isA<ApiError>().having((e) => e.isNotFound, 'not found', true),
+      );
+      await expectLater(
+        repo.updateSongFields('s1', addTags: ['live']),
+        notFound,
+      );
+      await repo.saveSong(song());
+      await repo.deleteSong('s1');
+      await expectLater(
+        repo.updateSongFields('s1', addTags: ['live']),
+        notFound,
+      );
+    });
+
+    test('refuses a field that songs do not have', () async {
+      await expectLater(
+        repo.updateSongFields('s1', fields: {'ownerId': 'u2'}),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('a song linked to the catalog', () {
     test('keeps the fields the user edited after save and reload', () async {
       await repo.saveSong(song());

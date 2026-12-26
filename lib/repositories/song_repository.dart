@@ -19,6 +19,21 @@ abstract class SongRepository {
   /// Updates a song in the user's personal collection.
   Future<void> updateSong(Song song, {String? uid});
 
+  /// Changes only [fields] (names in `SongDeltaField`, values as in
+  /// [Song.toJson]) of a stored song and adds [addTags] to its tags. The rest
+  /// stays as it is stored now, so no copy of the song is needed to save.
+  ///
+  /// The song is in the band [bandId], or in the library of [uid]. True when
+  /// there is no connection and the change waits on the device to be sent. A
+  /// song linked to the catalog can't wait: there it is a network error.
+  Future<bool> updateSongFields(
+    String songId, {
+    Map<String, dynamic> fields = const {},
+    List<String> addTags = const [],
+    String? uid,
+    String? bandId,
+  });
+
   /// Reverts a linked personal v2 song back to its canonical defaults.
   Future<void> revertSongToCanonical(Song song, {String? uid});
 

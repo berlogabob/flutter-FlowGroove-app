@@ -32,6 +32,25 @@ class MockSongRepository implements SongRepository {
   }
 
   @override
+  Future<bool> updateSongFields(
+    String songId, {
+    Map<String, dynamic> fields = const {},
+    List<String> addTags = const [],
+    String? uid,
+    String? bandId,
+  }) async {
+    final songs = bandId == null ? _songs : _bandSongs[bandId];
+    final song = songs?[songId];
+    if (song == null) throw Exception('Song not found');
+    songs![songId] = Song.fromJson({
+      ...song.toJson(),
+      ...fields,
+      'tags': {...song.tags, ...addTags}.toList(),
+    });
+    return false;
+  }
+
+  @override
   Future<void> revertSongToCanonical(Song song, {String? uid}) async {
     if (!_songs.containsKey(song.id)) {
       throw Exception('Song not found');

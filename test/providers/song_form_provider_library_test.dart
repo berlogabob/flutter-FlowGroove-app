@@ -619,6 +619,15 @@ class _RecordingSongRepository implements SongRepository {
   }
 
   @override
+  Future<bool> updateSongFields(
+    String songId, {
+    Map<String, dynamic> fields = const {},
+    List<String> addTags = const [],
+    String? uid,
+    String? bandId,
+  }) async => false;
+
+  @override
   Stream<List<Song>> watchBandSongs(String bandId) => const Stream.empty();
 
   @override
