@@ -98,15 +98,7 @@ class SongFormState {
 
 /// Notifier for managing song form state.
 class SongFormStateNotifier extends Notifier<SongFormState> {
-  /// Stable id for the new song being drafted. Reused by every autosave and
-  /// the manual save so repeated saves overwrite one Firestore doc instead of
-  /// minting a new copy each time (#78).
-  String? _draftId;
-
-  String _newSongId(bool isEditing, Song? existingSong) {
-    if (isEditing && existingSong != null) return existingSong.id;
-    return _draftId ??= const Uuid().v4();
-  }
+  _FormSession _session = _FormSession(null);
 
   @override
   SongFormState build() {
@@ -311,69 +303,32 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     }
 
     state = state.copyWith(isSaving: true);
+    final save = _startSave(songRepo, uid, bandId, isEditing, existingSong);
 
     try {
-      final form = state.formData.toSong(
-        id: _newSongId(isEditing, existingSong),
-        createdAt: isEditing && existingSong != null
-            ? existingSong.createdAt
-            : DateTime.now(),
-        bandId: bandId,
-      );
-      final startedFrom = _base;
       // Before the write: that moves what the form is compared with.
-      final changed = _changedFields(form);
-      final song = _keepOthersEdits(form, existingSong);
-
-      final suggestion = state.activeSuggestion;
-      final canonicalSongId =
-          await _canonicalSongIdFor(suggestion) ??
-          existingSong?.canonicalSongId;
-
-      final songWithMetadata = _preserveExistingMetadata(
-        song.copyWith(
-          canonicalSongId: canonicalSongId,
-          musicbrainzId: suggestion?.musicBrainzId,
-          durationMs: suggestion?.durationMs,
-          album: suggestion?.album,
-          isFromMusicBrainz: suggestion?.source == SuggestionSource.musicbrainz,
-        ),
-        existingSong,
-      );
-
-      savedOffline = await _write(
-        songWithMetadata,
-        form: form,
-        startedFrom: startedFrom,
-        existing: existingSong,
-        songRepo: songRepo,
-        uid: uid,
-        bandId: bandId,
-        isEditing: isEditing,
-      );
+      final changed = _changedFields(save);
+      final canonicalSongId = await _canonicalSongIdFor(save.match);
+      savedOffline = await _store(save, canonicalSongId);
 
       // Not awaited: the song is saved whether or not the event gets through,
       // and the user should not wait for it.
       unawaited(
         isEditing
             ? AnalyticsService.logSongEdited(
-                songId: song.id,
+                songId: save.form.id,
                 fieldsChanged: changed,
               )
-            : AnalyticsService.logSongAddedFromSong(song),
+            : AnalyticsService.logSongAddedFromSong(save.form),
       );
 
-      clearUnsavedChanges();
-      state = state.copyWith(isSaving: false);
+      _finish(save, stored: true, isSaving: false);
       return true;
-    } on ApiError catch (e) {
-      state = state.copyWith(error: e, isSaving: false);
-      return false;
     } catch (e, stackTrace) {
-      state = state.copyWith(
-        error: ApiError.fromException(e, stackTrace: stackTrace),
-        isSaving: false,
-      );
+      final error = e is ApiError
+          ? e
+          : ApiError.fromException(e, stackTrace: stackTrace);
+      _finish(save, stored: false, error: error, isSaving: false);
       return false;
     }
   }
@@ -393,35 +348,23 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       return AutoSaveOutcome.noOp;
     }
 
+    // This very content is on its way already.
+    if (_session.autoSaving?.holds(state) ?? false) return AutoSaveOutcome.noOp;
+
     setAutoSaving(true);
+    final save = _startSave(songRepo, uid, bandId, isEditing, existingSong);
+    save.session.autoSaving = save;
 
     try {
-      final form = state.formData.toSong(
-        id: _newSongId(isEditing, existingSong),
-        createdAt: isEditing && existingSong != null
-            ? existingSong.createdAt
-            : DateTime.now(),
-        bandId: bandId,
-      );
-      final startedFrom = _base;
-      final song = _keepOthersEdits(form, existingSong);
-      final songWithMetadata = _preserveExistingMetadata(song, existingSong);
-
-      final queued = await _write(
-        songWithMetadata,
-        form: form,
-        startedFrom: startedFrom,
-        existing: existingSong,
-        songRepo: songRepo,
-        uid: uid,
-        bandId: bandId,
-        isEditing: isEditing,
-      );
+      // The text first, then the link to the picked catalog song: the link
+      // needs an answer from the server, and the app may be closed before it
+      // comes. Without a link the text can also wait on the device.
+      final queued = await _store(save, null);
+      final linked = await _link(save);
 
       // Queued: the form data is safe, so don't keep it "dirty" (that would
-      // retry and alert again on every resume).
-      clearUnsavedChanges();
-      setAutoSaving(false);
+      // retry and alert again on every resume). A missing link is retried.
+      _finish(save, stored: linked);
       return queued ? AutoSaveOutcome.queued : AutoSaveOutcome.saved;
     } catch (e, stackTrace) {
       final error = e is ApiError
@@ -429,9 +372,59 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
           : ApiError.fromException(e, stackTrace: stackTrace);
       // Real failure (permission, validation, conversion): surface it on the
       // still-mounted form too.
-      state = state.copyWith(error: error, isAutoSaving: false);
+      _finish(save, stored: false, error: error);
       return AutoSaveOutcome.failed;
     }
+  }
+
+  /// A save of what the form holds now.
+  _SongSave _startSave(
+    SongRepository repo,
+    String uid,
+    String? bandId,
+    bool isEditing,
+    Song? existing,
+  ) {
+    final session = _session;
+    final stored = isEditing ? existing : null;
+    return _SongSave(
+      session: session,
+      turn: ++session.saves,
+      data: state.formData,
+      match: state.activeSuggestion,
+      form: state.formData.toSong(
+        id: stored?.id ?? (session.draftId ??= const Uuid().v4()),
+        createdAt: stored?.createdAt ?? DateTime.now(),
+        bandId: bandId,
+      ),
+      existing: existing,
+      repo: repo,
+      uid: uid,
+      bandId: bandId,
+      isEditing: isEditing,
+    );
+  }
+
+  /// Links the stored song to the picked catalog song. False when that is
+  /// still to be done; the text is stored either way.
+  Future<bool> _link(_SongSave save) async {
+    try {
+      final id = await _canonicalSongIdFor(save.match);
+      if (id == null || id == save.existing?.canonicalSongId) return true;
+      // Changed since: the save of that change makes its own link.
+      if (identical(save.session, _session) && !save.holds(state)) return false;
+      await _store(save, id);
+      return true;
+    } catch (e) {
+      debugPrint('Catalog link not saved yet: $e');
+      return false;
+    }
+  }
+
+  void _startFrom(Song? song) {
+    _session = _FormSession(
+      song == null ? null : _encodeFields(_throughForm(song)),
+    );
   }
 
   /// Reset form to initial state.
@@ -475,6 +468,9 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   ///
   /// Deliberately not selectSuggestion(): that also rewrites title and artist,
   /// which the user may have edited since choosing the match.
+  ///
+  /// Better values are a change to save: the auto-save may have stored the
+  /// first ones already.
   void refineSuggestionMetadata({
     String? album,
     int? releaseYear,
@@ -484,15 +480,19 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   }) {
     final current = state.selectedSuggestion;
     if (current == null) return;
-    state = state.copyWith(
-      selectedSuggestion: current.copyWith(
-        album: album ?? current.album,
-        releaseYear: releaseYear ?? current.releaseYear,
-        durationMs: durationMs ?? current.durationMs,
-        musicBrainzId: musicBrainzId ?? current.musicBrainzId,
-        spotifyId: spotifyId ?? current.spotifyId,
-      ),
+    final refined = current.copyWith(
+      album: album ?? current.album,
+      releaseYear: releaseYear ?? current.releaseYear,
+      durationMs: durationMs ?? current.durationMs,
+      musicBrainzId: musicBrainzId ?? current.musicBrainzId,
+      spotifyId: spotifyId ?? current.spotifyId,
     );
+    state = state.copyWith(selectedSuggestion: refined);
+    if (refined.album != current.album ||
+        refined.durationMs != current.durationMs ||
+        refined.musicBrainzId != current.musicBrainzId) {
+      markAsChanged();
+    }
   }
 
   /// Fill in the title and artist only: a new song, linked to nothing, also
@@ -596,7 +596,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     // Check each song for similarity
     for (final song in songsToCheck) {
       // The auto-save may have stored this very song already.
-      if (song.id == _draftId) continue;
+      if (song.id == _session.draftId) continue;
 
       // Skip if this is the same song (editing)
       if (state.activeSuggestion?.id == song.id) {
@@ -754,20 +754,59 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     'sections',
   ];
 
-  /// Form fields (JSON-encoded) as they were when loaded or last saved; what
-  /// differs from this is the user's own edit. Null for a new song.
-  Map<String, String>? _base;
+  /// Shows the end of [save], unless another song is in the form by now. The
+  /// form stays "not saved" when the user changed something since.
+  void _finish(
+    _SongSave save, {
+    required bool stored,
+    ApiError? error,
+    bool? isSaving,
+  }) {
+    final session = save.session;
+    if (identical(session.autoSaving, save)) session.autoSaving = null;
+    if (!identical(session, _session)) return;
+    state = state.copyWith(
+      error: error,
+      isSaving: isSaving,
+      isAutoSaving: session.autoSaving != null,
+      hasUnsavedChanges: stored && save.holds(state) ? false : null,
+    );
+  }
 
-  /// The stored copy handed to the last save, and what that save wrote. Until
-  /// the library stream emits a newer copy, [_written] is the newest one.
-  Song? _lastExisting;
-  Song? _written;
-
-  void _startFrom(Song? song) {
-    _draftId = null;
-    _base = song == null ? null : _encodeFields(_throughForm(song));
-    _lastExisting = null;
-    _written = null;
+  /// Writes [save], linked to [canonicalSongId] or else to what the stored
+  /// song is linked to. Waits for the write before it, so that each one builds
+  /// on the last and older text never lands on newer text. True when the write
+  /// waits in the offline queue.
+  Future<bool> _store(_SongSave save, String? canonicalSongId) {
+    final session = save.session;
+    final write = session.lastWrite.then((_) async {
+      final newest = session.newest;
+      if (newest != null && newest.turn > save.turn && !newest.sameAs(save)) {
+        return session.queued;
+      }
+      final match = save.match;
+      final song = _preserveExistingMetadata(
+        _keepOthersEdits(save).copyWith(
+          canonicalSongId: canonicalSongId ?? save.existing?.canonicalSongId,
+          musicbrainzId: match?.musicBrainzId,
+          durationMs: match?.durationMs,
+          album: match?.album,
+          isFromMusicBrainz: match?.source == SuggestionSource.musicbrainz,
+        ),
+        save.existing,
+      );
+      session.queued = await _write(save, song);
+      if (newest == null || newest.turn < save.turn) session.newest = save;
+      if (session.base != null) {
+        session
+          ..base = _encodeFields(save.form)
+          ..lastExisting = save.existing
+          ..written = song;
+      }
+      return session.queued;
+    });
+    session.lastWrite = write.then((_) {}, onError: (_) {});
+    return write;
   }
 
   static Map<String, String> _encodeFields(Song song) {
@@ -776,10 +815,10 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   }
 
   /// The form fields the user changed since the song was opened or last saved.
-  List<String> _changedFields(Song form) {
-    final base = _base;
+  List<String> _changedFields(_SongSave save) {
+    final base = save.session.base;
     if (base == null) return const [];
-    final ours = _encodeFields(form);
+    final ours = _encodeFields(save.form);
     return [
       for (final f in _formFields)
         if (ours[f] != base[f]) f,
@@ -794,14 +833,15 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     return data.toSong(id: song.id, createdAt: song.createdAt);
   }
 
-  /// [form] with every field the user did not touch taken from [existing], the
-  /// newest stored copy, so saving does not undo a bandmate's change. When both
+  /// The form with every field the user did not touch taken from the newest
+  /// stored copy, so saving does not undo a bandmate's change. When both
   /// changed the same field the save is refused instead of picking a loser.
-  Song _keepOthersEdits(Song form, Song? existing) {
-    final base = _base;
+  Song _keepOthersEdits(_SongSave save) {
+    final _SongSave(:session, :form, :existing) = save;
+    final base = session.base;
     if (base == null || existing == null) return form;
-    final latest = identical(existing, _lastExisting)
-        ? _written ?? existing
+    final latest = identical(existing, session.lastExisting)
+        ? session.written ?? existing
         : existing;
     final ours = _encodeFields(form);
     final theirs = _encodeFields(_throughForm(latest));
@@ -819,45 +859,97 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     return Song.fromJson(merged);
   }
 
-  /// Writes [song] and remembers what is now stored. [startedFrom] is [_base]
-  /// when the save began: another song may have been opened in the form since.
   /// True when the server did not answer and the write waits in the queue.
-  Future<bool> _write(
-    Song song, {
-    required Song form,
-    required Map<String, String>? startedFrom,
-    required Song? existing,
-    required SongRepository songRepo,
-    required String uid,
-    required String? bandId,
-    required bool isEditing,
-  }) async {
-    var queued = false;
+  Future<bool> _write(_SongSave save, Song song) async {
+    final _SongSave(:repo, :uid, :bandId, :isEditing) = save;
     try {
       if (bandId != null) {
         if (isEditing) {
-          await songRepo.updateBandSong(song, bandId);
+          await repo.updateBandSong(song, bandId);
         } else {
-          await songRepo.saveBandSong(song, bandId);
+          await repo.saveBandSong(song, bandId);
         }
       } else {
         if (isEditing) {
-          await songRepo.updateSong(song, uid: uid);
+          await repo.updateSong(song, uid: uid);
         } else {
-          await songRepo.saveSong(song, uid: uid);
+          await repo.saveSong(song, uid: uid);
         }
       }
+      return false;
     } catch (e, stackTrace) {
       final error = e is ApiError
           ? e
           : ApiError.fromException(e, stackTrace: stackTrace);
       if (!error.isNetwork || _isLinked(song)) rethrow;
-      queued = true;
+      return true;
     }
-    if (startedFrom == null || !identical(_base, startedFrom)) return queued;
-    _base = _encodeFields(form);
-    _lastExisting = existing;
-    _written = song;
-    return queued;
   }
+}
+
+/// One opening of the form. A save holds on to the session it started in, so
+/// it never mixes with a song opened in the form since.
+class _FormSession {
+  _FormSession(this.base);
+
+  /// Stable id for the new song being drafted. Reused by every autosave and
+  /// the manual save so repeated saves overwrite one Firestore doc instead of
+  /// minting a new copy each time (#78).
+  String? draftId;
+
+  /// Form fields (JSON-encoded) as they were when loaded or last saved; what
+  /// differs from this is the user's own edit. Null for a new song.
+  Map<String, String>? base;
+
+  /// The stored copy handed to the last save, and what that save wrote. Until
+  /// the library stream emits a newer copy, [written] is the newest one.
+  Song? lastExisting;
+  Song? written;
+
+  /// How many saves were started, the newest one that is written, whether that
+  /// write waits in the offline queue, and the end of the last write.
+  int saves = 0;
+  _SongSave? newest;
+  bool queued = false;
+  Future<void> lastWrite = Future.value();
+
+  /// The auto-save that is running.
+  _SongSave? autoSaving;
+}
+
+/// What the form held when a save was started, and where it goes.
+class _SongSave {
+  const _SongSave({
+    required this.session,
+    required this.turn,
+    required this.data,
+    required this.match,
+    required this.form,
+    required this.existing,
+    required this.repo,
+    required this.uid,
+    required this.bandId,
+    required this.isEditing,
+  });
+
+  final _FormSession session;
+  final int turn;
+  final SongFormData data;
+  final SongSuggestion? match;
+
+  /// [data] as a song.
+  final Song form;
+  final Song? existing;
+  final SongRepository repo;
+  final String uid;
+  final String? bandId;
+  final bool isEditing;
+
+  // Every edit makes a new object, so the same object means no edit.
+  bool holds(SongFormState state) =>
+      identical(data, state.formData) &&
+      identical(match, state.activeSuggestion);
+
+  bool sameAs(_SongSave other) =>
+      identical(data, other.data) && identical(match, other.match);
 }

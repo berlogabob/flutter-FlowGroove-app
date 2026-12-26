@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/api_error.dart';
@@ -114,24 +118,28 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Sync form data with controllers when app resumes
-    if (state == AppLifecycleState.resumed) {
-      _syncControllersToFormData();
-      // Auto-save if there are unsaved changes
-      final formState = ref.read(songFormStateProvider);
-      if (formState.hasUnsavedChanges && !formState.isAutoSaving) {
-        _autoSave();
-      }
-    }
+    final away =
+        state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (!away && state != AppLifecycleState.resumed) return;
+    // Android may close the app while it is in the background: save once on the
+    // way out, and on the return whatever did not get through.
+    if (!_formReady || (away && _away)) return;
+    _away = away;
+    _syncControllersToFormData();
+    unawaited(_autoSave());
   }
 
   Future<void> _autoSave() async {
     final formState = ref.read(songFormStateProvider);
-    if (formState.isAutoSaving || !formState.hasUnsavedChanges) return;
-    if (_titleController.text.trim().isEmpty) return;
+    if (!formState.hasUnsavedChanges) return;
 
     final notifier = ref.read(songFormStateProvider.notifier);
     final title = formState.formData.title;
+    final untitled = _untitledSong;
+    if (title.trim().isEmpty) {
+      await untitled?.keep(formState.formData);
+      return;
+    }
 
     try {
       final user = ref.read(currentUserProvider).value;
@@ -155,6 +163,8 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
           'Couldn\'t save "$title" — your changes were not saved',
           error: true,
         );
+      } else {
+        await untitled?.drop();
       }
     } catch (e) {
       notifier.setAutoSaving(false);
@@ -178,16 +188,11 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
       // the previous session's song and the exit autosave re-writes it as a
       // duplicate (#78).
       ref.read(songFormStateProvider.notifier).reset();
+      unawaited(_restoreUntitled());
     }
 
     final formData = ref.read(songFormStateProvider).formData;
-
-    // Set controller text (controllers already created in initState)
-    _titleController.text = formData.title;
-    _artistController.text = formData.artist;
-    _originalBpmController.text = formData.originalBpm;
-    _ourBpmController.text = formData.ourBpm;
-    _notesController.text = formData.notes;
+    _fillControllers(formData);
 
     // Add listeners to sync controller changes to form data
     _titleController.addListener(() {
@@ -223,17 +228,12 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
   }
 
   void _syncControllersToFormData() {
-    ref.read(songFormStateProvider.notifier).updateTitle(_titleController.text);
-    ref
-        .read(songFormStateProvider.notifier)
-        .updateArtist(_artistController.text);
-    ref
-        .read(songFormStateProvider.notifier)
-        .updateOriginalBpm(_originalBpmController.text);
-    ref
-        .read(songFormStateProvider.notifier)
-        .updateOurBpm(_ourBpmController.text);
-    ref.read(songFormStateProvider.notifier).updateNotes(_notesController.text);
+    ref.read(songFormStateProvider.notifier)
+      ..updateTitle(_titleController.text)
+      ..updateArtist(_artistController.text)
+      ..updateOriginalBpm(_originalBpmController.text)
+      ..updateOurBpm(_ourBpmController.text)
+      ..updateNotes(_notesController.text);
   }
 
   /// Handle suggestion selection from autocomplete
@@ -381,8 +381,6 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
   }
 
   @override
-  ApiError? get currentError => ref.read(songFormStateProvider).error;
-  @override
   set currentError(ApiError? value) {
     ref.read(songFormStateProvider.notifier).setError(value);
   }
@@ -399,6 +397,7 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
       return;
     }
 
+    final untitled = _untitledSong;
     final songRepo = ref.read(songRepositoryProvider);
     final success = await ref
         .read(songFormStateProvider.notifier)
@@ -411,6 +410,7 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
           existingSong: widget.song,
         );
 
+    if (success) unawaited(untitled?.drop());
     if (success && mounted) {
       final formData = ref.read(songFormStateProvider).formData;
       if (!widget.embedded) Navigator.pop(context);
@@ -436,12 +436,44 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     _applyImported(imported);
   }
 
+  /// The app is in the background.
+  bool _away = false;
+
+  /// Where the text of a new song without a title is kept, for this user and
+  /// this library. Null while editing a stored song.
+  _UntitledSong? get _untitledSong {
+    final uid = ref.read(currentUserProvider).value?.uid;
+    if (_isEditing || uid == null) return null;
+    return _UntitledSong(uid, widget.bandId);
+  }
+
+  /// Puts back what was typed before Android closed the app.
+  Future<void> _restoreUntitled() async {
+    final kept = await _untitledSong?.read();
+    if (kept == null || !mounted) return;
+    if (ref.read(songFormStateProvider).hasUnsavedChanges) return;
+    ref.read(songFormStateProvider.notifier)
+      ..initFromFormData(kept)
+      ..markAsChanged();
+    _fillControllers(kept);
+  }
+
+  void _fillControllers(SongFormData formData) {
+    _titleController.text = formData.title;
+    _artistController.text = formData.artist;
+    _originalBpmController.text = formData.originalBpm;
+    _ourBpmController.text = formData.ourBpm;
+    _notesController.text = formData.notes;
+  }
+
   @override
   SongFormData get formData => ref.read(songFormStateProvider).formData;
   @override
   GlobalKey<FormState> get formKey => _formKey;
   @override
   bool get isEditing => _isEditing;
+  @override
+  ApiError? get currentError => ref.read(songFormStateProvider).error;
 
   /// Applies parsed song metadata + sections to the form. Controllers drive
   /// title/artist/bpm (setting `.text` fires their listeners); key/time/sections
@@ -554,9 +586,11 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
 
     return PopScope(
       onPopInvokedWithResult: (didPop, result) async {
-        if (didPop &&
-            formState.hasUnsavedChanges &&
-            _titleController.text.trim().isNotEmpty) {
+        if (!didPop) return;
+        if (_titleController.text.trim().isEmpty) {
+          // Left without a title: nothing to save, and nothing to keep.
+          await _untitledSong?.drop();
+        } else {
           await _autoSave();
         }
       },
@@ -699,5 +733,35 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
         ),
       ),
     );
+  }
+}
+
+/// Keeps on the device what was typed in a new song that has no title yet. It
+/// can't be stored as a song, and Android may close the app in the background.
+class _UntitledSong {
+  _UntitledSong(String uid, String? bandId)
+    : _key = 'songs.untitled.$uid.${bandId ?? ''}';
+
+  final String _key;
+
+  Future<void> keep(SongFormData formData) =>
+      _prefs((prefs) => prefs.setString(_key, jsonEncode(formData.toJson())));
+
+  Future<void> drop() => _prefs((prefs) => prefs.remove(_key));
+
+  Future<SongFormData?> read() => _prefs((prefs) {
+    final json = prefs.getString(_key);
+    if (json == null) return null;
+    return SongFormData.fromJson(jsonDecode(json) as Map<String, dynamic>);
+  });
+
+  /// Null when the device storage fails: the form works without it.
+  Future<T?> _prefs<T>(FutureOr<T?> Function(SharedPreferences) use) async {
+    try {
+      return await use(await SharedPreferences.getInstance());
+    } catch (e) {
+      debugPrint('Text of an untitled song not kept: $e');
+      return null;
+    }
   }
 }
