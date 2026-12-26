@@ -69,8 +69,11 @@ function prmDoc() {
   };
 }
 
-/** Fetch the WorkOS user (by token `sub`) via the Management API; null on failure. */
-async function workosUser(sub) {
+/**
+ * Fetch the WorkOS user (by token `sub`) via the Management API; null on failure
+ * or when there is no answer in time. Every call waits for this.
+ */
+async function workosUser(sub, timeoutMs = 5000) {
   const apiKey = workosApiKey();
   if (!apiKey) {
     console.warn("[mcp] WORKOS_API_KEY unset");
@@ -80,7 +83,10 @@ async function workosUser(sub) {
   try {
     const r = await fetch(
       `https://api.workos.com/user_management/users/${encodeURIComponent(sub)}`,
-      { headers: { authorization: `Bearer ${apiKey}` } },
+      {
+        headers: { authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      },
     );
     if (!r.ok) {
       console.warn("[mcp] workos user lookup HTTP", r.status);
