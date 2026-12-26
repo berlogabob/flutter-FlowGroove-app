@@ -18,9 +18,11 @@ import '../../services/analytics_service.dart';
 import '../../services/audio/midi/smf_parser.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/picked_file.dart';
+import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../custom_button.dart';
 import '../midi/drum_kit_view.dart';
+import '../midi/midi_import_flow.dart';
 
 class DrumPracticePanel extends ConsumerStatefulWidget {
   const DrumPracticePanel({required this.songId, this.bandId, super.key});
@@ -98,11 +100,6 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
     if (_preview != null) unawaited(_practice.clearPattern());
     _practice.releaseUnlessSynced();
     super.dispose();
-  }
-
-  void _showError(Object error) {
-    // Inline: a snackbar would render behind this bottom sheet.
-    if (mounted) setState(() => _error = userMessage(error));
   }
 
   Future<void> _openEditor([SongLabEntry? entry]) async {
@@ -185,6 +182,10 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
     try {
       await Navigator.of(context, rootNavigator: true).push(route);
       await route.completed;
+      _tell(
+        this,
+        (editorScope.read(labRepositoryProvider) as _EditorRepository).notice,
+      );
     } finally {
       editorScope.dispose();
       dirty.dispose();
@@ -192,6 +193,11 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
   }
 
   bool _cut = false;
+
+  void _showError(Object error) {
+    // Inline: a snackbar would render behind this bottom sheet.
+    if (mounted) setState(() => _error = userMessage(error));
+  }
 
   Future<void> _import() async {
     if (!_canImport) return;
@@ -206,17 +212,11 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       if (file == null) return;
       final (pattern, cut) = await _readDrums(file);
       if (!mounted) return;
-      final now = DateTime.now();
-      final entry = SongLabEntry(
-        id: const Uuid().v4(),
-        songId: widget.songId,
-        bandId: widget.bandId,
-        type: LabEntryType.midi,
-        title: file.name,
-        authorId: ref.read(firebaseAuthProvider).currentUser?.uid ?? '',
-        createdAt: now,
-        updatedAt: now,
-        midi: pattern.toJson(),
+      final entry = _previewEntry(
+        widget,
+        file.name,
+        pattern,
+        ref.read(firebaseAuthProvider).currentUser?.uid,
       );
       setState(() {
         _preview = entry;
@@ -245,15 +245,18 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
       _error = null;
     });
     try {
-      await ref
-          .read(labRepositoryProvider)
-          .saveEntry(entry, bandId: widget.bandId);
+      final notice = await saveOrQueue(
+        'Drum pattern',
+        ref.read(labRepositoryProvider).saveEntry(entry, bandId: widget.bandId),
+      );
       unawaited(
         AnalyticsService.logDrumPatternSaved(
           hitCount: entry.pattern?.hits.length ?? 0,
         ),
       );
-      if (mounted) setState(() => _preview = null);
+      if (!mounted) return;
+      setState(() => _preview = null);
+      _tell(this, notice);
     } catch (error) {
       _showError(error);
     } finally {
@@ -490,6 +493,33 @@ Future<(MidiPattern, bool)> _readDrums(PlatformFile file) async {
   return (pattern, cut);
 }
 
+/// The imported pattern as the entry that Save writes.
+SongLabEntry _previewEntry(
+  DrumPracticePanel panel,
+  String title,
+  MidiPattern pattern,
+  String? authorId,
+) {
+  final now = DateTime.now();
+  return SongLabEntry(
+    id: const Uuid().v4(),
+    songId: panel.songId,
+    bandId: panel.bandId,
+    type: LabEntryType.midi,
+    title: title,
+    authorId: authorId ?? '',
+    createdAt: now,
+    updatedAt: now,
+    midi: pattern.toJson(),
+  );
+}
+
+void _tell(State state, String? notice) {
+  if (notice != null && state.mounted) {
+    showAppSnackBar(state.context, notice);
+  }
+}
+
 // Keep the editor's persistence guard separate from its local draft permissions.
 class _EditorRepository extends FirestoreLabRepository {
   _EditorRepository({
@@ -500,9 +530,12 @@ class _EditorRepository extends FirestoreLabRepository {
 
   final Future<void> Function(SongLabEntry entry, String? bandId) save;
 
+  /// Set when the last save is only on this phone; the panel shows it.
+  String? notice;
+
   @override
-  Future<void> saveEntry(SongLabEntry entry, {String? bandId}) =>
-      save(entry, bandId);
+  Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async =>
+      notice = await saveOrQueue('Drum pattern', save(entry, bandId));
 }
 
 // Share playback while isolating draft permissions from the app's provider scope.

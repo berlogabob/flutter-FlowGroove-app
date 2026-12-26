@@ -1189,14 +1189,14 @@
   {
     "key": "drum_practice_panel._openEditor",
     "kind": "dialog",
-    "source": "lib/widgets/metronome/drum_practice_panel.dart:154",
+    "source": "lib/widgets/metronome/drum_practice_panel.dart:151",
     "widget": "_openEditor",
     "spec": "design/figcraft/specs/drum_grid_editor.json"
   },
   {
     "key": "drum_practice_panel.DrumKitView",
     "kind": "sheet",
-    "source": "lib/widgets/metronome/drum_practice_panel.dart:274",
+    "source": "lib/widgets/metronome/drum_practice_panel.dart:277",
     "widget": "DrumKitView",
     "spec": "design/figcraft/specs/drum_practice_panel.json"
   },
@@ -1238,7 +1238,7 @@
   {
     "key": "midi_import_flow.fail",
     "kind": "dialog",
-    "source": "lib/widgets/midi/midi_import_flow.dart:39",
+    "source": "lib/widgets/midi/midi_import_flow.dart:41",
     "widget": "fail",
     "spec": "design/figcraft/specs/midi_import_flow_import_midi.json"
   },

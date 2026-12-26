@@ -13,7 +13,9 @@ import '../../providers/permissions_provider.dart';
 import '../../screens/songs/midi_import_screen.dart';
 import '../../services/analytics_service.dart';
 import '../../services/midi_song_import.dart';
+import '../../services/save_state.dart';
 import '../../utils/picked_file.dart';
+import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 
 const _uuid = Uuid();
@@ -79,11 +81,14 @@ Future<void> pickAndImportMidi(
               title: file.name,
               upload: ref.read(storageServiceProvider).uploadLabAudio,
             );
-            await ref
-                .read(labRepositoryProvider)
-                .saveEntry(entry, bandId: bandId);
+            final notice = await saveOrQueue(
+              'MIDI import',
+              ref.read(labRepositoryProvider).saveEntry(entry, bandId: bandId),
+            );
             unawaited(AnalyticsService.logLabEntryAdded(type: entry.type.name));
-            if (importContext.mounted) Navigator.of(importContext).pop();
+            if (!importContext.mounted) return;
+            if (notice != null) showAppSnackBar(importContext, notice);
+            Navigator.of(importContext).pop();
           },
         ),
       ),
@@ -95,4 +100,22 @@ Future<void> pickAndImportMidi(
       userMessage(error, what: 'Could not import MIDI.', stackTrace: stack),
     );
   }
+}
+
+/// Waits for [write] 10 seconds at most. Returns what to tell the user when the
+/// change is only on this phone so far; a later refusal is still told.
+Future<String?> saveOrQueue(String what, Future<void> write) async {
+  final ack = await awaitServerAck(
+    write,
+    onLate: (error, stack) {
+      if (error == null) return;
+      showGlobalSnackBar(
+        SaveResult(SaveState.notSaved, what, error, stack).message,
+        error: true,
+      );
+    },
+  );
+  return ack == WriteAck.queued
+      ? SaveResult(SaveState.onThisPhone, what).message
+      : null;
 }
