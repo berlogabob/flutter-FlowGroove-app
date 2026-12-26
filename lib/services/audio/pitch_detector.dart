@@ -229,6 +229,9 @@ class PitchDetector {
   void Function(double frequency)? onPitchDetected;
   ValueChanged<PitchSample>? onSample;
 
+  /// The microphone stream ended without [stopListening] being called.
+  VoidCallback? onStreamEnded;
+
   bool get isListening => _isListening;
   int get sampleRate => _input.sampleRate;
 
@@ -297,7 +300,11 @@ class PitchDetector {
             force: true,
           );
         },
-        onDone: () => _isListening = false,
+        onDone: () async {
+          // The recorder still counts as recording and would refuse a start.
+          await stopListening();
+          onStreamEnded?.call();
+        },
         cancelOnError: false,
       );
     } catch (_) {

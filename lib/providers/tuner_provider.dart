@@ -276,6 +276,7 @@ class TunerNotifier extends Notifier<TunerState> {
   @override
   TunerState build() {
     _pitchDetector.onSample = _handlePitchSample;
+    _pitchDetector.onStreamEnded = _handleStreamEnded;
     Future.microtask(_restorePreferences);
     Future.microtask(_loadInstrumentsAndPresets);
     _presetsUid = ref.read(appUserProvider).value?.uid;
@@ -673,6 +674,19 @@ class TunerNotifier extends Notifier<TunerState> {
     if (wasListening) {
       unawaited(AnalyticsService.logTunerEvent('tuner_listen_stopped'));
     }
+  }
+
+  void _handleStreamEnded() {
+    if (!ref.mounted || !state.isListening) return;
+    _resetStability();
+    state = state.copyWith(
+      isListening: false,
+      signalState: TunerSignalState.idle,
+      cents: 0,
+      confidence: 0,
+      inputLevelDb: -120,
+      errorMessage: 'The microphone stopped. Tap Listen to try again.',
+    );
   }
 
   Future<void> toggleListening() =>

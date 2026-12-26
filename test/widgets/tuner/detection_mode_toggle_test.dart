@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flowgroove/models/instrument.dart';
@@ -130,7 +131,7 @@ class _Microphone implements AudioInput {
   @override
   Future<Stream<Uint8List>> start() async {
     isRecording = true;
-    return const Stream.empty();
+    return StreamController<Uint8List>().stream;
   }
 
   @override

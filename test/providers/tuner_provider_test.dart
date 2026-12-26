@@ -62,6 +62,7 @@ class _Microphone implements AudioInput {
   Completer<TunerPermissionState> question = Completer();
   bool failStatus = false;
   int startCount = 0;
+  StreamController<Uint8List> stream = StreamController();
 
   @override
   bool isRecording = false;
@@ -80,7 +81,8 @@ class _Microphone implements AudioInput {
   Future<Stream<Uint8List>> start() async {
     startCount++;
     isRecording = true;
-    return const Stream.empty();
+    stream = StreamController();
+    return stream.stream;
   }
 
   @override
@@ -226,6 +228,24 @@ void main() {
       expect(microphone.isRecording, isFalse);
       expect(container.read(tunerProvider).isListening, isFalse);
     });
+
+    test(
+      'a microphone that stops by itself is not shown as listening',
+      () async {
+        microphone.permission = TunerPermissionState.granted;
+        await notifier.startListening();
+        expect(container.read(tunerProvider).isListening, isTrue);
+
+        await microphone.stream.close();
+        await pumpEventQueue();
+
+        expect(container.read(tunerProvider).isListening, isFalse);
+        expect(container.read(tunerProvider).errorMessage, isNotNull);
+        expect(microphone.isRecording, isFalse);
+        await notifier.startListening();
+        expect(container.read(tunerProvider).isListening, isTrue);
+      },
+    );
 
     test('a failed permission check does not lock the tuner', () async {
       microphone.failStatus = true;
