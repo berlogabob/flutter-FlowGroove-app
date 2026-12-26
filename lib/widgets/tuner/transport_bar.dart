@@ -132,11 +132,8 @@ class _MainActionButton extends StatelessWidget {
           ),
           child: Stack(
             alignment: Alignment.center,
-            // With large text the label reaches up into the button: draw it
-            // whole. At normal size the stack clips as before.
-            clipBehavior: MediaQuery.textScalerOf(context).scale(1) > 1.15
-                ? Clip.none
-                : Clip.hardEdge,
+            // The label hangs under the button: draw it whole.
+            clipBehavior: Clip.none,
             children: [
               if (isStarting)
                 const SizedBox(
