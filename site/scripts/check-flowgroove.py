@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Check a Hugo build without a browser; report pre-existing draft links separately."""
+import json
 import re
+import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -45,6 +47,44 @@ for file in root.rglob('*.html'):
                 missing.setdefault(target.path, set()).add(relative)
             if reference.startswith('/') and (key == 'src' or tag == 'link' and attrs.get('rel') in ('stylesheet', 'icon', 'apple-touch-icon')):
                 errors.append(f'{relative}: root-absolute asset: {reference}')
+
+# Nothing is requested from the statistics services before the visitor says "Yes".
+consent_harness = """
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const scripts = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+for (const [saved, answer, expected] of [[null, null, 0], [null, 'No', 0], [null, 'Yes', 2], ['no', null, 0], ['yes', null, 2]]) {
+  const added = [], buttons = {}, ready = [];
+  const node = () => ({ setAttribute() {}, remove() {}, addEventListener(n, f) { this.click = f; },
+    appendChild(child) { if (child.src) added.push(child.src); if (child.textContent) buttons[child.textContent] = child; } });
+  const document = { cookie: '', head: node(), body: node(), createElement: node,
+    querySelector: () => null, addEventListener: (name, f) => ready.push(f) };
+  const context = vm.createContext({ document, location: { hostname: 'flowgroove.app', reload() {} },
+    localStorage: { getItem: () => saved, setItem() {} } });
+  context.window = context;
+  scripts.forEach(script => vm.runInContext(script, context));
+  ready.forEach(f => f());
+  if (saved) assert(!buttons.Yes, 'asked again');
+  if (answer) buttons[answer].click();
+  assert.equal(added.length, expected, `saved ${saved}, answer ${answer}: ${added}`);
+}
+"""
+trackers = ('googletagmanager.com', 'google-analytics.com', 'clarity.ms')
+gates = []
+for file in root.rglob('*.html'):
+    text = file.read_text()
+    for tag, attrs in Document(text).elements:
+        assert not any(host in (attrs.get('src') or '') for host in trackers), (file, attrs)
+    for script in re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', text, re.S):
+        if any(host in script for host in trackers):
+            assert 'fg-consent' in script, f'{file}: tracker outside the consent gate'
+            if file == root / 'index.html' or file == root / 'privacy/index.html':
+                gates.append((file, script))
+for page in ('index.html', 'privacy/index.html'):
+    found = [script for file, script in gates if file == root / page]
+    assert found, f'{page}: no consent gate'
+    subprocess.run(['node', '-e', consent_harness], input=json.dumps(found), text=True, check=True)
+print('PASS: no statistics request before "Yes".')
 
 # Check full theme pages, excluding deliberate alias redirects and in-app embeds.
 full_pages = []
