@@ -15,6 +15,7 @@ import '../../providers/permissions_provider.dart';
 import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../widgets/invite_code_field.dart';
@@ -141,17 +142,24 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
           Navigator.pop(context);
         }
       }
-    } on ApiError catch (e) {
-      _handleError(e);
-      if (mounted) {
-        showAppSnackBar(context, e.message);
-      }
     } catch (e, stackTrace) {
-      final error = ApiError.fromException(e, stackTrace: stackTrace);
-      _handleError(error);
-      if (mounted) {
-        showAppSnackBar(context, error.message);
+      // The screen may be gone; the failure is still shown.
+      if (!mounted) {
+        showGlobalSnackBar(
+          userMessage(
+            e,
+            what: 'The band is not saved.',
+            stackTrace: stackTrace,
+          ),
+          error: true,
+        );
+        return;
       }
+      final error = e is ApiError
+          ? e
+          : ApiError.fromException(e, stackTrace: stackTrace);
+      _handleError(error);
+      showAppSnackBar(context, error.message);
     } finally {
       if (mounted) {
         setState(() {

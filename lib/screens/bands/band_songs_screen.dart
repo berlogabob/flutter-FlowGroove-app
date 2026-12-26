@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../models/api_error.dart';
 import '../../models/band.dart';
 import '../../models/song.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/confirmed_write.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
@@ -274,7 +276,30 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
       confirmLabel: 'Remove',
     );
     if (!confirmed) return;
-    await ref.read(firestoreProvider).deleteBandSong(widget.band.id, song.id);
+    if (!mounted) return;
+    // The answer can come after the page is gone, so it is shown globally.
+    void failed(Object error, StackTrace? stack) => showGlobalSnackBar(
+      userMessage(error, what: 'Could not remove the song.', stackTrace: stack),
+      error: true,
+    );
+    try {
+      final ack = await awaitServerAck(
+        ref.read(firestoreProvider).deleteBandSong(widget.band.id, song.id),
+        onLate: (error, stack) {
+          // A late "no connection" only says the removal is still waiting.
+          if (error != null && !(error is ApiError && error.isNetwork)) {
+            failed(error, stack);
+          }
+        },
+      );
+      if (ack == WriteAck.queued) {
+        showGlobalSnackBar(
+          'Song removed on this phone. It will sync when you are online.',
+        );
+      }
+    } catch (e, stack) {
+      failed(e, stack);
+    }
   }
 
   Future<void> _exportCsv(List<Song> songs) async {
