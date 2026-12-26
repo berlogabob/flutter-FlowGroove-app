@@ -27,6 +27,8 @@ jobs:
         run: |
           python3 scripts/activity_plan.py check
           python3 scripts/test_activity_plan.py
+          python3 scripts/test_release_scripts.py
+          bash scripts/test_push_verified.sh
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -38,7 +40,8 @@ jobs:
 
       - name: Design guards
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/second01' }}
+          # On a push to second01, origin/second01 is the pushed commit: compare with what was there before.
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.ref == 'refs/heads/second01' && github.event.before || 'origin/second01' }}
         run: |
           make stable-layout-check
           python3 design/ratchet.py
