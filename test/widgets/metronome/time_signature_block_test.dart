@@ -46,6 +46,40 @@ void main() {
     }
   }
 
+  testWidgets('a line marks the picked beat and its place is always kept', (
+    tester,
+  ) async {
+    await pumpBlock(tester, width: 375);
+    Finder line(int beat) => find.descendant(
+      of: find.byKey(Key('main_beat_dot_$beat')),
+      matching: find.byKey(const Key('picked_beat_line')),
+    );
+    List<int> marked() => [
+      for (var i = 0; i < 4; i++)
+        if ((tester.widget<Container>(line(i)).decoration! as BoxDecoration)
+                .color !=
+            Colors.transparent)
+          i,
+    ];
+    List<Rect> places() => [
+      for (var i = 0; i < 4; i++) tester.getRect(line(i)),
+    ];
+
+    expect(marked(), [0]);
+    final before = places();
+    await tester.longPress(find.byKey(const Key('main_beat_dot_2')));
+    await tester.pump();
+    expect(marked(), [2]);
+    expect(places(), before);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('subdivision_dot_0')),
+        matching: find.byKey(const Key('picked_beat_line')),
+      ),
+      findsNothing,
+    );
+  });
+
   group('TimeSignatureBlock dot rows', () {
     for (final width in <double>[320, 375, 400]) {
       testWidgets('default 4/4 shows 4 main dots at ${width.toInt()} px', (

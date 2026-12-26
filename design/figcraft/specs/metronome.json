@@ -62,83 +62,143 @@
                       "c": [
                         {
                           "t": "col",
-                          "w": 16,
-                          "h": 16,
-                          "bg": "blackSurface",
-                          "border": "accentOrange",
-                          "radius": 8,
-                          "main": "center",
-                          "cross": "center",
                           "c": [
                             {
+                              "t": "col",
+                              "w": 16,
+                              "h": 16,
+                              "bg": "blackSurface",
+                              "border": "accentOrange",
+                              "radius": 8,
+                              "main": "center",
+                              "cross": "center",
+                              "c": [
+                                {
+                                  "t": "box",
+                                  "w": 6,
+                                  "h": 6,
+                                  "circle": true,
+                                  "bg": "accentOrange"
+                                }
+                              ],
+                              "borderW": 2
+                            },
+                            {
                               "t": "box",
-                              "w": 6,
-                              "h": 6,
-                              "circle": true,
-                              "bg": "accentOrange"
+                              "w": 16,
+                              "h": 4,
+                              "radius": 2,
+                              "bg": "none",
+                              "name": "Picked"
                             }
                           ],
-                          "borderW": 2
+                          "w": 16,
+                          "gap": 4
                         },
                         {
                           "t": "col",
-                          "w": 16,
-                          "h": 16,
-                          "bg": "blackSurface",
-                          "border": "accentOrange",
-                          "radius": 8,
-                          "main": "center",
-                          "cross": "center",
                           "c": [
                             {
+                              "t": "col",
+                              "w": 16,
+                              "h": 16,
+                              "bg": "blackSurface",
+                              "border": "accentOrange",
+                              "radius": 8,
+                              "main": "center",
+                              "cross": "center",
+                              "c": [
+                                {
+                                  "t": "box",
+                                  "w": 6,
+                                  "h": 6,
+                                  "circle": true,
+                                  "bg": "accentOrange"
+                                }
+                              ],
+                              "borderW": 2
+                            },
+                            {
                               "t": "box",
-                              "w": 6,
-                              "h": 6,
-                              "circle": true,
-                              "bg": "accentOrange"
+                              "w": 16,
+                              "h": 4,
+                              "radius": 2,
+                              "bg": "textPrimary",
+                              "name": "Picked"
                             }
                           ],
-                          "borderW": 2
+                          "w": 16,
+                          "gap": 4
                         },
                         {
                           "t": "col",
-                          "w": 16,
-                          "h": 16,
-                          "bg": "blackSurface",
-                          "border": "accentOrange",
-                          "radius": 8,
-                          "main": "center",
-                          "cross": "center",
                           "c": [
                             {
+                              "t": "col",
+                              "w": 16,
+                              "h": 16,
+                              "bg": "blackSurface",
+                              "border": "accentOrange",
+                              "radius": 8,
+                              "main": "center",
+                              "cross": "center",
+                              "c": [
+                                {
+                                  "t": "box",
+                                  "w": 6,
+                                  "h": 6,
+                                  "circle": true,
+                                  "bg": "accentOrange"
+                                }
+                              ],
+                              "borderW": 2
+                            },
+                            {
                               "t": "box",
-                              "w": 6,
-                              "h": 6,
-                              "circle": true,
-                              "bg": "accentOrange"
+                              "w": 16,
+                              "h": 4,
+                              "radius": 2,
+                              "bg": "none",
+                              "name": "Picked"
                             }
                           ],
-                          "borderW": 2
+                          "w": 16,
+                          "gap": 4
                         },
                         {
                           "t": "col",
-                          "w": 16,
-                          "h": 16,
-                          "bg": "blackSurface",
-                          "border": "accentOrange",
-                          "radius": 8,
-                          "main": "center",
-                          "cross": "center",
                           "c": [
                             {
+                              "t": "col",
+                              "w": 16,
+                              "h": 16,
+                              "bg": "blackSurface",
+                              "border": "accentOrange",
+                              "radius": 8,
+                              "main": "center",
+                              "cross": "center",
+                              "c": [
+                                {
+                                  "t": "box",
+                                  "w": 6,
+                                  "h": 6,
+                                  "circle": true,
+                                  "bg": "accentOrange"
+                                }
+                              ],
+                              "borderW": 2
+                            },
+                            {
                               "t": "box",
-                              "w": 6,
-                              "h": 6,
-                              "circle": true,
-                              "bg": "accentOrange"
+                              "w": 16,
+                              "h": 4,
+                              "radius": 2,
+                              "bg": "none",
+                              "name": "Picked"
                             }
                           ],
-                          "borderW": 2
+                          "w": 16,
+                          "gap": 4
                         }
                       ]
                     },

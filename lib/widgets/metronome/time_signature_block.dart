@@ -588,31 +588,55 @@ class _BeatModeCircle extends StatelessWidget {
           // Width tiles to fit every beat, but the tap target stays >=48dp tall
           // (the row is already this tall from the +/- buttons). F-006.
           height: math.max(containerSize, _kMinTapTarget),
-          child: Center(
-            child: AnimatedContainer(
-              duration: MonoPulseAnimation.durationShort,
-              curve: MonoPulseAnimation.curveCustom,
-              width: circleSize,
-              height: circleSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: style.fill,
-                border: Border.all(color: style.ring, width: 2),
-                boxShadow: isActive
-                    ? [
-                        BoxShadow(
-                          color: style.ring.withValues(alpha: 0.6),
-                          blurRadius: 12,
-                          spreadRadius: 2,
-                        ),
-                      ]
-                    : const [],
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // The line under the picked beat, 4 dp below its dot. It only
+              // changes color, so its place is always kept (S1).
+              if (isSelected != null)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: circleSize + MonoPulseSpacing.md,
+                  ),
+                  child: Container(
+                    key: const Key('picked_beat_line'),
+                    width: MonoPulseSpacing.lg,
+                    height: MonoPulseSpacing.xs,
+                    decoration: BoxDecoration(
+                      color: isSelected!
+                          ? context.mp.textPrimary
+                          : MonoPulseColors.transparent,
+                      borderRadius: BorderRadius.circular(
+                        MonoPulseRadius.handle,
+                      ),
+                    ),
+                  ),
+                ),
+              AnimatedContainer(
+                duration: MonoPulseAnimation.durationShort,
+                curve: MonoPulseAnimation.curveCustom,
+                width: circleSize,
+                height: circleSize,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: style.fill,
+                  border: Border.all(color: style.ring, width: 2),
+                  boxShadow: isActive
+                      ? [
+                          BoxShadow(
+                            color: style.ring.withValues(alpha: 0.6),
+                            blurRadius: 12,
+                            spreadRadius: 2,
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: Transform.scale(
+                  scale: isActive ? 1.08 : 1.0,
+                  child: _glyph(style, circleSize),
+                ),
               ),
-              child: Transform.scale(
-                scale: isActive ? 1.08 : 1.0,
-                child: _glyph(style, circleSize),
-              ),
-            ),
+            ],
           ),
         ),
       ),
