@@ -92,10 +92,20 @@ void main() {
       );
     }
 
-    test('continues ticking when onTick callback throws', () async {
+    testWidgets('continues ticking when onTick callback throws', (tester) async {
       final tickIndices = <int>[];
       var throwCount = 0;
       final config = fastConfig();
+      final from = tester.binding.clock.now();
+      final client = FlutterMetronomePlaybackClient(
+        audioClient: audioClient,
+        hapticsClient: hapticsClient,
+        scheduler: WallClockScheduler(
+          stopwatch: FakeStopwatch(
+            () => tester.binding.clock.now().difference(from).inMicroseconds,
+          ),
+        ),
+      );
 
       await client.start(
         config,
@@ -111,7 +121,9 @@ void main() {
 
       // Wait for ticks to fire (600 BPM = 100ms interval)
       // First ~3 will throw, then should recover
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      for (var i = 0; i < 600; i += 100) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
       expect(
         throwCount,
@@ -123,27 +135,42 @@ void main() {
         greaterThan(0),
         reason: 'Metronome should continue ticking after onTick throws',
       );
-    }, timeout: const Timeout(Duration(seconds: 10)));
+      client.dispose();
+    });
 
-    test('dispose stops the scheduler and cleans up', () async {
+    testWidgets('dispose stops the scheduler and cleans up', (tester) async {
       final tickIndices = <int>[];
       final config = fastConfig();
+      final from = tester.binding.clock.now();
+      final client = FlutterMetronomePlaybackClient(
+        audioClient: audioClient,
+        hapticsClient: hapticsClient,
+        scheduler: WallClockScheduler(
+          stopwatch: FakeStopwatch(
+            () => tester.binding.clock.now().difference(from).inMicroseconds,
+          ),
+        ),
+      );
 
       await client.start(config, onTick: (tick) => tickIndices.add(tick.index));
 
-      await Future<void>.delayed(const Duration(milliseconds: 350));
+      for (var i = 0; i < 350; i += 100) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(tickIndices.length, greaterThan(0));
 
       client.dispose();
 
       final countBeforeDispose = tickIndices.length;
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      for (var i = 0; i < 300; i += 100) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(
         tickIndices.length,
         countBeforeDispose,
         reason: 'No more ticks should fire after dispose',
       );
-    }, timeout: const Timeout(Duration(seconds: 10)));
+    });
 
     testWidgets('clicks that keep failing stop the beat and say why', (
       tester,

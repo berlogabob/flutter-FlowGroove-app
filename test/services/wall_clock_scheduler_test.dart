@@ -3,10 +3,28 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_stopwatch.dart';
 
+WallClockScheduler fakeScheduler(WidgetTester tester, {int Function()? busy}) {
+  final from = tester.binding.clock.now();
+  return WallClockScheduler(
+    stopwatch: FakeStopwatch(
+      () =>
+          tester.binding.clock.now().difference(from).inMicroseconds +
+          (busy?.call() ?? 0),
+    ),
+  );
+}
+
+/// Moves the test clock on in small steps, so each tick reads its own time.
+Future<void> elapse(WidgetTester tester, int ms) async {
+  for (var i = 0; i < ms; i += 10) {
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+}
+
 void main() {
   group('WallClockScheduler', () {
-    test('fires callback at approximately correct intervals', () async {
-      final scheduler = WallClockScheduler();
+    testWidgets('fires callback at approximately correct intervals', (tester) async {
+      final scheduler = fakeScheduler(tester);
       final firedTimes = <int>[];
       const interval = Duration(milliseconds: 100);
 
@@ -14,7 +32,7 @@ void main() {
         firedTimes.add(scheduler.elapsedMilliseconds);
       });
 
-      await Future<void>.delayed(const Duration(milliseconds: 550));
+      await elapse(tester, 550);
       scheduler.stop();
 
       expect(firedTimes.length, greaterThanOrEqualTo(4));
@@ -26,22 +44,22 @@ void main() {
       }
     });
 
-    test('stop prevents further callbacks', () async {
-      final scheduler = WallClockScheduler();
+    testWidgets('stop prevents further callbacks', (tester) async {
+      final scheduler = fakeScheduler(tester);
       var callCount = 0;
 
       scheduler.start(const Duration(milliseconds: 50), () => callCount++);
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await elapse(tester, 120);
       scheduler.stop();
       final countAfterStop = callCount;
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await elapse(tester, 120);
       expect(callCount, countAfterStop);
     });
 
-    test('updateInterval changes cadence without resetting the phase', () async {
-      final scheduler = WallClockScheduler();
+    testWidgets('updateInterval changes cadence without resetting the phase', (tester) async {
+      final scheduler = fakeScheduler(tester);
       scheduler.start(const Duration(milliseconds: 50), () {});
-      await Future<void>.delayed(const Duration(milliseconds: 170)); // ~3 ticks
+      await elapse(tester, 170); // ~3 ticks
       final countBefore = scheduler.tickCount;
       expect(countBefore, greaterThanOrEqualTo(2));
 
@@ -50,13 +68,15 @@ void main() {
       scheduler.updateInterval(const Duration(milliseconds: 50));
       expect(scheduler.tickCount, countBefore);
 
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await elapse(tester, 120);
       scheduler.stop();
       expect(scheduler.tickCount, greaterThan(countBefore));
     });
 
-    test('event-loop stall skips missed ticks instead of bursting', () async {
-      final scheduler = WallClockScheduler();
+    testWidgets('event-loop stall skips missed ticks instead of bursting', (tester) async {
+      // The stall is time that passes on the wall clock while no timer runs.
+      var blocked = 0;
+      final scheduler = fakeScheduler(tester, busy: () => blocked);
       final fires = <({int at, int skipped})>[];
       var stalled = false;
 
@@ -67,13 +87,12 @@ void main() {
         ));
         if (!stalled && fires.length == 2) {
           stalled = true;
-          // Synchronously block the event loop for ~350ms (3+ intervals).
-          final block = Stopwatch()..start();
-          while (block.elapsedMilliseconds < 350) {}
+          // The event loop is blocked for 350ms (3+ intervals).
+          blocked = 350000;
         }
       });
 
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      await elapse(tester, 900);
       scheduler.stop();
 
       // Missed ticks were skipped, not replayed: no two callbacks fire
@@ -93,10 +112,10 @@ void main() {
       expect((position - wallTicks).abs(), lessThanOrEqualTo(1));
     });
 
-    test('tickCount tracks number of ticks', () async {
-      final scheduler = WallClockScheduler();
+    testWidgets('tickCount tracks number of ticks', (tester) async {
+      final scheduler = fakeScheduler(tester);
       scheduler.start(const Duration(milliseconds: 50), () {});
-      await Future<void>.delayed(const Duration(milliseconds: 270));
+      await elapse(tester, 270);
       scheduler.stop();
       expect(scheduler.tickCount, greaterThanOrEqualTo(4));
       expect(scheduler.tickCount, lessThanOrEqualTo(6));
