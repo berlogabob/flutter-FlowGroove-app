@@ -21,7 +21,6 @@ import '../../providers/metronome_runtime_providers.dart';
 import '../../providers/wakelock_provider.dart';
 import '../../repositories/metronome_session_repository.dart';
 import '../../services/analytics_service.dart';
-import '../../services/audio/audio_focus_manager.dart';
 import '../../services/last_practice_context.dart';
 import '../../services/metronome_preferences.dart';
 import '../../services/wakelock_controller.dart';
@@ -95,9 +94,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
     _startSession();
 
-    // Request audio focus for metronome playback
-    unawaited(AudioFocusManager().requestFocus());
-
     unawaited(_startPlaybackSafely(initialTick: -1));
 
     // Enable wakelock to keep screen on during practice
@@ -124,9 +120,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
 
     // Apply any live setlist update that arrived while we were playing.
     _queueSync.applyPendingSyncIfAny();
-
-    // Release audio focus when metronome stops
-    unawaited(AudioFocusManager().releaseFocus());
 
     // Disable wakelock when metronome stops
     unawaited(_wakelock.disable());
@@ -767,7 +760,6 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     _rampTimer?.cancel();
     _debounceTimer = null;
     unawaited(_playbackClient.stop());
-    unawaited(AudioFocusManager().releaseFocus());
     if (!_wakelock.isDisposed && _wakelock.isEnabled) {
       unawaited(_wakelock.disable());
     }
