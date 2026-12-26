@@ -279,6 +279,8 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     await _autofillFromResolver(suggestion);
   }
 
+  int _lastLookup = 0;
+
   /// Fills BPM and lyric sections from the server-side resolver.
   ///
   /// Replaces three separate client-side fetches (Spotify audio-features, Deezer
@@ -292,12 +294,17 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
   /// pitch-class to 0 -> "C", silently reporting "C major from Spotify", which is
   /// a large part of how this library accumulated phantom C values. No provider
   /// exposes musical key, so the field stays empty and honest.
+  ///
+  /// An answer that comes after another match was picked, or another song was
+  /// typed, is dropped: it would fill the form with the wrong song.
   Future<void> _autofillFromResolver(SongSuggestion suggestion) async {
+    final lookup = ++_lastLookup;
     final metadata = await _metadataService.lookup(
       title: suggestion.title,
       artist: suggestion.artist,
     );
-    if (metadata == null || !mounted) return;
+    if (metadata == null || !mounted || lookup != _lastLookup) return;
+    if (!ref.read(songFormStateProvider).isAbout(suggestion)) return;
 
     final filled = <String>[];
 
@@ -373,13 +380,6 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     super.dispose();
   }
 
-  // AddSongScreenHelper implementation
-  @override
-  SongFormData get formData => ref.read(songFormStateProvider).formData;
-  @override
-  GlobalKey<FormState> get formKey => _formKey;
-  @override
-  bool get isEditing => _isEditing;
   @override
   ApiError? get currentError => ref.read(songFormStateProvider).error;
   @override
@@ -435,6 +435,13 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     if (imported == null || !mounted) return;
     _applyImported(imported);
   }
+
+  @override
+  SongFormData get formData => ref.read(songFormStateProvider).formData;
+  @override
+  GlobalKey<FormState> get formKey => _formKey;
+  @override
+  bool get isEditing => _isEditing;
 
   /// Applies parsed song metadata + sections to the form. Controllers drive
   /// title/artist/bpm (setting `.text` fires their listeners); key/time/sections
