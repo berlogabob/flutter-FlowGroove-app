@@ -94,21 +94,21 @@
     "key": "/main/songs/:id/lab",
     "kind": "route",
     "source": "lib/router/app_router.dart:414",
-    "widget": "dispose",
+    "widget": null,
     "spec": "design/figcraft/specs/song_lab.json"
   },
   {
     "key": "/main/songs/:id/edit",
     "kind": "route",
     "source": "lib/router/app_router.dart:420",
-    "widget": "dispose",
+    "widget": null,
     "spec": "design/figcraft/specs/song_editor.json"
   },
   {
     "key": "/main/songs/:id",
     "kind": "route",
     "source": "lib/router/app_router.dart:431",
-    "widget": "dispose",
+    "widget": null,
     "spec": "design/figcraft/specs/song_page.json"
   },
   {
@@ -269,15 +269,15 @@
     "key": "/main/audio-note/:id",
     "kind": "route",
     "source": "lib/router/app_router.dart:715",
-    "widget": "RecorderScreen",
-    "spec": "design/figcraft/specs/recorder.json"
+    "widget": "PracticeRegionsScreen",
+    "spec": "design/figcraft/specs/practice_regions.json"
   },
   {
     "key": "/main/practice-regions/:id",
     "kind": "route",
     "source": "lib/router/app_router.dart:733",
-    "widget": "RecorderScreen",
-    "spec": "design/figcraft/specs/recorder.json"
+    "widget": "PracticeRegionsScreen",
+    "spec": "design/figcraft/specs/practice_regions.json"
   },
   {
     "key": "/main/tuner",

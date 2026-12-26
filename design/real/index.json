@@ -96,73 +96,73 @@
   "captured": "2026-11-18T19:22:27"
  },
  "band_about": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0/about",
+  "route": "/main/bands/{band}/about",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:16:45"
  },
  "band_invite": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0/invite",
+  "route": "/main/bands/{band}/invite",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-19T10:04:14"
  },
  "band_members": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0/members",
+  "route": "/main/bands/{band}/members",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:17:12"
  },
  "band_setlists": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0/setlists",
+  "route": "/main/bands/{band}/setlists",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:17:25"
  },
  "band_songs": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0/songs",
+  "route": "/main/bands/{band}/songs",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:17:39"
  },
  "rehearsal_edit": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0/rehearsals/create",
+  "route": "/main/bands/{band}/rehearsals/create",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:20:10"
  },
  "rehearsals_list": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0/rehearsals",
+  "route": "/main/bands/{band}/rehearsals",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:20:24"
  },
  "setlist_view": {
-  "route": "/main/setlists/2950eed3-d69d-4b54-ad5f-91d8a8a0224a",
+  "route": "/main/setlists/{setlist}",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:20:37"
  },
  "song_editor": {
-  "route": "/main/songs/1314998b-bcae-4712-95c9-d91dd2ef6ebc/edit",
+  "route": "/main/songs/{song}/edit",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:21:18"
  },
  "song_lab": {
-  "route": "/main/songs/1314998b-bcae-4712-95c9-d91dd2ef6ebc/lab",
+  "route": "/main/songs/{song}/lab",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:21:32"
  },
  "song_page": {
-  "route": "/main/songs/1314998b-bcae-4712-95c9-d91dd2ef6ebc",
+  "route": "/main/songs/{song}",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-19T11:12:51"
  },
  "the_band": {
-  "route": "/main/bands/379cb988-fed6-49df-81ce-528eff7805d0",
+  "route": "/main/bands/{band}",
   "device": "ELE-L29",
   "night": "Night mode: no",
   "captured": "2026-11-18T19:22:13"

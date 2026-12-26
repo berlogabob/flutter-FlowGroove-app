@@ -9,9 +9,10 @@ FigCraft must run with its control channel:
   python3 design/figcraft/build.py all              # setup + every spec + save
   python3 design/figcraft/build.py dryrun           # validate all commands without FigCraft
   python3 design/figcraft/build.py pull [--file PATH] # pull tokens from an open or saved document
+  python3 design/figcraft/build.py adopt            # keep the indexes of the last `all` for the open document
 Spec format: design/figcraft/SPEC.md
 """
-import atexit, difflib, glob, hashlib, json, os, random, re, socket, subprocess, sys
+import atexit, difflib, glob, hashlib, json, os, random, re, shutil, socket, subprocess, sys, threading
 from zipfile import ZipFile
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -20,6 +21,7 @@ from contrast import BADGE_SECTION1_SHADE, BADGE_WHITE_SECTIONS, PAD_SURFACES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("FIGCRAFT_PORT", "47321"))
+REPLY_LIMIT = 330  # seconds to wait for one answer, a little over the 300 s FigCraft itself gets
 W, H = 412, 915
 COL = "MonoPulse"
 MODES = {"dark": "Dark", "light": "Light"}
@@ -32,9 +34,14 @@ _mcp = None
 def mcp_request(process, method, params):
     process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}) + "\n")
     process.stdin.flush()
-    line = process.stdout.readline()
+    late = threading.Timer(REPLY_LIMIT, lambda: process.kill())  # a killed process ends the readline below
+    late.start()
+    try:
+        line = process.stdout.readline()
+    finally:
+        late.cancel()
     if not line:
-        raise RuntimeError("FigCraft MCP server closed its output")
+        raise RuntimeError(f"FigCraft MCP server closed its output or gave no answer in {REPLY_LIMIT} s ({method})")
     response = json.loads(line)
     if "error" in response:
         raise RuntimeError(f"{method}: {response['error']}")
@@ -64,7 +71,7 @@ def raw(method, params=None, timeout_ms=None):
                                               "clientInfo": {"name": "flowgroove-builder", "version": "1"}})
         return headless_raw(_mcp, method, params or {})
     if _sock is None:
-        _sock = socket.create_connection(("127.0.0.1", PORT))
+        _sock = socket.create_connection(("127.0.0.1", PORT), timeout=REPLY_LIMIT)
         _rf = _sock.makefile("rb")
     req = {"id": 1, "method": method, "params": params or {}}
     # newer FigCraft builds require the per-port token the app writes at launch
@@ -112,7 +119,7 @@ class DryTransport:
                 self.keys["node.set"].add("devStatus")
         self.calls, self.problems = [], {}
         self.pages = {"Page:0": "Page 1"}
-        self.nodes, self.inherited = {}, set()
+        self.nodes, self.inherited, self.deleted = {}, set(), set()
         self.component_sets, self.properties = {}, {}
         self.page = "Page:0"
         # The user's own document, saved to disk and open first, like the live app.
@@ -201,7 +208,8 @@ class DryTransport:
             return {"id": f"VariableID:{len(self.calls)}"}
         if command == "node.create":
             node = self.nodes[node_id] = {"id": node_id, "name": p.get("name", p["type"]),
-                                          "type": p["type"].upper(), "page": self.page, "children": []}
+                                          "type": p["type"].upper(), "page": self.page, "children": [],
+                                          "x": p.get("x", 0), "y": p.get("y", 0), "interactions": []}
             parent = resolve(p.get("parent"))
             if parent in self.nodes:
                 self.nodes[parent]["children"].append(node)
@@ -211,6 +219,7 @@ class DryTransport:
             def clone(node, cid, kind):
                 copies[node["id"]] = cid
                 copy = self.nodes[cid] = dict(node, id=cid, type=kind)
+                copy["interactions"] = []
                 copy["children"] = [clone(child, f"{cid}:{i}", child["type"])
                                     for i, child in enumerate(node["children"])]
                 self.inherited.update(child["id"] for child in copy["children"])
@@ -223,6 +232,15 @@ class DryTransport:
                 for source, cid in zip(p["ids"], ids):
                     clone(self.nodes[resolve(source)], cid, "INSTANCE")
                 return {"ids": ids, "map": copies}
+        if command == "edit.delete":
+            gone = list(p["ids"])
+            for i in gone:  # grows with the children
+                self.deleted.add(i)
+                gone += [child["id"] for child in self.nodes.pop(i, {"children": []})["children"]]
+        if command == "proto.interaction.add" and p["id"] in self.nodes:
+            self.nodes[p["id"]]["interactions"].append({"actions": [p["action"]]})
+        if command == "proto.interaction.set":
+            self.nodes[p["id"]]["interactions"][p["index"]]["actions"][0] = p["action"]
         if command == "node.reparent":
             parent = resolve(p["parent"])
             self.nodes[parent]["children"].extend(self.nodes[resolve(t)] for t in p["ids"])
@@ -236,9 +254,18 @@ class DryTransport:
         if command == "node.get":
             if p.get("outline"):
                 return self.nodes[p["id"]]
-            return {"absoluteBounds": {"y": 0, "height": 100}, "x": 0, "y": 0}
+            if p["id"] in self.deleted:
+                return None  # as FigCraft answers for an unknown id
+            return {"absoluteBounds": {"y": 0, "height": 100}, "x": 0, "y": 0, **self.nodes.get(p["id"], {})}
         if command == "node.find":
-            ids = [n["id"] for n in self.nodes.values() if n["page"] == self.page
+            pool, stack = list(self.nodes.values()), [self.nodes[p["root"]]] if "root" in p else []
+            if stack:
+                pool = []
+                while stack:
+                    kids = stack.pop()["children"]
+                    pool += kids
+                    stack += kids
+            ids = [n["id"] for n in pool if (n["page"] == self.page or "root" in p)
                    and p.get("name", "").casefold() in n["name"].casefold()
                    and n["type"] == p.get("type", n["type"]).upper()]
             return {"ids": ids[:p.get("limit", 100)], "total": len(ids)}
@@ -294,9 +321,10 @@ with open(os.path.join(HERE, "icons.txt")) as f:
         n, cp = line.split()
         ICONS[n] = int(cp, 16)
 # Icons page and Code Connect cover only the glyphs the app uses (ICONS stays the full codepoint lookup).
-USED_ICONS = sorted({m for m in re.findall(r"Icons\.([a-z0-9_]+)", "".join(
+APP_ICONS = {m for m in re.findall(r"\bIcons\.([a-z0-9_]+)", "".join(
     open(os.path.join(r, f)).read() for r, _, fs in os.walk(os.path.join(HERE, "..", "..", "lib"))
-    for f in fs if f.endswith(".dart"))) if m in ICONS})
+    for f in fs if f.endswith(".dart")))}
+USED_ICONS = sorted(APP_ICONS & ICONS.keys())
 
 
 def color(c):
@@ -381,7 +409,7 @@ def bind_cmds(target, props):
     def bind(field, value, coll, table):
         if not isinstance(value, (int, float)) or value == 0:
             return
-        name = table.get(value)
+        name = getattr(value, "token", None) or table.get(value)
         if name is None:
             STATS["off"] += 1
             key = f"{coll}:{value:g}"
@@ -419,8 +447,15 @@ def align(v):
     return ALIGN[v]
 
 
+class TokenValue(float):
+    """A token's number that remembers its name: fab and cardMaterial are both 6."""
+    token = None
+
+
 def radius(v):
-    v = RADIUS.get(v, v) if isinstance(v, str) else v
+    if isinstance(v, str) and v in RADIUS:
+        name, v = v, TokenValue(RADIUS[v])
+        v.token = name
     if not (isinstance(v, (int, float)) or (isinstance(v, list) and len(v) == 4)):
         raise ValueError(f"radius must be n, [tl,tr,br,bl] or a MonoPulseRadius name, got {v!r}")
     return v
@@ -620,7 +655,7 @@ def m_button(e, n, parent, pdir):
     bg, fg, border = BUTTON_LOOK[variant]
     size = n.get("size") or ("small" if n.get("small") else "medium")
     pad, isz = ([16, 16, 16, 16], 24) if variant == "fab" else BUTTON_SIZE[size]
-    d = {"t": "row", "name": n.get("rootName", f"Button/{variant}"), "bg": bg, "radius": {"fab": 6}.get(variant, 5),
+    d = {"t": "row", "name": n.get("rootName", f"Button/{variant}"), "bg": bg, "radius": "fab" if variant == "fab" else "button",
          "pad": pad, "gap": 8, "main": "center", "cross": "center", "w": n.get("w", "hug")}
     if border:
         d.update(border=border, borderW=1.2 if variant in ("primary", "secondary", "danger", "fab") else 1)
@@ -2731,6 +2766,8 @@ def build_icons_page():
 
 
 def load_lib():
+    if not (os.path.exists(TOKENS) and os.path.exists(CREG)):
+        sys.exit(NO_INDEX)
     VARS.update(json.load(open(TOKENS)))
     ex("page.select", {"id": page_ids()[COMP_PAGE]})
     for cname, variants in json.load(open(CREG)).items():
@@ -2809,6 +2846,42 @@ def push_tokens():
     VARS.update(zip(names, ids))
 
 
+def tokens_hash(tok):
+    return hashlib.sha256(json.dumps(tok, sort_keys=True).encode()).hexdigest()
+
+
+STAMP = ("Build", "tokens.sha256")  # hidden string variable: the tokens.json a document was built from
+
+
+def stamp_tokens():
+    ex("command.batch", {"label": "Token stamp", "commands": [
+        {"command": "variable.createCollection", "params": {"name": STAMP[0]}},
+        {"command": "variable.create", "as": "v", "params": {
+            "collection": STAMP[0], "name": STAMP[1], "type": "string", "value": tokens_hash(TOK),
+            "description": "tokens.json this document was built from (build.py pull)"}},
+        {"command": "variable.update", "params": {"variable": {"$ref": "v", "field": "id"}, "scopes": [],
+                                                  "hiddenFromPublishing": True}}]})
+
+
+def document_stamp(variables):
+    colls = {c["id"] for c in variables["collections"] if c["name"] == STAMP[0] and not c.get("remote")}
+    return next((next(iter(v["values"].values()))["value"] for v in variables["variables"]
+                 if v["name"] == STAMP[1] and v["collection"] in colls), None)
+
+
+def pull_state():
+    return os.path.join(HERE, ".scratch", "pulled.json")
+
+
+def tokens_moved(stamp):
+    """True when tokens.json is neither what the document was built from nor what it was last pulled into."""
+    try:
+        last = json.load(open(pull_state()))
+    except (OSError, ValueError):
+        last = None
+    return tokens_hash(TOK) != stamp and last != [stamp, tokens_hash(TOK)]
+
+
 def setup():
     for f in (REG, CREG):
         if os.path.exists(f):
@@ -2822,6 +2895,7 @@ def setup():
     for pid in ids.values():
         ex("page.setBackground", {"id": pid, "color": "#141413"})
     push_tokens()
+    stamp_tokens()
     json.dump(VARS, open(TOKENS, "w"), indent=1)
 
 
@@ -2860,7 +2934,6 @@ def scratch_run(job):
                   f"unsaved document(s) left open: {[d['index'] for d in scratch_docs]}")
 
 
-SLOTS = {}  # page -> next index
 REG = os.path.join(HERE, ".frames.json")  # spec name -> frame id in the open document
 MAIN_NAV = {"Home": "Home", "Songs": "Songs", "Bands": "My bands", "Setlists": "Setlists",
             "More": "App menu sheet sheet L53"}
@@ -2887,6 +2960,57 @@ def place(page, idx):
     return (idx % cols) * (2 * W + 200), (idx // cols) * (H + 200)
 
 
+def assign_slots(specs):
+    """{path: slot}: the first spec on a slot keeps it, the others take the next free one of the page."""
+    taken, slots, late = {}, {}, []
+    for path, spec in specs.items():
+        used, slot = taken.setdefault(spec.get("page"), set()), spec.get("slot")
+        if slot is None or slot in used:
+            late.append(path)
+        else:
+            used.add(slot)
+            slots[path] = slot
+    for path in late:
+        used = taken[specs[path].get("page")]
+        slots[path] = next(i for i in range(len(specs) + len(used) + 1) if i not in used)
+        used.add(slots[path])
+    return slots
+
+
+def load_specs():
+    return {path: json.load(open(path)) for path in sorted(glob.glob(os.path.join(HERE, "specs", "*.json")))}
+
+
+def live_node(node_id, name):
+    """The node, or None when the index is of another document: the id is unknown or names another layer."""
+    if node_id is None:
+        return None
+    try:
+        node = ex("node.get", {"id": node_id, "fields": ["name", "x", "y"]})
+    except RuntimeError:
+        return None
+    return node if node and node.get("name") == name else None
+
+
+def drop_node(node_id, name):
+    if live_node(node_id, name):
+        ex("edit.delete", {"ids": [node_id]})
+
+
+def relink(old, new, name, specs, reg):
+    """Point the links of the other frames at the frame that replaced `old`."""
+    for spec in specs.values():
+        root = reg.get(spec["name"])
+        for source in {link["from"] for link in spec_links(spec) if link["to"] == name}:
+            if spec["name"] == name or not live_node(root, spec["name"]):
+                continue
+            for node_id in ex("node.find", {"root": root, "name": source, "limit": 1000})["ids"]:
+                for i, inter in enumerate(ex("node.get", {"id": node_id}).get("interactions") or []):
+                    if inter["actions"][0].get("dest") == old:
+                        ex("proto.interaction.set", {"id": node_id, "index": i,
+                                                     "action": {"type": "navigate", "dest": new}})
+
+
 def screen_mode(spec):
     mode = spec.get("mode", "dark")
     if mode not in MODES:
@@ -2894,7 +3018,8 @@ def screen_mode(spec):
     return mode
 
 
-def build_screen(spec):
+def build_screen(spec, slot=0, replace=False):
+    """Draw one frame. `replace` puts it where the frame of that name was, and drops that one once it is drawn."""
     mode = screen_mode(spec)
     ids = page_ids()
     page = spec.get("page", "Home & Tools")
@@ -2902,14 +3027,8 @@ def build_screen(spec):
         raise ValueError(f"unknown page {page!r}; one of {PAGES}")
     ex("page.select", {"id": ids[page]})
     reg = load_reg()
-    if spec["name"] in reg:  # rebuild: drop the previous frame
-        try:
-            ex("edit.delete", {"ids": [reg[spec["name"]]]})
-        except RuntimeError:
-            pass
-    idx = spec.get("slot", SLOTS.get(page, 0))
-    SLOTS[page] = idx + 1
-    x, y = place(page, idx)
+    old = live_node(reg.get(spec["name"]), spec["name"]) if replace else None
+    x, y = (old["x"], old["y"]) if old else place(page, slot)
     e = Emit(mode)
     root = e.ref()
     e.cmds.append({"command": "node.create", "as": root, "params": {
@@ -2951,8 +3070,17 @@ def build_screen(spec):
         oe.cmds.append({"command": "node.set", "params": {
             "ids": [pref(r)], "props": {"absolute": True, "x": o.get("x", 0), "y": o.get("y", 0)}}})
         ex("command.batch", {"label": spec["name"] + " overlay", "commands": oe.cmds})
+    old_id = reg.get(spec["name"])
     reg[spec["name"]] = root_id
     json.dump(reg, open(REG, "w"), indent=1)
+    if replace:
+        for link in spec_links(spec):
+            source, target = node_ids.get(link["from"]), reg.get(link["to"])
+            if source and live_node(target, link["to"]):
+                apply_links([(source, link["to"])], reg, {})
+        if old:
+            relink(old_id, root_id, spec["name"], load_specs(), reg)
+            ex("edit.delete", {"ids": [old_id]})
     return root_id, len(e.cmds), node_ids
 
 
@@ -3018,9 +3146,7 @@ def parity(dryrun=False):
         fid = reg.get(spec["name"])
         if not fid:
             continue
-        try:
-            ex("node.get", {"id": fid, "fields": ["x"]})
-        except RuntimeError:  # frame gone (a failed rebuild deleted it): rebuild that screen first
+        if not live_node(fid, spec["name"]):  # deleted, or the index is of another document
             print(f"skip {key}: frame {fid} not in the document")
             continue
         try:
@@ -3034,12 +3160,8 @@ def parity(dryrun=False):
         route = spec.get("route")
         if route and "{" not in route:
             ex("devResource.add", {"id": fid, "url": WEB_APP + route, "name": "Open in web app"})
-        for old in (reg.pop(f"real:{spec['name']}", None), reg.pop(f"realnote:{spec['name']}", None)):
-            if old:
-                try:
-                    ex("edit.delete", {"ids": [old]})
-                except RuntimeError:
-                    pass
+        drop_node(reg.pop(f"real:{spec['name']}", None), f"Real · {spec['name']}")
+        drop_node(reg.pop(f"realnote:{spec['name']}", None), f"Parity · {spec['name']}")
         png = real_png(key, spec)
         ex("node.set", {"ids": [fid], "devStatus":
                         "readyForDev" if parity_note(key) == "parity pass" else None})
@@ -3075,12 +3197,7 @@ def parity_page(rows, pages):
         ex("page.add", {"name": "Parity"})
         pages = page_ids()
     ex("page.select", {"id": pages["Parity"]})
-    old = load_reg().get("parity:table")
-    if old:
-        try:
-            ex("edit.delete", {"ids": [old]})
-        except RuntimeError:
-            pass
+    drop_node(load_reg().get("parity:table"), "Parity table")
     rows = sorted(rows, key=lambda r: (r[0] is None, parity_note(r[2]) == "parity pass", -(r[0] or 0)))
     done = sum(r[0] is not None for r in rows)
     ok = sum(parity_note(r[2]) == "parity pass" for r in rows)
@@ -3105,11 +3222,10 @@ def matrix(keys):
         pages = page_ids()
     ex("page.select", {"id": pages["Matrix"]})
     reg = load_reg()
-    for node in reg.get("matrix:nodes", []):
-        try:
-            ex("edit.delete", {"ids": [node]})
-        except RuntimeError:
-            pass
+    for node_id in reg.get("matrix:nodes", []):
+        node = ex("node.get", {"id": node_id, "fields": ["name"]})
+        if node and re.search(r"@(light|dark)-\d+-", node.get("name", "")):  # else the id is another document's
+            ex("edit.delete", {"ids": [node_id]})
     status_path = os.path.join(RENDER, "matrix.json")
     if os.path.exists(status_path):
         with open(status_path) as f:
@@ -3159,6 +3275,22 @@ def doc_tokens(document=None):
     lst = document["variables"] if document is not None else ex("variable.list", {})
     colls = {c["id"]: c for c in lst["collections"]}
     names = {v["id"]: v["name"] for v in lst["variables"]}
+    by_id = {v["id"]: v for v in lst["variables"]}
+
+    def plain(value, mode, name):
+        """Follow aliases to the value itself, in the mode of the same name (or the only one)."""
+        for _ in range(20):
+            if value.get("type") != "alias":
+                if "value" not in value:
+                    break
+                return value["value"]
+            target = by_id.get(value["value"])
+            if target is None:
+                break
+            by_mode = {m["name"]: target["values"].get(m["id"]) for m in colls[target["collection"]]["modes"]}
+            value = by_mode.get(mode) or next(iter(target["values"].values()))
+        raise ValueError(f"cannot pull {name}: its {mode} value is not a plain value or an alias in this document")
+
     seen, notes = set(), []
     groups = {coll: key for coll, key, _ in NUMBER_COLLS}
     for v in lst["variables"]:
@@ -3167,13 +3299,12 @@ def doc_tokens(document=None):
             continue
         modes = {m["id"]: m["name"] for m in c["modes"]}
         raw = {modes[mid]: x for mid, x in v["values"].items()}
-        vals = {m: x["value"] for m, x in raw.items() if x.get("type") != "alias"}
         name = v["name"]
         if c["name"] == COL:
             seen.add(("color", name))
             if name in tok["palette"]:
-                dark = _hex(vals["Dark"])
-                tok["palette"][name] = {"dark": dark, "light": _hex(vals["Light"])}
+                dark = _hex(plain(raw["Dark"], "Dark", name))
+                tok["palette"][name] = {"dark": dark, "light": _hex(plain(raw["Light"], "Light", name))}
                 if "value" in tok["color"].get(name, {}):  # Dart's dark palette reads MonoPulseColors.<name>
                     tok["color"][name]["value"] = dark
                 continue
@@ -3182,13 +3313,13 @@ def doc_tokens(document=None):
             if raw["Dark"].get("type") == "alias":
                 tok["color"][name] = {"alias": names[raw["Dark"]["value"]], **keep}
             else:
-                tok["color"][name] = {"value": _hex(vals["Dark"]), **keep}
+                tok["color"][name] = {"value": _hex(plain(raw["Dark"], "Dark", name)), **keep}
             if e is None:
                 notes.append(f"added colour {name}")
         elif c["name"] in groups:
             key = groups[c["name"]]
             seen.add((key, name))
-            val = next(iter(vals.values()))
+            val = plain(*next((x, m) for m, x in raw.items()), f"{c['name']}/{name}")
             val = int(val) if float(val).is_integer() else val
             if name not in tok[key]:
                 notes.append(f"added {c['name']}/{name} = {val}")
@@ -3375,7 +3506,8 @@ def expected_document():
     path = os.path.join(scratch, "docdrift-expected.figcraft")
     stamp = path + ".sha256"
     digest = hashlib.sha256()
-    for name in sorted(glob.glob(os.path.join(HERE, "specs", "*.json"))) + [TOKENS_JSON, __file__]:
+    for name in sorted(glob.glob(os.path.join(HERE, "specs", "*.json"))) + [
+            TOKENS_JSON, __file__, os.path.join(HERE, "icons.txt"), os.path.join(HERE, "contrast.py")]:
         with open(name, "rb") as f:
             digest.update(name.encode() + b"\0" + f.read())
     key = digest.hexdigest()
@@ -3442,8 +3574,9 @@ def main(a=None, dry_dir=None):
     elif a[0] == "screen":
         spec = json.load(open(a[1]))
         load_lib()
+        slot = assign_slots(load_specs()).get(os.path.join(HERE, "specs", os.path.basename(a[1])), spec.get("slot", 0))
         try:
-            rid, n, _ = build_screen(spec)
+            rid, n, _ = build_screen(spec, slot, replace=True)
         finally:
             drop_lib()
         print(f"{spec['name']}: frame {rid}, {n} commands")
@@ -3474,7 +3607,10 @@ def main(a=None, dry_dir=None):
             except Exception as err:
                 bad += 1
                 print(f"FAIL {os.path.basename(path)}: {err}")
+        for note in spec_notes(load_specs()):
+            print("note", note)
         errors = check_component_dimensions()
+        errors += [f"Icons.{name} is used in lib/ but is not in icons.txt" for name in sorted(APP_ICONS - ICONS.keys())]
         for error in errors:
             print("FAIL", error)
         sys.exit(1 if bad or errors else 0)
@@ -3489,6 +3625,8 @@ def main(a=None, dry_dir=None):
         sys.exit(dryrun(a[1] if len(a) > 1 else catalog))
     elif a[0] == "export-connect":
         print("connect file:", export_connect())
+    elif a[0] == "adopt":
+        adopt()
     elif a[0] == "matrix":
         keys_path = os.path.join(HERE, "..", "render_keys.txt")
         with open(keys_path) as f:
@@ -3497,6 +3635,8 @@ def main(a=None, dry_dir=None):
         ex("file.save", {})
     elif a[0] == "parity":  # after capture.py: real screens beside frames, scores, code links
         rows = parity()
+        if not rows:
+            sys.exit(NO_INDEX)
         got = [r for r in rows if r[0] is not None]
         print(f"parity: {len(got)} captured of {len(rows)} screens;",
               f"{sum(parity_note(r[2]) == 'parity pass' for r in got)} passing")
@@ -3504,15 +3644,26 @@ def main(a=None, dry_dir=None):
     elif a[0] in ("pull", "drift"):  # FigCraft document -> tokens.json (pull) or just compare (drift)
         if len(a) not in (1, 3) or (len(a) == 3 and a[1] != "--file"):
             raise ValueError(f"usage: {a[0]} [--file PATH]")
-        tok, notes = doc_tokens(read_document(a[2]) if len(a) == 3 else None)
+        document = read_document(a[2]) if len(a) == 3 else {
+            "variables": ex("variable.list", {}), "styles": ex("style.list", {"type": "text"})}
+        tok, notes = doc_tokens(document)
         diff = token_diff(TOK, tok)
         for line in notes + diff:
             print(line)
         if a[0] == "drift":
             print("drift:", len(diff), "difference(s)")
             sys.exit(1 if diff else 0)
+        stamp = document_stamp(document["variables"])
+        if diff and stamp is None:
+            print("WARNING: this document does not say which tokens.json it was built from; check the changes with git diff")
+        elif diff and tokens_moved(stamp):
+            sys.exit("NOT pulled: tokens.json changed after this document was built, and a pull would undo that. "
+                     "Pull onto the older tokens.json and merge with git, or rebuild the document.")
         if diff:
             json.dump(tok, open(TOKENS_JSON, "w"), indent=2)
+            if stamp:
+                os.makedirs(os.path.dirname(pull_state()), exist_ok=True)
+                json.dump([stamp, tokens_hash(tok)], open(pull_state(), "w"))
             sys.path.insert(0, os.path.dirname(TOKENS_JSON))
             import tokens as T
             T.gen()
@@ -3527,6 +3678,42 @@ def main(a=None, dry_dir=None):
         print(__doc__)
 
 
+def spec_notes(specs):
+    """Frames that share a name, and light copies that no longer match their dark frame."""
+    notes, names = [], {}
+    keys = {os.path.basename(path)[:-5]: spec for path, spec in specs.items()}
+    for key, spec in keys.items():
+        first = names.setdefault((spec.get("page"), spec.get("name")), key)
+        if first != key:
+            notes.append(f"{key}: has the same frame name as {first}")
+        dark = keys.get(key.removesuffix("_light")) if key.endswith("_light") else None
+        differ = [k for k in sorted({*spec, *(dark or {})} - {"name", "mode", "slot"})
+                  if dark and spec.get(k) != dark.get(k)]
+        if differ:
+            notes.append(f"{key}: differs from its dark frame in {', '.join(differ)}")
+    return notes
+
+
+NO_INDEX = ("no index of the open document beside build.py. After `build.py all`, or with the document the "
+            "pre-commit hook built open, run `build.py adopt`.")
+
+
+def adopt():
+    """Copy the indexes of the last full build beside build.py, once the open document proves to be that build."""
+    scratch = os.path.join(os.path.dirname(REG), ".scratch")
+    files = {f: os.path.join(scratch, os.path.basename(f)) for f in (REG, CREG, TOKENS)}
+    missing = [f for f in files.values() if not os.path.exists(f)]
+    if missing:
+        sys.exit(f"no full build to adopt: {missing[0]} is missing; run `build.py all`")
+    frames = {k: v for k, v in json.load(open(files[REG])).items() if not k.startswith(("real:", "realnote:", "parity:", "matrix:"))}
+    wrong = [name for name, node_id in frames.items() if not live_node(node_id, name)]
+    if wrong or not frames:
+        sys.exit(f"the open document is not the last full build: {len(wrong)} of {len(frames)} frames differ")
+    for target, source in files.items():
+        shutil.copyfile(source, target)
+    print(f"adopted: {len(frames)} frames")
+
+
 def build_all(dry_dir, scratch):
     setup()
     reg = build_components()
@@ -3535,10 +3722,11 @@ def build_all(dry_dir, scratch):
     build_icons_page()
     failed = []
     pending_links, frame_ids, named_nodes = [], {}, {}
-    for path in sorted(glob.glob(os.path.join(HERE, "specs", "*.json"))):
+    specs = load_specs()
+    slots = assign_slots(specs)
+    for path, spec in specs.items():
         try:
-            spec = json.load(open(path))
-            rid, n, nodes = build_screen(spec)
+            rid, n, nodes = build_screen(spec, slots[path])
             frame_ids[spec["name"]] = rid
             named_nodes[spec["name"]] = nodes
             pending_links.extend((spec["name"], link) for link in spec_links(spec))

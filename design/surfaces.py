@@ -107,7 +107,12 @@ def inventory(root: Path) -> list[dict]:
                 depth += (clean[end] == '(') - (clean[end] == ')')
                 end += 1
             body = clean[match.end():end]
-            widget_match = WIDGET.search(body)
+            own = re.split(r'\broutes\s*:', body)[0]  # a parent route also holds its children
+            built = list(WIDGET.finditer(own))
+            # The guard "if (no data) return const OtherScreen();" is not the screen the route shows.
+            guard = re.compile(r'\bif\s*\(.*\)\s*$')
+            shown = [m for m in built if not guard.search(own[:m.start()].rsplit('\n', 1)[-1])]
+            widget_match = next(iter(shown or built), None)
             widget = widget_match.group(1) if widget_match else None
             if name != 'GoRoute':
                 builder = re.search(r'\bbuilder\s*:', body)
@@ -147,6 +152,8 @@ def inventory(root: Path) -> list[dict]:
                     key = f'{base}#{suffix}'
                     suffix += 1
                 widget = label
+            if name == 'GoRoute':
+                method = None  # the last method above a route says nothing about it
             entry = {'key': key, 'kind': kind, 'source': f'{relative}:{line}', 'widget': widget or method, 'spec': spec}
             result.append(entry)
             keys.add(key)

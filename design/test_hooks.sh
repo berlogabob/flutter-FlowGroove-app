@@ -79,6 +79,26 @@ fi
 printf '#!/bin/sh\nexit 0\n' > "$fake/make"
 (cd "$guard_repo" && PATH="$fake:$PATH" "$HOOKS/pre-commit") >/dev/null
 
+# pre-commit rebuild: a document edited by hand is kept, one the hook wrote itself is replaced
+if [ -x /Applications/FigCraft.app/Contents/MacOS/figcraft-cli ]; then
+  doc_repo="$TMP/doc"
+  setup_repo "$doc_repo"
+  printf '#!/bin/sh\n[ -z "$FIGCRAFT_OUTPUT" ] || echo built > "$FIGCRAFT_OUTPUT"\n' > "$fake/python3"
+  chmod +x "$fake/python3"
+  mkdir -p "$doc_repo/design/figcraft/.scratch"
+  echo 'drawn by hand' > "$doc_repo/design/flowgroove-screens.figcraft"
+  printf '{"v":3}\n' > "$doc_repo/design/figcraft/specs/screen.json"
+  git -C "$doc_repo" add design/figcraft/specs
+  for _ in 1 2; do (cd "$doc_repo" && PATH="$fake:$PATH" "$HOOKS/pre-commit") >/dev/null; done
+  rm "$fake/python3"
+  kept=("$doc_repo"/design/figcraft/.scratch/edited-*.figcraft)
+  if [ "$(cat "$doc_repo/design/flowgroove-screens.figcraft")" != built ] || [ "${#kept[@]}" != 1 ] ||
+      [ "$(cat "${kept[0]}")" != 'drawn by hand' ]; then
+    echo "expected the hand-edited document to be kept once and then replaced" >&2
+    exit 1
+  fi
+fi
+
 # A Makefile-only commit must run the guard too.
 make_repo="$TMP/make-only"
 setup_repo "$make_repo"

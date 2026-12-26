@@ -45,6 +45,12 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(1, counts("EdgeInsets.only(left: 0, top: 4)")["EdgeInsets"])
         self.assertEqual(1, counts("EdgeInsets.fromLTRB(0, 0, 0, 10.5)")["EdgeInsets"])
 
+    def test_raw_colours_and_directional_insets_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a.dart").write_text("Color(0xFF123456); Color.fromARGB(1, 2, 3, 4); EdgeInsetsDirectional.only(start: 13)")
+            counts = raw_counts(tmp)
+        self.assertEqual((2, 1), (counts["Colors"], counts["EdgeInsets"]))
+
     def test_unexplained_uses_allow_list_surviving_line_shifts(self):
         with tempfile.TemporaryDirectory() as tmp:
             lib = Path(tmp) / "lib"
