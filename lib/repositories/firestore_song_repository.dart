@@ -791,6 +791,17 @@ class FirestoreSongRepository implements SongRepository {
     required String ownerId,
     required String authorId,
   }) async {
+    if (song.latestCommitId != null || await _isStored(docRef)) {
+      return _updateLinkedSong(
+        song: song,
+        docRef: docRef,
+        ownerType: ownerType,
+        ownerId: ownerId,
+        authorId: authorId,
+        isSave: true,
+      );
+    }
+
     final canonical = await _getCanonicalSong(song.canonicalSongId!);
     if (canonical == null) {
       throw ApiError.notFound(
@@ -832,12 +843,28 @@ class FirestoreSongRepository implements SongRepository {
     await batch.commit().timeout(_firestoreTimeout);
   }
 
+  /// Whether [docRef] exists. Without a connection an unknown document counts
+  /// as new, so that a new song can still wait on the device to be sent.
+  Future<bool> _isStored(DocumentReference<Map<String, dynamic>> docRef) async {
+    try {
+      return (await docRef.get().timeout(_firestoreTimeout)).exists;
+    } on TimeoutException {
+      return false;
+    } on FirebaseException catch (e) {
+      if (e.code != 'unavailable') rethrow;
+      return false;
+    }
+  }
+
+  /// Saves [song] over the stored copy, unless that one is newer. With [isSave]
+  /// (a [saveSong], not an update) a deleted song is brought back.
   Future<void> _updateLinkedSong({
     required Song song,
     required DocumentReference<Map<String, dynamic>> docRef,
     required String ownerType,
     required String ownerId,
     required String authorId,
+    bool isSave = false,
   }) async {
     final canonical = await _getCanonicalSong(song.canonicalSongId!);
     if (canonical == null) {
@@ -849,29 +876,25 @@ class FirestoreSongRepository implements SongRepository {
     await _firestore
         .runTransaction((transaction) async {
           final existingDoc = await transaction.get(docRef);
+          final data = existingDoc.exists ? existingDoc.data() : null;
           LibrarySong? existing;
-          if (existingDoc.exists) {
-            final data = existingDoc.data();
-            if (data != null &&
-                data['schemaVersion'] == LibrarySong.currentSchemaVersion) {
-              data['id'] ??= existingDoc.id;
-              existing = LibrarySong.fromJson(data);
-            }
+          if (data != null &&
+              data['schemaVersion'] == LibrarySong.currentSchemaVersion) {
+            data['id'] ??= existingDoc.id;
+            existing = LibrarySong.fromJson(data);
           }
 
-          if (existing != null) {
+          if (existing != null && !(isSave && existing.isDeleted)) {
             if (song.latestCommitId != null &&
                 existing.latestCommitId != song.latestCommitId) {
               throw ApiError.validation(
-                message:
-                    'This song changed in another session. Reload it before saving again.',
+                message: 'This song changed in another session. Reload it before saving again.',
               );
             }
             if (song.libraryBaseRevision != null &&
                 existing.baseRevision != song.libraryBaseRevision) {
               throw ApiError.validation(
-                message:
-                    'This song is based on a different canonical revision. Reload it before saving again.',
+                message: 'This song is based on a different canonical revision. Reload it before saving again.',
               );
             }
           }
@@ -889,7 +912,10 @@ class FirestoreSongRepository implements SongRepository {
             delta: delta,
             materialized: materialized,
             latestCommitId: commitId,
-            createdAt: existing?.createdAt ?? song.createdAt,
+            // A save carries its own date: a merge keeps the earliest one.
+            createdAt: isSave
+                ? song.createdAt
+                : existing?.createdAt ?? song.createdAt,
             updatedAt: now,
           );
           final commit = SongCommit(
@@ -907,7 +933,30 @@ class FirestoreSongRepository implements SongRepository {
             createdAt: now,
           );
 
-          transaction.set(docRef, librarySong.toJson());
+          final json = librarySong.toJson();
+          if (existing == null) {
+            transaction.set(docRef, json);
+          } else {
+            // Replace what this build writes, keep what a newer one added.
+            final oldDelta = data!['delta'] as Map? ?? const {};
+            json['delta'] = {
+              for (final entry in oldDelta.entries)
+                if (!SongDeltaField.allowed.contains(entry.key))
+                  entry.key as String: entry.value,
+              ...delta.toJson(),
+            };
+            json['materialized'] = {
+              ...Map<String, dynamic>.from(
+                data['materialized'] as Map? ?? const {},
+              ),
+              ...materialized.toJson(),
+            };
+            transaction.set(
+              docRef,
+              json,
+              SetOptions(mergeFields: json.keys.toList()),
+            );
+          }
           transaction.set(
             docRef.collection('commits').doc(commitId),
             commit.toJson(),
@@ -1011,8 +1060,7 @@ class FirestoreSongRepository implements SongRepository {
           if (song.latestCommitId != null &&
               existing.latestCommitId != song.latestCommitId) {
             throw ApiError.validation(
-              message:
-                  'This song changed in another session. Reload it before reverting.',
+              message: 'This song changed in another session. Reload it before reverting.',
             );
           }
 

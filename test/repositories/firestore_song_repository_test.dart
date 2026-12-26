@@ -1,3 +1,6 @@
+// ignore: depend_on_referenced_packages
+import 'package:fake_async/fake_async.dart';
+import 'package:flowgroove/models/api_error.dart';
 import 'package:flowgroove/models/canonical_song.dart';
 import 'package:flowgroove/models/link.dart';
 import 'package:flowgroove/models/song.dart';
@@ -77,6 +80,73 @@ void main() {
       expect(read.notes, 'Slow');
       final materialized = firestore.docs[_path]!['materialized'] as Map;
       expect(materialized['title'], 'My title');
+    });
+
+    test('saveSong refuses to replace a newer edit', () async {
+      await repo.saveSong(song());
+      final opened = await stored();
+      // Another device saves in the meantime.
+      await repo.updateSong(opened.copyWith(notes: 'Newer notes'));
+
+      await expectLater(
+        repo.saveSong(opened.copyWith(ourBPM: 120)),
+        throwsA(
+          isA<ApiError>().having((e) => e.isValidation, 'conflict', true),
+        ),
+      );
+      expect((await stored()).notes, 'Newer notes');
+    });
+
+    test('saving an existing song keeps fields this build does not know '
+        'and continues its history', () async {
+      await repo.saveSong(song());
+      final doc = firestore.docs[_path]!;
+      final firstCommit = doc['latestCommitId'];
+      doc['fromNewerApp'] = 1;
+      (doc['delta'] as Map)['fromNewerApp'] = 2;
+      (doc['materialized'] as Map)['fromNewerApp'] = 3;
+
+      await repo.saveSong((await stored()).copyWith(notes: 'Slow'));
+
+      final after = firestore.docs[_path]!;
+      expect(after['fromNewerApp'], 1);
+      expect((after['delta'] as Map)['fromNewerApp'], 2);
+      expect((after['materialized'] as Map)['fromNewerApp'], 3);
+      expect((await stored()).notes, 'Slow');
+      final commit =
+          firestore.docs['$_path/commits/${after['latestCommitId']}'];
+      expect(commit!['operation'], 'update');
+      expect(commit['parentCommitId'], firstCommit);
+    });
+
+    test(
+      'a value taken back to the catalog leaves the saved changes',
+      () async {
+        await repo.saveSong(song().copyWith(ourBPM: 120));
+        await repo.saveSong((await stored()).copyWith(ourBPM: 100));
+        expect(firestore.docs[_path]!['delta'], isEmpty);
+      },
+    );
+
+    test('saveSong brings a deleted song back (Undo)', () async {
+      await repo.saveSong(song().copyWith(notes: 'Slow'));
+      final before = await stored();
+      await repo.deleteSong('s1');
+      expect(await repo.getSongs('u1'), isEmpty);
+
+      await repo.saveSong(before);
+      expect((await stored()).notes, 'Slow');
+    });
+
+    test('a new one still waits on the phone without a connection', () {
+      fakeAsync((async) {
+        firestore.offline = true;
+        Object? error;
+        repo.saveSong(song()).catchError((Object e) => error = e);
+        async.elapse(const Duration(seconds: 11));
+        expect((error! as ApiError).isNetwork, isTrue);
+        expect(firestore.docs[_path], isNotNull);
+      });
     });
   });
 }
