@@ -1,16 +1,13 @@
-/// Feature flags for metronome optimization rollout
-///
-/// Use these flags to gradually roll out new features:
-/// 1. Start with internal testing (all true)
-/// 2. Beta testers (all true)
-/// 3. 10% rollout (enableOptimizedAudio only)
-/// 4. 50% rollout (all true)
-/// 5. 100% rollout (all true, then remove flags)
+/// Switches of the metronome that are fixed when the app is built.
 class MetronomeFeatureFlags {
   /// The one-sequencer engine: click and drums as tracks on a shared
-  /// transport (lib/services/audio/seq). Off unless the build is made with
-  /// `--dart-define=FG_SEQUENCER=true`, and then only on the platforms
-  /// `useSequencer` names, so one build can be compared with another by ear.
+  /// transport (lib/services/audio/seq).
+  ///
+  /// No release build, script or CI job sets this, so users always get the
+  /// engine of their platform. It is on only in a build made by hand with
+  /// `--dart-define=FG_SEQUENCER=true`, on the platforms `useSequencer` names,
+  /// to compare the two by ear. Until one of them goes, both must pass
+  /// test/contract/click_contract_test.dart.
   static const bool sequencerBuild = bool.fromEnvironment('FG_SEQUENCER');
 
   /// Enable audio pre-initialization and pre-warm
