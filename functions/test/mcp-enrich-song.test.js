@@ -20,7 +20,14 @@ function fakeUserDb(songs = []) {
   const asDocs = () => [...songById.values()].map((s) => ({ id: s.id, data: () => s }));
   const docRef = (sub, sid) => ({
     id: sid,
-    set: async (v) => { writes.push({ sub, sid, v }); },
+    set: async (v, options) => {
+      // A plain set() on a stored doc would drop every field the tool did not send.
+      assert.ok(
+        !(songById.has(sid)) || options?.merge || options?.mergeFields,
+        `set() on the stored ${sub}/${sid} without merge`,
+      );
+      writes.push({ sub, sid, v });
+    },
     get: async () => ({ exists: songById.has(sid), data: () => songById.get(sid) }),
     collection: (name) => ({ doc: (cid) => docRef(`${sub}/${name}`, cid || "commit1") }),
   });
@@ -33,7 +40,7 @@ function fakeUserDb(songs = []) {
     collection: () => ({
       doc: () => ({ get: async () => ({ exists: false }), collection: subCol }),
     }),
-    batch: () => ({ set: (ref, v) => { ref.set(v); }, commit: async () => {} }),
+    batch: () => ({ set: (ref, v, o) => ref.set(v, o), commit: async () => {} }),
   };
   return { db, writes };
 }
@@ -306,7 +313,7 @@ describe("enrich_song on a linked (schemaVersion 2) song", () => {
     assert.equal(out.result.canonicalFields.releaseYear, 1974);
 
     const songWrite = writes.find((w) => w.sub === "songs");
-    assert.equal(songWrite.materialized, undefined);
+    assert.equal(songWrite.v.album, undefined, "a linked song is never written flat");
     assert.equal("album" in songWrite.v, false);
     assert.equal(songWrite.v.materialized.album, "Wrong Album", "canonical owns the album");
     assert.ok(songWrite.v.delta.sections, "sections belong in the delta");

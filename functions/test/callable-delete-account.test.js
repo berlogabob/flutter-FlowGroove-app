@@ -48,7 +48,7 @@ function build({ fileError, audioError, onDeleteUser } = {}) {
 }
 
 async function clearAll() {
-  for (const c of ["users", "bands", "joinAttempts"]) {
+  for (const c of ["users", "bands", "joinAttempts", "telegramLinkTokens"]) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map((d) => db.recursiveDelete(d.ref)));
   }
@@ -80,6 +80,8 @@ describe("deleteAccount callable", function () {
     await db.collection("users").doc("u1").set({ name: "A" });
     await db.collection("users").doc("u1").collection("songs").doc("s1").set({ t: 1 });
     await db.collection("users").doc("u1").collection("setlists").doc("l1").set({ t: 1 });
+    await db.doc("telegramLinkTokens/mine").set({ uid: "u1" });
+    await db.doc("telegramLinkTokens/theirs").set({ uid: "u2" });
     const { fn, deletedUsers, deletedFiles, deletedPrefixes } = build();
 
     const result = await fn(req("u1"));
@@ -91,6 +93,8 @@ describe("deleteAccount callable", function () {
     assert.equal(songs.empty, true);
     assert.deepEqual(deletedUsers, ["u1"]);
     assert.deepEqual(deletedFiles, ["profile_pictures/u1.jpg"]);
+    assert.equal((await db.doc("telegramLinkTokens/mine").get()).exists, false);
+    assert.equal((await db.doc("telegramLinkTokens/theirs").get()).exists, true);
   });
 
   it("removes owned personal event grants, guest invites and shares on account deletion", async () => {

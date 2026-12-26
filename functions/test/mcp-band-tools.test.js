@@ -22,7 +22,14 @@ function fakeDb(bandDoc, songs = [], setlists = []) {
   const songById = new Map(songs.map((s) => [s.id, s]));
   const docRef = (sub, sid) => ({
     id: sid,
-    set: async (v) => { writes.push({ sub, sid, v }); },
+    set: async (v, options) => {
+      // A plain set() on a stored doc would drop every field the tool did not send.
+      assert.ok(
+        !(sub === "setlists" ? setlistDocs.has(sid) : songById.has(sid)) || options?.merge || options?.mergeFields,
+        `set() on the stored ${sub}/${sid} without merge`,
+      );
+      writes.push({ sub, sid, v });
+    },
     get: async () => ({
       exists: sub === "setlists" ? setlistDocs.has(sid) : songById.has(sid),
       data: () => (sub === "setlists" ? setlistDocs.get(sid) : songById.get(sid)),
@@ -60,11 +67,11 @@ function fakeDb(bandDoc, songs = [], setlists = []) {
     ),
     runTransaction: async (run) => run({
       get: (ref) => ref.get(),
-      set: (ref, v) => { ref.set(v); },
+      set: (ref, v, o) => ref.set(v, o),
     }),
     // batch.set(ref, v) routes through the ref's own set(), landing in writes.
     batch: () => ({
-      set: (ref, v) => { ref.set(v); },
+      set: (ref, v, o) => ref.set(v, o),
       commit: async () => {},
     }),
   };
