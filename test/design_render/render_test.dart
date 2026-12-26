@@ -39,6 +39,7 @@ const kFrameHeights = <String, double>{
 const kNoSettle = <String>{
   // The beat of a live session is drawn on every frame while it plays.
   'live_follow',
+  'live_follow_jam',
   'live_follow_nearly',
   'live_follow_out',
   'live_follow_reconnecting',
