@@ -48,6 +48,7 @@ import '../widgets/stable_slot_text.dart';
 import 'practice_regions/auto_slice_sheet.dart';
 import 'practice_regions/grid_editor_dialog.dart';
 import 'practice_regions/region_name_sheet.dart';
+import 'practice_regions/session_clock.dart';
 import 'practice_regions/slice_edit_sheet.dart';
 import 'practice_regions/song_map/song_map_edit.dart' as song_map_edit;
 import 'practice_regions/song_map/song_map_letters.dart';
@@ -214,11 +215,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   late final LabEntryEdits _edits;
   late final bool _editableAtOpen;
   late final bool _logSessions;
-  DateTime? _sessionStart;
-  DateTime? _playingSince;
-  int _playedMs = 0;
-  int _reps = 0;
-  int _lastPosMs = 0;
+  final _clock = SessionClock();
 
   // Click & drums mode: the song plays as a backing stem inside the click
   // engine (sample-locked, 100% speed) instead of through just_audio.
@@ -370,10 +367,8 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
               (_player.playbackEvent.currentIndex ?? 0) > 0) {
             return; // The next WAV's position uses a different origin.
           }
-          // A looping clip jumps back to its start: count the pass.
           final ms = position.inMilliseconds;
-          if (_playing && _clipEnd != null && ms + 1000 < _lastPosMs) _reps++;
-          _lastPosMs = ms;
+          _clock.moveTo(ms, looping: _playing && _clipEnd != null);
           final seam = _seam;
           final end = _clipEnd;
           final pastEnd = end != null && ms >= end - _clipStart;
@@ -394,7 +389,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           final playing =
               state.playing &&
               state.processingState != ProcessingState.completed;
-          if (!_sync) _clock(playing);
+          if (!_sync) _clock.run(playing: playing);
           if (_playing != playing) {
             setState(() => _playing = playing);
           }
@@ -429,22 +424,6 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     }
   }
 
-  void _clock(bool playing) {
-    if (playing) {
-      _playingSince ??= DateTime.now();
-      _sessionStart ??= _playingSince;
-    } else {
-      _stopClock();
-    }
-  }
-
-  void _stopClock() {
-    final since = _playingSince;
-    if (since == null) return;
-    _playedMs += DateTime.now().difference(since).inMilliseconds;
-    _playingSince = null;
-  }
-
   String? _loopLabel() {
     final selection = _selection;
     if (selection == null) return null;
@@ -472,13 +451,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   /// Writes the current loop's practice to the log and starts a fresh one.
   void _flushSession() {
-    // The clock runs with the player or with click & drums, whichever plays.
-    final running = _playingSince != null;
-    _stopClock();
-    final start = _sessionStart;
+    final (startedAt: start, :playedMs, :reps) = _clock.restart();
     if (_logSessions &&
         start != null &&
-        _playedMs >= PracticeRegionsScreen.minLoggedMs) {
+        playedMs >= PracticeRegionsScreen.minLoggedMs) {
       final songId = _entry.songId;
       unawaited(
         _sessions
@@ -490,19 +466,14 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                 startBpm: _entry.grid?.bpm.round() ?? 0,
                 songId: songId.isEmpty || songId == '_inbox' ? null : songId,
                 songTitle: _sessionSongTitle,
-                elapsedSeconds: _playedMs ~/ 1000,
+                elapsedSeconds: playedMs ~/ 1000,
                 regionName: _loopLabel() ?? 'Whole song',
-                loopReps: _reps,
+                loopReps: reps,
               ),
             )
             .catchError((Object _) {}),
       );
     }
-    _playedMs = 0;
-    _reps = 0;
-    _lastPosMs = 0;
-    _sessionStart = null;
-    if (running) _playingSince = _sessionStart = DateTime.now();
   }
 
   @override
@@ -697,7 +668,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       _pendingLoop = null;
       _clipStart = pending.$1;
       _clipEnd = pending.$2;
-      _lastPosMs = 0;
+      _clock.lastPosMs = 0;
       _position = Duration.zero;
     });
     unawaited(
@@ -783,7 +754,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         _clipStart = span?.$1 ?? 0;
         _clipEnd = span?.$2;
         _position = target;
-        _lastPosMs = target.inMilliseconds;
+        _clock.lastPosMs = target.inMilliseconds;
         _loopBroken = false;
       });
       if (wasPlaying) unawaited(_player.play());
@@ -914,7 +885,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   Future<void> _setSync(bool on, {bool withDrums = true}) async {
     final grid = _clickGrid;
     if (!on || grid == null) {
-      if (_sync) _clock(false);
+      if (_sync) _clock.run(playing: false);
       _flushSession();
       _metronome
         ..stop()
@@ -945,7 +916,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       final drums = withDrums ? await _songDrumsOrWarn() : null;
       if (!mounted || _clickGrid != grid || _stretched) return;
       await _player.pause();
-      _clock(false);
+      _clock.run(playing: false);
       _flushSession();
       _metronome
         ..stop()
@@ -1246,7 +1217,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
           _clipStart = startMs;
           _clipEnd = endMs;
           _position = target;
-          _lastPosMs = target.inMilliseconds;
+          _clock.lastPosMs = target.inMilliseconds;
           _seam = seam;
           _loopBroken = false;
         });
@@ -2479,7 +2450,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
         ? ref.watch(backingTransportProvider.select((t) => t.songBar))
         : 0;
     ref.listen(metronomeProvider.select((m) => m.isPlaying), (_, playing) {
-      if (_sync) _clock(playing);
+      if (_sync) _clock.run(playing: playing);
     });
     final playing = _sync ? syncPlaying : _playing;
     final looping = _loopEnabled ?? (_sync || selection != null);

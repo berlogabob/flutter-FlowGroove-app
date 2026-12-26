@@ -69,7 +69,7 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
         _zoomAsked = false;
         _uncachedBytes = null;
         _position = Duration.zero;
-        _lastPosMs = 0;
+        _clock.lastPosMs = 0;
       });
       await _player.setLoopMode(LoopMode.off);
       File? file;
