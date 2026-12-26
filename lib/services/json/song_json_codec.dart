@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../../models/beat_mode.dart';
 import '../../models/link.dart';
+import '../../models/metronome_tempo_range.dart';
 import '../../models/section.dart';
 import '../../models/song.dart';
 import '../../utils/user_message.dart';
@@ -12,7 +14,7 @@ import '../csv/song_csv_schema.dart' show SongCsvValidation;
 /// FlowGroove **Song JSON v1** — the stable, documented import/export format that
 /// AI prompt templates (#73) and the MCP endpoint (#74) write against.
 ///
-/// Schema: `SONG_JSON_SCHEMA.md` (repo root). Envelope:
+/// Schema: `SONG_JSON_SCHEMA.md`, fields: `song_fields.json` (repo root). Envelope:
 /// `{ "schemaVersion": 1, "songs": [ {song}, ... ] }`. [parse] also accepts a bare
 /// song array or a single song object for convenience.
 class SongJsonCodec {
@@ -39,6 +41,13 @@ class SongJsonCodec {
     'isrc',
     'album',
     'durationMs',
+    'accentBeats',
+    'regularBeats',
+    'beatModes',
+    'deezerId',
+    'defaultTuningPresetId',
+    'variantType',
+    'variantOf',
   };
 
   // ---- Export ----
@@ -71,6 +80,14 @@ class SongJsonCodec {
     if (s.isrc != null) 'isrc': s.isrc,
     if (s.album != null) 'album': s.album,
     if (s.durationMs != null) 'durationMs': s.durationMs,
+    'accentBeats': s.accentBeats,
+    'regularBeats': s.regularBeats,
+    if (s.beatModes.isNotEmpty) 'beatModes': beatModesToJson(s.beatModes),
+    if (s.deezerId != null) 'deezerId': s.deezerId,
+    if (s.defaultTuningPresetId != null)
+      'defaultTuningPresetId': s.defaultTuningPresetId,
+    if (s.variantType != null) 'variantType': s.variantType,
+    if (s.variantOf != null) 'variantOf': s.variantOf,
   };
 
   // ---- Import ----
@@ -141,11 +158,18 @@ class SongJsonCodec {
     List<String> errors,
     List<String> warnings,
   ) {
-    final title = (m['title'] as String?)?.trim() ?? '';
+    final rawTitle = m['title'];
+    if (rawTitle != null && rawTitle is! String) {
+      errors.add('Song #$idx: "title" must be text, not $rawTitle.');
+      return null;
+    }
+    final title = (rawTitle as String?)?.trim() ?? '';
     if (title.isEmpty) {
       errors.add('Song #$idx: "title" is required.');
       return null;
     }
+    void error(String message) =>
+        errors.add('Song #$idx ("$title"): $message.');
 
     final unknown = m.keys.where((k) => !_knownSongKeys.contains(k)).toList();
     if (unknown.isNotEmpty) {
@@ -155,117 +179,125 @@ class SongJsonCodec {
       );
     }
 
-    final originalKey = _key(
-      m['originalKey'],
-      'originalKey',
-      title,
-      idx,
-      errors,
-    );
-    final ourKey = _key(m['ourKey'], 'ourKey', title, idx, errors);
-    final originalBpm = _bpm(
-      m['originalBPM'],
-      'originalBPM',
-      title,
-      idx,
-      errors,
-    );
-    final ourBpm = _bpm(m['ourBPM'], 'ourBPM', title, idx, errors);
-    final spotifyUrl = m['spotifyUrl'] as String?;
-    if (spotifyUrl != null && !SongCsvValidation.isValidUrl(spotifyUrl)) {
-      errors.add('Song #$idx ("$title"): invalid spotifyUrl "$spotifyUrl".');
+    // The value when it has the type [T]; another type is an error.
+    T? read<T>(String field, String expected) {
+      final v = m[field];
+      if (v is T?) return v;
+      error('invalid $field "$v" (expected $expected)');
+      return null;
     }
+
+    String? text(String field) => read<String>(field, 'text');
+    List<dynamic>? list(String field) => read<List<dynamic>>(field, 'a list');
+
+    int? whole(String field, int min, int max) {
+      final v = m[field];
+      if (v == null) return null;
+      final n = _wholeNumber(v);
+      if (n != null && n >= min && n <= max) return n;
+      error('invalid $field "$v" (expected $min-$max)');
+      return null;
+    }
+
+    int? bpm(String field) =>
+        whole(field, MetronomeTempoRange.minimum, MetronomeTempoRange.maximum);
+
+    String? key(String field) {
+      final v = m[field]?.toString();
+      if (SongCsvValidation.isValidKey(v)) return v;
+      error('invalid $field "$v" (expected like C, G#, Am, Bbm)');
+      return null;
+    }
+
+    final spotifyUrl = text('spotifyUrl');
+    if (!SongCsvValidation.isValidUrl(spotifyUrl)) {
+      error('invalid spotifyUrl "$spotifyUrl"');
+    }
+    final durationMs = _wholeNumber(m['durationMs']);
+    if (m['durationMs'] != null && durationMs == null) {
+      error('invalid durationMs "${m['durationMs']}" (expected a number)');
+    }
+    final beatModes = m['beatModes'];
+    if (beatModes != null && beatModes is! Map && beatModes is! List) {
+      error('invalid beatModes "$beatModes" (expected a pattern)');
+    }
+    final musicbrainzId = text('musicbrainzId');
 
     final now = DateTime.now();
     return Song(
       id: _uuid.v4(),
       title: title,
-      artist: (m['artist'] as String?)?.trim() ?? '',
+      artist: text('artist')?.trim() ?? '',
       createdAt: now,
       updatedAt: now,
-      originalKey: originalKey,
-      ourKey: ourKey,
-      originalBPM: originalBpm,
-      ourBPM: ourBpm,
-      notes: m['notes'] as String?,
-      tags: (m['tags'] as List?)?.whereType<String>().toList() ?? const [],
+      originalKey: key('originalKey'),
+      ourKey: key('ourKey'),
+      originalBPM: bpm('originalBPM'),
+      ourBPM: bpm('ourBPM'),
+      notes: text('notes'),
+      tags: list('tags')?.whereType<String>().toList() ?? const [],
       spotifyUrl: spotifyUrl,
-      links: _links(m['links'], title, idx, errors),
-      sections: _sections(m['sections']),
-      spotifyId: m['spotifyId'] as String?,
-      musicbrainzId: m['musicbrainzId'] as String?,
-      isrc: m['isrc'] as String?,
-      album: m['album'] as String?,
-      durationMs: (m['durationMs'] as num?)?.toInt(),
+      links: _links(list('links'), error),
+      sections: _sections(list('sections')),
+      spotifyId: text('spotifyId'),
+      musicbrainzId: musicbrainzId,
+      isFromMusicBrainz: musicbrainzId != null,
+      isrc: text('isrc'),
+      album: text('album'),
+      // Older songs can hold a length of 0, which means "not known".
+      durationMs: (durationMs ?? 0) > 0 ? durationMs : null,
+      accentBeats: whole('accentBeats', 1, maxBeatCells) ?? 4,
+      regularBeats: whole('regularBeats', 1, maxBeatCells) ?? 1,
+      beatModes: beatModesFromJson(beatModes),
+      deezerId: text('deezerId'),
+      defaultTuningPresetId: text('defaultTuningPresetId'),
+      variantType: text('variantType'),
+      variantOf: text('variantOf'),
     );
   }
 
-  String? _key(
-    dynamic v,
-    String field,
-    String title,
-    int idx,
-    List<String> errors,
-  ) {
-    if (v == null) return null;
-    final key = v.toString();
-    if (!SongCsvValidation.isValidKey(key)) {
-      errors.add(
-        'Song #$idx ("$title"): invalid $field "$key" '
-        '(expected like C, G#, Am, Bbm).',
-      );
-      return null;
-    }
-    return key;
+  /// A number, also one written as text, rounded; null for anything else.
+  static int? _wholeNumber(Object? v) {
+    final n = v is String ? num.tryParse(v.trim()) : v;
+    return n is num && n.isFinite ? n.round() : null;
   }
 
-  int? _bpm(
-    dynamic v,
-    String field,
-    String title,
-    int idx,
-    List<String> errors,
-  ) {
-    if (v == null) return null;
-    if (!SongCsvValidation.isValidBpm(v)) {
-      errors.add(
-        'Song #$idx ("$title"): invalid $field "$v" (expected 40-300).',
-      );
-      return null;
-    }
-    return (v as num).toInt();
-  }
+  static String? _textOrNull(Object? v) => v is String ? v : null;
 
-  List<Link> _links(dynamic v, String title, int idx, List<String> errors) {
-    if (v is! List) return const [];
+  List<Link> _links(List<dynamic>? v, void Function(String) error) {
     final links = <Link>[];
-    for (final e in v) {
+    for (final e in v ?? const <dynamic>[]) {
       if (e is! Map<String, dynamic>) continue;
-      final url = (e['url'] as String?) ?? '';
-      if (url.isNotEmpty && !SongCsvValidation.isValidUrl(url)) {
-        errors.add('Song #$idx ("$title"): invalid link url "$url".');
+      final url = _textOrNull(e['url']) ?? '';
+      if (url.isEmpty) continue;
+      if (!SongCsvValidation.isValidUrl(url)) {
+        error('invalid link url "$url"');
         continue;
       }
-      links.add(Link.fromJson(e));
+      links.add(
+        Link(
+          type: _textOrNull(e['type']) ?? Link.typeOther,
+          url: url,
+          title: _textOrNull(e['title']),
+        ),
+      );
     }
     return links;
   }
 
-  List<Section> _sections(dynamic v) {
-    if (v is! List) return const [];
+  List<Section> _sections(List<dynamic>? v) {
     final sections = <Section>[];
-    for (final e in v) {
+    for (final e in v ?? const <dynamic>[]) {
       if (e is! Map<String, dynamic>) continue;
+      final name = _textOrNull(e['name'])?.trim() ?? '';
       sections.add(
         Section(
-          id: (e['id'] as String?) ?? _uuid.v4(),
-          name: (e['name'] as String?)?.trim().isNotEmpty == true
-              ? (e['name'] as String).trim()
-              : 'Section',
-          notes: (e['notes'] as String?) ?? '',
-          duration: (e['duration'] as num?)?.toInt() ?? 1,
-          colorValue: (e['colorValue'] as num?)?.toInt(),
-          chordChart: e['chordChart'] as String?,
+          id: _textOrNull(e['id']) ?? _uuid.v4(),
+          name: name.isEmpty ? 'Section' : name,
+          notes: _textOrNull(e['notes']) ?? '',
+          duration: _wholeNumber(e['duration']) ?? 1,
+          colorValue: _wholeNumber(e['colorValue']),
+          chordChart: _textOrNull(e['chordChart']),
         ),
       );
     }

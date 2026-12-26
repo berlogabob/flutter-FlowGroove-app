@@ -344,6 +344,19 @@ Test Song,Artist,4,2,accent,normal,normal
       expect(result.successful.first.beatModes[1][0].name, equals('normal'));
     });
 
+    test('takes every tempo of the app and refuses others', () {
+      final result = SongCsvParser().parse('''
+title,ourBPM,accentBeats
+Slow,35,4
+Fast,320,4
+Wrong,401,4
+Huge,120,500
+''');
+      expect(result.successful.map((s) => s.ourBPM), [35, 320]);
+      expect(result.errors, hasLength(2));
+      expect(result.errors.first, contains('1-400'));
+    });
+
     test('handles empty CSV', () {
       final parser = SongCsvParser();
       const csv = '';

@@ -7,6 +7,11 @@ that MUST stay in sync with this document:
 - Dart: `lib/services/json/song_json_codec.dart` (`SongJsonCodec`)
 - Server: `functions/src/mcp/song_schema.js` (`validateSong`)
 - Prompt: `lib/services/json/song_ai_prompt.dart` (`songImportPrompt`)
+- CSV columns: `lib/services/csv/song_csv_schema.dart` (`SongCsvSchema`)
+
+The list of fields and limits is `song_fields.json`. A new field of
+`lib/models/song.dart` goes there first; the tests on both sides then fail until
+every one of the places above has it.
 
 ## Envelope
 
@@ -28,7 +33,7 @@ best-effort import, not a failure.
 | `title` | string | **required**, non-empty |
 | `artist` | string | optional |
 | `originalKey`, `ourKey` | string | matches `^[A-G][#b]?m?$` — e.g. `C`, `G#`, `Am`, `Bbm`; invalid → field error |
-| `originalBPM`, `ourBPM` | integer | 40–300; invalid → field error |
+| `originalBPM`, `ourBPM` | integer | 1–400; invalid → field error |
 | `notes` | string | free text |
 | `tags` | string[] | non-strings dropped |
 | `spotifyUrl` | string | must be a valid URL |
@@ -36,7 +41,13 @@ best-effort import, not a failure.
 | `youtubeUrl` | string | MCP only — convenience alias folded into `links` as `{ type: "youtube_original", url }` |
 | `sections` | object[] | see below |
 | `spotifyId`, `musicbrainzId`, `isrc`, `album` | string | provenance/identity, passed through |
-| `durationMs` | integer | passed through |
+| `deezerId` | string | passed through |
+| `durationMs` | integer | length in milliseconds, above 0; 0 counts as "not known" |
+| `accentBeats` | integer | beats per bar, 1–64 (the metronome plays up to 12); default 4 |
+| `regularBeats` | integer | subdivisions per beat, 1–64 (the metronome plays up to 12); default 1 |
+| `beatModes` | object | the metronome pattern, `{ "beat-subdivision": mode }` counted from 0, e.g. `{ "0-0": "accent", "1-0": "silent" }`; mode is `normal`, `accent` or `silent`; rows of modes are read too |
+| `defaultTuningPresetId` | string | the tuner preset of the song |
+| `variantType`, `variantOf` | string | `live`, `acoustic`, …, and the id of the song it is a version of |
 | `id` | string | accepted on input but a fresh id is always generated |
 
 Unknown fields are ignored with a warning naming them.

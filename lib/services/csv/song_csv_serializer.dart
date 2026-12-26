@@ -4,6 +4,8 @@
 /// with support for all nested structures (sections, links, beat modes).
 library;
 
+import 'dart:math';
+
 import 'package:csv/csv.dart';
 import 'package:flowgroove/models/link.dart';
 import 'package:flowgroove/models/section.dart';
@@ -19,7 +21,10 @@ class SongCsvSerializer {
     final csvRows = <List<String>>[];
 
     // Add headers
-    final headers = SongCsvSchema.getAllHeaders();
+    final headers = SongCsvSchema.getAllHeaders(
+      sections: songs.fold(0, (n, song) => max(n, song.sections.length)),
+      links: songs.fold(0, (n, song) => max(n, song.links.length)),
+    );
     csvRows.add(headers.map(SongCsvSchema.getExportHeader).toList());
 
     // Add rows for each song
@@ -129,12 +134,29 @@ class SongCsvSerializer {
 
       case SongCsvSchema.tags:
         return song.tags.join(',');
+      case SongCsvSchema.album:
+        return song.album;
+      case SongCsvSchema.durationMs:
+        return song.durationMs?.toString();
+      case SongCsvSchema.spotifyId:
+        return song.spotifyId;
+      case SongCsvSchema.musicbrainzId:
+        return song.musicbrainzId;
+      case SongCsvSchema.isrc:
+        return song.isrc;
+      case SongCsvSchema.deezerId:
+        return song.deezerId;
+      case SongCsvSchema.defaultTuningPresetId:
+        return song.defaultTuningPresetId;
+      case SongCsvSchema.variantType:
+        return song.variantType;
+      case SongCsvSchema.variantOf:
+        return song.variantOf;
 
       // Section headers: section_{n}_{field}
       default:
-        final sectionMatch = RegExp(
-          r'^section_(\d+)_(\w+)$',
-        ).firstMatch(header);
+        final sectionMatch = RegExp(r'^section_(\d+)_(\w+)$')
+            .firstMatch(header);
         if (sectionMatch != null) {
           final sectionNum = int.tryParse(sectionMatch.group(1)!) ?? 0;
           final field = sectionMatch.group(2)!;
@@ -160,9 +182,8 @@ class SongCsvSerializer {
         }
 
         // Beat mode headers: beatMode_{row}_{col}
-        final beatModeMatch = RegExp(
-          r'^beatMode_(\d+)_(\d+)$',
-        ).firstMatch(header);
+        final beatModeMatch = RegExp(r'^beatMode_(\d+)_(\d+)$')
+            .firstMatch(header);
         if (beatModeMatch != null) {
           final row = int.tryParse(beatModeMatch.group(1)!) ?? 0;
           final col = int.tryParse(beatModeMatch.group(2)!) ?? 0;
