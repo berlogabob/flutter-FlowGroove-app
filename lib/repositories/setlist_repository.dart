@@ -1,6 +1,10 @@
 import '../models/event_suggestion.dart';
 import '../models/setlist.dart';
 
+/// The setlist as stored after an edit, and what someone else had changed too
+/// (in words for the user; this edit's version of it was kept).
+typedef SetlistEditResult = ({Setlist saved, Set<String> bothChanged});
+
 /// Repository interface for Setlist data operations.
 ///
 /// Defines the contract for setlist-related CRUD operations,
@@ -22,6 +26,17 @@ abstract class SetlistRepository {
 
   /// Saves a setlist to a band's shared collection.
   Future<void> saveBandSetlist(Setlist setlist, String bandId);
+
+  /// Saves what [edited] changed since [original], and nothing else, on top of
+  /// the newest stored copy. Use this for every edit of a stored setlist;
+  /// [saveSetlist] and [saveBandSetlist] write all fields and are for new ones.
+  ///
+  /// A setlist with a bandId goes to that band, any other to [uid]'s own.
+  Future<SetlistEditResult> saveSetlistEdit(
+    Setlist edited, {
+    required Setlist original,
+    String? uid,
+  });
 
   /// Deletes a setlist from a band's shared collection.
   Future<void> deleteBandSetlist(String bandId, String setlistId);

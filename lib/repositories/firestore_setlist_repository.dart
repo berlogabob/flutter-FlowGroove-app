@@ -9,6 +9,7 @@ import '../models/event_suggestion.dart';
 import '../models/setlist.dart';
 import '../services/analytics_service.dart';
 import 'firestore_timeout.dart';
+import 'setlist_rehearsal_edit.dart';
 import 'setlist_repository.dart';
 
 class FirestoreSetlistRepository implements SetlistRepository {
@@ -163,6 +164,74 @@ class FirestoreSetlistRepository implements SetlistRepository {
       if (e.code == 'permission-denied') {
         throw ApiError.permission(
           message: 'You do not have permission to save this band setlist.',
+          exception: e,
+          stackTrace: stackTrace,
+        );
+      }
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    } catch (e, stackTrace) {
+      throw ApiError.fromException(e, stackTrace: stackTrace);
+    }
+  }
+
+  DocumentReference<Map<String, dynamic>> _setlistDoc(
+    String setlistId, {
+    String? bandId,
+    String? uid,
+  }) =>
+      (bandId != null
+              ? _firestore.collection('bands').doc(bandId)
+              : _firestore.collection('users').doc(uid ?? _currentUserId))
+          .collection('setlists')
+          .doc(setlistId);
+
+  @override
+  Future<SetlistEditResult> saveSetlistEdit(
+    Setlist edited, {
+    required Setlist original,
+    String? uid,
+  }) async {
+    final bandId = edited.bandId.isEmpty ? null : edited.bandId;
+    var result = (saved: edited, bothChanged: const <String>{});
+
+    Map<String, Object?> changes(Map<String, dynamic>? current) {
+      final fields = edited.changedFieldsSince(original);
+      if (current == null) return fields;
+      final latest = Setlist.fromJson({...current, 'id': edited.id});
+      final saved = edited.rebasedOn(latest, original: original);
+      result = (
+        saved: saved,
+        bothChanged: edited.conflictsWith(latest, original: original),
+      );
+      if (fields.containsKey('items')) {
+        final merged = saved.toJson();
+        fields['items'] = merged['items'];
+        fields['songIds'] = merged['songIds'];
+      }
+      if (bandId != null) {
+        // The rules ask for both; the oldest setlists were stored without.
+        if (current['id'] != edited.id) fields['id'] = edited.id;
+        if (current['bandId'] != bandId) fields['bandId'] = bandId;
+      }
+      return fields;
+    }
+
+    try {
+      _requireAuth();
+      await withFirestoreTimeout(
+        'saveSetlistEdit ${edited.id}',
+        () => applyEdit(
+          firestore: _firestore,
+          doc: _setlistDoc(edited.id, bandId: bandId, uid: uid),
+          changes: changes,
+          restore: edited.toJsonForSave(),
+        ),
+      );
+      return result;
+    } on FirebaseException catch (e, stackTrace) {
+      if (e.code == 'permission-denied') {
+        throw ApiError.permission(
+          message: 'You do not have permission to save this setlist.',
           exception: e,
           stackTrace: stackTrace,
         );

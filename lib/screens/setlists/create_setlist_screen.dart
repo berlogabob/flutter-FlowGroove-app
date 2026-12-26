@@ -455,6 +455,13 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     });
   }
 
+  /// The field's text, null when empty; [stored] itself when untouched.
+  static String? _typed(TextEditingController field, String? stored) {
+    if (field.text == (stored ?? '')) return stored;
+    final text = field.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
   Future<void> _saveSetlist() async {
     if (_isSaving) return;
     if (!_songsLoaded) {
@@ -480,23 +487,32 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       return;
     }
 
-    final items = _selectedItems.map((item) {
-      final song = _songsById[item.songId];
-      return song == null
-          ? item
-          : item.copyWith(songTitle: song.title, songArtist: song.artist);
-    }).toList();
+    // Whatever the user left alone is passed on exactly as stored. A tidied-up
+    // copy (trimmed text, refreshed song titles) would count as a change and
+    // be saved over a bandmate's.
+    final storedItems = widget.setlist?.effectiveItems ?? const [];
+    final itemsUntouched = jsonEquals(
+      [for (final item in _selectedItems) item.toJson()],
+      [for (final item in storedItems) item.toJson()],
+    );
+    final items = itemsUntouched
+        ? storedItems
+        : _selectedItems.map((item) {
+            final song = _songsById[item.songId];
+            return song == null
+                ? item
+                : item.copyWith(songTitle: song.title, songArtist: song.artist);
+          }).toList();
     final setlist = Setlist(
       id: _setlistId,
       bandId: bandId ?? '',
-      name: _nameController.text.trim(),
-      description: _descriptionController.text.trim().isNotEmpty
-          ? _descriptionController.text.trim()
-          : null,
+      name: _typed(_nameController, widget.setlist?.name) ?? '',
+      description: _typed(_descriptionController, widget.setlist?.description),
       eventDateTime: _eventDate,
-      eventLocation: _eventLocationController.text.trim().isNotEmpty
-          ? _eventLocationController.text.trim()
-          : null,
+      eventLocation: _typed(
+        _eventLocationController,
+        widget.setlist?.eventLocation,
+      ),
       songIds: items
           .where((item) => !item.isBreak && item.songId.isNotEmpty)
           .map((item) => item.songId)
@@ -617,9 +633,22 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
     _mergeNote = bothChanged.isEmpty
         ? _noteFor(original, latest, bandId)
         : '. ${bothChangedMessage(bothChanged)}';
-    final body = bandId != null
-        ? service.saveBandSetlist(setlist, bandId)
-        : service.saveSetlist(setlist, uid: uid);
+    // Only an edit of a setlist that is still there is saved by field; a new
+    // or deleted one has nothing to be put on top of.
+    final Future<void> body;
+    if (original != null && latest != null && !_deletedMeanwhile(bandId)) {
+      body = ref
+          .read(setlistRepositoryProvider)
+          .saveSetlistEdit(setlist, original: latest, uid: uid)
+          .then((result) {
+            final all = {...bothChanged, ...result.bothChanged};
+            if (all.isNotEmpty) _mergeNote = '. ${bothChangedMessage(all)}';
+          });
+    } else {
+      body = bandId != null
+          ? service.saveBandSetlist(setlist, bandId)
+          : service.saveSetlist(setlist, uid: uid);
+    }
     final roster = _rosterToSave(bandId);
     if (roster == null) return body;
     final people = service.updateEventKitArea(

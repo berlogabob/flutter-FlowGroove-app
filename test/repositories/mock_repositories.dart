@@ -254,6 +254,20 @@ class MockSetlistRepository implements SetlistRepository {
   }
 
   @override
+  Future<SetlistEditResult> saveSetlistEdit(
+    Setlist edited, {
+    required Setlist original,
+    String? uid,
+  }) async {
+    if (edited.bandId.isEmpty) {
+      await saveSetlist(edited, uid: uid);
+    } else {
+      await saveBandSetlist(edited, edited.bandId);
+    }
+    return (saved: edited, bothChanged: const <String>{});
+  }
+
+  @override
   Future<void> deleteBandSetlist(String bandId, String setlistId) async {
     _bandSetlists[bandId]?.remove(setlistId);
   }
