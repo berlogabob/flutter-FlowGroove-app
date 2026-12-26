@@ -25,6 +25,10 @@ class PracticeScreen extends ConsumerWidget {
     final statsAsync = ref.watch(practiceStatsProvider);
     final stats = statsAsync.asData?.value ?? PracticeStats.empty;
     final sessionsAsync = ref.watch(practiceSessionsProvider);
+    // Known once the list has been read.
+    final unreadable = sessionsAsync.hasValue
+        ? ref.read(metronomeSessionRepositoryProvider).unreadableCount
+        : 0;
     final homeworkAsync = ref.watch(myHomeworkProvider);
     final songsAsync = ref.watch(songsProvider);
     // Band songs are not in the personal library: they go by the title stored
@@ -143,6 +147,14 @@ class PracticeScreen extends ConsumerWidget {
                     missingTitle,
                   ),
           ),
+          if (unreadable > 0)
+            _quietText(
+              context,
+              unreadable == 1
+                  ? '1 session could not be read and is not counted.'
+                  : '$unreadable sessions could not be read and are not '
+                        'counted.',
+            ),
           const SizedBox(height: 96),
         ],
       ),

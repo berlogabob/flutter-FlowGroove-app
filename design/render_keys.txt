@@ -162,3 +162,4 @@ role_picker_not_added
 rehearsal_detail_cancelled
 songs_list_waiting
 songs_list_not_saved
+practice_unreadable

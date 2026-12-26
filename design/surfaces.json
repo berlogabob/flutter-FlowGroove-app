@@ -737,6 +737,13 @@
     "spec": "design/figcraft/specs/song_map_tempo_light.json"
   },
   {
+    "key": "practice_unreadable",
+    "kind": "state",
+    "source": "lib/screens/practice_screen.dart:1",
+    "widget": "Practice: Unreadable sessions",
+    "spec": "design/figcraft/specs/practice_unreadable.json"
+  },
+  {
     "key": "practice_setup_wizard_sheet_l27",
     "kind": "state",
     "source": "lib/screens/practice_setup_wizard.dart:29",

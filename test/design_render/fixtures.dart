@@ -27,6 +27,7 @@ import 'package:flowgroove/providers/data/backing_transport_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/drum_practice_provider.dart';
 import 'package:flowgroove/repositories/live_session_repository.dart';
+import 'package:flowgroove/repositories/metronome_session_repository.dart';
 import 'package:flowgroove/repositories/setlist_repository.dart';
 import 'package:flowgroove/services/audio/midi/drum_map.dart';
 import 'package:flowgroove/services/audio/midi/drum_player.dart';
@@ -1058,6 +1059,15 @@ final Map<String, List<Object> Function()> kKeyOverrides = {
       ),
     ];
   },
+  // Nothing to continue: the drawn page has no "Continue" card.
+  'practice_unreadable': () => [
+    for (final override in kKeyOverrides['practice']!())
+      if ((override as dynamic).origin != lastPracticeContextProvider) override,
+    lastPracticeContextProvider.overrideWith((ref) async => null),
+    metronomeSessionRepositoryProvider.overrideWithValue(
+      MetronomeSessionRepository()..unreadableCount = 2,
+    ),
+  ],
   'practice': () => [
     lastPracticeContextProvider.overrideWith(
       (ref) async => LastPracticeContext(
