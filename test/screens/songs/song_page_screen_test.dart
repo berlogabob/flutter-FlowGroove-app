@@ -79,6 +79,21 @@ void main() {
     expect(saved.notes, 'theirs');
   });
 
+  test(
+    'song editor result adds imported tags and notes to the stored ones',
+    () {
+      final opened = MockDataHelper.createMockSong(id: 's1')
+          .copyWith(tags: ['live'], notes: 'theirs');
+      final saved = applyEditorResult(
+        ImportedSong(sections: const [], tags: ['Rock'], notes: 'capo 2'),
+        opened: opened,
+        latest: opened,
+      );
+      expect(saved.tags, ['live', 'rock']);
+      expect(saved.notes, 'theirs\ncapo 2');
+    },
+  );
+
   group('SongPageScreen', () {
     late MockFirebaseAuth mockAuth;
 

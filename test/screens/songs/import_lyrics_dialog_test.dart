@@ -123,4 +123,39 @@ void main() {
       expect(copied.single, contains('schemaVersion'));
     });
   });
+
+  testWidgets('a JSON paste keeps the original key, tempo, tags and notes and '
+      'says what it leaves out', (tester) async {
+    await pumpAndOpen(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      '```json\n{"songs": [{"title": "One", "originalKey": "Am", '
+      '"originalBPM": 90, "accentBeats": 3, "tags": ["rock"], '
+      '"notes": "capo 2"}, {"title": "Two"}]}\n```',
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 more song'), findsOneWidget);
+    await tester.ensureVisible(find.text('Import'));
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    final imported = (await resultHolder.single)!;
+    expect(imported.ourKey, 'Am');
+    expect(imported.ourBpm, 90);
+    expect(imported.timeTop, 3);
+    expect(imported.tags, ['rock']);
+    expect(imported.notes, 'capo 2');
+  });
+
+  testWidgets('cut-off JSON shows an error and imports nothing', (
+    tester,
+  ) async {
+    await pumpAndOpen(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      '{"songs": [{"title": "One", "sections": [{"name": "Verse"',
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('broken or cut off'), findsOneWidget);
+    expect(find.textContaining('Preview'), findsNothing);
+  });
 }

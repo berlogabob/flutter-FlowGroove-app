@@ -500,6 +500,13 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     if (imported.timeTop != null) {
       notifier.updateAccentBeats(imported.timeTop!);
     }
+    for (final tag in SongTags.normalizeAll(imported.tags)) {
+      notifier.toggleTag(tag, true);
+    }
+    if (imported.notes != null) {
+      _notesController.text =
+          joinNotes(_notesController.text, imported.notes) ?? '';
+    }
     if (replaceSections) {
       notifier.setSections(imported.sections);
     } else if (imported.sections.isNotEmpty) {

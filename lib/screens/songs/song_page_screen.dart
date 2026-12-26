@@ -17,6 +17,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/chordpro.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/song_tags.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
@@ -592,5 +593,9 @@ Song applyEditorResult(
         changed(result.ourBpm, opened.ourBPM ?? opened.originalBPM) ??
         latest.ourBPM,
     accentBeats: changed(result.timeTop, opened.accentBeats),
+    tags: result.tags.isEmpty
+        ? null
+        : {...latest.tags, ...SongTags.normalizeAll(result.tags)}.toList(),
+    notes: joinNotes(latest.notes, result.notes),
   );
 }

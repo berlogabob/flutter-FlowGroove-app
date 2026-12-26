@@ -102,7 +102,7 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
 
   void _close() {
     _sync.flushPending();
-    Navigator.pop(context, _result());
+    Navigator.pop(context, _result().withExtras(_tags, _notes));
   }
 
   Future<void> _editSection(Section s) async {
@@ -183,6 +183,8 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
       if (choice == null || !mounted) return;
       mode = choice;
     }
+    _tags.addAll(imported.tags);
+    _notes = joinNotes(_notes, imported.notes);
     _sync.applyImport(
       imported.sections,
       mode,
@@ -195,6 +197,10 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
       ),
     );
   }
+
+  // The editor does not show these; they go back to the song with the map.
+  final _tags = <String>{};
+  String? _notes;
 
   String get _exportTitle {
     final t = _sync.meta.title;
