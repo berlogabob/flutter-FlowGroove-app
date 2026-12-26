@@ -1,6 +1,13 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 const crypto = require("node:crypto");
+const {
+  EXTERNAL_IDS,
+  cleanString,
+  isActive,
+  normalize,
+  storedSpellings,
+} = require("./canonical_ids");
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -9,24 +16,9 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 const duplicateCanonicalMessage = "Duplicate canonical song matches found.";
 
-function cleanString(value) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
 function optionalString(value) {
   const cleaned = cleanString(value);
   return cleaned.length > 0 ? cleaned : null;
-}
-
-// Unicode-aware: an ASCII-only filter normalized every Cyrillic title AND artist
-// to "", so all of them collapsed onto one canonical id (and the app then showed
-// the first such song's title/artist for every one of them).
-function normalize(value) {
-  return cleanString(value)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function sourceFor({ musicBrainzId, isrc, spotifyId }) {
@@ -51,35 +43,33 @@ function duplicateCanonicalError() {
   );
 }
 
-async function isDemoUser(uid, token) {
-  if (token.demo === true) return true;
+async function accessRole(uid, token) {
+  if (token.demo === true) return "demo";
 
   const userDoc = await db.collection("users").doc(uid).get();
-  return userDoc.exists && userDoc.data().accessRole === "demo";
-}
-
-function isActive(doc) {
-  return ((doc.data() || {}).status || "active") === "active";
+  return userDoc.exists ? userDoc.data().accessRole : undefined;
 }
 
 // Status-filtered in memory rather than with a second where() clause: that would
 // need a composite index per external-id field, and the result set here is
 // always tiny.
-async function findByExternalId(field, value) {
-  if (!value) return null;
-  const snapshot = await db
-    .collection("canonical_songs")
-    .where(field, "==", value)
-    .limit(5)
-    .get();
-  // A merged or hidden canonical must neither win a lookup nor make an
-  // otherwise-unambiguous match look ambiguous. Prod hit exactly this: an
-  // orphaned pre-Unicode-fix artifact shared MBID edf8d9b5 with the real
-  // "День рождения" canonical, so every ensureCanonicalSong for that recording
-  // failed with "Duplicate canonical song matches found."
-  const live = snapshot.docs.filter(isActive);
-  if (live.length > 1) throw duplicateCanonicalError();
-  return live[0] || null;
+//
+// A merged or hidden canonical must neither win a lookup nor make an
+// otherwise-unambiguous match look ambiguous. Prod hit exactly this: an
+// orphaned pre-Unicode-fix artifact shared MBID edf8d9b5 with the real
+// "День рождения" canonical, so every ensureCanonicalSong for that recording
+// failed with "Duplicate canonical song matches found."
+//
+// Always inside a transaction: two people adding one recording at the same
+// moment must not both find nothing.
+async function findByExternalId(transaction, field, value) {
+  const snapshot = await transaction.get(
+    db
+      .collection("canonical_songs")
+      .where(field, "in", storedSpellings(field, value))
+      .limit(5),
+  );
+  return snapshot.docs.filter(isActive);
 }
 
 function canonicalSongIdFor(normalizedTitle, normalizedArtist) {
@@ -177,8 +167,9 @@ function isEmptyValue(value) {
  * Pure, so the same validation serves the callable (auth-checked, for app and
  * agent traffic) and one-off admin-SDK repair scripts, which bypass rules
  * entirely. Default behaviour is fill-only: a value already present is left
- * alone unless `overwrite` is set. Without that, any authenticated user could
- * quietly rewrite a canonical shared by every band.
+ * alone unless `overwrite` is set: true, or a function that says so for a
+ * field. Without that, any authenticated user could quietly rewrite a canonical
+ * shared by every band.
  *
  * @returns {{changes: object, warnings: string[]}}
  */
@@ -193,7 +184,9 @@ function canonicalUpdatePatch(existing, patch, { overwrite = false } = {}) {
     const existingValue = current[field];
     // Identical value is a no-op, not a conflict — no warning, no revision bump.
     if (JSON.stringify(existingValue ?? null) === JSON.stringify(value)) return;
-    if (!isEmptyValue(existingValue) && !overwrite) {
+    const mayReplace =
+      typeof overwrite === "function" ? overwrite(field) : overwrite;
+    if (!isEmptyValue(existingValue) && !mayReplace) {
       warnings.push(`${field} already set — kept existing value`);
       return;
     }
@@ -207,7 +200,8 @@ function canonicalUpdatePatch(existing, patch, { overwrite = false } = {}) {
         warnings.push(`${field} must be a string — ignored`);
         continue;
       }
-      consider(field, cleaned);
+      const normalizeId = EXTERNAL_IDS[field];
+      consider(field, normalizeId ? normalizeId(cleaned) : cleaned);
     } else if (UPDATABLE_INT_FIELDS[field]) {
       const { min, max } = UPDATABLE_INT_FIELDS[field];
       const num = Number(value);
@@ -248,7 +242,9 @@ exports.updateCanonicalSong = functions.https.onCall(async (request) => {
       "Request must be authenticated.",
     );
   }
-  if (await isDemoUser(context.auth.uid, context.auth.token || {})) {
+  const uid = context.auth.uid;
+  const role = await accessRole(uid, context.auth.token || {});
+  if (role === "demo") {
     throw new functions.https.HttpsError(
       "failed-precondition",
       "Demo users are not allowed to update canonical songs.",
@@ -272,18 +268,35 @@ exports.updateCanonicalSong = functions.https.onCall(async (request) => {
     }
     const existing = doc.data() || {};
 
-    // Overwriting an existing value is limited to whoever created the canonical.
-    // Anyone authenticated may fill blanks, which is the common, safe case.
+    // Anyone authenticated may fill blanks, which is the common, safe case. A
+    // value that is there can be corrected by whoever put it there, by whoever
+    // created the canonical, and by the app's admins.
+    const filledBy = existing.filledBy || {};
+    const maintainer = existing.createdBy === uid ||
+      role === "admin" || role === "owner";
     const requestedOverwrite = data.overwrite === true;
-    const mayOverwrite = requestedOverwrite &&
-      existing.createdBy === context.auth.uid;
     const { changes, warnings } = canonicalUpdatePatch(
       existing,
       data.fields || {},
-      { overwrite: mayOverwrite },
+      {
+        overwrite: (field) =>
+          requestedOverwrite && (maintainer || filledBy[field] === uid),
+      },
     );
-    if (requestedOverwrite && !mayOverwrite) {
-      warnings.push("overwrite requires being the creator of this canonical song");
+    if (requestedOverwrite && !maintainer &&
+        warnings.some((w) => w.includes("already set"))) {
+      warnings.push(
+        "overwrite requires being the creator of this canonical song, " +
+          "or having set the value",
+      );
+    }
+    for (const field of Object.keys(EXTERNAL_IDS)) {
+      if (!changes[field]) continue;
+      const same = await findByExternalId(transaction, field, changes[field]);
+      if (same.some((other) => other.id !== canonicalSongId)) {
+        delete changes[field];
+        warnings.push(`${field} belongs to another canonical song — not saved`);
+      }
     }
 
     if (Object.keys(changes).length === 0) {
@@ -298,6 +311,9 @@ exports.updateCanonicalSong = functions.https.onCall(async (request) => {
     const canonicalRevision = (existing.canonicalRevision || 1) + 1;
     transaction.set(ref, {
       ...changes,
+      filledBy: Object.fromEntries(
+        Object.keys(changes).map((field) => [field, uid]),
+      ),
       canonicalRevision,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
@@ -324,7 +340,7 @@ exports.ensureCanonicalSong = functions.https.onCall(async (request) => {
       "Request must be authenticated.",
     );
   }
-  if (await isDemoUser(context.auth.uid, context.auth.token || {})) {
+  if (await accessRole(context.auth.uid, context.auth.token || {}) === "demo") {
     throw new functions.https.HttpsError(
       "failed-precondition",
       "Demo users are not allowed to create canonical songs.",
@@ -334,9 +350,11 @@ exports.ensureCanonicalSong = functions.https.onCall(async (request) => {
   const payload = data || {};
   const title = cleanString(payload.title);
   const artist = cleanString(payload.artist);
-  const musicBrainzId = optionalString(payload.musicBrainzId);
-  const isrc = optionalString(payload.isrc);
-  const spotifyId = optionalString(payload.spotifyId);
+  const externalIds = Object.fromEntries(
+    Object.entries(EXTERNAL_IDS).map(([field, normalizeId]) => [
+      field, normalizeId(payload[field]) || null,
+    ]),
+  );
   const album = optionalString(payload.album);
   const durationMs = payload.durationMs != null &&
     Number.isFinite(Number(payload.durationMs))
@@ -356,39 +374,37 @@ exports.ensureCanonicalSong = functions.https.onCall(async (request) => {
     baseBpm: payload.baseBpm,
   });
 
-  const byMusicBrainz = await findByExternalId("musicBrainzId", musicBrainzId);
-  if (byMusicBrainz) return canonicalResult(byMusicBrainz);
-
-  const byIsrc = await findByExternalId("isrc", isrc);
-  if (byIsrc) return canonicalResult(byIsrc);
-
-  const bySpotify = await findByExternalId("spotifyId", spotifyId);
-  if (bySpotify) return canonicalResult(bySpotify);
-
-  if (!title || !artist) {
-    throw new functions.https.HttpsError(
-      "invalid-argument",
-      "Title and artist are required when no canonical match exists.",
-    );
-  }
-
-  const normalizedTitle = normalize(title);
-  const normalizedArtist = normalize(artist);
-
-  // Root-cause guard. When normalize() returns "" the doc id degenerates to
-  // sha256("\n") and every such song collapses onto one shared canonical — the
-  // pre-Unicode-fix Cyrillic bug, whose orphaned artifact is still in prod as
-  // normalized_01ba4719c80b6fe911b091a7c05124b6. Unicode-awareness fixed the
-  // Cyrillic case, but a title of pure punctuation or emoji still normalizes to
-  // "", so refuse rather than mint another collision magnet.
-  if (!normalizedTitle || !normalizedArtist) {
-    throw new functions.https.HttpsError(
-      "invalid-argument",
-      "Title and artist must each contain at least one letter or digit.",
-    );
-  }
-
   return db.runTransaction(async (transaction) => {
+    for (const field of Object.keys(EXTERNAL_IDS)) {
+      if (!externalIds[field]) continue;
+      const matches = await findByExternalId(transaction, field, payload[field]);
+      if (matches.length > 1) throw duplicateCanonicalError();
+      if (matches.length === 1) return canonicalResult(matches[0]);
+    }
+
+    if (!title || !artist) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Title and artist are required when no canonical match exists.",
+      );
+    }
+
+    const normalizedTitle = normalize(title);
+    const normalizedArtist = normalize(artist);
+
+    // Root-cause guard. When normalize() returns "" the doc id degenerates to
+    // sha256("\n") and every such song collapses onto one shared canonical — the
+    // pre-Unicode-fix Cyrillic bug, whose orphaned artifact is still in prod as
+    // normalized_01ba4719c80b6fe911b091a7c05124b6. Unicode-awareness fixed the
+    // Cyrillic case, but a title of pure punctuation or emoji still normalizes to
+    // "", so refuse rather than mint another collision magnet.
+    if (!normalizedTitle || !normalizedArtist) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Title and artist must each contain at least one letter or digit.",
+      );
+    }
+
     const normalizedQuery = db
       .collection("canonical_songs")
       .where("normalizedTitle", "==", normalizedTitle)
@@ -422,9 +438,7 @@ exports.ensureCanonicalSong = functions.https.onCall(async (request) => {
       artist,
       album,
       durationMs,
-      isrc,
-      spotifyId,
-      musicBrainzId,
+      ...externalIds,
       ...richFields,
       normalizedTitle,
       normalizedArtist,
