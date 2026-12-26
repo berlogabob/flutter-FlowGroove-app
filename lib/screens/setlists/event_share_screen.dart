@@ -521,9 +521,9 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
 
   static String _formatDate(DateTime d) {
     final local = d.toLocal();
-    final hh = local.hour.toString().padLeft(2, '0');
-    final mm = local.minute.toString().padLeft(2, '0');
-    return '${local.day}/${local.month}/${local.year} at $hh:$mm';
+    final time = local.startTimeText;
+    return '${local.day}/${local.month}/${local.year}'
+        '${time == null ? '' : ' at $time'}';
   }
 }
 

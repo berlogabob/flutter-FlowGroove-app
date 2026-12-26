@@ -222,6 +222,26 @@ void main() {
     expect(find.text('Retry'), findsNothing);
   });
 
+  testWidgets('the time is shown only when the gig has one', (tester) async {
+    await pump(tester, _view(access: const {'eventInfo': 'view'}));
+    expect(find.text('21/8/2026 at 20:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(
+      tester,
+      EventView.fromMap(const {
+        'setlistId': 'sl1',
+        'name': 'Sputnik Bar',
+        'eventDateTime': '2026-08-21T00:00:00.000',
+        'viewer': {
+          'access': {'eventInfo': 'view'},
+        },
+      }),
+    );
+    expect(find.text('21/8/2026'), findsOneWidget);
+    expect(find.textContaining('00:00'), findsNothing);
+  });
+
   testWidgets('Join live appears only for a live event', (tester) async {
     await pump(tester, _view(access: const {}));
     expect(find.text('Join live'), findsNothing);

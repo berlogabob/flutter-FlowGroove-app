@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import '../repositories/doc_patch.dart';
@@ -187,6 +188,8 @@ class Setlist {
   @JsonKey(defaultValue: '')
   final String name;
   final String? description;
+
+  /// The day of the gig and, if [GigStart.hasStartTime], when it starts.
   @JsonKey(fromJson: _parseTimestamp, toJson: _dateTimeToJson)
   final DateTime? eventDateTime;
   final String? eventLocation;
@@ -476,8 +479,12 @@ class Setlist {
   }
 
   String get formattedEventDate {
-    if (eventDateTime == null) return '';
-    return '${eventDateTime!.day.toString().padLeft(2, '0')}.${eventDateTime!.month.toString().padLeft(2, '0')}.${eventDateTime!.year}';
+    final date = eventDateTime;
+    if (date == null) return '';
+    return [
+      DateFormat('dd.MM.yyyy').format(date),
+      ?date.startTimeText,
+    ].join(' ');
   }
 
   /// Get list of participants for this setlist based on band members and assignments.
@@ -497,6 +504,32 @@ class Setlist {
 
     return participants;
   }
+}
+
+/// The start of a gig, kept in one stored value ([Setlist.eventDateTime]).
+///
+/// A gig without a start time is stored as exactly 00:00:00 of its day, as all
+/// app versions do. One that starts at midnight is stored as 00:00:01, so that
+/// the two differ. Versions that know no start time keep the value as it is.
+extension GigStart on DateTime {
+  bool get hasStartTime => hour != 0 || minute != 0 || second != 0;
+
+  /// This day, starting at [hour]:[minute].
+  DateTime startingAt(int hour, int minute) =>
+      DateTime(year, month, day, hour, minute, hour + minute == 0 ? 1 : 0);
+
+  /// This day with the start time of [other], if that has one.
+  DateTime withTimeOf(DateTime? other) => other != null && other.hasStartTime
+      ? startingAt(other.hour, other.minute)
+      : this;
+
+  /// "19:30", or null without a start time.
+  String? get startTimeText =>
+      hasStartTime ? DateFormat('HH:mm').format(this) : null;
+
+  /// "Jun 12, 2027, 19:30", or the day alone without a start time.
+  String gigText([String? locale]) =>
+      [DateFormat.yMMMd(locale).format(this), ?startTimeText].join(', ');
 }
 
 DateTime _parseDateTime(dynamic value) {
