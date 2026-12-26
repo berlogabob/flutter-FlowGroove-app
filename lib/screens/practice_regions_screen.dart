@@ -26,7 +26,6 @@ import '../providers/data/data_providers.dart';
 import '../providers/data/metronome_provider.dart';
 import '../providers/permissions_provider.dart';
 import '../providers/practice_stats_provider.dart';
-import '../repositories/firestore_lab_repository.dart';
 import '../repositories/firestore_timeout.dart';
 import '../repositories/metronome_session_repository.dart';
 import '../services/audio/audio_analysis.dart';
@@ -38,13 +37,13 @@ import '../services/audio/song_peaks.dart';
 import '../services/audio/song_structure.dart' show SongStructure;
 import '../theme/mono_pulse_theme.dart';
 import '../utils/play_mode.dart';
-import '../utils/confirmed_write.dart';
 import '../utils/snackbar.dart';
 import '../utils/user_message.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/confirmation_dialog.dart';
 import '../widgets/stable_slot_text.dart';
 import 'practice_regions/auto_slice_sheet.dart';
+import 'practice_regions/entry_saver.dart';
 import 'practice_regions/grid_editor_dialog.dart';
 import 'practice_regions/recording_audio.dart';
 import 'practice_regions/region_name_sheet.dart';
@@ -209,10 +208,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   // the screen closes. Captured in initState because ref is gone by dispose.
   late final MetronomeSessionRepository _sessions;
 
-  /// Title edits still pending at close (keyboard hidden with Back keeps the
-  /// field focused, so focus loss never saved them). ref is gone by dispose.
-  late final FirestoreLabRepository _lab;
-  late final LabEntryEdits _edits;
+  /// Also saves a title still pending at close (keyboard hidden with Back
+  /// keeps the field focused, so focus loss never saved it). ref is gone by
+  /// dispose.
+  late final EntrySaver _saver;
   late final bool _editableAtOpen;
   late final bool _logSessions;
   final _clock = SessionClock();
@@ -284,7 +283,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   @override
   void initState() {
     super.initState();
-    _edits = LabEntryEdits(_entry = widget.entry);
+    _entry = widget.entry;
     _title = TextEditingController(text: _entry.title ?? '');
     _titleFocus.addListener(() {
       if (!_titleFocus.hasFocus && mounted) {
@@ -295,7 +294,11 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     _snap = _entry.grid != null;
     _player = widget.player ?? AudioPlayer();
     _sessions = ref.read(metronomeSessionRepositoryProvider);
-    _lab = ref.read(labRepositoryProvider);
+    _saver = EntrySaver(
+      ref.read(labRepositoryProvider),
+      _entry,
+      bandId: widget.bandId,
+    );
     _editableAtOpen = _canEdit;
     _logSessions = !ref.read(isDemoUserProvider);
     _metronome = ref.read(metronomeProvider.notifier);
@@ -490,12 +493,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     }
     // A dispose racing a load can throw inside just_audio; nothing to recover.
     unawaited(_player.dispose().catchError((Object _) {}));
-    final title = _title.text.trim();
-    if (_editableAtOpen && title != (_entry.title ?? '')) {
-      final named = _entry.copyWith(title: title);
-      final saved = _lab.saveChanges(_entry, named, bandId: widget.bandId);
-      unawaited(saved.catchError((Object _) {}));
-    }
+    if (_editableAtOpen) _saver.saveTitleAtClose(_entry, _title.text.trim());
     _title.dispose();
     _titleFocus.dispose();
     super.dispose();
@@ -513,14 +511,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     }
     if (!requireSuccess) setState(() => _entry = updated);
     try {
-      // Only this edit: a band mate may have the same recording open.
-      final write = _edits.save(_lab, updated, bandId: widget.bandId);
-      // Still queued is not "Couldn't save".
-      if (requireSuccess) {
-        await write;
-      } else {
-        await awaitServerAck(write);
-      }
+      await _saver.save(updated, confirmed: requireSuccess);
       if (requireSuccess && mounted) {
         setState(() {
           if (_url != updated.attachmentIds.firstOrNull) _mapCandidate = null;
