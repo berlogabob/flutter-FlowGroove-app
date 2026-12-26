@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -38,7 +39,8 @@ def base_url() -> str:
 
 def _paths(slug: str) -> tuple[Path, Path]:
     """Return (post.md, post.social.yaml) for a slug, matching the dated filename."""
-    hits = sorted(BLOG.glob(f"*-{slug}.md"))
+    # the whole name after the date: "sync" must not match "offline-sync"
+    hits = sorted(BLOG.glob(f"????-??-??-{slug}.md"))
     if not hits:
         typer.secho(f"No draft found for slug '{slug}' in {BLOG}", fg="red")
         raise typer.Exit(1)
@@ -74,6 +76,9 @@ def draft(
 ):
     """Scaffold a Hugo blog draft (draft:true) + a .social.yaml sidecar."""
     slug = slugify(title)
+    if not slug:
+        typer.secho("The title gives an empty slug: use a title with Latin letters or digits.", fg="red")
+        raise typer.Exit(1)
     today = date.today().isoformat()
     md_path = BLOG / f"{today}-{slug}.md"
     if md_path.exists():
@@ -116,13 +121,23 @@ def draft(
     typer.echo(f"Canonical URL: {url}")
 
 
+def publish_refusal(tg: dict) -> str | None:
+    """Why this sidecar must not be sent, or None."""
+    if tg.get("message_id"):
+        return f"Already published (message_id={tg['message_id']}); refusing."
+    if tg.get("pending"):
+        return "A send got no reply and may have arrived: check the channel, then remove `pending`."
+    return None
+
+
 @publish.command("telegram")
 def publish_telegram(slug: str, dry_run: bool = typer.Option(False, "--dry-run")):
     """Send the sidecar telegram.text to the channel via Bot API sendMessage."""
     sidecar, data = _load_social(slug)
     tg = data["telegram"]
-    if tg.get("message_id"):
-        typer.secho(f"Already published (message_id={tg['message_id']}); refusing.", fg="red")
+    refusal = publish_refusal(tg)
+    if refusal:
+        typer.secho(refusal, fg="red")
         raise typer.Exit(1)
     if not (tg.get("text") or "").strip():
         typer.secho("telegram.text is empty — fill it first.", fg="red")
@@ -141,8 +156,17 @@ def publish_telegram(slug: str, dry_run: bool = typer.Option(False, "--dry-run")
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req) as resp:  # raises on HTTP error
-        result = json.load(resp)
+    # Marked before sending: a lost reply must not lead to a second post.
+    tg["pending"] = True
+    sidecar.write_text(yaml.safe_dump(data, sort_keys=False))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # raises on HTTP error
+            result = json.load(resp)
+    except urllib.error.HTTPError:  # Telegram refused it: nothing was posted
+        del tg["pending"]
+        sidecar.write_text(yaml.safe_dump(data, sort_keys=False))
+        raise
+    del tg["pending"]
     tg["message_id"] = result["result"]["message_id"]
     sidecar.write_text(yaml.safe_dump(data, sort_keys=False))
     typer.secho(f"Posted to Telegram (message_id={tg['message_id']})", fg="green")
@@ -154,9 +178,9 @@ def selftest():
     assert slugify("Tuner & Metronome!") == "tuner-metronome", slugify("Tuner & Metronome!")
     assert slugify("  Multi --  Dash  ") == "multi-dash"
     # dup guard: a sidecar with a message_id must refuse telegram publish
-    guarded = {"message_id": 42}
-    refused = bool(guarded.get("message_id"))
-    assert refused is True
+    assert publish_refusal({"message_id": 42})
+    assert publish_refusal({"message_id": None, "pending": True})
+    assert publish_refusal({"message_id": None}) is None
     typer.secho("selftest ok", fg="green")
 
 
