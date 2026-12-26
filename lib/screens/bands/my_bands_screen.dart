@@ -1,27 +1,24 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/api_error.dart';
 import '../../models/band.dart';
 import '../../providers/auth/auth_provider.dart';
-import '../../providers/auth/error_provider.dart';
 import '../../providers/data/data_providers.dart';
+import '../../providers/data/manual_order_store.dart';
 import '../../providers/permissions_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../widgets/fab_variants.dart';
-import '../../widgets/invite_code_field.dart';
 import '../../widgets/loading_indicator.dart';
-import '../../widgets/share_sheet.dart';
 import '../../widgets/standard_screen_scaffold.dart';
 import '../../widgets/unified_item/adapters/band_item_adapter.dart';
 import '../../widgets/unified_item/unified_filter_sort_widget.dart';
@@ -40,35 +37,36 @@ class MyBandsScreen extends ConsumerStatefulWidget {
 class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
   String _searchQuery = '';
   SortOption _sortOption = SortOption.manual;
-  ApiError? _currentError;
 
-  // Store manual order as list (same as songs_list_screen.dart)
-  List<Band>? _manualOrder;
+  // Manual order: band ids saved on this device. Null until loaded or when the
+  // user never reordered.
+  List<String>? _manualOrder;
+  String? _manualOrderKey;
 
-  /// Filter and sort bands based on search query and sort option.
-  /// Manual order reconciled with the live band list: saved order first (using
-  /// the live band objects), newly created bands appended, and left/deleted
-  /// bands dropped. Without this the saved snapshot drifts from the live stream
-  /// — a created band wouldn't appear and a left band wouldn't disappear, even
-  /// though the home count (which reads the live stream) already changed.
-  List<Band> _orderedBands(List<Band> bands) {
-    if (_manualOrder == null) return List<Band>.from(bands);
-    final byId = {for (final b in bands) b.id: b};
-    final ordered = <Band>[];
-    for (final saved in _manualOrder!) {
-      final live = byId.remove(saved.id);
-      if (live != null) ordered.add(live);
-    }
-    ordered.addAll(byId.values); // bands created since the order was saved
-    return ordered;
+  /// Loads the saved order for the signed-in user once per user.
+  void _loadManualOrder(String? uid) {
+    if (uid == null) return;
+    final key = 'bands.$uid';
+    if (_manualOrderKey == key) return;
+    _manualOrderKey = key;
+    _manualOrder = null;
+    ManualOrderStore.load(key).then((ids) {
+      if (mounted && _manualOrderKey == key) {
+        setState(() => _manualOrder = ids);
+      }
+    });
   }
+
+  /// [bands] in the saved order; new ones first, left ones are gone.
+  List<Band> _orderedBands(List<Band> bands) => _manualOrder == null
+      ? bands
+      : ManualOrderStore.apply(bands, _manualOrder!, (b) => b.id);
 
   List<BandItemAdapter> _filterAndSortBands(List<Band> bands) {
     // Apply manual order if in manual sort mode
-    List<Band> bandsToUse = bands;
-    if (_sortOption == SortOption.manual && _manualOrder != null) {
-      bandsToUse = _orderedBands(bands);
-    }
+    final bandsToUse = _sortOption == SortOption.manual
+        ? _orderedBands(bands)
+        : bands;
 
     // Convert bands to adapters
     var adapters = bandsToUse.map(BandItemAdapter.new).toList();
@@ -102,46 +100,24 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
     return adapters;
   }
 
-  /// Clears the current error.
-  void _clearError() {
-    setState(() {
-      _currentError = null;
-    });
-  }
-
-  /// Handles an error from a stream.
-  void _handleStreamError(Object error, StackTrace stackTrace) {
-    final apiError = ApiError.fromException(error, stackTrace: stackTrace);
-    setState(() {
-      _currentError = apiError;
-    });
-    ref.read(errorStateProvider.notifier).handleError(apiError);
-  }
-
   /// Handle band reordering (manual sort mode).
   void _handleReorder(int oldIndex, int newIndex) {
-    // Displayed indices only map onto _manualOrder in manual mode with no
-    // active search filter; otherwise a reorder would corrupt the saved order.
-    if (_sortOption != SortOption.manual || _searchQuery.trim().isNotEmpty) {
+    final key = _manualOrderKey;
+    final bands = ref.read(bandsProvider).value;
+    if (key == null || bands == null || _sortOption != SortOption.manual) {
       return;
     }
-    // Update manual order when reordering (same as songs_list_screen.dart)
-    if (_manualOrder != null &&
-        oldIndex >= 0 &&
-        newIndex >= 0 &&
-        oldIndex < _manualOrder!.length &&
-        newIndex < _manualOrder!.length) {
-      // Create a copy to avoid modifying the original list directly
-      final newOrder = List<Band>.from(_manualOrder!);
-
-      // Move item from oldIndex to newIndex
-      final item = newOrder.removeAt(oldIndex);
-      newOrder.insert(newIndex, item);
-
-      setState(() {
-        _manualOrder = newOrder;
-      });
-    }
+    final full = [for (final b in _orderedBands(bands)) b.id];
+    final visible = [for (final a in _filterAndSortBands(bands)) a.band.id];
+    final next = ManualOrderStore.moveVisible(
+      full,
+      visible,
+      oldIndex,
+      newIndex,
+    );
+    if (identical(next, full)) return;
+    setState(() => _manualOrder = next);
+    unawaited(ManualOrderStore.save(key, next));
   }
 
   /// Handle band deletion with confirmation.
@@ -180,14 +156,12 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
           }
           return true;
         } on ApiError catch (e) {
-          _handleStreamError(e, StackTrace.current);
           if (mounted) {
             showAppSnackBar(context, e.message);
           }
           return false; // Don't dismiss on error
         } catch (e, stackTrace) {
           final error = ApiError.fromException(e, stackTrace: stackTrace);
-          _handleStreamError(error, stackTrace);
           if (mounted) {
             showAppSnackBar(context, error.message);
           }
@@ -233,6 +207,7 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
   @override
   Widget build(BuildContext context) {
     final bandsAsync = ref.watch(bandsProvider);
+    _loadManualOrder(ref.watch(currentUserProvider).value?.uid);
 
     return StandardScreenScaffold(
       title: 'My Bands',
@@ -248,73 +223,37 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
   }
 
   Widget _buildBody(AsyncValue<List<Band>> bandsAsync) {
+    if (bandsAsync.hasFailed) {
+      return _buildErrorState(bandsAsync.error!, bandsAsync.stackTrace);
+    }
     return bandsAsync.when(
-      data: (bands) {
-        // Clear error when data loads successfully
-        if (_currentError != null) {
-          _clearError();
-        }
-        return _buildContent(context, ref, bands);
-      },
+      data: _buildContent,
       loading: () => const LoadingIndicator(),
-      error: (e, stack) {
-        _handleStreamError(e, stack);
-        return _buildErrorState();
-      },
+      error: _buildErrorState,
     );
   }
 
-  Widget _buildErrorState() {
-    if (_currentError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
-          child: ErrorBanner(
-            message: _currentError?.message ?? 'An unexpected error occurred',
-            onRetry: () {
-              _clearError();
-              ref.invalidate(bandsProvider);
-            },
-            showRetry: _currentError!.isNetwork,
-            style: ErrorBannerStyle.card,
-          ),
+  Widget _buildErrorState(Object error, StackTrace? stack) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(MonoPulseSpacing.xxl),
+      child: ErrorBanner(
+        message: userMessage(
+          error,
+          what: 'Could not load your bands.',
+          stackTrace: stack,
         ),
-      );
-    }
-    return const Center(child: Text('An error occurred'));
-  }
+        onRetry: () => reloadList(ref, bandsProvider),
+        showRetry: true,
+        style: ErrorBannerStyle.card,
+      ),
+    ),
+  );
 
-  Widget _buildContent(BuildContext context, WidgetRef ref, List<Band> bands) {
+  Widget _buildContent(List<Band> bands) {
     final filteredBands = _filterAndSortBands(bands);
-
-    // Keep the manual-order hint aligned with the live set (first build, plus
-    // whenever a band was created or left) so reorder indices match what's
-    // shown. Reconcile after the frame to avoid setState during build.
-    if (_sortOption == SortOption.manual &&
-        (_manualOrder == null || _manualOrder!.length != bands.length)) {
-      final reconciled = _orderedBands(bands);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _manualOrder = reconciled);
-      });
-    }
 
     return Column(
       children: [
-        // Inline error banner if there's an error but we have cached data
-        if (_currentError != null && filteredBands.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.all(MonoPulseSpacing.lg),
-            child: ErrorBanner(
-              message: _currentError?.message ?? 'An unexpected error occurred',
-              onRetry: () {
-                _clearError();
-                ref.invalidate(bandsProvider);
-              },
-              showRetry: _currentError!.isNetwork,
-              style: ErrorBannerStyle.inline,
-            ),
-          ),
-        ],
         if (bands.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: MonoPulseSpacing.lg),
@@ -334,13 +273,6 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
             onSortChanged: (option) {
               if (option != null) {
                 setState(() => _sortOption = option);
-
-                // Reset manual order when switching away from manual sort
-                if (option != SortOption.manual && _manualOrder != null) {
-                  setState(() {
-                    _manualOrder = null;
-                  });
-                }
               }
             },
             filterText: _searchQuery.isEmpty ? null : _searchQuery,
@@ -422,203 +354,6 @@ class _MyBandsScreenState extends ConsumerState<MyBandsScreen> {
       'band-songs',
       pathParameters: {'id': band.id},
       extra: band,
-    );
-  }
-}
-
-class _InviteMemberDialog extends ConsumerStatefulWidget {
-  const _InviteMemberDialog({required this.band, required this.currentUserId});
-  final Band band;
-  final String currentUserId;
-
-  @override
-  ConsumerState<_InviteMemberDialog> createState() =>
-      _InviteMemberDialogState();
-}
-
-class _InviteMemberDialogState extends ConsumerState<_InviteMemberDialog> {
-  late String _inviteCode;
-  bool _isRegenerating = false;
-  ApiError? _currentError;
-
-  @override
-  void initState() {
-    super.initState();
-    _inviteCode = widget.band.inviteCode ?? '';
-    if (_inviteCode.isEmpty) {
-      _generateNewCode();
-    }
-  }
-
-  void _handleError(ApiError error) {
-    setState(() {
-      _currentError = error;
-    });
-    ref.read(errorStateProvider.notifier).handleError(error);
-  }
-
-  Future<void> _generateNewCode() async {
-    setState(() {
-      _isRegenerating = true;
-      _currentError = null;
-    });
-
-    try {
-      final newCode = Band.generateUniqueInviteCode();
-
-      final updatedBand = widget.band.copyWith(inviteCode: newCode);
-
-      await ref
-          .read(bandRepositoryProvider)
-          .saveBandEdit(
-            updatedBand,
-            original: widget.band,
-            uid: widget.currentUserId,
-          );
-
-      setState(() {
-        _inviteCode = newCode;
-        _isRegenerating = false;
-      });
-    } on ApiError catch (e) {
-      _handleError(e);
-      setState(() {
-        _isRegenerating = false;
-      });
-    } catch (e, stackTrace) {
-      final error = ApiError.fromException(e, stackTrace: stackTrace);
-      _handleError(error);
-      setState(() {
-        _isRegenerating = false;
-      });
-    }
-  }
-
-  Future<void> _shareInvite() async {
-    const String domain = 'flowgroove.app';
-
-    // Path-based join link: opens the installed app directly via Android App
-    // Links (intent-filter pathPrefix /join + /.well-known/assetlinks.json),
-    // and in a browser the /join/ page redirects into the web app. A hash-
-    // fragment URL can't be used here because Android App Links never receive
-    // the URL fragment.
-    final joinLink = 'https://$domain/join/?code=$_inviteCode';
-
-    final message =
-        '🎸 Join my band "${widget.band.name}" on FlowGroove!\n\n'
-        'Use code: $_inviteCode\n'
-        'Or click the link to join: $joinLink\n\n'
-        'Download FlowGroove: https://$domain';
-
-    final uri = Uri.parse('sms:?body=${Uri.encodeComponent(message)}');
-
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    } else {
-      _showShareOptions(message);
-    }
-  }
-
-  void _showShareOptions(String message) {
-    showShareSheet(
-      context,
-      message,
-      subject: 'Join my band "${widget.band.name}"',
-    );
-  }
-
-  Future<void> _copyToClipboard() async {
-    try {
-      await Clipboard.setData(ClipboardData(text: _inviteCode));
-      if (mounted) {
-        showAppSnackBar(context, 'Code copied!');
-      }
-    } on ApiError catch (e) {
-      _handleError(e);
-      if (mounted) {
-        showAppSnackBar(context, e.message);
-      }
-    } catch (e, stackTrace) {
-      final error = ApiError.fromException(e, stackTrace: stackTrace);
-      _handleError(error);
-      if (mounted) {
-        showAppSnackBar(context, error.message);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('Invite to ${widget.band.name}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Error banner
-          if (_currentError != null) ...[
-            Container(
-              padding: const EdgeInsets.all(MonoPulseSpacing.md),
-              decoration: BoxDecoration(
-                color: MonoPulseColors.error10,
-                borderRadius: BorderRadius.circular(MonoPulseRadius.small),
-                border: Border.all(color: MonoPulseColors.error20),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.error_outline,
-                    color: MonoPulseColors.error,
-                    size: 20,
-                  ),
-                  const SizedBox(width: MonoPulseSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      _currentError?.message ?? 'An unexpected error occurred',
-                      style: MonoPulseTypography.bodySmall.copyWith(
-                        color: context.mp.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: MonoPulseSpacing.lg),
-          ],
-          const Text('Share this code with band members:'),
-          const SizedBox(height: MonoPulseSpacing.lg),
-          InviteCodeField(
-            code: _isRegenerating ? '' : _inviteCode,
-            placeholder: 'Generating…',
-          ),
-          const SizedBox(height: MonoPulseSpacing.lg),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              TextButton.icon(
-                onPressed: _isRegenerating ? null : _generateNewCode,
-                icon: const Icon(Icons.refresh),
-                label: const Text('New Code'),
-              ),
-              TextButton.icon(
-                onPressed: _isRegenerating ? null : _copyToClipboard,
-                icon: const Icon(Icons.copy),
-                label: const Text('Copy'),
-              ),
-              TextButton.icon(
-                onPressed: _isRegenerating ? null : _shareInvite,
-                icon: const Icon(Icons.share),
-                label: const Text('Share'),
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
     );
   }
 }
