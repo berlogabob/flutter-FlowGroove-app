@@ -7,6 +7,14 @@ import '../services/telegram_service.dart';
 import '../utils/snackbar.dart';
 import 'app_sheet.dart';
 
+/// Where the system share sheet points from; iPad does not open it without one.
+Rect? shareOrigin(BuildContext context) {
+  final box = context.findRenderObject();
+  return box is RenderBox && box.hasSize
+      ? box.localToGlobal(Offset.zero) & box.size
+      : null;
+}
+
 /// Curated share sheet: Copy / Share via… / Email / Telegram / WhatsApp.
 ///
 /// One home for the share modal that used to be inlined per-screen. The
@@ -42,7 +50,11 @@ void showShareSheet(BuildContext context, String message, {String? subject}) {
               () async {
                 // Throws when it fails; a dismissed share is the user's choice.
                 await SharePlus.instance.share(
-                  ShareParams(text: message, subject: subject),
+                  ShareParams(
+                    text: message,
+                    subject: subject,
+                    sharePositionOrigin: shareOrigin(sheetContext),
+                  ),
                 );
                 return true;
               },

@@ -1,13 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../models/band.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
+import '../../services/save_state.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/member_label.dart';
 import '../../utils/music_role_icon.dart';
@@ -18,8 +21,9 @@ import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/role_picker_widget.dart';
-import '../../widgets/user_avatar.dart';
+import '../../widgets/share_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
+import 'band_members_screen.dart';
 
 class BandAboutScreen extends ConsumerStatefulWidget {
   const BandAboutScreen({required this.band, super.key});
@@ -103,11 +107,12 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
               label: _isEditing ? 'Cancel' : 'Edit',
               onTap: _toggleEdit,
             ),
-            AppMenuItem(
-              icon: Icons.save_outlined,
-              label: 'Save',
-              onTap: _saveChanges,
-            ),
+            if (_isEditing)
+              AppMenuItem(
+                icon: Icons.save_outlined,
+                label: 'Save',
+                onTap: _saveChanges,
+              ),
           ],
           AppMenuItem(
             icon: Icons.share_outlined,
@@ -185,7 +190,9 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
               children: [
                 _buildInfoChip(
                   icon: Icons.people_outline,
-                  label: '${_band.members.length} members',
+                  label: _band.members.length == 1
+                      ? '1 member'
+                      : '${_band.members.length} members',
                   onTap: () => context.pushNamed(
                     'band-members',
                     pathParameters: {'id': _band.id},
@@ -302,7 +309,10 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _availableTags.map((tag) {
+                // The band's own tags too, so they can be taken off.
+                children: {..._availableTags, ..._opened.tags, ..._tags}.map((
+                  tag,
+                ) {
                   final isSelected = _tags.contains(tag);
                   return FilterChip(
                     label: Text(tag),
@@ -392,10 +402,21 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
                 style: TextStyle(color: context.mp.textSecondary),
               )
             else
-              ...List.generate(_band.members.length, (index) {
-                final member = _band.members[index];
-                return _buildMemberTile(member, index, canManageMembers);
-              }),
+              for (final member in _band.members)
+                BandMemberTile(
+                  member: member,
+                  role: _effectiveRole(member),
+                  onTap: canManageMembers
+                      ? () => _showMemberActions(member.uid)
+                      : null,
+                  trailing: canManageMembers
+                      ? Icon(
+                          Icons.more_vert,
+                          color: context.mp.textSecondary,
+                          size: 20,
+                        )
+                      : null,
+                ),
             if (canManageMembers) ...[
               const SizedBox(height: MonoPulseSpacing.xs),
               Text(
@@ -421,78 +442,22 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
   /// Count live array admins so legacy member roles cannot bypass protection.
   int get _adminCount => _liveBand?.adminUids.length ?? 0;
 
-  String _effectiveRole(BandMember member) {
-    final band = _liveBand;
-    if (band?.adminUids.contains(member.uid) == true) {
-      return BandMember.roleAdmin;
-    }
-    if (band?.editorUids.contains(member.uid) == true) {
-      return BandMember.roleEditor;
-    }
-    return BandMember.roleViewer;
+  String _effectiveRole(BandMember member) =>
+      bandRoleOf(_liveBand ?? _band, member.uid);
+
+  /// The member as the band has them now. The list can change while a sheet or
+  /// dialog is open, so people are followed by uid, never by position.
+  BandMember? _member(String uid) {
+    if (!mounted) return null;
+    final member = _band.members.where((m) => m.uid == uid).firstOrNull;
+    if (member == null) _showMessage('That person is no longer in the band.');
+    return member;
   }
 
-  Widget _buildMemberTile(BandMember member, int index, bool canManageMembers) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      onTap: canManageMembers ? () => _showMemberActions(index) : null,
-      leading: UserAvatar(
-        photoURL: null,
-        displayName: memberLabel(
-          displayName: member.displayName,
-          email: member.email,
-        ),
-        radius: 20,
-      ),
-      title: Text(
-        memberLabel(displayName: member.displayName, email: member.email),
-        style: TextStyle(
-          color: context.mp.textPrimary,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _formatRole(_effectiveRole(member)),
-            style: TextStyle(color: context.mp.textSecondary),
-          ),
-          if (member.musicRoles.isNotEmpty) ...[
-            const SizedBox(height: MonoPulseSpacing.xs),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: member.musicRoles.map((role) {
-                final icon = MusicRoleIcon.getIcon(role);
-                final displayName = MusicRoleIcon.getDisplayName(role);
-                return Chip(
-                  label: Text(
-                    icon != null ? '$icon $displayName' : displayName,
-                    style: MonoPulseTypography.labelSmall,
-                  ),
-                  padding: EdgeInsets.zero,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: MonoPulseColors.accentOrange10,
-                  labelStyle: const TextStyle(
-                    color: MonoPulseColors.accentOrange,
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
-        ],
-      ),
-      trailing: canManageMembers
-          ? Icon(Icons.more_vert, color: context.mp.textSecondary, size: 20)
-          : null,
-    );
-  }
-
-  /// Shows the admin management sheet for the member at [index].
-  Future<void> _showMemberActions(int index) async {
-    final member = _band.members[index];
+  /// Shows the admin management sheet for one member.
+  Future<void> _showMemberActions(String uid) async {
+    final member = _member(uid);
+    if (member == null) return;
     final name = memberLabel(
       displayName: member.displayName,
       email: member.email,
@@ -531,10 +496,10 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
                         ? MonoPulseColors.charcoal
                         : context.mp.textSecondary,
                   ),
-                  title: Text('${_formatRole(role)} role'),
+                  title: Text('${formatBandRole(role)} role'),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _changeMemberRole(index, role);
+                    _changeMemberRole(uid, role);
                   },
                 ),
               ListTile(
@@ -542,7 +507,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
                 title: const Text('Edit music roles'),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  _editMemberMusicRoles(index);
+                  _editMemberMusicRoles(uid);
                 },
               ),
               ListTile(
@@ -556,7 +521,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
                 ),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  _removeMember(index);
+                  _removeMember(uid);
                 },
               ),
               const SizedBox(height: MonoPulseSpacing.sm),
@@ -567,8 +532,9 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
     );
   }
 
-  Future<void> _changeMemberRole(int index, String newRole) async {
-    final member = _band.members[index];
+  Future<void> _changeMemberRole(String uid, String newRole) async {
+    final member = _member(uid);
+    if (member == null) return;
     if (!ref.read(isBandAdminProvider(_band.id))) return;
     if (_effectiveRole(member) == newRole) return;
 
@@ -588,16 +554,16 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
             targetUid: member.uid,
             role: newRole,
           ),
-      _band.copyWith(
-        members: List<BandMember>.from(_band.members)
-          ..[index] = member.copyWith(role: newRole),
-      ),
-      'Updated role to ${_formatRole(newRole)}',
+      (members) => [
+        for (final m in members) m.uid == uid ? m.copyWith(role: newRole) : m,
+      ],
+      'Updated role to ${formatBandRole(newRole)}',
     );
   }
 
-  Future<void> _editMemberMusicRoles(int index) async {
-    final member = _band.members[index];
+  Future<void> _editMemberMusicRoles(String uid) async {
+    var member = _member(uid);
+    if (member == null) return;
     final result = await showRolePicker(
       context: context,
       currentRoles: member.musicRoles,
@@ -605,26 +571,30 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
     );
     if (result == null) return;
 
+    member = _member(uid);
+    if (member == null) return;
+
     final normalized = MusicRoleIcon.normalizeKeys(result);
     await _applyMemberChange(
       () => ref
           .read(bandFunctionServiceProvider)
           .setMemberMusicRoles(
             bandId: _band.id,
-            targetUid: member.uid,
+            targetUid: uid,
             musicRoles: normalized,
           ),
-      _band.copyWith(
-        members: List<BandMember>.from(_band.members)
-          ..[index] = member.copyWith(musicRoles: normalized),
-      ),
+      (members) => [
+        for (final m in members)
+          m.uid == uid ? m.copyWith(musicRoles: normalized) : m,
+      ],
       'Updated music roles',
     );
   }
 
-  Future<void> _removeMember(int index) async {
+  Future<void> _removeMember(String uid) async {
     if (!ref.read(isBandAdminProvider(_band.id))) return;
-    final member = _band.members[index];
+    final member = _member(uid);
+    if (member == null) return;
 
     if (_effectiveRole(member) == BandMember.roleAdmin && _adminCount <= 1) {
       _showMessage('You cannot remove the last admin.');
@@ -644,34 +614,35 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
         icon: Icons.person_remove_outlined,
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || _member(uid) == null) return;
 
     await _applyMemberChange(
       () => ref
           .read(bandFunctionServiceProvider)
           .removeMember(bandId: _band.id, targetUid: member.uid),
-      _band.copyWith(
-        members: List<BandMember>.from(_band.members)..removeAt(index),
-      ),
+      (members) => [
+        for (final m in members)
+          if (m.uid != uid) m,
+      ],
       'Removed $name',
     );
   }
 
   /// Runs an admin member mutation server-side (callable Cloud Function), then
-  /// optimistically reflects [updatedBand] locally and refreshes the band list.
+  /// optimistically reflects [change] locally and refreshes the band list.
   ///
   /// The function rewrites the shared `bands/{id}` doc and its derived UID
   /// arrays atomically, and (for removals) cleans up the member's personal
   /// band reference — which client-side rules would not permit cross-user.
   Future<void> _applyMemberChange(
     Future<void> Function() action,
-    Band updatedBand,
+    List<BandMember> Function(List<BandMember> members) change,
     String successMessage,
   ) async {
     try {
       await action();
       if (mounted) {
-        setState(() => _band = updatedBand);
+        setState(() => _band = _band.copyWith(members: change(_band.members)));
         ref.invalidate(bandsProvider);
         _showMessage(successMessage);
       }
@@ -693,6 +664,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
       _isEditing = !_isEditing;
       if (_isEditing) {
         _opened = _band;
+        _saveId = const Uuid().v4();
       } else {
         _descriptionController.text = _band.description ?? '';
         _tags = List<String>.from(_band.tags);
@@ -703,42 +675,57 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
   /// The band as it was when editing started.
   late Band _opened;
 
+  /// One per editing session, see [Saves.save].
+  late String _saveId;
+
   Future<void> _saveChanges() async {
-    final userAsync = ref.read(currentUserProvider);
-    final user = userAsync.value;
+    final user = ref.read(currentUserProvider).value;
     if (user == null) return;
 
+    final original = _opened;
     final text = _descriptionController.text;
-    final description = text == (_opened.description ?? '')
-        ? _opened.description
+    final description = text == (original.description ?? '')
+        ? original.description
         : text;
-    final updatedBand = _band.copyWith(description: description, tags: _tags);
+    final tags = [..._tags];
+    final edited = original.copyWith(description: description, tags: tags);
+    final service = ref.read(firestoreProvider);
 
-    try {
-      // Only what was changed here, on the shared `bands/{id}` document (the
-      // one every member watches).
-      await ref
-          .read(firestoreProvider)
-          .saveBandEdit(
-            _opened.copyWith(description: description, tags: _tags),
-            original: _opened,
-            uid: user.uid,
-          );
-      if (mounted) {
-        setState(() {
-          _band = updatedBand;
-          _isEditing = false;
-        });
-        showAppSnackBar(context, 'Band updated successfully');
-      }
-    } catch (e, stack) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(e, what: 'Could not update the band.', stackTrace: stack),
+    // Only what was changed here, on the shared `bands/{id}` document (the
+    // one every member watches).
+    final result = await ref
+        .read(savesProvider.notifier)
+        .save(
+          account: user.uid,
+          id: _saveId,
+          what: 'Band "${original.name}"',
+          text: [?description, tags.join(', ')].join('\n'),
+          write: () =>
+              service.saveBandEdit(edited, original: original, uid: user.uid),
         );
-      }
+    if (!mounted) return;
+    if (result.state == SaveState.notSaved) {
+      showAppSnackBar(context, result.message);
+      return;
     }
+    setState(() {
+      // What was left alone stays as the band has it now.
+      _band = _band.copyWith(
+        description: description == original.description
+            ? _band.description
+            : description,
+        tags: listEquals(tags, original.tags) ? _band.tags : tags,
+      );
+      _descriptionController.text = _band.description ?? '';
+      _tags = [..._band.tags];
+      _isEditing = false;
+    });
+    showAppSnackBar(
+      context,
+      result.state == SaveState.synced
+          ? 'Band updated successfully'
+          : result.message,
+    );
   }
 
   Future<void> _shareBand(BuildContext context) async {
@@ -755,23 +742,21 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
         'Use invite code: $inviteCode\n\n'
         'Or click the link: https://$domain/join?code=$inviteCode';
 
-    await SharePlus.instance.share(
-      ShareParams(
-        text: shareText,
-        subject: 'Join my band "${_band.name}" on FlowGroove',
-      ),
-    );
-  }
-
-  String _formatRole(String role) {
-    switch (role) {
-      case 'admin':
-        return 'Admin';
-      case 'editor':
-        return 'Editor';
-      case 'viewer':
-      default:
-        return 'Viewer';
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: shareText,
+          subject: 'Join my band "${_band.name}" on FlowGroove',
+          sharePositionOrigin: shareOrigin(context),
+        ),
+      );
+    } catch (e, stack) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          userMessage(e, what: 'Could not share.', stackTrace: stack),
+        );
+      }
     }
   }
 
