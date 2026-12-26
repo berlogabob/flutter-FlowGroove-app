@@ -94,6 +94,34 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a session that is gone says so and offers a way out', (
+    tester,
+  ) async {
+    final runtime = MetronomeTestRuntime();
+    addTearDown(runtime.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...runtime.overrides,
+          serverClockProvider.overrideWithValue(
+            ServerClock(fetchServerMs: () async => _now, now: () => _now),
+          ),
+          liveSessionProvider('s1').overrideWith((ref) => Stream.value(null)),
+        ],
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const LiveFollowScreen(sessionId: 's1'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Session not found'), findsOneWidget);
+    expect(find.textContaining('Ask the host for a new link'), findsOneWidget);
+    expect(find.text('Open FlowGroove'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('setlist position and next song are shown', (tester) async {
     final sessions = StreamController<LiveSession?>();
     final runtime = MetronomeTestRuntime();
