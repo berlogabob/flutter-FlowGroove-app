@@ -105,6 +105,9 @@ class _Document implements DocumentReference<Json> {
 
   @override
   Future<void> set(Json data, [SetOptions? options]) async {
+    if (store.unwritable.contains(path.split('/').reversed.elementAt(1))) {
+      throw FirebaseException(plugin: 'fake', code: 'permission-denied');
+    }
     store.docs[path] = data;
   }
 
