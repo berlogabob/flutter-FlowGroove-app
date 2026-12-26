@@ -53,17 +53,25 @@ class AutocompleteSearchState {
   }
 }
 
+/// One MusicBrainz client for the app, so its request pacing is shared.
+final musicBrainzServiceProvider = Provider<MusicBrainzService>(
+  (ref) => MusicBrainzService(),
+);
+
 /// Notifier for autocomplete search.
 class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
   Timer? _debounceTimer;
   SongSuggestionService? _service;
+
+  /// Only the answer to the latest request may change the state.
+  int _request = 0;
 
   SongSuggestionService get _suggestionService {
     // Autofill searches external catalogs only (canonical/Spotify/
     // MusicBrainz) — the user's own library is not a suggestion source (#78).
     _service ??= SongSuggestionService(
       canonicalRepo: ref.read(canonicalSongRepositoryProvider),
-      musicBrainz: MusicBrainzService(),
+      musicBrainz: ref.read(musicBrainzServiceProvider),
     );
     return _service!;
   }
@@ -86,7 +94,7 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
   void updateQuery(String query, {int debounceMs = 300}) {
     state = state.copyWith(query: query, selectedIndex: -1);
 
-    _debounceTimer?.cancel();
+    _dropPendingSearch();
 
     if (query.length < 2) {
       state = state.copyWith(suggestions: [], isLoading: false);
@@ -102,14 +110,17 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Fetch suggestions from all sources.
   Future<void> _fetchSuggestions(String query) async {
+    final request = _request;
     try {
       final suggestions = await _suggestionService.getSuggestions(
         query: query,
         limit: 8,
       );
 
+      if (!_isCurrent(request)) return;
       state = state.copyWith(suggestions: suggestions, isLoading: false);
     } catch (e, stack) {
+      if (!_isCurrent(request)) return;
       state = state.copyWith(
         suggestions: [],
         isLoading: false,
@@ -120,6 +131,7 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Select a suggestion.
   void selectSuggestion(SongSuggestion suggestion) {
+    _dropPendingSearch();
     state = state.copyWith(
       query: suggestion.title,
       suggestions: [],
@@ -136,8 +148,15 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Clear search state.
   void clear() {
-    _debounceTimer?.cancel();
+    _dropPendingSearch();
     state = const AutocompleteSearchState.initial();
+  }
+
+  bool _isCurrent(int request) => ref.mounted && request == _request;
+
+  void _dropPendingSearch() {
+    _debounceTimer?.cancel();
+    _request++;
   }
 
   void dispose() {
