@@ -26,6 +26,14 @@
                 {"t": "icon", "v": "tune_outlined", "size": 18, "color": "textTertiary"},
                 {"t": "text", "v": "Standard", "style": "bodyMedium", "color": "textSecondary", "w": "fill"},
                 {"t": "text", "v": "E2 · A2 · D3 · G3 · B3 · E4", "style": "labelSmall", "color": "textTertiary", "w": "hug"}
+              ]},
+              {"t": "row", "w": "fill", "cross": "center", "c": [
+                {"t": "card", "dir": "h", "w": "fill", "pad": [8, 16, 8, 16], "gap": 12, "cross": "center", "c": [
+                  {"t": "icon", "v": "tune_outlined", "size": 18, "color": "textTertiary"},
+                  {"t": "text", "v": "My Open G", "style": "bodyMedium", "color": "textSecondary", "w": "fill"},
+                  {"t": "text", "v": "D2 · G2 · D3 · G3 · B3 · D4", "style": "labelSmall", "color": "textTertiary", "w": "hug"}
+                ]},
+                {"t": "iconbtn", "v": "delete_outline", "color": "textTertiary"}
               ]}
             ]}
           ]},

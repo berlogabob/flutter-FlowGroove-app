@@ -8,7 +8,7 @@
   {
    "t": "appbar",
    "v": "Hold On",
-   "sub": "Live · following Andre",
+   "sub": "Live · following host",
    "actions": [
     {
      "t": "badge",
@@ -302,10 +302,31 @@
     {
      "t": "chip",
      "v": "Click",
-     "icon": "volume_up_outlined"
+     "sel": true
     },
     {
-     "t": "spacer"
+     "t": "row",
+     "c": [
+      {
+       "t": "box",
+       "w": 8,
+       "h": 8,
+       "circle": true,
+       "bg": "successGreen",
+       "name": "Sync dot"
+      },
+      {
+       "t": "text",
+       "v": "In time",
+       "style": "labelMedium",
+       "color": "textSecondary",
+       "w": "fill",
+       "maxLines": 1
+      }
+     ],
+     "gap": 8,
+     "cross": "center",
+     "w": "fill"
     },
     {
      "t": "button",

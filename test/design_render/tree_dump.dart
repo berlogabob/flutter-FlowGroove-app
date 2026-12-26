@@ -125,13 +125,16 @@ Map<String, Object?> dumpTree(WidgetTester tester) {
     if (kind != null && !offscreen) {
       var nested = false;
       element.visitAncestorElements((ancestor) {
-        final outer = _kind(ancestor.widget);
+        final parent = ancestor.widget;
+        // Kept in place but not drawn: no part of the screen, as for texts.
+        if (parent is Visibility && !parent.visible) nested = true;
+        final outer = _kind(parent);
         // SwitchListTile builds a ListTile: one switchrow, not also a tile.
         // SegmentedButton builds its segments from buttons: one segmented, not also buttons.
         if (outer == kind ||
             (kind == 'tile' && outer == 'switchrow') ||
             (kind != 'segmented' && outer == 'segmented') ||
-            (kind != 'card' && ancestor.widget is SnackBar))
+            (kind != 'card' && parent is SnackBar))
           nested = true;
         return !nested;
       });

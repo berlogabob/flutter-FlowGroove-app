@@ -84,7 +84,7 @@ Defaults: in a column, children fill the width; in a row, they hug.
 | `fab` | `icon`, `v` | FloatingActionButton (white, charcoal border) |
 | `chip` | `v`, `sel`, `icon` | AppFilterChip |
 | `input` | `label` (drawn above the field), `hint`, `v` (filled value), `icon`, `trail`, `lines` | CustomTextField (white fill, label above). Dropdowns use the same label through `LabeledField` and `AppDropdownField`. |
-| `tile` | `lead` (icon name, initials, or a node), `title`, `sub`, `trail` (icon name / text / node / list), `pad`, `bg` | ListTile |
+| `tile` | `lead` (icon name, initials, or a node), `title`, `sub`, `trail` (icon name / text / node / list), `pad`, `bg`, `titleStyle`, `titleColor`, `subStyle`, `subColor` | ListTile |
 | `switchrow` | `title`, `sub`, `lead`, `on` | SwitchListTile |
 | `switch` / `checkbox` | `on` | controls |
 | `tabs` | `items`, `sel` (index) | TabBar |

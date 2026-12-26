@@ -46,7 +46,7 @@
                   "w": "fill",
                   "gap": 2,
                   "c": [
-                    {"t": "text", "v": "We hear 87.0 BPM", "style": "bodyMedium"},
+                    {"t": "text", "v": "We hear 87 BPM", "style": "bodyMedium"},
                     {"t": "text", "v": "First downbeat at 0:12.345", "style": "bodySmall", "color": "textSecondary"}
                   ]
                 },

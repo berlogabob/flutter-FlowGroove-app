@@ -68,10 +68,11 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             "segmented": ("items",),
             "section": ("v", "action"),
             "badge": ("v",),
-            "appbar": ("v", "sub"),
+            "appbar": ("v",),
             "dialog": ("title",),
             "fab": ("v",),
             "savebanner": ("v",),
+            "secblock": ("letter",),
         }
         for field in fields.get(kind, ()):
             value = node.get(field)
@@ -164,6 +165,8 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             value = node.get(key)
             if isinstance(value, (dict, list)):
                 visit(value)
+        if kind == "appbar":
+            add(node.get("sub"))  # below a badge in the actions, which is centred on the bar
 
     for section in ("top", "body", "bottom"):
         visit(spec.get(section, []))

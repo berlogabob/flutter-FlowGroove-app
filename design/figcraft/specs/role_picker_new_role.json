@@ -1,0 +1,92 @@
+{
+ "name": "Role Picker Dialog: New role",
+ "page": "Sheets & Dialogs",
+ "source": "lib/widgets/role_picker_widget.dart:28",
+ "state": "a role that is not in the list is typed",
+ "slot": 48,
+ "modal": "dialog",
+ "body": [
+  {
+   "t": "dialog",
+   "title": "Select Roles",
+   "c": [
+    {
+     "t": "input",
+     "hint": "Search or type new role...",
+     "icon": "search",
+     "trail": "clear",
+     "v": "Banjo"
+    },
+    {
+     "t": "tile",
+     "lead": {
+      "t": "icon",
+      "v": "add",
+      "size": 24,
+      "color": "textPrimary"
+     },
+     "title": "Add \"Banjo\"",
+     "pad": [
+      8,
+      0,
+      8,
+      0
+     ]
+    },
+    {
+     "t": "text",
+     "v": "Selected:",
+     "style": "labelSmall",
+     "color": "textSecondary"
+    },
+    {
+     "t": "row",
+     "gap": 4,
+     "wrap": true,
+     "c": [
+      {
+       "t": "chip",
+       "v": "🎸 Guitarist",
+       "sel": true
+      },
+      {
+       "t": "chip",
+       "v": "🥁 Drummer",
+       "sel": true
+      },
+      {
+       "t": "chip",
+       "v": "Bass Player",
+       "sel": true
+      }
+     ]
+    },
+    {
+     "t": "text",
+     "v": "Popular roles:",
+     "style": "labelSmall",
+     "color": "textSecondary"
+    },
+    {
+     "t": "text",
+     "v": "No matching popular roles.",
+     "style": "bodySmall",
+     "color": "textTertiary",
+     "align": "center"
+    }
+   ],
+   "actions": [
+    {
+     "t": "button",
+     "kind": "text",
+     "v": "Cancel"
+    },
+    {
+     "t": "button",
+     "kind": "primary",
+     "v": "Save"
+    }
+   ]
+  }
+ ]
+}

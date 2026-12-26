@@ -729,10 +729,10 @@ def m_tile(e, n, parent, pdir):
                      "c": [lead_node(n["lead"])] if n.get("lead") else []})
     body = {"t": "col", "name": "Text", "gap": 2, "w": "fill",
             "c": [{"t": "text", "v": n.get("title", ""), "style": n.get("titleStyle", "bodyLarge"),
-                   "maxLines": 1, "name": "Title"}]}
+                   "color": n.get("titleColor", "textPrimary"), "maxLines": 1, "name": "Title"}]}
     if n.get("sub"):
-        body["c"].append({"t": "text", "v": n["sub"], "style": "bodySmall", "color": "textTertiary",
-                          "maxLines": 2, "name": "Subtitle"})
+        body["c"].append({"t": "text", "v": n["sub"], "style": n.get("subStyle", "bodySmall"),
+                          "color": n.get("subColor", "textTertiary"), "maxLines": 2, "name": "Subtitle"})
     kids.append(body)
     if trail or n.get("_slots"):
         kids.append({"t": "row", "name": "Trailing", "cross": "center", "gap": 8,
@@ -1920,7 +1920,12 @@ def i_tile(n, pdir, switch=None):
     if switch is None:
         p["Show trailing"] = bool(trail)
         slots["Trailing"] = [trail_node(t) for t in trail]
-    over = {"Title": {"textStyle": f"Type/{n['titleStyle']}"}} if n.get("titleStyle") else {}
+    over = {}
+    for layer, key in (("Title", "title"), ("Subtitle", "sub")):
+        if n.get(f"{key}Style"):
+            over.setdefault(layer, {})["textStyle"] = f"Type/{n[f'{key}Style']}"
+        if n.get(f"{key}Color"):
+            over.setdefault(layer, {})["fill"] = color(n[f"{key}Color"])
     out = dict(p=p, over=over, slots=slots, root=frame_over(n, ("bg", "border", "radius", "pad")), w=fill_w(pdir))
     if switch is None:
         out["v"] = {"State": "Selected" if n.get("selected") else "Default"}

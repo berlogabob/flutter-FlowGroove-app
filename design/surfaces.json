@@ -329,6 +329,13 @@
     "spec": "design/figcraft/specs/create_band_band_created.json"
   },
   {
+    "key": "rehearsal_detail_cancelled",
+    "kind": "state",
+    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:1",
+    "widget": "Rehearsal detail \u00b7 Cancelled",
+    "spec": "design/figcraft/specs/rehearsal_detail_cancelled.json"
+  },
+  {
     "key": "rehearsal_detail_screen._suggestTime",
     "kind": "dialog",
     "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:148",
@@ -394,6 +401,20 @@
     "spec": "design/figcraft/specs/home_rehearsals.json"
   },
   {
+    "key": "live_follow_host_offline",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Host is offline",
+    "spec": "design/figcraft/specs/live_follow_host_offline.json"
+  },
+  {
+    "key": "live_follow_host_offline_stopped",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Host is offline, stopped",
+    "spec": "design/figcraft/specs/live_follow_host_offline_stopped.json"
+  },
+  {
     "key": "live_follow_jam",
     "kind": "state",
     "source": "lib/screens/live/live_follow_screen.dart:1",
@@ -401,11 +422,46 @@
     "spec": "design/figcraft/specs/live_follow_jam.json"
   },
   {
+    "key": "live_follow_jam_host_offline",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Jam, host is offline",
+    "spec": "design/figcraft/specs/live_follow_jam_host_offline.json"
+  },
+  {
     "key": "live_follow_jam_light",
     "kind": "state",
     "source": "lib/screens/live/live_follow_screen.dart:1",
     "widget": "Live follow \u00b7 Jam Light",
     "spec": "design/figcraft/specs/live_follow_jam_light.json"
+  },
+  {
+    "key": "live_follow_jam_reconnecting",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Jam, reconnecting",
+    "spec": "design/figcraft/specs/live_follow_jam_reconnecting.json"
+  },
+  {
+    "key": "live_follow_nearly",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Nearly in time",
+    "spec": "design/figcraft/specs/live_follow_nearly.json"
+  },
+  {
+    "key": "live_follow_out",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 May be out of time",
+    "spec": "design/figcraft/specs/live_follow_out.json"
+  },
+  {
+    "key": "live_follow_reconnecting",
+    "kind": "state",
+    "source": "lib/screens/live/live_follow_screen.dart:1",
+    "widget": "Live follow \u00b7 Reconnecting",
+    "spec": "design/figcraft/specs/live_follow_reconnecting.json"
   },
   {
     "key": "metronome",
@@ -755,6 +811,20 @@
     "spec": "design/figcraft/specs/recorder_link_recording_to_song.json"
   },
   {
+    "key": "create_setlist_no_date",
+    "kind": "state",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:1",
+    "widget": "Create setlist \u00b7 No date",
+    "spec": "design/figcraft/specs/create_setlist_no_date.json"
+  },
+  {
+    "key": "create_setlist_start_time",
+    "kind": "state",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:1",
+    "widget": "Create setlist \u00b7 Start time",
+    "spec": "design/figcraft/specs/create_setlist_start_time.json"
+  },
+  {
     "key": "create_setlist_screen._pickDate",
     "kind": "system",
     "source": "lib/screens/setlists/create_setlist_screen.dart:308",
@@ -785,6 +855,13 @@
     "source": "lib/screens/setlists/create_setlist_screen.dart:649",
     "widget": "_pickTime",
     "spec": null
+  },
+  {
+    "key": "event_kit_editor_not_saved",
+    "kind": "state",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1",
+    "widget": "Event kit editor \u00b7 Not saved",
+    "spec": "design/figcraft/specs/event_kit_editor_not_saved.json"
   },
   {
     "key": "event_kit_editor_screen.ShareInventory",
@@ -826,7 +903,7 @@
     "kind": "sheet",
     "source": "lib/screens/setlists/event_kit_editor_screen.dart:315",
     "widget": "_share",
-    "spec": null
+    "spec": "design/figcraft/specs/event_kit_editor_new_link.json"
   },
   {
     "key": "event_kit_editor_screen._addRiderItem",
@@ -1039,6 +1116,20 @@
     "spec": "design/figcraft/specs/song_lab_sheet_l664.json"
   },
   {
+    "key": "songs_list_not_saved",
+    "kind": "state",
+    "source": "lib/screens/songs/songs_list_screen.dart:1",
+    "widget": "Songs \u00b7 Not saved",
+    "spec": "design/figcraft/specs/songs_list_not_saved.json"
+  },
+  {
+    "key": "songs_list_waiting",
+    "kind": "state",
+    "source": "lib/screens/songs/songs_list_screen.dart:1",
+    "widget": "Songs \u00b7 Not synced yet",
+    "spec": "design/figcraft/specs/songs_list_waiting.json"
+  },
+  {
     "key": "songs_list_screen.SongImportDialog",
     "kind": "dialog",
     "source": "lib/screens/songs/songs_list_screen.dart:158",
@@ -1072,6 +1163,20 @@
     "source": "lib/screens/tuner_screen.dart:1",
     "widget": "Tuner",
     "spec": "design/figcraft/specs/tuner.json"
+  },
+  {
+    "key": "tuner_manual",
+    "kind": "state",
+    "source": "lib/screens/tuner_screen.dart:1",
+    "widget": "Tuner \u00b7 Manual",
+    "spec": "design/figcraft/specs/tuner_manual.json"
+  },
+  {
+    "key": "tuner_microphone_stopped",
+    "kind": "state",
+    "source": "lib/screens/tuner_screen.dart:1",
+    "widget": "Tuner \u00b7 Microphone stopped",
+    "spec": "design/figcraft/specs/tuner_microphone_stopped.json"
   },
   {
     "key": "tuner_stage",
@@ -1114,6 +1219,20 @@
     "source": "lib/screens/tuner_screen.dart:183",
     "widget": "TunerSettingsSheet",
     "spec": "design/figcraft/specs/tuner_settings_sheet.json"
+  },
+  {
+    "key": "update_required",
+    "kind": "state",
+    "source": "lib/screens/update_required_screen.dart:1",
+    "widget": "Update required",
+    "spec": "design/figcraft/specs/update_required.json"
+  },
+  {
+    "key": "update_required_web",
+    "kind": "state",
+    "source": "lib/screens/update_required_screen.dart:1",
+    "widget": "Update required \u00b7 Web",
+    "spec": "design/figcraft/specs/update_required_web.json"
   },
   {
     "key": "setlist_export_sheet.pickSetlistPdfExport",
@@ -1273,9 +1392,23 @@
   {
     "key": "role_picker_widget.RolePickerDialog",
     "kind": "dialog",
-    "source": "lib/widgets/role_picker_widget.dart:27",
+    "source": "lib/widgets/role_picker_widget.dart:28",
     "widget": "RolePickerDialog",
     "spec": "design/figcraft/specs/role_picker_dialog.json"
+  },
+  {
+    "key": "role_picker_new_role",
+    "kind": "state",
+    "source": "lib/widgets/role_picker_widget.dart:28",
+    "widget": "Role Picker Dialog: New role",
+    "spec": "design/figcraft/specs/role_picker_new_role.json"
+  },
+  {
+    "key": "role_picker_not_added",
+    "kind": "state",
+    "source": "lib/widgets/role_picker_widget.dart:28",
+    "widget": "Role Picker Dialog: Not added",
+    "spec": "design/figcraft/specs/role_picker_not_added.json"
   },
   {
     "key": "share_sheet.AppSheet",
@@ -1297,6 +1430,20 @@
     "source": "lib/widgets/tag_input_dialog.dart:27",
     "widget": "TagInputDialog",
     "spec": "design/figcraft/specs/tag_input_dialog.json"
+  },
+  {
+    "key": "tuner_delete_question",
+    "kind": "state",
+    "source": "lib/widgets/tuner/instrument_picker.dart:112",
+    "widget": "Tuner: Delete tuning",
+    "spec": "design/figcraft/specs/tuner_delete_question.json"
+  },
+  {
+    "key": "tuner_delete_question_band",
+    "kind": "state",
+    "source": "lib/widgets/tuner/instrument_picker.dart:112",
+    "widget": "Tuner: Delete band tuning",
+    "spec": "design/figcraft/specs/tuner_delete_question_band.json"
   },
   {
     "key": "transport_bar.TunerSettingsSheet",

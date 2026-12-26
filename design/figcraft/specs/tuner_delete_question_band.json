@@ -1,0 +1,36 @@
+{
+ "name": "Tuner: Delete band tuning",
+ "page": "Sheets & Dialogs",
+ "source": "lib/widgets/tuner/instrument_picker.dart:112",
+ "slot": 47,
+ "modal": "dialog",
+ "body": [
+  {
+   "t": "dialog",
+   "icon": "warning_amber",
+   "iconColor": "error",
+   "title": "Delete tuning",
+   "c": [
+    {
+     "t": "text",
+     "v": "Delete \"My Open G\" for the whole band?",
+     "style": "bodyMedium",
+     "color": "textSecondary",
+     "align": "center"
+    }
+   ],
+   "actions": [
+    {
+     "t": "button",
+     "v": "Cancel",
+     "kind": "text"
+    },
+    {
+     "t": "button",
+     "v": "Delete",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

@@ -31,10 +31,21 @@ const kFrameHeights = <String, double>{
   // The frame floats the Suggest FAB over the scrolled list; the render needs the
   // whole list above it, so the FAB lands after the last request in dump order.
   'event_share': 1100,
+  'event_kit_editor_not_saved': 3000,
+  'create_setlist_start_time': 1100,
 };
 
 // Add screen keys and reasons here if they have perpetual animations.
-const kNoSettle = <String>{};
+const kNoSettle = <String>{
+  // The beat of a live session is drawn on every frame while it plays.
+  'live_follow',
+  'live_follow_nearly',
+  'live_follow_out',
+  'live_follow_reconnecting',
+  'live_follow_host_offline',
+  'live_follow_jam_reconnecting',
+  'live_follow_jam_host_offline',
+};
 
 Future<void> pumpRender(WidgetTester tester, String key) async {
   if (kNoSettle.contains(key)) {

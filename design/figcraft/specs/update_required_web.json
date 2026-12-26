@@ -1,0 +1,68 @@
+{
+ "name": "Update required · Web",
+ "page": "Home & Tools",
+ "source": "lib/screens/update_required_screen.dart",
+ "state": "the same in the browser, where a reload brings the new version",
+ "slot": 13,
+ "bg": "black",
+ "body": [
+  {
+   "t": "col",
+   "c": [
+    {
+     "t": "col",
+     "c": [
+      {
+       "t": "icon",
+       "v": "system_update",
+       "size": 80,
+       "color": "textTertiary"
+      },
+      {
+       "t": "spacer",
+       "size": 16
+      },
+      {
+       "t": "text",
+       "v": "Please update FlowGroove",
+       "style": "headlineSmall",
+       "color": "textPrimary",
+       "align": "center"
+      },
+      {
+       "t": "spacer",
+       "size": 8
+      },
+      {
+       "t": "text",
+       "v": "Reload this page to get the new version.",
+       "style": "bodyMedium",
+       "color": "textTertiary",
+       "align": "center"
+      }
+     ],
+     "cross": "center",
+     "pad": [
+      0,
+      16,
+      0,
+      16
+     ]
+    },
+    {
+     "t": "spacer",
+     "size": 24
+    },
+    {
+     "t": "button",
+     "v": "Check again",
+     "kind": "secondary"
+    }
+   ],
+   "h": "fill",
+   "main": "center",
+   "cross": "center",
+   "pad": 16
+  }
+ ]
+}

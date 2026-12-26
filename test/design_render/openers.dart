@@ -15,6 +15,7 @@ import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/song_lab.dart';
 import 'package:flowgroove/models/song_suggestion.dart';
+import 'package:flowgroove/models/tuner_preset.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/midi_song_provider.dart';
@@ -49,6 +50,7 @@ import 'package:flowgroove/screens/songs/components/song_constructor/widgets/sec
 import 'package:flowgroove/screens/songs/components/song_form.dart';
 import 'package:flowgroove/screens/songs/models/song_form_data.dart';
 import 'package:flowgroove/screens/songs/song_editor_screen.dart';
+import 'package:flowgroove/screens/update_required_screen.dart';
 import 'package:flowgroove/services/audio/pitch_analysis.dart';
 import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/export/setlist_export_sheet.dart';
@@ -159,7 +161,139 @@ void tapWhenBuilt(
 BuildContext hostContext(WidgetTester tester) =>
     tester.element(find.byType(Scaffold).last);
 
+/// The follower page with Click on; [later] moves the shared clock first.
+Opener _liveFollow({bool click = true, Duration later = Duration.zero}) =>
+    Opener(
+      (_, _, router) => router.push('/live?s=s1'),
+      then: (tester) async {
+        if (click) await tester.tap(find.text('Click'));
+        renderLiveNow += later.inMilliseconds;
+        // The page looks for its host every 15 seconds.
+        await tester.pump(later == Duration.zero ? later : _hostCheck);
+      },
+    );
+
+const _hostCheck = Duration(seconds: 15);
+
+Opener _instrumentPicker({bool band = false, bool delete = false}) => Opener(
+  (context, _, _) => showAppSheet<void>(
+    context: context,
+    builder: (context) => ProviderScope(
+      overrides: [tunerProvider.overrideWith(() => _PickerTuner(band: band))],
+      child: const InstrumentPicker(),
+    ),
+  ),
+  then: !delete
+      ? null
+      : (tester) async {
+          await tester.tap(find.byIcon(Icons.delete_outline));
+          await tester.pumpAndSettle();
+        },
+);
+
+Opener _newRole({bool save = false}) => Opener(
+  (context, tester, router) =>
+      kOpeners['role_picker_dialog']!.open(context, tester, router),
+  then: (tester) async {
+    await tester.enterText(find.byType(TextField), 'Banjo');
+    await tester.pump();
+    if (save) await tester.tap(find.text('Save'));
+  },
+);
+
+Opener _createSetlist({required bool date}) => Opener(
+  (_, _, _) {},
+  route: '/main/setlists/create',
+  then: (tester) async {
+    await kOpeners['create_setlist']!.then!(tester);
+    await tester.tap(find.byTooltip('Show event details'));
+    await tester.pumpAndSettle();
+    if (!date) return;
+    await tester.tap(find.text('Event Date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to input'));
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, '06/12/2027');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to text input mode'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field.first, '7');
+    await tester.enterText(field.last, '30');
+    if (find.text('PM').evaluate().isNotEmpty) {
+      await tester.tap(find.text('PM'));
+    }
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  },
+);
+
 final kOpeners = <String, Opener>{
+  'live_follow': _liveFollow(),
+  'live_follow_nearly': _liveFollow(),
+  'live_follow_out': _liveFollow(),
+  'live_follow_reconnecting': _liveFollow(),
+  'live_follow_host_offline': _liveFollow(later: kRenderHostLost),
+  'live_follow_host_offline_stopped': _liveFollow(click: false),
+  'live_follow_jam_reconnecting': _liveFollow(),
+  'live_follow_jam_host_offline': _liveFollow(later: kRenderHostLost),
+  'update_required': Opener(
+    (context, _, _) => Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => const UpdateRequiredScreen()),
+    ),
+  ),
+  'tuner_delete_question': _instrumentPicker(delete: true),
+  'tuner_delete_question_band': _instrumentPicker(delete: true, band: true),
+  'role_picker_new_role': _newRole(),
+  'role_picker_not_added': _newRole(save: true),
+  'create_setlist_start_time': _createSetlist(date: true),
+  'create_setlist_no_date': _createSetlist(date: false),
+  // Real path: the link button beside a person who has access.
+  'event_kit_editor_new_link': Opener(
+    (context, _, _) => Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EventKitEditorScreen(setlist: kRenderFriday, bandId: 'band1'),
+      ),
+    ),
+    then: (tester) async {
+      final link = find.byTooltip('Share this event with Jordan Lee');
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    },
+  ),
+  // Real path: a rider item is ticked and the server refuses the change.
+  'event_kit_editor_not_saved': Opener(
+    (context, _, _) => Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EventKitEditorScreen(setlist: kRenderFriday, bandId: 'band1'),
+      ),
+    ),
+    then: (tester) async {
+      final item = find.widgetWithText(
+        CheckboxListTile,
+        'Vocal microphones ×3',
+      );
+      await tester.ensureVisible(item);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      // The message at the bottom goes, the one on the page stays.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, 3000));
+    },
+  ),
   'region_name_sheet_l255': Opener(
     (context, _, _) => showRegionNameSheet(context, initialName: 'Bridge 2'),
   ),
@@ -1769,15 +1903,7 @@ final kOpeners = <String, Opener>{
   'bpm_input_overlay_sheet_l15': Opener(
     (context, _, _) => showTempoInputSheet(context),
   ),
-  'instrument_picker': Opener(
-    (context, _, _) => showAppSheet<void>(
-      context: context,
-      builder: (context) => ProviderScope(
-        overrides: [tunerProvider.overrideWith(_PickerTuner.new)],
-        child: const InstrumentPicker(),
-      ),
-    ),
-  ),
+  'instrument_picker': _instrumentPicker(),
   'midi_song_panel': Opener(
     (context, _, _) => showAppSheet<void>(
       context: context,
@@ -1972,9 +2098,18 @@ const _kGuitar = Instrument(
 
 /// Two instruments, guitar selected: the picker builds its ListTile rows (F92).
 class _PickerTuner extends TunerNotifier {
+  _PickerTuner({this.band = false});
+
+  /// The own tuning is shared with the band.
+  final bool band;
+
   @override
-  TunerState build() => const TunerState(
-    instruments: [
+  TunerState build() => TunerState(
+    customTunings: const [kRenderOwnTuning],
+    customTuningScopes: {
+      'mine': band ? TunerPresetScope.band : TunerPresetScope.local,
+    },
+    instruments: const [
       _kGuitar,
       Instrument(
         id: 'bass',
@@ -1994,7 +2129,7 @@ class _PickerTuner extends TunerNotifier {
       ),
     ],
     selectedInstrument: _kGuitar,
-    selectedTuning: Tuning(
+    selectedTuning: const Tuning(
       id: 'standard',
       name: 'Standard',
       notes: ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'],
