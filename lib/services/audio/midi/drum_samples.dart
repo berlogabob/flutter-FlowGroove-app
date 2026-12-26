@@ -62,6 +62,8 @@ Float32List? decodeWavMono16(Uint8List bytes) {
   return null;
 }
 
+/// The sound of [lane]. A recorded one is shared by every caller: copy it
+/// before changing it.
 Float32List drumSample(DrumLane lane, {int sampleRate = 44100}) {
   if (sampleRate <= 0) {
     throw ArgumentError.value(sampleRate, 'sampleRate', 'Must be positive');
