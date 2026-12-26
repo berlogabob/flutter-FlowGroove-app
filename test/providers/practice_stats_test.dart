@@ -89,5 +89,24 @@ void main() {
       expect(stats.dailySeconds[6], 60);
       expect(stats.streakDays, 2);
     });
+
+    // Clocks go forward on 28 March 2027 and back on 31 October 2027 in
+    // Europe. Run with TZ=Europe/Lisbon: elsewhere these are ordinary days.
+    for (final (name, today) in [
+      ('forward', DateTime(2027, 3, 30, 18)),
+      ('back', DateTime(2027, 11, 2, 18)),
+    ]) {
+      test('streak and day bars cross the day the clocks go $name', () {
+        final stats = computePracticeStats([
+          for (var i = 0; i < 7; i++)
+            _s(
+              DateTime(today.year, today.month, today.day - i, 9),
+              seconds: 100 + i,
+            ),
+        ], today);
+        expect(stats.streakDays, 7);
+        expect(stats.dailySeconds, [106, 105, 104, 103, 102, 101, 100]);
+      });
+    }
   });
 }

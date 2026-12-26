@@ -39,7 +39,9 @@ class PracticeStats {
   bool get isEmptyWeek => totalSecondsThisWeek == 0;
 }
 
-DateTime _dateOnly(DateTime t) => DateTime(t.year, t.month, t.day);
+/// The local calendar date of [t], kept in UTC, where every day has 24 hours:
+/// local midnights are 23 or 25 hours apart when the clocks change.
+DateTime _dateOnly(DateTime t) => DateTime.utc(t.year, t.month, t.day);
 
 /// Pure bucketing — session counts on its local start date; zero-length
 /// sessions are noise (instant stops) and are ignored.
