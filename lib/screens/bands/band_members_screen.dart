@@ -50,10 +50,9 @@ class BandMemberTile extends StatelessWidget {
       leading: UserAvatar(photoURL: null, displayName: name, radius: 20),
       title: Text(
         name,
-        style: TextStyle(
-          // ds-allow: colour and weight only, the tile sets the size
+        style: MonoPulseTypography.bodyLarge.copyWith(
           color: context.mp.textPrimary,
-          fontWeight: FontWeight.w500,
+          fontWeight: MonoPulseTypography.medium,
         ),
       ),
       subtitle: Column(
@@ -61,9 +60,9 @@ class BandMemberTile extends StatelessWidget {
         children: [
           Text(
             formatBandRole(role),
-            style: TextStyle(
+            style: MonoPulseTypography.bodyMedium.copyWith(
               color: context.mp.textSecondary,
-            ), // ds-allow: colour only, the tile sets the size
+            ),
           ),
           if (member.musicRoles.isNotEmpty) ...[
             const SizedBox(height: MonoPulseSpacing.xs),
@@ -80,8 +79,7 @@ class BandMemberTile extends StatelessWidget {
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
                   backgroundColor: MonoPulseColors.accentOrange10,
-                  labelStyle: const TextStyle(
-                    // ds-allow: colour only, the chip label sets the size
+                  labelStyle: MonoPulseTypography.labelSmall.copyWith(
                     color: MonoPulseColors.accentOrange,
                   ),
                 );
