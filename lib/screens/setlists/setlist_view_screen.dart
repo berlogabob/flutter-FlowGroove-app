@@ -19,6 +19,7 @@ import '../../services/export/setlist_export_sheet.dart';
 import '../../services/export/setlist_share.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/confirmed_write.dart';
+import '../../utils/ics_export.dart';
 import '../../utils/setlist_actions.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
@@ -140,6 +141,12 @@ class SetlistViewScreen extends ConsumerWidget {
             label: 'Export to PDF',
             onTap: () => _exportPdf(context, ref, liveSetlist),
           ),
+          if (liveSetlist.eventDateTime != null)
+            AppMenuItem(
+              icon: Icons.calendar_month,
+              label: 'Add to calendar',
+              onTap: () => _addToCalendar(context, liveSetlist),
+            ),
           if (canEdit)
             AppMenuItem(
               icon: Icons.edit_outlined,
@@ -212,6 +219,12 @@ class SetlistViewScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _addToCalendar(BuildContext context, Setlist live) async {
+    if (!await shareGigIcs(live) && context.mounted) {
+      showAppSnackBar(context, 'Could not create calendar file');
+    }
   }
 
   void _openEventKit(
