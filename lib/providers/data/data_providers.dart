@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 import 'package:http/http.dart' as http;
 
 import '../../models/band.dart';
@@ -191,52 +192,64 @@ final rehearsalFunctionServiceProvider = Provider<RehearsalFunctionService>((
 // Hive cache-first wrappers raced the live stream and could re-emit stale
 // data after fresh data (#91 phantom items).
 
-/// Stream provider that watches songs for the current user.
-final songsProvider = StreamProvider<List<Song>>((ref) {
-  final userAsync = ref.watch(currentUserProvider);
+/// Whether a load failed, as opposed to still being under way.
+extension LoadFailure on AsyncValue<Object?> {
+  /// Riverpod retries a failed provider by itself for about 40 seconds and
+  /// calls it "loading" all that time, so `when` and `.future` hide the error
+  /// for that long. This is true from the first failure on.
+  bool get hasFailed => hasError && (!isLoading || retrying);
+}
 
-  return userAsync.when(
-    data: (user) {
-      if (user == null) return Stream.value([]);
-      final songRepo = ref.watch(songRepositoryProvider);
-      return songRepo.watchSongs(user.uid);
-    },
-    loading: () => Stream.value([]),
-    error: (error, stack) => Stream.value([]),
+/// Loads a list that failed again, for a Retry button. A list also fails when
+/// the account could not be loaded; then that has to be loaded first.
+void reloadList(WidgetRef ref, ProviderOrFamily list) {
+  if (ref.read(currentUserProvider).hasFailed) {
+    ref.invalidate(authStateProvider);
+  }
+  ref.invalidate(list);
+}
+
+/// The signed-in user's own list: loading while the account loads, failed when
+/// the account could not be loaded, empty only when nobody is signed in.
+Stream<List<T>> _watchForUser<T>(
+  Ref ref,
+  Stream<List<T>> Function(String uid) watch,
+) {
+  final account = ref.watch(currentUserProvider);
+  if (account.hasFailed) {
+    return Stream.error(account.error!, account.stackTrace);
+  }
+  return account.when(
+    data: (user) => user == null ? Stream.value([]) : watch(user.uid),
+    // Says nothing until the account is known: the provider then runs again.
+    loading: () => Stream.multi((_) {}),
+    error: Stream.error,
   );
-});
+}
+
+/// Stream provider that watches songs for the current user.
+final songsProvider = StreamProvider<List<Song>>(
+  (ref) => _watchForUser(
+    ref,
+    (uid) => ref.watch(songRepositoryProvider).watchSongs(uid),
+  ),
+);
 
 /// Stream provider that watches bands for the current user.
-final bandsProvider = StreamProvider<List<Band>>((ref) {
-  final userAsync = ref.watch(currentUserProvider);
-
-  return userAsync.when(
-    data: (user) {
-      if (user == null) return Stream.value([]);
-      final bandRepo = ref.watch(bandRepositoryProvider);
-      return bandRepo.watchBands(user.uid);
-    },
-    loading: () => Stream.value([]),
-    error: (error, stack) => Stream.value([]),
-  );
-});
+final bandsProvider = StreamProvider<List<Band>>(
+  (ref) => _watchForUser(
+    ref,
+    (uid) => ref.watch(bandRepositoryProvider).watchBands(uid),
+  ),
+);
 
 /// Stream provider that watches setlists for the current user.
-final setlistsProvider = StreamProvider<List<Setlist>>((ref) {
-  final userAsync = ref.watch(currentUserProvider);
-
-  return userAsync.when(
-    data: (user) {
-      if (user == null) return Stream.value([]);
-      final setlistRepo = ref.watch(setlistRepositoryProvider);
-      return setlistRepo.watchSetlists(user.uid);
-    },
-    // Stream.value, not Stream.empty: an empty stream never emits, leaving the
-    // provider in loading forever (Setlists screen hang) — matches songs/bands.
-    loading: () => Stream.value([]),
-    error: (error, stack) => Stream.value([]),
-  );
-});
+final setlistsProvider = StreamProvider<List<Setlist>>(
+  (ref) => _watchForUser(
+    ref,
+    (uid) => ref.watch(setlistRepositoryProvider).watchSetlists(uid),
+  ),
+);
 
 // Per-band family providers are autoDispose: their Firestore listeners close
 // when no screen is watching them, so visiting N bands does not leave N
@@ -254,19 +267,12 @@ final bandSetlistsProvider = StreamProvider.autoDispose
 ///
 /// Separate from [setlistsProvider] and [bandSetlistsProvider] on purpose:
 /// neither can see these, because the user is neither the owner nor a member.
-final guestEventsProvider = StreamProvider<List<Setlist>>((ref) {
-  final userAsync = ref.watch(currentUserProvider);
-  return userAsync.when(
-    data: (user) {
-      if (user == null) return Stream.value([]);
-      return ref.watch(setlistRepositoryProvider).watchGuestEvents(user.uid);
-    },
-    // Stream.value, not Stream.empty — an empty stream never emits and would
-    // leave the section spinning forever.
-    loading: () => Stream.value([]),
-    error: (error, stack) => Stream.value([]),
-  );
-});
+final guestEventsProvider = StreamProvider<List<Setlist>>(
+  (ref) => _watchForUser(
+    ref,
+    (uid) => ref.watch(setlistRepositoryProvider).watchGuestEvents(uid),
+  ),
+);
 
 /// True when the signed-in user is NOT a member of [bandId] — i.e. the only
 /// way they can be looking at this band's event is as a guest.
@@ -339,11 +345,16 @@ final eventGuestSongsProvider = FutureProvider.autoDispose
 /// band stream for a member, the scoped event payload for a guest.
 final setlistSongsProvider = Provider.autoDispose
     .family<AsyncValue<List<Song>>, (String, String)>((ref, key) {
-      final isGuest = isEventGuestOf(ref.watch(bandsProvider).value, key.$1);
+      final bands = ref.watch(bandsProvider);
+      final isGuest = isEventGuestOf(bands.value, key.$1);
       // Unknown: hold in loading rather than guessing. Guessing "member" fires a
       // band-songs query the rules deny for a guest, which logs a
       // permission-denied on every event a guest opens.
-      if (isGuest == null) return const AsyncValue<List<Song>>.loading();
+      if (isGuest == null) {
+        return bands.hasFailed
+            ? AsyncValue.error(bands.error!, bands.stackTrace!)
+            : const AsyncValue.loading();
+      }
       if (isGuest) return ref.watch(eventGuestSongsProvider(key));
       return ref.watch(bandSongsProvider(key.$1));
     });
