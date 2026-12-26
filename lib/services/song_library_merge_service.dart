@@ -3,12 +3,18 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../models/setlist.dart';
 import '../models/song.dart';
-import '../repositories/setlist_repository.dart';
+import '../models/user_error.dart';
 import '../repositories/song_repository.dart';
 import '../utils/user_message.dart';
 
+/// Merging deletes songs, so both merges do every check and read that can stop
+/// them before the first write, and delete only after the setlists are done.
+/// A refusal is thrown as a [UserException].
 class SongLibraryMergeService {
   SongLibraryMergeService({required this._firestore});
+
+  static const _readTimeout = Duration(seconds: 15);
+  static const _fromServer = GetOptions(source: Source.server);
 
   final FirebaseFirestore _firestore;
 
@@ -48,33 +54,15 @@ class SongLibraryMergeService {
     required Song keeperBefore,
     required Song duplicate,
     required Song merged,
-    required List<Setlist> setlists,
     required SongRepository songRepository,
-    required SetlistRepository setlistRepository,
   }) async {
-    await songRepository.saveSong(merged, uid: uid);
-
-    final changedSetlists = <String>[];
-    for (final setlist in setlists) {
-      // effectiveItems covers both legacy (songIds-only) and modern
-      // (items-based) setlists, so this catches the duplicate either way.
-      final containsDuplicate = setlist.effectiveItems.any(
-        (item) => item.songId == duplicate.id,
-      );
-      if (!containsDuplicate) continue;
-
-      await setlistRepository.saveSetlist(
-        rewriteSetlistForMerge(
-          setlist,
-          duplicateIds: {duplicate.id},
-          keeperId: keeperBefore.id,
-        ),
-        uid: uid,
-      );
-      changedSetlists.add(setlist.id);
-    }
-
-    await songRepository.deleteSong(duplicate.id, uid: uid);
+    final changedSetlists = await _replaceSongs(
+      uid: uid,
+      keeperId: keeperBefore.id,
+      duplicates: [duplicate],
+      merged: merged,
+      songRepository: songRepository,
+    );
     await _firestore.collection('users').doc(uid).collection('song_merges').add(
       {
         'type': 'library_merge',
@@ -98,35 +86,15 @@ class SongLibraryMergeService {
     required Song keeperBefore,
     required List<Song> duplicates,
     required Song merged,
-    required List<Setlist> setlists,
     required SongRepository songRepository,
-    required SetlistRepository setlistRepository,
   }) async {
-    await songRepository.saveSong(merged, uid: uid);
-
-    final duplicateIds = duplicates.map((s) => s.id).toSet();
-    final changedSetlists = <String>[];
-    for (final setlist in setlists) {
-      final touches = setlist.effectiveItems.any(
-        (item) => duplicateIds.contains(item.songId),
-      );
-      if (!touches) continue;
-
-      await setlistRepository.saveSetlist(
-        rewriteSetlistForMerge(
-          setlist,
-          duplicateIds: duplicateIds,
-          keeperId: keeperBefore.id,
-        ),
-        uid: uid,
-      );
-      changedSetlists.add(setlist.id);
-    }
-
-    for (final duplicate in duplicates) {
-      await songRepository.deleteSong(duplicate.id, uid: uid);
-    }
-
+    final changedSetlists = await _replaceSongs(
+      uid: uid,
+      keeperId: keeperBefore.id,
+      duplicates: duplicates,
+      merged: merged,
+      songRepository: songRepository,
+    );
     await _firestore.collection('users').doc(uid).collection('song_merges').add(
       {
         'type': 'cluster_merge',
@@ -140,6 +108,148 @@ class SongLibraryMergeService {
       },
     );
   }
+
+  /// Returns the ids of the setlists that were rewritten.
+  Future<List<String>> _replaceSongs({
+    required String uid,
+    required String keeperId,
+    required List<Song> duplicates,
+    required Song merged,
+    required SongRepository songRepository,
+  }) async {
+    final duplicateIds = duplicates.map((s) => s.id).toSet();
+    await _refuseIfSongLabWork(uid, duplicates);
+    final setlists = await _setlistsUsing(uid, duplicateIds);
+
+    final changed = <String>[];
+    for (final setlist in setlists) {
+      final id = await _rewriteStoredSetlist(setlist, duplicateIds, keeperId);
+      if (id != null) changed.add(id);
+    }
+
+    await songRepository.saveSong(merged, uid: uid);
+    for (final duplicate in duplicates) {
+      await songRepository.deleteSong(duplicate.id, uid: uid);
+    }
+    return changed;
+  }
+
+  /// Song Lab data hangs off the song it was made for and a merge does not move
+  /// it, so a duplicate that has any is not deleted.
+  Future<void> _refuseIfSongLabWork(String uid, List<Song> duplicates) async {
+    const collections = {
+      'labEntries': 'recordings or notes',
+      'tasks': 'tasks',
+      'versions': 'versions',
+    };
+    for (final song in duplicates) {
+      final doc = _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('songs')
+          .doc(song.id);
+      final found = <String>[];
+      try {
+        for (final entry in collections.entries) {
+          final snapshot = await doc
+              .collection(entry.key)
+              .limit(1)
+              .get(_fromServer)
+              .timeout(_readTimeout);
+          if (snapshot.docs.isNotEmpty) found.add(entry.value);
+        }
+      } catch (error, stack) {
+        throw UserException(
+          userMessage(
+            error,
+            what: 'Could not check Song Lab. Nothing was merged.',
+            stackTrace: stack,
+          ),
+        );
+      }
+      if (found.isNotEmpty) {
+        throw UserException(
+          '"${song.title}" by ${song.artist} has Song Lab ${found.join(', ')}. '
+          'A merge would lose them, so nothing was merged.',
+        );
+      }
+    }
+  }
+
+  /// Asks the server, never the screen or the cache: a setlist missed here
+  /// would keep pointing at a deleted song.
+  Future<List<DocumentReference<Map<String, dynamic>>>> _setlistsUsing(
+    String uid,
+    Set<String> songIds,
+  ) async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot;
+    try {
+      snapshot = await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('setlists')
+          .get(_fromServer)
+          .timeout(_readTimeout);
+    } catch (error, stack) {
+      throw UserException(
+        userMessage(
+          error,
+          what: 'Could not load your setlists. Nothing was merged.',
+          stackTrace: stack,
+        ),
+      );
+    }
+    return [
+      for (final doc in snapshot.docs)
+        if (_setlistUsing(doc.data(), songIds) != null) doc.reference,
+    ];
+  }
+
+  /// The setlist stored in [data] if it uses one of [songIds].
+  Setlist? _setlistUsing(Map<String, dynamic> data, Set<String> songIds) {
+    final Setlist setlist;
+    try {
+      setlist = Setlist.fromJson(data);
+    } catch (error) {
+      // Unreadable and it names a duplicate: it cannot be rewritten.
+      if (songIds.any('$data'.contains)) {
+        throw const UserException(
+          'A setlist could not be read. Nothing was merged.',
+        );
+      }
+      return null;
+    }
+    // A band setlist saved here by mistake holds band song ids.
+    if (setlist.bandId.isNotEmpty) return null;
+    return setlist.effectiveItems.any((item) => songIds.contains(item.songId))
+        ? setlist
+        : null;
+  }
+
+  /// Reads and writes in one transaction, so an edit made on another device in
+  /// the meantime is kept. Only the running order is written.
+  Future<String?> _rewriteStoredSetlist(
+    DocumentReference<Map<String, dynamic>> reference,
+    Set<String> duplicateIds,
+    String keeperId,
+  ) => _firestore.runTransaction((transaction) async {
+    final data = (await transaction.get(reference)).data();
+    if (data == null) return null;
+    final setlist = _setlistUsing(data, duplicateIds);
+    if (setlist == null) return null;
+    final json = rewriteSetlistForMerge(
+      setlist,
+      duplicateIds: duplicateIds,
+      keeperId: keeperId,
+    ).toJson();
+    transaction.update(reference, {
+      // A setlist stored as song ids only stays that way.
+      if (setlist.items.isNotEmpty) 'items': json['items'],
+      'songIds': json['songIds'],
+      'updatedAt': json['updatedAt'],
+    });
+    return setlist.id;
+  });
 
   /// Points every entry of [duplicateIds] in [setlist] at [keeperId].
   ///
