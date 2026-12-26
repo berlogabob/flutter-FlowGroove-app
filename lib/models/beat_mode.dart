@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// Beat mode for individual beat customization
 enum BeatMode {
   normal, // Default (normal sound)
@@ -58,3 +60,52 @@ double resolveClickGain({
   if (isMainBeat && accentEnabled) return 1;
   return subdivisionGain;
 }
+
+/// Most beats in a bar, and subdivisions in a beat, that a song can hold. The
+/// metronome plays up to 12; stored songs may have more.
+const int maxBeatCells = 64;
+
+/// Reads a stored beat pattern: a map of "beat-subdivision" to mode name, or
+/// the older rows of names. Map keys outside [maxBeatCells] are damaged and
+/// left out.
+List<List<BeatMode>> beatModesFromJson(dynamic value) {
+  if (value is List<List<BeatMode>>) return value;
+  BeatMode mode(Object? raw) => raw is BeatMode
+      ? raw
+      : BeatMode.values.firstWhere(
+          (mode) => mode.name == raw,
+          orElse: () => BeatMode.normal,
+        );
+  if (value is List) {
+    return [
+      for (final row in value) [if (row is List) ...row.map(mode)],
+    ];
+  }
+  if (value is! Map) return [];
+
+  final cells = <(int, int), BeatMode>{};
+  var beats = 0;
+  var subdivisions = 0;
+  value.forEach((key, raw) {
+    final parts = key.toString().split('-');
+    if (parts.length != 2) return;
+    final beat = int.tryParse(parts[0]);
+    final subdivision = int.tryParse(parts[1]);
+    if (beat == null || beat < 0 || beat >= maxBeatCells) return;
+    if (subdivision == null || subdivision < 0 || subdivision >= maxBeatCells) {
+      return;
+    }
+    cells[(beat, subdivision)] = mode(raw);
+    beats = max(beats, beat + 1);
+    subdivisions = max(subdivisions, subdivision + 1);
+  });
+  return [
+    for (var i = 0; i < beats; i++)
+      [for (var j = 0; j < subdivisions; j++) cells[(i, j)] ?? BeatMode.normal],
+  ];
+}
+
+Map<String, String> beatModesToJson(List<List<BeatMode>> value) => {
+  for (final (i, row) in value.indexed)
+    for (final (j, mode) in row.indexed) '$i-$j': mode.name,
+};

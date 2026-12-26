@@ -196,8 +196,8 @@ class CanonicalSong extends Equatable {
   /// Canonical/default beat modes.
   @JsonKey(
     defaultValue: [],
-    fromJson: _beatModesFromJson,
-    toJson: _beatModesToJson,
+    fromJson: beatModesFromJson,
+    toJson: beatModesToJson,
   )
   final List<List<BeatMode>> baseBeatModes;
 
@@ -351,72 +351,6 @@ List<Section> _sectionsFromJson(dynamic value) {
 
 List<Map<String, dynamic>> _sectionsToJson(List<Section> sections) {
   return sections.map((section) => section.toJson()).toList();
-}
-
-List<List<BeatMode>> _beatModesFromJson(dynamic value) {
-  if (value == null) return [];
-
-  if (value is List) {
-    return value.map((beatRow) {
-      if (beatRow is! List) return <BeatMode>[];
-      return beatRow.map((modeValue) {
-        if (modeValue is String) {
-          return BeatMode.values.firstWhere(
-            (mode) => mode.name == modeValue,
-            orElse: () => BeatMode.normal,
-          );
-        }
-        return BeatMode.normal;
-      }).toList();
-    }).toList();
-  }
-
-  if (value is Map) {
-    if (value.isEmpty) return [];
-
-    final result = <List<BeatMode>>[];
-    var maxBeat = 0;
-    var maxSubdivision = 0;
-
-    value.forEach((key, _) {
-      final parts = key.toString().split('-');
-      if (parts.length != 2) return;
-      final beat = int.tryParse(parts[0]) ?? 0;
-      final subdivision = int.tryParse(parts[1]) ?? 0;
-      if (beat > maxBeat) maxBeat = beat;
-      if (subdivision > maxSubdivision) maxSubdivision = subdivision;
-    });
-
-    for (var beat = 0; beat <= maxBeat; beat++) {
-      result.add(List.filled(maxSubdivision + 1, BeatMode.normal));
-    }
-
-    value.forEach((key, modeValue) {
-      final parts = key.toString().split('-');
-      if (parts.length != 2) return;
-      final beat = int.tryParse(parts[0]) ?? 0;
-      final subdivision = int.tryParse(parts[1]) ?? 0;
-      if (beat >= result.length || subdivision >= result[beat].length) return;
-      result[beat][subdivision] = BeatMode.values.firstWhere(
-        (mode) => mode.name == modeValue,
-        orElse: () => BeatMode.normal,
-      );
-    });
-
-    return result;
-  }
-
-  return [];
-}
-
-Map<String, String> _beatModesToJson(List<List<BeatMode>> value) {
-  final result = <String, String>{};
-  for (var beat = 0; beat < value.length; beat++) {
-    for (var subdivision = 0; subdivision < value[beat].length; subdivision++) {
-      result['$beat-$subdivision'] = value[beat][subdivision].name;
-    }
-  }
-  return result;
 }
 
 DateTime _parseDateTime(dynamic value) {
