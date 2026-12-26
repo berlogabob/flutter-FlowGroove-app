@@ -25,6 +25,7 @@ import '../providers/metronome_runtime_providers.dart';
 import '../providers/wakelock_provider.dart';
 import '../repositories/repositories.dart' show SongRepository;
 import '../services/analytics_service.dart';
+import '../services/audio/backing_engine.dart';
 import '../services/power_reliability.dart';
 import '../services/save_state.dart';
 import '../services/wakelock_controller.dart';
@@ -623,8 +624,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
 }
 
 final _activeMidiBackingProvider = Provider<SongLabEntry?>((ref) {
-  // Native iOS keeps the old path; Android and web use the shared transport.
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) return null;
+  if (!playsBacking) return null;
   final state = ref.watch(_songContext);
   final song = state.activeSong;
   if (song == null || ref.watch(authStateProvider).value == null) return null;
@@ -783,7 +783,7 @@ class _MetronomeSongLibrary extends ConsumerWidget {
       );
     }
 
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    if (!playsBacking) {
       return const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [SongLibraryBlock(), LiveHostBar(hasBacking: false)],

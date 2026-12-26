@@ -20,6 +20,7 @@ import '../../providers/data/midi_song_provider.dart';
 import '../../providers/live_session_providers.dart';
 import '../../providers/permissions_provider.dart';
 import '../../repositories/firestore_lab_repository.dart';
+import '../../services/audio/backing_engine.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../services/save_state.dart';
@@ -175,7 +176,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
   }
 
   void _scheduleAttach() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) return;
+    if (!playsBacking) return;
     _error = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_attach());
@@ -208,7 +209,7 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    if (!playsBacking) {
       return const SizedBox.shrink();
     }
     final state = ref.watch(backingTransportProvider);

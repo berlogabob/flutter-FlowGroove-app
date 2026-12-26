@@ -767,26 +767,26 @@
   {
     "key": "profile_screen.CustomButton",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:326",
+    "source": "lib/screens/profile_screen.dart:328",
     "widget": "CustomButton",
     "spec": "design/figcraft/specs/profile_link_telegram.json"
   },
   {
     "key": "profile_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:666",
+    "source": "lib/screens/profile_screen.dart:668",
     "widget": "ConfirmationDialog",
-    "spec": "design/figcraft/specs/profile_sign_out.json"
+    "spec": "design/figcraft/specs/confirmation_dialog.json"
   },
   {
     "key": "profile_screen._confirmAndDeleteAccount",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:701",
+    "source": "lib/screens/profile_screen.dart:703",
     "widget": "_confirmAndDeleteAccount",
-    "spec": "design/figcraft/specs/profile_delete_account.json",
+    "spec": null,
     "sources": [
-      "lib/screens/profile_screen.dart:701",
-      "lib/screens/profile_screen.dart:728"
+      "lib/screens/profile_screen.dart:703",
+      "lib/screens/profile_screen.dart:730"
     ]
   },
   {
@@ -1420,14 +1420,14 @@
   {
     "key": "launchpad_view.NoteEditorSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:361",
+    "source": "lib/widgets/practice/launchpad_view.dart:362",
     "widget": "NoteEditorSheet",
     "spec": "design/figcraft/specs/note_editor_sheet.json"
   },
   {
     "key": "launchpad_view.ArrangementSheet",
     "kind": "sheet",
-    "source": "lib/widgets/practice/launchpad_view.dart:565",
+    "source": "lib/widgets/practice/launchpad_view.dart:566",
     "widget": "ArrangementSheet",
     "spec": "design/figcraft/specs/arrangement_sheet.json"
   },

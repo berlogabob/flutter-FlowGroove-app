@@ -5,6 +5,9 @@ import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+// Comes with image_picker.
+// ignore: depend_on_referenced_packages
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 
@@ -21,6 +24,9 @@ class _HangingHttpClient extends Fake implements HttpClient {
   Future<HttpClientRequest> getUrl(Uri url) =>
       Completer<HttpClientRequest>().future;
 }
+
+/// As on a Mac, where nothing takes the photo.
+class _NoCamera extends CameraDelegatingImagePickerPlatform {}
 
 Future<void> _openSheet(
   WidgetTester tester, {
@@ -122,6 +128,20 @@ void main() {
     expect(find.text('Import photo from Telegram'), findsOneWidget);
     expect(find.text('Remove Photo'), findsNothing);
     expect(find.text('✓ Currently using'), findsNothing);
+  });
+
+  testWidgets('photo sheet: no camera, no Take Photo', (tester) async {
+    await _openSheet(tester);
+    expect(find.text('Take Photo'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Take Photo'))).pop();
+    await tester.pumpAndSettle();
+
+    final before = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _NoCamera();
+    addTearDown(() => ImagePickerPlatform.instance = before);
+    await _openSheet(tester);
+    expect(find.text('Take Photo'), findsNothing);
+    expect(find.text('Choose from Gallery'), findsOneWidget);
   });
 
   testWidgets('photo sheet: a tile closes the sheet', (tester) async {
