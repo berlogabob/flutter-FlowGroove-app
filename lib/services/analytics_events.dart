@@ -234,6 +234,7 @@ class AnalyticsParams {
     'Profile',
     'Recorder',
     'Rehearsal',
+    'Rehearsals',
     'Setlists',
     'Song',
     'Song catalog',
