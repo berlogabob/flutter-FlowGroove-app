@@ -25,6 +25,27 @@ void main() {
     expect(updated.ourBPM, 132);
   });
 
+  test('takes a longer, renamed or rewritten section', () {
+    final active = _song(sections: [verse]);
+    for (final edited in [
+      verse.copyWith(duration: 8),
+      verse.copyWith(name: 'Chorus'),
+      verse.copyWith(chordChart: '[C]y'),
+    ]) {
+      final updated = withFreshSections(active, [
+        _song(sections: [edited], day: 2),
+      ]);
+      expect(updated?.sections.single.toJson(), edited.toJson());
+    }
+    // A newer save with the same sections changes nothing.
+    expect(
+      withFreshSections(active, [
+        _song(sections: [verse.copyWith()], day: 2),
+      ]),
+      isNull,
+    );
+  });
+
   test('null when nothing changed or the song is gone', () {
     final active = _song(sections: [verse]);
     expect(

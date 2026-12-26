@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -870,7 +871,8 @@ Song? withFreshSections(Song active, List<Song> songs) {
   // Only a newer save: an older library snapshot must not undo the copy.
   if (fresh == null ||
       !fresh.updatedAt.isAfter(active.updatedAt) ||
-      listEquals(fresh.sections, active.sections)) {
+      // By content: two sections are == as soon as their ids are.
+      jsonEncode(fresh.sections) == jsonEncode(active.sections)) {
     return null;
   }
   return active.copyWith(sections: fresh.sections);
