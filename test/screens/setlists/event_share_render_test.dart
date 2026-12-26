@@ -424,6 +424,76 @@ void main() {
     );
   });
 
+  testWidgets('a suggestion that was not sent comes back in the sheet', (
+    tester,
+  ) async {
+    final fake = await pump(tester, _view(access: const {}, canSuggest: true));
+    fake.failSubmit = true;
+    await tester.tap(find.text('Suggest a change'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Please play our song');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not send that:'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Please play our song',
+    );
+
+    fake.failSubmit = false;
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(fake.suggestions, ['Please play our song']);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('a chosen change that was not sent is still chosen', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      _view(
+        access: const {EventArea.runningOrder: EventAccessLevel.view},
+        canSuggest: true,
+        ready: true,
+      ),
+    );
+    fake.failSubmit = true;
+    await tester.tap(find.text('Suggest a change'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove a song occurrence'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3. visto'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    fake.failSubmit = false;
+    await tester.ensureVisible(find.text('Send'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect((fake.submissions.single['proposal'] as Map)['itemId'], 'occ-2');
+  });
+
+  testWidgets('a suggestion for a link that ended can still be copied', (
+    tester,
+  ) async {
+    final fake = await pump(tester, _view(access: const {}, canSuggest: true));
+    fake
+      ..failSubmit = true
+      ..failLoad = true;
+    await tester.tap(find.text('Suggest a change'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Please play our song');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This link is not valid'), findsOneWidget);
+    expect(
+      find.widgetWithText(SelectableText, 'Please play our song'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Join live appears only for a live event', (tester) async {
     await pump(tester, _view(access: const {}));
     expect(find.text('Join live'), findsNothing);

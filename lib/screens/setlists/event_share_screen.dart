@@ -57,6 +57,11 @@ class EventShareScreen extends ConsumerStatefulWidget {
   ConsumerState<EventShareScreen> createState() => _EventShareScreenState();
 }
 
+String _breakLabel(Map<String, dynamic> item) => SetlistBreakType.labelFor(
+  item['breakType'] as String?,
+  item['breakLabel'] as String?,
+);
+
 class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   EventView? _view;
   String? _error;
@@ -65,6 +70,9 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
 
   /// The guest agreed to tie this link to their account.
   bool _claimAgreed = false;
+
+  /// The last suggestion that could not be sent, for a page whose link ended.
+  String _unsent = '';
 
   /// The newest load decides what is shown.
   int _loads = 0;
@@ -92,6 +100,9 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   /// the singleton in build() throws when there is no app.
   bool get _signedIn => ref.watch(currentUserProvider).value != null;
 
+  static bool _isOwner(String? uid, String? ownerUid, String? bandId) =>
+      uid != null && bandId == null && uid == ownerUid;
+
   /// Stash the token, then send them to login. `_afterLoginSuccess` claims it
   /// and opens the event — the same shape the band invite code already uses.
   Future<void> _signInToEdit() async {
@@ -102,37 +113,47 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     context.go('/login');
   }
 
+  /// Opens the sheet again with what was typed until it is sent or cancelled.
   Future<void> _suggest() async {
-    final view = _view;
-    if (view == null) return;
-    final result = await showAppSheet<_SuggestionDraft>(
-      context: context,
-      builder: (_) => _SuggestSheet(view: view),
-    );
-    if (result == null ||
-        (result.proposal == null && result.text.trim().isEmpty)) {
-      return;
-    }
-    try {
-      await ref
-          .read(eventShareServiceProvider)
-          .submitSuggestion(
-            token: widget.token,
-            bandId: widget.bandId,
-            ownerUid: widget.ownerUid,
-            setlistId: widget.setlistId,
-            type: result.proposal?['kind'] as String? ?? 'note',
-            text: result.text,
-            proposal: result.proposal,
-          );
-      await AnalyticsService.logEventSuggestionSubmitted();
-      if (mounted) showAppSnackBar(context, 'Sent to the band. Thanks!');
-    } catch (e) {
-      if (mounted) await _load();
-      if (mounted) {
-        showAppSnackBar(context, 'Could not send that: please try again.');
+    _SuggestionDraft? draft;
+    String? error;
+    while (true) {
+      final view = _view;
+      if (!mounted || view == null) return;
+      draft = await showAppSheet<_SuggestionDraft>(
+        context: context,
+        builder: (_) => _SuggestSheet(view: view, draft: draft, error: error),
+      );
+      if (draft == null ||
+          (draft.proposal == null && draft.text.trim().isEmpty)) {
+        return;
+      }
+      try {
+        await _send(draft);
+        if (mounted) showAppSnackBar(context, 'Sent to the band. Thanks!');
+        return;
+      } catch (e, stack) {
+        error = userMessage(e, what: 'Could not send that:', stackTrace: stack);
+        if (!mounted) return;
+        _unsent = draft.text;
+        await _load();
       }
     }
+  }
+
+  Future<void> _send(_SuggestionDraft draft) async {
+    await ref
+        .read(eventShareServiceProvider)
+        .submitSuggestion(
+          token: widget.token,
+          bandId: widget.bandId,
+          ownerUid: widget.ownerUid,
+          setlistId: widget.setlistId,
+          type: draft.proposal?['kind'] as String? ?? 'note',
+          text: draft.text,
+          proposal: draft.proposal,
+        );
+    await AnalyticsService.logEventSuggestionSubmitted();
   }
 
   /// Reads the event again. Until the answer comes the page stays as it is.
@@ -230,9 +251,6 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
     if (mounted) await _load();
   }
 
-  static bool _isOwner(String? uid, String? ownerUid, String? bandId) =>
-      uid != null && bandId == null && uid == ownerUid;
-
   /// False when it cannot be told; the server never ties a link to a member.
   Future<bool> _isBandMember(String? bandId) async {
     if (bandId == null) return false;
@@ -304,6 +322,11 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
                   onRetry: _load,
                   showRetry: _canRetry,
                 ),
+                if (_unsent.isNotEmpty) ...[
+                  const SizedBox(height: MonoPulseSpacing.md),
+                  const Text('Your suggestion was not sent:'),
+                  SelectableText(_unsent),
+                ],
                 const SizedBox(height: MonoPulseSpacing.md),
                 CustomButton(
                   label: 'Open FlowGroove',
@@ -640,11 +663,6 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   }
 }
 
-String _breakLabel(Map<String, dynamic> item) => SetlistBreakType.labelFor(
-  item['breakType'] as String?,
-  item['breakLabel'] as String?,
-);
-
 class _SuggestionDraft {
   const _SuggestionDraft(this.text, [this.proposal]);
   final String text;
@@ -652,21 +670,50 @@ class _SuggestionDraft {
 }
 
 class _SuggestSheet extends StatefulWidget {
-  const _SuggestSheet({required this.view});
+  const _SuggestSheet({required this.view, this.draft, this.error});
   final EventView view;
+
+  /// What could not be sent, to go on with, and why.
+  final _SuggestionDraft? draft;
+  final String? error;
 
   @override
   State<_SuggestSheet> createState() => _SuggestSheetState();
 }
 
 class _SuggestSheetState extends State<_SuggestSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.draft?.text);
   String? _selectedItemId;
   String? _selectedSongId;
   String _kind = 'note';
   late final List<Map<String, dynamic>> _items = [
     ...?widget.view.runningOrderItems,
   ];
+
+  /// Takes over the choices of the draft that the event still offers.
+  @override
+  void initState() {
+    super.initState();
+    final proposal = widget.draft?.proposal;
+    if (proposal == null || !_orderReady) return;
+    _kind = proposal['kind'] as String;
+    _selectedItemId =
+        _items
+                .where((item) => item['id'] == proposal['itemId'])
+                .firstOrNull?['id']
+            as String?;
+    _selectedSongId =
+        widget.view.suggestionCandidates
+                .where((song) => song['id'] == proposal['songId'])
+                .firstOrNull?['id']
+            as String?;
+    if (proposal['itemIds'] case final List<dynamic> order
+        when proposal['baseFingerprint'] == widget.view.baseFingerprint) {
+      _items.sort(
+        (a, b) => order.indexOf(a['id']).compareTo(order.indexOf(b['id'])),
+      );
+    }
+  }
 
   bool get _orderReady =>
       widget.view.canSee(EventArea.runningOrder) &&
@@ -710,6 +757,10 @@ class _SuggestSheetState extends State<_SuggestSheet> {
                   : 'Ask the band about a change. The band decides — nothing changes automatically.',
               style: MonoPulseTypography.bodySmall,
             ),
+            if (widget.error case final error?) ...[
+              const SizedBox(height: MonoPulseSpacing.sm),
+              ErrorBanner(message: error, style: ErrorBannerStyle.inline),
+            ],
             if (_orderReady) ...[
               const SizedBox(height: MonoPulseSpacing.md),
               LabeledField(
