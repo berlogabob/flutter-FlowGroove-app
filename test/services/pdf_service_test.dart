@@ -5,7 +5,9 @@ import 'package:flowgroove/services/export/pdf_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('PdfService', () {
+  // The model fields an export reads. The PDFs themselves are built in
+  // export/setlist_pdf_render_test.dart.
+  group('Models a PDF export reads', () {
     group('exportSetlist', () {
       test('PdfService class exists and has exportSetlist method', () {
         expect(PdfService, isNotNull);

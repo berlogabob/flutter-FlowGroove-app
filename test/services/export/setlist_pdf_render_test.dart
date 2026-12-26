@@ -1,63 +1,199 @@
-// Renders a real setlist to an actual PDF and asserts the bytes are a valid,
-// non-trivial document.
-//
-// The pre-existing "PDF tests" only assert `PdfService.exportSetlist != null`
-// and poke at the Setlist model — nothing ever produced a document, because
-// exportSetlist ended in Printing.layoutPdf/sharePdf, which need platform
-// channels. Splitting `buildSetlistBytes` out of `exportSetlist` made the layout
-// reachable from a test; this is the first coverage that actually exercises it.
-//
-// Doubles as the export tool: point FLOWGROOVE_SETLIST_JSON at a fixture dumped
-// from Firestore and FLOWGROOVE_PDF_OUT at a path, and it writes the file.
-//
-//   dart run tool/export_setlist_pdf.dart      (thin wrapper, see that file)
-//
-// PdfGoogleFonts fetches Roboto over HTTP. flutter_test installs an HttpOverrides
-// that fails every request, so it has to be cleared or the build throws.
+// Builds every setlist PDF from the fixture below, with the network blocked,
+// and reads the printed text back out of the file.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flowgroove/models/setlist.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/services/export/pdf_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
+
+/// Fails the build at once when anything opens a connection.
+class _NoNetwork extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      throw const SocketException('The network is off in this test');
+}
+
+const _stamp = '2026-01-02T00:00:00.000';
+
+/// As Firestore returns it: a gig with a guest, a break, a song played in
+/// another key and tempo, and a song that only has its original key and tempo.
+final _fixture = <String, dynamic>{
+  'setlist': {
+    'id': 'set-1',
+    'bandId': 'band-1',
+    'name': 'Зимний концерт',
+    'description': 'Two short sets — with a guest…',
+    'eventLocation': 'Клуб',
+    'songIds': ['snow', 'river', 'snow'],
+    'items': [
+      {
+        'id': 'i1',
+        'songId': 'snow',
+        'keyOverride': 'Em',
+        'bpmOverride': 92,
+        'performerIds': ['guest'],
+      },
+      {'id': 'i2', 'type': 'break', 'breakType': 'break', 'breakLabel': 'Bar'},
+      {'id': 'i3', 'songId': 'river'},
+      {'id': 'i4', 'songId': 'snow'},
+    ],
+    'eventKit': {
+      'stage': {
+        'back-left': [
+          {'kind': 'equipment', 'label': 'Bass amp', 'brand': 'Combo'},
+        ],
+        'front-center': [
+          {'kind': 'member', 'label': 'Анна'},
+        ],
+      },
+      'people': [
+        {'id': 'guest', 'name': 'Анна', 'role': 'vocals', 'notes': 'Set 1'},
+      ],
+      'rider': [
+        {'label': 'Mic stand', 'qty': 2, 'done': true},
+        {'label': 'Стул', 'notes': 'low', 'done': false},
+      ],
+    },
+    'createdAt': _stamp,
+    'updatedAt': _stamp,
+  },
+  'songs': [
+    {
+      'id': 'snow',
+      'title': 'Белый снег',
+      'artist': 'Группа',
+      'originalKey': 'Dm',
+      'originalBPM': 140,
+      'ourKey': 'Am',
+      'ourBPM': 120,
+      'sections': [
+        {
+          'id': 's1',
+          'name': 'Куплет',
+          'chordChart':
+              '[Am]Белый снег [F]летит, све[C]тает\n'
+              'G       Dm\n'
+              'Тихо за окном\n'
+              'e|--0--3--|',
+        },
+        {'id': 's2', 'name': 'Outro', 'notes': 'Am  F  C'},
+      ],
+      'createdAt': _stamp,
+      'updatedAt': _stamp,
+    },
+    {
+      'id': 'river',
+      'title': 'River',
+      'artist': 'Someone',
+      'originalKey': 'F#m',
+      'originalBPM': 77,
+      'sections': [
+        {
+          'id': 's3',
+          'name': 'Verse',
+          'chordChart': '[F♯m]Down by the [E]river, don’t go…',
+        },
+      ],
+      'createdAt': _stamp,
+      'updatedAt': _stamp,
+    },
+  ],
+};
+
+/// The words drawn in [bytes], in drawing order, one space between them.
+String _printedText(Uint8List bytes) {
+  final raw = latin1.decode(bytes);
+  String inflate(int objectStart) {
+    var from = raw.indexOf('stream', objectStart) + 'stream'.length;
+    final end = raw.indexOf('endstream', from);
+    while (bytes[from] == 13 || bytes[from] == 10) {
+      from++;
+    }
+    final body = bytes.sublist(from, end);
+    try {
+      return latin1.decode(zlib.decode(body));
+    } on FormatException {
+      return latin1.decode(body);
+    }
+  }
+
+  final objects = {
+    for (final m in RegExp(r'(\d+) 0 obj').allMatches(raw))
+      m.group(1)!: m.start,
+  };
+  // Font object -> its code-to-character table.
+  final tables = <String, Map<String, String>>{};
+  for (final MapEntry(key: id, value: start) in objects.entries) {
+    final end = raw.indexOf('endobj', start);
+    final cmap = RegExp(r'/ToUnicode (\d+) 0 R')
+        .firstMatch(raw.substring(start, end))
+        ?.group(1);
+    if (cmap == null) continue;
+    tables[id] = {
+      for (final m in RegExp(
+        '<([0-9a-fA-F]{4})> <([0-9a-fA-F]{4})>',
+      ).allMatches(inflate(objects[cmap]!)))
+        m.group(1)!.toLowerCase(): String.fromCharCode(
+          int.parse(m.group(2)!, radix: 16),
+        ),
+    };
+  }
+
+  final words = <String>[];
+  for (final m in RegExp(r'/Contents (\d+) 0 R').allMatches(raw)) {
+    final page = inflate(objects[m.group(1)!]!);
+    var font = '';
+    for (final t in RegExp(
+      r'/F(\d+) [\d.]+ Tf|<([0-9a-fA-F]+)>|\(((?:\\.|[^\\)])*)\)',
+    ).allMatches(page)) {
+      if (t.group(1) != null) {
+        font = t.group(1)!;
+      } else if (t.group(2) case final hex?) {
+        words.add(
+          [
+            for (var i = 0; i + 4 <= hex.length; i += 4)
+              tables[font]?[hex.substring(i, i + 4).toLowerCase()] ?? '?',
+          ].join(),
+        );
+      } else {
+        words.add(t.group(3)!);
+      }
+    }
+  }
+  return words.join(' ');
+}
 
 void main() {
-  setUpAll(() {
-    // Without this, PdfGoogleFonts' asset lookup logs "Binding has not yet been
-    // initialized" before falling back to the network.
-    TestWidgetsFlutterBinding.ensureInitialized();
-    // flutter_test blocks all network by default; PdfGoogleFonts needs it.
-    HttpOverrides.global = null;
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final setlist = Setlist.fromJson(_fixture['setlist'] as Map<String, dynamic>);
+  final songs = [
+    for (final s in _fixture['songs'] as List)
+      Song.fromJson(s as Map<String, dynamic>),
+  ];
+
+  setUp(() {
+    final before = HttpOverrides.current;
+    HttpOverrides.global = _NoNetwork();
+    addTearDown(() => HttpOverrides.global = before);
   });
 
-  final fixturePath =
-      Platform.environment['FLOWGROOVE_SETLIST_JSON'] ??
-      '/tmp/roume/setlist.json';
+  Future<Uint8List> build(SetlistPdfLayout layout) =>
+      PdfService.buildSetlistBytes(
+        setlist,
+        songs,
+        layout: layout,
+        performerId: layout == SetlistPdfLayout.performer ? 'guest' : null,
+      );
 
   group('setlist PDF render', () {
-    late Setlist setlist;
-    late List<Song> songs;
-
-    setUp(() {
-      final file = File(fixturePath);
-      if (!file.existsSync()) {
-        markTestSkipped('no fixture at $fixturePath');
-        return;
-      }
-      final raw = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-      setlist = Setlist.fromJson(
-        Map<String, dynamic>.from(raw['setlist'] as Map),
-      );
-      songs = [
-        for (final s in (raw['songs'] as List))
-          Song.fromJson(Map<String, dynamic>.from(s as Map)),
-      ];
-    });
-
     test('the fixture parses into models the PDF can consume', () {
-      if (!File(fixturePath).existsSync()) return;
       expect(setlist.name, isNotEmpty);
       expect(songs, isNotEmpty);
       // effectiveItems is what the PDF iterates; a break divider has no songId.
@@ -78,19 +214,9 @@ void main() {
       );
     });
 
-    test('renders a valid PDF for every layout', () async {
-      if (!File(fixturePath).existsSync()) return;
-      for (final layout in SetlistPdfLayout.values) {
-        // The performer layout needs a performerId; use the first roster entry.
-        final performerId = layout == SetlistPdfLayout.performer
-            ? setlist.eventKit!.people.first.id
-            : null;
-        final bytes = await PdfService.buildSetlistBytes(
-          setlist,
-          songs,
-          layout: layout,
-          performerId: performerId,
-        );
+    for (final layout in SetlistPdfLayout.values) {
+      test('${layout.name}: a valid PDF without a network', () async {
+        final bytes = await build(layout);
         expect(
           bytes.length,
           greaterThan(2000),
@@ -107,52 +233,69 @@ void main() {
           contains('EOF'),
           reason: '$layout is truncated',
         );
-      }
-    }, timeout: const Timeout(Duration(minutes: 3)));
+        expect(_printedText(bytes), contains('Белый снег'));
+      });
+    }
+  });
 
-    test('writes the file when FLOWGROOVE_PDF_OUT is set', () async {
-      final out = Platform.environment['FLOWGROOVE_PDF_OUT'];
-      if (out == null || !File(fixturePath).existsSync()) {
-        markTestSkipped('FLOWGROOVE_PDF_OUT not set');
-        return;
+  test('the pack prints chords over Cyrillic and Latin lyrics', () async {
+    final text = _printedText(await build(SetlistPdfLayout.pack));
+    // Each chord comes right before the syllable it stands over.
+    expect(text, contains('Am Белый снег F летит, све C тает'));
+    // Chords typed on their own line above the lyrics.
+    expect(text, contains('G Тихо за Dm окном'));
+    expect(text, contains('e|--0--3--|'));
+    expect(text, contains("Down by the river, don't go..."));
+    expect(text, contains('F#m E'));
+  });
+
+  for (final fitOnePage in [true, false]) {
+    test('a song sheet prints offline, one page: $fitOnePage', () async {
+      final bytes = await PdfService.buildSongSheetBytes(
+        songs.first.title,
+        songs.first.sections,
+        transpose: 2,
+        songKey: 'B♭m',
+        bpm: 92,
+        timeTop: 4,
+        fitOnePage: fitOnePage,
+      );
+      final text = _printedText(bytes);
+      expect(text, contains('Белый снег Bbm · minor · 92 BPM'));
+      expect(text, contains('Bm Белый снег G летит, све D тает'));
+    });
+  }
+
+  test('no PDF prints an empty box for a sign the font lacks', () async {
+    final log = <String>[];
+    await runZoned(
+      () async {
+        for (final layout in SetlistPdfLayout.values) {
+          await build(layout);
+        }
+      },
+      zoneSpecification: ZoneSpecification(
+        print: (_, _, _, line) => log.add(line),
+      ),
+    );
+    expect(log.where((l) => l.startsWith('Unable to find a font')), isEmpty);
+  });
+
+  test('the bundled fonts hold every sign the PDFs print', () {
+    const signs =
+        'AZaz09#×•·—–…№«»’“”[]éüß'
+        'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'
+        'абвгдеёжзийклмнопрстуфхцчшщъыьэюяІіЇїЄєҐґ';
+    final missing = <String>{};
+    for (final face in ['Regular', 'Bold', 'Italic', 'BoldItalic']) {
+      final data = File('assets/fonts/Roboto-$face.ttf').readAsBytesSync();
+      final font = PdfTtfFont(PdfDocument(), ByteData.sublistView(data));
+      for (final rune in signs.runes) {
+        if (!font.isRuneSupported(rune)) {
+          missing.add('$face ${String.fromCharCode(rune)}');
+        }
       }
-      final dir = Directory(out);
-      dir.createSync(recursive: true);
-      for (final layout in [
-        SetlistPdfLayout.detailed,
-        SetlistPdfLayout.compact,
-        SetlistPdfLayout.eventGuide,
-        SetlistPdfLayout.cheatSheet,
-      ]) {
-        final bytes = await PdfService.buildSetlistBytes(
-          setlist,
-          songs,
-          layout: layout,
-        );
-        final name = PdfService.setlistFileName(setlist, layout, null, songs);
-        final file = File('${dir.path}/$name');
-        file.writeAsBytesSync(bytes);
-        // ignore: avoid_print
-        print('wrote ${file.path} (${(bytes.length / 1024).round()} KB)');
-      }
-      // One per-performer copy each, so every guest gets their own running order.
-      for (final person in setlist.eventKit!.people) {
-        final bytes = await PdfService.buildSetlistBytes(
-          setlist,
-          songs,
-          layout: SetlistPdfLayout.performer,
-          performerId: person.id,
-        );
-        final name = PdfService.setlistFileName(
-          setlist,
-          SetlistPdfLayout.performer,
-          person.id,
-          songs,
-        );
-        File('${dir.path}/$name').writeAsBytesSync(bytes);
-        // ignore: avoid_print
-        print('wrote ${dir.path}/$name (${person.name})');
-      }
-    }, timeout: const Timeout(Duration(minutes: 5)));
+    }
+    expect(missing, isEmpty);
   });
 }
