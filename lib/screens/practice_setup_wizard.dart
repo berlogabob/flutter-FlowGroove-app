@@ -266,7 +266,7 @@ class _SetupWizardState extends State<_SetupWizard> {
         const Text('Listening…'),
       ] else ...[
         if (_grid != null) ...[
-          Text('We hear ${_grid!.bpm.toStringAsFixed(1)} BPM'),
+          Text('We hear ${_grid!.bpm.round()} BPM'),
           Text('First downbeat at ${_time(_grid!.offsetMs)}'),
           Wrap(
             children: [
@@ -286,15 +286,15 @@ class _SetupWizardState extends State<_SetupWizard> {
           ),
           if (_adjusting) ...[
             _stepper(
-              '${_grid!.bpm.toStringAsFixed(1)} BPM',
+              '${_grid!.bpm.round()} BPM',
               () => setState(
                 () => _grid = _grid!.copyWith(
-                  bpm: (_grid!.bpm - .5).clamp(20, 400).toDouble(),
+                  bpm: (_grid!.bpm - 1).clamp(20, 400).toDouble(),
                 ),
               ),
               () => setState(
                 () => _grid = _grid!.copyWith(
-                  bpm: (_grid!.bpm + .5).clamp(20, 400).toDouble(),
+                  bpm: (_grid!.bpm + 1).clamp(20, 400).toDouble(),
                 ),
               ),
             ),

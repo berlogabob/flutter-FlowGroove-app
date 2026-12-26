@@ -51,10 +51,7 @@ void main() {
 
       final banner = find.byType(SongMapTempoBanner);
       expect(
-        find.descendant(
-          of: banner,
-          matching: find.text('Detected tempo 123.5'),
-        ),
+        find.descendant(of: banner, matching: find.text('Detected tempo 124')),
         findsOneWidget,
       );
       expect(find.text('Stretch to 124').hitTestable(), findsOneWidget);

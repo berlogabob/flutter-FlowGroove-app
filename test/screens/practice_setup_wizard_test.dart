@@ -18,6 +18,7 @@ void main() {
     List<FileMarker> markers = const [],
     List<String> songSectionNames = const [],
     List<({int ms, double strength})> found = const [],
+    double bpm = 120,
   }) async {
     result = null;
     returned = false;
@@ -32,7 +33,7 @@ void main() {
                 result = await showPracticeSetupWizard(
                   context,
                   durationMs: 50000,
-                  detectGrid: () async => (bpm: 120.0, firstDownbeatMs: 250),
+                  detectGrid: () async => (bpm: bpm, firstDownbeatMs: 250),
                   fileMarkers: () async => markers,
                   previewGrid: (grid) async {
                     previews.add(grid);
@@ -65,6 +66,18 @@ void main() {
     expect(returned, isTrue);
   }
 
+  testWidgets('the tempo reads whole and keeps its fraction', (tester) async {
+    await open(tester, bpm: 87.4);
+    expect(find.text('We hear 87 BPM'), findsOneWidget);
+    await tester.tap(find.text('Adjust'));
+    await tester.pump();
+    expect(find.text('87 BPM'), findsOneWidget);
+    await next(tester);
+    await next(tester);
+    await finish(tester);
+    expect(result!.grid!.bpm, 87.4);
+  });
+
   testWidgets('file markers are preselected and keep their names on Finish', (
     tester,
   ) async {
@@ -76,7 +89,7 @@ void main() {
         FileMarker(ms: 30000, name: 'Chorus'),
       ],
     );
-    expect(find.text('We hear 120.0 BPM'), findsOneWidget);
+    expect(find.text('We hear 120 BPM'), findsOneWidget);
     expect(find.text('First downbeat at 0:00.250'), findsOneWidget);
     await next(tester);
     final source = tester.widget<ListTile>(
@@ -215,13 +228,13 @@ void main() {
     await open(tester, songSectionNames: ['Opening', 'Theme']);
     await tester.tap(find.text('Adjust'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Increase 120.0 BPM'));
+    await tester.tap(find.byTooltip('Increase 120 BPM'));
     await tester.pump();
     await tester.tap(find.byTooltip('Increase Downbeat 0:00.250'));
     await tester.pump();
     await tester.tap(find.text('Preview'));
     await tester.pumpAndSettle();
-    expect(previews.single.bpm, 120.5);
+    expect(previews.single.bpm, 121);
     expect(previews.single.offsetMs, 260);
     await next(tester);
     await next(tester);

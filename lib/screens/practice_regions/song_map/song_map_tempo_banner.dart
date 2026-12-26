@@ -53,7 +53,7 @@ class SongMapTempoBanner extends StatelessWidget {
             height: _lineHeight,
             width: double.infinity,
             child: Text(
-              'Detected tempo $measuredBpm',
+              'Detected tempo ${measuredBpm.round()}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: MonoPulseTypography.bodyMedium.copyWith(
