@@ -45,6 +45,16 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
   }
 
   @override
+  void didUpdateWidget(UnifiedFilterSortWidget old) {
+    super.didUpdateWidget(old);
+    // Cleared from outside ("Clear All Filters"): the box must follow.
+    final text = widget.filterText ?? '';
+    if (widget.filterText != old.filterText && text != _controller.text) {
+      _controller.text = text;
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
