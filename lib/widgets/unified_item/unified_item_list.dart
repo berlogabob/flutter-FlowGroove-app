@@ -74,8 +74,12 @@ class _UnifiedItemListState<T extends UnifiedItemModel>
         return ReorderableDelayedDragStartListener(
           key: ValueKey('drag_${item.id}'),
           index: index,
+          enabled: widget.enableReorder && widget.onReorder != null,
           child: Dismissible(
             key: ValueKey(item.id),
+            direction: widget.onDelete == null
+                ? DismissDirection.none
+                : DismissDirection.endToStart,
             background: Container(
               color: Theme.of(context).colorScheme.error,
               alignment: Alignment.centerRight,
@@ -83,10 +87,7 @@ class _UnifiedItemListState<T extends UnifiedItemModel>
               child: const Icon(Icons.delete, color: MonoPulseColors.white),
             ),
             confirmDismiss: (direction) async {
-              if (direction == DismissDirection.endToStart &&
-                  widget.onDelete != null) {
-                await widget.onDelete!(index);
-              }
+              await widget.onDelete?.call(index);
               // Always return false: these lists are stream/provider-backed, so
               // the row is removed reactively when the data updates. Returning
               // true would make Dismissible drop the widget immediately, but the

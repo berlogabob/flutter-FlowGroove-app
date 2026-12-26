@@ -86,25 +86,17 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
             ),
             child: Semantics(
               label: widget.hintText,
-              child: Semantics(
-                label: widget.hintText == 'Search bands...'
-                    ? 'Search bands'
-                    : null,
-                child: Semantics(
-                  label: widget.hintText,
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: widget.hintText,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: MonoPulseSpacing.lg,
-                        vertical: MonoPulseSpacing.sm,
-                      ),
-                    ),
-                    controller: _controller,
-                    onChanged: widget.onFilterChanged,
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: widget.hintText,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: MonoPulseSpacing.lg,
+                    vertical: MonoPulseSpacing.sm,
                   ),
                 ),
+                controller: _controller,
+                onChanged: widget.onFilterChanged,
               ),
             ),
           ),

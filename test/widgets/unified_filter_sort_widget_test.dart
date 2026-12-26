@@ -21,4 +21,24 @@ void main() {
     await tester.pumpWidget(app(''));
     expect(find.text('abc'), findsNothing);
   });
+
+  testWidgets('a screen reader hears the search box once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UnifiedFilterSortWidget(
+            currentSort: SortOption.alphabetical,
+            onSortChanged: (_) {},
+            onFilterChanged: (_) {},
+            filterText: 'abc',
+            hintText: 'Search bands...',
+          ),
+        ),
+      ),
+    );
+    final node = tester.getSemantics(find.byType(TextField));
+    expect(node.label, 'Search bands...');
+    semantics.dispose();
+  });
 }

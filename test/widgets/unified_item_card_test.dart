@@ -70,4 +70,71 @@ void main() {
     await tester.tap(find.text('Song title'));
     expect(edits, 1);
   });
+
+  group('gestures of a list row', () {
+    Future<void> pump(
+      WidgetTester tester, {
+      void Function(int)? onDelete,
+      void Function(int, int)? onReorder,
+      bool enableReorder = false,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UnifiedItemList(
+            items: [item],
+            onDelete: onDelete,
+            onReorder: onReorder,
+            enableReorder: enableReorder,
+          ),
+        ),
+      ),
+    );
+
+    double left(WidgetTester tester) =>
+        tester.getTopLeft(find.text('Song title')).dx;
+
+    /// How far the row follows a finger that moves [dx].
+    Future<double> swipe(WidgetTester tester, double dx) async {
+      final start = left(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text('Song title')),
+      );
+      await finger.moveBy(Offset(dx / 2, 0));
+      await finger.moveBy(Offset(dx / 2, 0));
+      await tester.pump();
+      final moved = left(tester) - start;
+      await finger.up();
+      await tester.pumpAndSettle();
+      return moved;
+    }
+
+    testWidgets('a row that cannot be deleted does not swipe', (tester) async {
+      await pump(tester);
+      expect(await swipe(tester, -200), 0);
+    });
+
+    testWidgets('a row swipes to the left only', (tester) async {
+      var deletes = 0;
+      await pump(tester, onDelete: (_) => deletes++);
+      expect(await swipe(tester, 200), 0);
+      expect(await swipe(tester, -760), lessThan(0));
+      expect(deletes, 1);
+    });
+
+    for (final enabled in [false, true]) {
+      testWidgets('long press lifts the row: $enabled', (tester) async {
+        await pump(tester, onReorder: (_, _) {}, enableReorder: enabled);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.text('Song title')),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await finger.moveBy(const Offset(0, 80));
+        await tester.pump();
+        final top = tester.getTopLeft(find.text('Song title')).dy;
+        expect(top > 60, enabled);
+        await finger.up();
+        await tester.pumpAndSettle();
+      });
+    }
+  });
 }

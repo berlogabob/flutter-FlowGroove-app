@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../models/setlist.dart';
 import '../unified_item_model.dart';
 
@@ -36,14 +37,6 @@ class SetlistItemAdapter extends UnifiedItemModel {
 
   @override
   VoidCallback? get onTap => null;
-
-  @override
-  Map<String, dynamic> get typeSpecificData => {
-    'bandId': setlist.bandId,
-    'songIds': setlist.songIds,
-    'eventDateTime': setlist.eventDateTime?.toIso8601String(),
-    'eventLocation': setlist.eventLocation,
-  };
 
   // Type-specific properties
   //

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../models/band.dart';
 import '../unified_item_model.dart';
 
@@ -38,19 +39,7 @@ class BandItemAdapter extends UnifiedItemModel {
   @override
   VoidCallback? get onTap => null;
 
-  @override
-  Map<String, dynamic> get typeSpecificData => {
-    'members': band.members,
-    'adminUids': band.adminUids,
-    'editorUids': band.editorUids,
-    'inviteCode': band.inviteCode,
-  };
-
   // Type-specific properties
   int get membersCount => band.members.length;
   String? get bandName => band.name;
-
-  @override
-  String get deleteConfirmationMessage =>
-      'Are you sure you want to leave this band?';
 }

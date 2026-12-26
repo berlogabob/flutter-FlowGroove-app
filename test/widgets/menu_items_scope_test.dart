@@ -73,4 +73,12 @@ void main() {
       'Wedding Party Set',
     );
   });
+
+  test('a closed screen leaves nothing behind', () {
+    const at = '/main/bands/b1/songs';
+    MenuScopeRegistry.attach('band-songs', at, 2, data('Band Songs'));
+    expect(MenuScopeRegistry.forLocation(at)?.title, 'Band Songs');
+    MenuScopeRegistry.detach('band-songs');
+    expect(MenuScopeRegistry.forLocation(at), isNull);
+  });
 }
