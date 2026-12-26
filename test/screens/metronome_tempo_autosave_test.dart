@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/tempo_ramp.dart';
@@ -166,6 +168,34 @@ void main() {
       expect(saved, hasLength(2));
       expect(saved.last.ourBPM, 150);
       expect(saved.last.latestCommitId, 'commit-2');
+    });
+
+    testWidgets('without an answer a tempo is stored after 3 seconds, on top '
+        'of the song on this phone', (tester) async {
+      final song = buildSong();
+      when(mockSongRepository.getSongs(uid))
+          .thenAnswer((_) => Completer<List<Song>>().future);
+      await pumpLoadedScreen(
+        tester,
+        song: song,
+        extraOverrides: [
+          songsProvider.overrideWith(
+            (ref) => Stream.value([song.copyWith(notes: 'newer notes')]),
+          ),
+        ],
+      );
+      await tester.pump();
+
+      container.read(metronomeProvider.notifier).setBpm(140);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 3));
+
+      final saved = verify(mockSongRepository.updateSong(captureAny, uid: uid))
+          .captured
+          .cast<Song>();
+      expect(saved.single.ourBPM, 140);
+      expect(saved.single.notes, 'newer notes');
+      await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('a tempo save keeps edits saved since the song was loaded', (

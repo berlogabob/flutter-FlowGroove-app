@@ -465,12 +465,14 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
       report(result.message, error: true);
       return;
     }
-    await _refreshSavedRevision(
-      repository,
-      updatedSong,
-      bandId: bandId,
-      uid: user.uid,
-    );
+    if (result.state == SaveState.synced) {
+      await _refreshSavedRevision(
+        repository,
+        updatedSong,
+        bandId: bandId,
+        uid: user.uid,
+      );
+    }
     if (silent) return;
     report(
       result.state == SaveState.synced
@@ -487,8 +489,6 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
   /// loaded into the metronome, possibly long ago, so writing it as is put
   /// back the notes, sections, links and key from that moment and erased
   /// whatever a bandmate (or this user on another device) saved since.
-  /// Falls back to [updated] when the read fails (offline): that is the old
-  /// behaviour, and the write still queues.
   Future<Song> _rebaseOnLatest(
     SongRepository repository,
     Song updated, {
@@ -496,10 +496,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     required String uid,
   }) async {
     try {
-      final songs = bandId != null
-          ? await repository.getBandSongs(bandId)
-          : await repository.getSongs(uid);
-      final latest = songs.where((song) => song.id == updated.id).firstOrNull;
+      final latest = await _latest(repository, updated.id, bandId, uid);
       if (latest == null) return updated;
       return latest.copyWith(
         accentBeats: updated.accentBeats,
@@ -513,6 +510,32 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     }
   }
 
+  /// The stored song: from the server, or from the list on this phone when the
+  /// server does not answer in time. Until this ends nothing is stored.
+  Future<Song?> _latest(
+    SongRepository repository,
+    String id,
+    String? bandId,
+    String uid,
+  ) async {
+    List<Song> songs;
+    try {
+      songs =
+          await (bandId != null
+                  ? repository.getBandSongs(bandId)
+                  : repository.getSongs(uid))
+              .timeout(const Duration(seconds: 3));
+    } on Object {
+      final onPhone = bandId != null
+          ? bandSongsProvider(bandId)
+          : songsProvider;
+      songs = _container.exists(onPhone)
+          ? _container.read(onPhone).value ?? const []
+          : const [];
+    }
+    return songs.where((song) => song.id == id).firstOrNull;
+  }
+
   /// A save writes a new commit; the loaded copy must carry its id or the next
   /// save (any later tempo change) is rejected as "changed in another session".
   Future<void> _refreshSavedRevision(
@@ -522,10 +545,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     required String uid,
   }) async {
     try {
-      final songs = bandId != null
-          ? await repository.getBandSongs(bandId)
-          : await repository.getSongs(uid);
-      final fresh = songs.where((song) => song.id == saved.id).firstOrNull;
+      final fresh = await _latest(repository, saved.id, bandId, uid);
       final active = _container.read(metronomeProvider).activeSong;
       if (fresh == null || active == null || active.id != saved.id) return;
       _metronome.replaceActiveSong(
