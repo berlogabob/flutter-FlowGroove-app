@@ -3,6 +3,7 @@ import 'package:flowgroove/theme/mono_pulse_theme.dart';
 import 'package:flowgroove/widgets/app_menu_sheet.dart';
 import 'package:flowgroove/widgets/offline_indicator.dart';
 import 'package:flowgroove/widgets/tools/tool_scaffold.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,32 @@ Future<void> _pumpToolScaffold(WidgetTester tester, Widget child) async {
 
 void main() {
   group('ToolScreenScaffold', () {
+    for (final (name, theme, icons) in [
+      ('light', MonoPulseTheme.lightTheme, Brightness.dark),
+      ('dark', MonoPulseTheme.theme, Brightness.light),
+    ]) {
+      testWidgets('the status bar icons can be read in the $name theme', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [offlineProvider.overrideWith((ref) => false)],
+            child: MaterialApp(
+              theme: theme,
+              home: const ToolScreenScaffold(
+                title: 'Tuner',
+                mainWidget: SizedBox(),
+              ),
+            ),
+          ),
+        );
+        final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find.byType(AnnotatedRegion<SystemUiOverlayStyle>).last,
+        );
+        expect(region.value.statusBarIconBrightness, icons);
+      });
+    }
+
     testWidgets('renders with title', (tester) async {
       await _pumpToolScaffold(
         tester,
@@ -317,24 +344,60 @@ void main() {
 
   group('ToolTouchTarget', () {
     testWidgets('small returns correct values per breakpoint', (tester) async {
-      expect(await valueAtWidth(tester, ToolTouchTarget.small, 300), equals(40));
-      expect(await valueAtWidth(tester, ToolTouchTarget.small, 400), equals(44));
-      expect(await valueAtWidth(tester, ToolTouchTarget.small, 800), equals(48));
-      expect(await valueAtWidth(tester, ToolTouchTarget.small, 1200), equals(56));
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.small, 300),
+        equals(40),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.small, 400),
+        equals(44),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.small, 800),
+        equals(48),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.small, 1200),
+        equals(56),
+      );
     });
 
     testWidgets('medium returns correct values per breakpoint', (tester) async {
-      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 300), equals(44));
-      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 400), equals(48));
-      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 800), equals(56));
-      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 1200), equals(64));
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.medium, 300),
+        equals(44),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.medium, 400),
+        equals(48),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.medium, 800),
+        equals(56),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.medium, 1200),
+        equals(64),
+      );
     });
 
     testWidgets('large returns correct values per breakpoint', (tester) async {
-      expect(await valueAtWidth(tester, ToolTouchTarget.large, 300), equals(48));
-      expect(await valueAtWidth(tester, ToolTouchTarget.large, 400), equals(56));
-      expect(await valueAtWidth(tester, ToolTouchTarget.large, 800), equals(64));
-      expect(await valueAtWidth(tester, ToolTouchTarget.large, 1200), equals(72));
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.large, 300),
+        equals(48),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.large, 400),
+        equals(56),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.large, 800),
+        equals(64),
+      );
+      expect(
+        await valueAtWidth(tester, ToolTouchTarget.large, 1200),
+        equals(72),
+      );
     });
 
     testWidgets(

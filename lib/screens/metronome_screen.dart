@@ -276,22 +276,19 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
       onWebResume: () => ref
           .read(metronomePlaybackClientProvider)
           .resetPhase(ref.read(metronomeProvider.notifier).playbackConfig),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: ToolScreenScaffold(
-          title: 'Metronome',
-          menuItems: _buildMenuItems(
-            context,
-            metronome,
-            state,
-            canEditSource: canEditSource,
-            canCreate: canCreate,
-            newSongBandId: newSongBandId,
-          ),
-          mainWidget: MetronomeKeyboardShortcuts(
-            child: _MetronomePerformanceSurface(
-              bottomInset: MediaQuery.paddingOf(context).bottom,
-            ),
+      child: ToolScreenScaffold(
+        title: 'Metronome',
+        menuItems: _buildMenuItems(
+          context,
+          metronome,
+          state,
+          canEditSource: canEditSource,
+          canCreate: canCreate,
+          newSongBandId: newSongBandId,
+        ),
+        mainWidget: MetronomeKeyboardShortcuts(
+          child: _MetronomePerformanceSurface(
+            bottomInset: MediaQuery.paddingOf(context).bottom,
           ),
         ),
       ),
