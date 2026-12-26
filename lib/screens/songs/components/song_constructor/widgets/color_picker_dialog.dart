@@ -241,75 +241,104 @@ class _ColorPickerDialogState extends State<ColorPickerDialog>
     );
   }
 
+  /// One control for a screen reader: the name, the value and the slider.
+  Widget _namedSlider(String name, Widget slider) => MergeSemantics(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: Theme.of(context).textTheme.bodyMedium),
+        slider,
+      ],
+    ),
+  );
+
   Widget _buildHueSlider(BuildContext context) {
-    return SliderTheme(
-      data: const SliderThemeData(
-        trackHeight: 24,
-        thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12),
-        overlayShape: RoundSliderOverlayShape(overlayRadius: 16),
-      ),
-      child: Slider(
-        value: HSVColor.fromColor(_selectedColor).hue / 360,
-        onChanged: (value) {
-          setState(() {
-            _selectedColor = HSVColor.fromAHSV(1, value * 360, 1, 1).toColor();
-            _hexController.text = SectionColorPalette.colorToHex(
-              _selectedColor,
-            );
-          });
-        },
+    return _namedSlider(
+      'Hue',
+      SliderTheme(
+        data: const SliderThemeData(
+          trackHeight: 24,
+          thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12),
+          overlayShape: RoundSliderOverlayShape(overlayRadius: 16),
+        ),
+        child: Slider(
+          semanticFormatterCallback: (value) =>
+              '${(value * 360).round()} degrees',
+          value: HSVColor.fromColor(_selectedColor).hue / 360,
+          onChanged: (value) {
+            setState(() {
+              _selectedColor = HSVColor.fromAHSV(
+                1,
+                value * 360,
+                1,
+                1,
+              ).toColor();
+              _hexController.text = SectionColorPalette.colorToHex(
+                _selectedColor,
+              );
+            });
+          },
+        ),
       ),
     );
   }
 
   Widget _buildSaturationSlider(BuildContext context) {
-    return SliderTheme(
-      data: const SliderThemeData(
-        trackHeight: 16,
-        thumbShape: RoundSliderThumbShape(),
-      ),
-      child: Slider(
-        value: HSVColor.fromColor(_selectedColor).saturation,
-        onChanged: (value) {
-          setState(() {
-            final hsv = HSVColor.fromColor(_selectedColor);
-            _selectedColor = HSVColor.fromAHSV(
-              1,
-              hsv.hue,
-              value,
-              hsv.value,
-            ).toColor();
-            _hexController.text = SectionColorPalette.colorToHex(
-              _selectedColor,
-            );
-          });
-        },
+    return _namedSlider(
+      'Saturation',
+      SliderTheme(
+        data: const SliderThemeData(
+          trackHeight: 16,
+          thumbShape: RoundSliderThumbShape(),
+        ),
+        child: Slider(
+          semanticFormatterCallback: (value) => '${(value * 100).round()}%',
+          value: HSVColor.fromColor(_selectedColor).saturation,
+          onChanged: (value) {
+            setState(() {
+              final hsv = HSVColor.fromColor(_selectedColor);
+              _selectedColor = HSVColor.fromAHSV(
+                1,
+                hsv.hue,
+                value,
+                hsv.value,
+              ).toColor();
+              _hexController.text = SectionColorPalette.colorToHex(
+                _selectedColor,
+              );
+            });
+          },
+        ),
       ),
     );
   }
 
   Widget _buildBrightnessSlider(BuildContext context) {
-    return SliderTheme(
-      data: const SliderThemeData(
-        trackHeight: 16,
-        thumbShape: RoundSliderThumbShape(),
-      ),
-      child: Slider(
-        value: HSVColor.fromColor(_selectedColor).value,
-        onChanged: (value) {
-          setState(() {
-            final hsv = HSVColor.fromColor(_selectedColor);
-            _selectedColor = HSVColor.fromAHSV(
-              1,
-              hsv.hue,
-              hsv.saturation,
-              value,
-            ).toColor();
-            _hexController.text = SectionColorPalette.colorToHex(
-              _selectedColor,
-            );
-          });
-        },
+    return _namedSlider(
+      'Brightness',
+      SliderTheme(
+        data: const SliderThemeData(
+          trackHeight: 16,
+          thumbShape: RoundSliderThumbShape(),
+        ),
+        child: Slider(
+          semanticFormatterCallback: (value) => '${(value * 100).round()}%',
+          value: HSVColor.fromColor(_selectedColor).value,
+          onChanged: (value) {
+            setState(() {
+              final hsv = HSVColor.fromColor(_selectedColor);
+              _selectedColor = HSVColor.fromAHSV(
+                1,
+                hsv.hue,
+                hsv.saturation,
+                value,
+              ).toColor();
+              _hexController.text = SectionColorPalette.colorToHex(
+                _selectedColor,
+              );
+            });
+          },
+        ),
       ),
     );
   }
