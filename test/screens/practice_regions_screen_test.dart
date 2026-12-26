@@ -2143,4 +2143,45 @@ void main() {
     await runAnalysis(tester);
     expect(find.text('Done'), findsOneWidget);
   });
+
+  testWidgets('the recording is fetched again after a failed download', (
+    tester,
+  ) async {
+    var decodes = 0;
+    PracticeRegionsScreen.decodePcm =
+        (bytes, {required sampleRate, required durationMs}) async {
+          decodes++;
+          return Int16List(sampleRate * durationMs ~/ 1000);
+        };
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    fixture._offline = true;
+    await pump(tester, _entry(grid: const AudioGrid(bpm: 120)));
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    expect(find.textContaining("Couldn't start click"), findsOneWidget);
+    fixture._offline = false;
+    await tester.tap(find.byKey(const ValueKey('click-and-drums')));
+    await settleAudio(tester);
+    expect(engine.loads, hasLength(1));
+    expect(decodes, 1);
+  });
+
+  testWidgets('Play asks again for a zoom wave that did not download', (
+    tester,
+  ) async {
+    var decodes = 0;
+    PracticeRegionsScreen.decodePcm =
+        (bytes, {required sampleRate, required durationMs}) async {
+          decodes++;
+          return _clickTrack();
+        };
+    addTearDown(() => PracticeRegionsScreen.decodePcm = decodeSongPcm);
+    fixture._offline = true;
+    await pump(tester, _entry());
+    fixture._offline = false;
+    expect(decodes, 0);
+    await tester.tap(find.text('Play'));
+    await settleAudio(tester);
+    expect(decodes, 1);
+  });
 }

@@ -1016,6 +1016,10 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
 
   Future<void> _setPlaying(bool playing) async {
     _auditionTimer?.cancel();
+    // The recording never came down: the zoom wave asks for it again.
+    if (playing && _songPath == null && _uncachedBytes == null) {
+      _zoomAsked = false;
+    }
     if (_sync) {
       if (playing) {
         _syncLaunch();
@@ -1082,9 +1086,16 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
       final file = await _cachedFile();
       if (file != null) return await file.readAsBytes();
     } catch (_) {}
-    return _uncachedBytes ??= ref.read(audioBytesFetcherProvider)(
+    final load = _uncachedBytes ??= ref.read(audioBytesFetcherProvider)(
       _entry.attachmentIds.first,
     );
+    try {
+      return await load;
+    } catch (_) {
+      // A failed download is not kept: the next call tries again.
+      if (identical(load, _uncachedBytes)) _uncachedBytes = null;
+      rethrow;
+    }
   }
 
   /// The samples of the recording. A load that failed is not kept, so the
