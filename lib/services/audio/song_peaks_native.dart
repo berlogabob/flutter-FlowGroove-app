@@ -67,8 +67,8 @@ Future<Int16List?> _platformPcm(
     if (pcm.isEmpty) return null;
     return Int16List.view(Uint8List.fromList(pcm).buffer, 0, pcm.length ~/ 2);
   } catch (e) {
-    // ignore: avoid_print
-    print('decodePcm failed: $e');
+    // The type only: the message can hold the path of the user's song.
+    debugPrint('decodePcm failed: ${e.runtimeType}');
     return null;
   } finally {
     if (file != null && file.existsSync()) file.deleteSync();
@@ -101,8 +101,8 @@ transcodeToAac(String path) async {
       primingMs: (result['primingMs'] as num? ?? 0).toInt(),
     );
   } catch (e) {
-    // ignore: avoid_print
-    print('transcodeToAac failed: $e');
+    // The type only: the message can hold the path of the user's song.
+    debugPrint('transcodeToAac failed: ${e.runtimeType}');
     return null;
   } finally {
     if (out.existsSync()) out.deleteSync();
@@ -172,8 +172,8 @@ Future<Int16List?> decodeSongPcm(
     }
     return samples.isEmpty ? null : pcm16FromFloats(samples);
   } catch (e) {
-    // ignore: avoid_print
-    print('decodeSongPcm failed: $e');
+    // The type only: the message can hold the path of the user's song.
+    debugPrint('decodeSongPcm failed: ${e.runtimeType}');
     return null;
   }
 }
@@ -199,8 +199,13 @@ Future<Int16List?> decodeSongStereo(
 /// audio re-seeks on every pass (an audible gap). The song is decoded once to
 /// a full WAV beside [audioPath]; each loop is a byte slice of it. Android
 /// only; null elsewhere or on failure (the caller falls back to a clip).
-Future<String?> loopWav(String audioPath, int startMs, int endMs) async {
-  if (!Platform.isAndroid || endMs <= startMs) return null;
+Future<String?> loopWav(
+  String audioPath,
+  int startMs,
+  int endMs, {
+  @visibleForTesting bool? isAndroid,
+}) async {
+  if (!(isAndroid ?? Platform.isAndroid) || endMs <= startMs) return null;
   try {
     final full = await songWav(audioPath);
     final base = full.path;
@@ -219,7 +224,8 @@ Future<String?> loopWav(String audioPath, int startMs, int endMs) async {
       final out = File(
         '${dir.path}/loop_${base.hashCode}_${startMs}_$endMs.wav',
       );
-      if (!out.existsSync()) {
+      // A write cut short leaves a shorter file: write it again.
+      if (!out.existsSync() || out.lengthSync() != 44 + length) {
         await source.setPosition(44 + from);
         final wav = BytesBuilder(copy: false)
           ..add(_wavHeader(length, rate, channels))
@@ -237,8 +243,8 @@ Future<String?> loopWav(String audioPath, int startMs, int endMs) async {
       await source.close();
     }
   } catch (e) {
-    // ignore: avoid_print
-    print('loopWav failed: $e');
+    // The type only: the message can hold the path of the user's song.
+    debugPrint('loopWav failed: ${e.runtimeType}');
     return null;
   }
 }
@@ -269,7 +275,8 @@ Uint8List _wavHeader(int dataBytes, int rate, int channels) {
 
 final _songWavs = <String, Future<File>>{};
 
-/// The whole song at [audioPath] as a WAV beside it, decoded once. Call early
+/// The whole song at [audioPath] as a WAV beside it, decoded once while the
+/// file is there. Call early
 /// so the first loop doesn't wait for the decode.
 Future<File> songWav(String audioPath) {
   final dot = audioPath.lastIndexOf('.');
@@ -277,20 +284,19 @@ Future<File> songWav(String audioPath) {
       ? audioPath.substring(0, dot)
       : audioPath;
   final full = File('$base.full.wav');
-  return _songWavs.putIfAbsent(audioPath, () async {
-    try {
-      if (!full.existsSync()) {
-        final part = File('${full.path}.part');
-        await _audio.invokeMapMethod<String, Object?>('toWav', {
-          'in': audioPath,
-          'out': part.path,
-        });
-        await part.rename(full.path);
-      }
-      return full;
-    } catch (_) {
-      _songWavs.remove(audioPath);
-      rethrow;
-    }
-  });
+  // Shared only while it runs: the cache may evict the WAV later.
+  return _songWavs[audioPath] ??=
+      () async {
+        if (!full.existsSync()) {
+          final part = File('${full.path}.part');
+          await _audio.invokeMapMethod<String, Object?>('toWav', {
+            'in': audioPath,
+            'out': part.path,
+          });
+          await part.rename(full.path);
+        }
+        return full;
+      }().whenComplete(() {
+        _songWavs.remove(audioPath);
+      });
 }
