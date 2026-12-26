@@ -17,8 +17,6 @@ class SongDeltaField {
   static const accentBeats = 'accentBeats';
   static const regularBeats = 'regularBeats';
   static const beatModes = 'beatModes';
-  static const arrangementName = 'arrangementName';
-  static const arrangementType = 'arrangementType';
   static const defaultTuningPresetId = 'defaultTuningPresetId';
   static const title = 'title';
   static const artist = 'artist';
@@ -28,6 +26,11 @@ class SongDeltaField {
   static const deezerId = 'deezerId';
   static const variantType = 'variantType';
   static const variantOf = 'variantOf';
+  static const album = 'album';
+  static const durationMs = 'durationMs';
+  static const isrc = 'isrc';
+  static const spotifyId = 'spotifyId';
+  static const musicbrainzId = 'musicbrainzId';
 
   static const allowed = {
     title,
@@ -47,9 +50,12 @@ class SongDeltaField {
     accentBeats,
     regularBeats,
     beatModes,
-    arrangementName,
-    arrangementType,
     defaultTuningPresetId,
+    album,
+    durationMs,
+    isrc,
+    spotifyId,
+    musicbrainzId,
   };
 }
 
@@ -70,8 +76,6 @@ class SongDelta extends Equatable {
   factory SongDelta.compute({
     required CanonicalSong canonical,
     required Song song,
-    String? arrangementName,
-    String? arrangementType,
   }) {
     final values = <String, dynamic>{};
 
@@ -94,6 +98,22 @@ class SongDelta extends Equatable {
     own(SongDeltaField.deezerId, song.deezerId, null);
     own(SongDeltaField.variantType, song.variantType, null);
     own(SongDeltaField.variantOf, song.variantOf, null);
+
+    // Facts about the recording: the catalog decides them. What the song knows
+    // and the catalog does not is kept with the song.
+    void fill(String field, Object? value, Object? catalogValue) {
+      if (catalogValue == null && value != null) values[field] = value;
+    }
+
+    fill(SongDeltaField.album, song.album, canonical.album);
+    fill(SongDeltaField.durationMs, song.durationMs, canonical.durationMs);
+    fill(SongDeltaField.isrc, song.isrc, canonical.isrc);
+    fill(SongDeltaField.spotifyId, song.spotifyId, canonical.spotifyId);
+    fill(
+      SongDeltaField.musicbrainzId,
+      song.musicbrainzId,
+      canonical.musicBrainzId,
+    );
 
     if (song.ourKey != canonical.baseKey) {
       values[SongDeltaField.ourKey] = song.ourKey;
@@ -126,16 +146,10 @@ class SongDelta extends Equatable {
       values[SongDeltaField.regularBeats] = song.regularBeats;
     }
     if (!_jsonMapEquals(
-      _beatModesToJson(song.beatModes),
-      _beatModesToJson(canonical.baseBeatModes),
+      beatModesToJson(song.beatModes),
+      beatModesToJson(canonical.baseBeatModes),
     )) {
       values[SongDeltaField.beatModes] = song.beatModes;
-    }
-    if (arrangementName != null && arrangementName.trim().isNotEmpty) {
-      values[SongDeltaField.arrangementName] = arrangementName.trim();
-    }
-    if (arrangementType != null && arrangementType.trim().isNotEmpty) {
-      values[SongDeltaField.arrangementType] = arrangementType.trim();
     }
     if ((song.defaultTuningPresetId ?? '').isNotEmpty) {
       values[SongDeltaField.defaultTuningPresetId] = song.defaultTuningPresetId;
@@ -184,10 +198,6 @@ class SongDelta extends Equatable {
         .toList();
   }
 
-  String? get arrangementName =>
-      values[SongDeltaField.arrangementName] as String?;
-  String? get arrangementType =>
-      values[SongDeltaField.arrangementType] as String?;
   String? get defaultTuningPresetId =>
       values[SongDeltaField.defaultTuningPresetId] as String?;
   String? get title => values[SongDeltaField.title] as String?;
@@ -198,6 +208,12 @@ class SongDelta extends Equatable {
   String? get deezerId => values[SongDeltaField.deezerId] as String?;
   String? get variantType => values[SongDeltaField.variantType] as String?;
   String? get variantOf => values[SongDeltaField.variantOf] as String?;
+
+  String? get album => values[SongDeltaField.album] as String?;
+  int? get durationMs => (values[SongDeltaField.durationMs] as num?)?.toInt();
+  String? get isrc => values[SongDeltaField.isrc] as String?;
+  String? get spotifyId => values[SongDeltaField.spotifyId] as String?;
+  String? get musicbrainzId => values[SongDeltaField.musicbrainzId] as String?;
 
   bool get isEmpty => values.isEmpty;
   bool get isNotEmpty => values.isNotEmpty;
@@ -250,15 +266,15 @@ class SongDelta extends Equatable {
       regularBeats: regularBeats ?? canonical.baseRegularBeats,
       beatModes: beatModes ?? canonical.baseBeatModes,
       sections: sections ?? canonical.baseSections,
-      spotifyId: canonical.spotifyId,
-      musicbrainzId: canonical.musicBrainzId,
-      isrc: canonical.isrc,
+      spotifyId: canonical.spotifyId ?? spotifyId,
+      musicbrainzId: canonical.musicBrainzId ?? musicbrainzId,
+      isrc: canonical.isrc ?? isrc,
       normalizedTitle: canonical.normalizedTitle,
       normalizedArtist: canonical.normalizedArtist,
-      durationMs: canonical.durationMs,
-      album: canonical.album,
+      durationMs: canonical.durationMs ?? durationMs,
+      album: canonical.album ?? album,
       canonicalSongId: canonical.id,
-      isFromMusicBrainz: canonical.hasMusicBrainzData,
+      isFromMusicBrainz: canonical.hasMusicBrainzData || musicbrainzId != null,
     );
   }
 
@@ -292,7 +308,7 @@ dynamic _normalizeValue(String field, dynamic value) {
       if (value is List<Section>) return value;
       return sectionsFromJsonList((value as List).whereType());
     case SongDeltaField.beatModes:
-      return _beatModesFromJson(value);
+      return beatModesFromJson(value);
     default:
       return value;
   }
@@ -301,7 +317,7 @@ dynamic _normalizeValue(String field, dynamic value) {
 dynamic _toJsonValue(dynamic value) {
   if (value is List<Link>) return _linksToJson(value);
   if (value is List<Section>) return _sectionsToJson(value);
-  if (value is List<List<BeatMode>>) return _beatModesToJson(value);
+  if (value is List<List<BeatMode>>) return beatModesToJson(value);
   return value;
 }
 
@@ -311,63 +327,6 @@ List<Map<String, dynamic>> _linksToJson(List<Link> links) {
 
 List<Map<String, dynamic>> _sectionsToJson(List<Section> sections) {
   return sections.map((section) => section.toJson()).toList();
-}
-
-List<List<BeatMode>> _beatModesFromJson(dynamic value) {
-  if (value == null) return [];
-  if (value is List<List<BeatMode>>) return value;
-  if (value is List) {
-    return value.map((row) {
-      if (row is! List) return <BeatMode>[];
-      return row.map((modeValue) {
-        if (modeValue is BeatMode) return modeValue;
-        if (modeValue is String) {
-          return BeatMode.values.firstWhere(
-            (mode) => mode.name == modeValue,
-            orElse: () => BeatMode.normal,
-          );
-        }
-        return BeatMode.normal;
-      }).toList();
-    }).toList();
-  }
-  if (value is Map) {
-    if (value.isEmpty) return [];
-    var maxBeat = 0;
-    var maxSubdivision = 0;
-    value.forEach((key, _) {
-      final parts = key.toString().split('-');
-      if (parts.length != 2) return;
-      maxBeat = _max(maxBeat, int.tryParse(parts[0]) ?? 0);
-      maxSubdivision = _max(maxSubdivision, int.tryParse(parts[1]) ?? 0);
-    });
-    final result = List.generate(
-      maxBeat + 1,
-      (_) => List.filled(maxSubdivision + 1, BeatMode.normal),
-    );
-    value.forEach((key, modeValue) {
-      final parts = key.toString().split('-');
-      if (parts.length != 2) return;
-      final beat = int.tryParse(parts[0]) ?? 0;
-      final subdivision = int.tryParse(parts[1]) ?? 0;
-      result[beat][subdivision] = BeatMode.values.firstWhere(
-        (mode) => mode.name == modeValue,
-        orElse: () => BeatMode.normal,
-      );
-    });
-    return result;
-  }
-  return [];
-}
-
-Map<String, String> _beatModesToJson(List<List<BeatMode>> value) {
-  final result = <String, String>{};
-  for (var beat = 0; beat < value.length; beat++) {
-    for (var subdivision = 0; subdivision < value[beat].length; subdivision++) {
-      result['$beat-$subdivision'] = value[beat][subdivision].name;
-    }
-  }
-  return result;
 }
 
 bool _jsonListEquals(
@@ -389,5 +348,3 @@ bool _jsonMapEquals(Map<String, dynamic> a, Map<String, dynamic> b) {
   }
   return true;
 }
-
-int _max(int a, int b) => a > b ? a : b;

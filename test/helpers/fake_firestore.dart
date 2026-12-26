@@ -84,6 +84,12 @@ class _Collection extends Fake implements CollectionReference<_Json> {
   }) => this;
 
   @override
+  Stream<QuerySnapshot<_Json>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => Stream.fromFuture(get());
+
+  @override
   Future<QuerySnapshot<_Json>> get([GetOptions? options]) async => _Query([
     for (final key in db.docs.keys)
       if (key.startsWith('$path/') &&
@@ -106,6 +112,9 @@ class _Doc extends Fake implements DocumentReference<_Json> {
   final FakeFirestore db;
   @override
   final String path;
+
+  @override
+  FirebaseFirestore get firestore => db;
 
   @override
   String get id => path.split('/').last;
@@ -191,6 +200,14 @@ class _Snapshot extends Fake implements QueryDocumentSnapshot<_Json> {
 
   @override
   _Json data() => _data!;
+
+  @override
+  SnapshotMetadata get metadata => _Metadata();
+}
+
+class _Metadata extends Fake implements SnapshotMetadata {
+  @override
+  bool get hasPendingWrites => false;
 }
 
 class _Batch extends Fake implements WriteBatch {
@@ -251,6 +268,9 @@ Object? _resolve(Object? old, Object? value) {
   if (value is! FieldValue) return _copy(value);
   final delegate =
       FieldValuePlatform.getDelegate(value) as MethodChannelFieldValue;
+  if (delegate.type == FieldValueType.incrementInteger) {
+    return (old as int? ?? 0) + (delegate.value as int);
+  }
   if (delegate.type != FieldValueType.arrayUnion) {
     throw UnimplementedError('${delegate.type}');
   }

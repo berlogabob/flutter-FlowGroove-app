@@ -124,28 +124,8 @@ class _FakeCanonicalSongRepository implements CanonicalSongRepository {
   String? lastSearchQuery;
 
   @override
-  Future<int> count() async => songs.length;
-
-  @override
-  Future<CanonicalSong> create(CanonicalSong song) async => song;
-
-  @override
-  Future<void> delete(String id) async {}
-
-  @override
-  Future<bool> exists(String id) async => songs.any((song) => song.id == id);
-
-  @override
-  Future<CanonicalSong?> getByISRC(String isrc) async =>
-      _firstWhereOrNull((song) => song.isrc == isrc);
-
-  @override
   Future<CanonicalSong?> getById(String id) async =>
       _firstWhereOrNull((song) => song.id == id);
-
-  @override
-  Future<CanonicalSong?> getByMusicBrainzId(String mbId) async =>
-      _firstWhereOrNull((song) => song.musicBrainzId == mbId);
 
   @override
   Future<List<CanonicalSong>> search({
@@ -165,15 +145,6 @@ class _FakeCanonicalSongRepository implements CanonicalSongRepository {
         .take(limit)
         .toList();
   }
-
-  @override
-  Future<List<CanonicalSong>> searchByTitle({
-    required String titlePrefix,
-    int limit = 20,
-  }) async => search(query: titlePrefix, limit: limit);
-
-  @override
-  Future<void> update(CanonicalSong song) async {}
 
   CanonicalSong? _firstWhereOrNull(bool Function(CanonicalSong song) test) {
     for (final song in songs) {

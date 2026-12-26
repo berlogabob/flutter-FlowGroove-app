@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import '../models/api_error.dart';
 import '../models/song_lab.dart';
 import '../services/pending_storage_deletes.dart';
+import 'doc_patch.dart';
 import 'lab_entry_changes.dart';
 
 /// Firestore access for Song Lab subcollections (#66) under a song doc:
@@ -128,12 +129,6 @@ class FirestoreLabRepository {
     }
   }
 
-  /// How long a merge may wait for the server before the save is queued.
-  static const _mergeTimeout = Duration(seconds: 4);
-
-  /// Merges run one after another, so a later edit builds on an earlier one.
-  Future<void> _merges = Future.value();
-
   /// Saves an edit of a stored entry: only what differs between [before] and
   /// [after], on top of the entry as it is stored now, so what someone else
   /// changed meanwhile stays. New and restored entries use [saveEntry].
@@ -153,45 +148,11 @@ class FirestoreLabRepository {
       bandId: bandId,
     ).collection('labEntries').doc(after.id);
     if (!labUpdateNeedsStored(update)) return doc.update(_fields(update));
-
-    final sent = _merges.then((_) => _mergeChanges(doc, before, after));
-    _merges = sent.then((_) {}, onError: (_) {});
-    await (await sent).ack;
-  }
-
-  /// Completes once the merged edit is committed or queued; `ack` is the
-  /// server's answer.
-  Future<({Future<void> ack})> _mergeChanges(
-    DocumentReference<Map<String, dynamic>> doc,
-    SongLabEntry before,
-    SongLabEntry after,
-  ) async {
-    final local = await _cached(doc);
-    // The server does not know this device's queued writes yet, and they would
-    // land on top of a merge made there: then this edit joins the queue.
-    if (local == null || !local.metadata.hasPendingWrites) {
-      try {
-        final found = await _firestore
-            .runTransaction((transaction) async {
-              final stored = await transaction.get(doc);
-              if (!stored.exists) return false;
-              final update = _merged(before, after, stored.data());
-              if (update.isNotEmpty) transaction.update(doc, update);
-              return true;
-            }, timeout: _mergeTimeout)
-            .timeout(_mergeTimeout + const Duration(seconds: 1));
-        if (!found) {
-          throw ApiError.notFound(message: 'This entry was deleted.');
-        }
-        return (ack: Future<void>.value());
-      } on TimeoutException {
-        // Too slow to wait for: queue it below.
-      } on FirebaseException catch (e) {
-        if (e.code != 'unavailable' && e.code != 'deadline-exceeded') rethrow;
-      }
-    }
-    final update = _merged(before, after, (await _cached(doc))?.data());
-    return (ack: update.isEmpty ? Future<void>.value() : doc.update(update));
+    await savePatch(
+      doc: doc,
+      changes: (stored) => _merged(before, after, stored),
+      numbered: false,
+    );
   }
 
   static Map<String, dynamic> _merged(
@@ -216,17 +177,6 @@ class FirestoreLabRepository {
 
   static Map<String, dynamic> _fields(Map<String, Object?> update) =>
       update.map((key, value) => MapEntry(key, value ?? FieldValue.delete()));
-
-  Future<DocumentSnapshot<Map<String, dynamic>>?> _cached(
-    DocumentReference<Map<String, dynamic>> doc,
-  ) async {
-    try {
-      final snapshot = await doc.get(const GetOptions(source: Source.cache));
-      return snapshot.exists ? snapshot : null;
-    } on FirebaseException {
-      return null; // Never loaded on this device.
-    }
-  }
 
   Future<void> saveEntry(SongLabEntry entry, {String? bandId}) async {
     await _keepFiles(entry);

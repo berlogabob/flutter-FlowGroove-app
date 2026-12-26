@@ -112,7 +112,8 @@ class _LiveRosterState extends ConsumerState<LiveRoster> {
     final session = ref.watch(liveSessionProvider(widget.sessionId)).value;
     final players =
         ref.watch(livePlayersProvider(widget.sessionId)).value ?? const [];
-    final now = ref.read(serverClockProvider).serverNow(0);
+    final clock = ref.read(serverClockProvider);
+    final now = clock.serverNow(clock.offset ?? 0);
     final hostUid = session?.hostUid;
     final hostRole = session?.hostRole ?? '';
     final selected = widget.host && hostRole.isNotEmpty ? hostRole : _role;

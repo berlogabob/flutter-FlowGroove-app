@@ -745,7 +745,8 @@ class MetronomeNotifier extends Notifier<MetronomeState> {
     final song = state.activeSong;
     if (song != null) {
       unawaited(
-        LastPracticeContextStore()
+        ref
+            .read(lastPracticeContextStoreProvider)
             .save(
               LastPracticeContext(
                 songId: song.id,

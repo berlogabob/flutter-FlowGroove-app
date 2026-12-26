@@ -697,7 +697,8 @@ class BackingTransportNotifier extends Notifier<BackingTransportState> {
       final song = activeSong?.id == entry.songId ? activeSong : null;
       if (song != null) {
         unawaited(
-          LastPracticeContextStore()
+          ref
+              .read(lastPracticeContextStoreProvider)
               .save(
                 LastPracticeContext(
                   songId: song.id,

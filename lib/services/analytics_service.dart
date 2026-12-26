@@ -5,7 +5,7 @@
 // analytics events throughout the FlowGroove application.
 //
 // Usage:
-//   await AnalyticsService.logBandCreated(bandName: 'My Band', memberCount: 1);
+//   await AnalyticsService.logBandCreated(bandId: 'id', memberCount: 1);
 //   await AnalyticsService.setUserProperties(user: user);
 
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -21,6 +21,10 @@ import 'analytics_events.dart';
 ///
 /// Provides type-safe methods for logging all analytics events.
 /// All events are logged to Firebase Analytics with consistent parameter naming.
+///
+/// Every event goes through [_log]. It sends only the parameters listed in
+/// [AnalyticsParams.allowed]: ids, counts, fixed words and 0 or 1. Text a user
+/// typed is never a parameter.
 class AnalyticsService {
   static final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
   static const bool _debugMode = kDebugMode;
@@ -31,9 +35,9 @@ class AnalyticsService {
   /// behavior is unchanged until the provider's async load resolves.
   ///
   /// This flag is only the in-Dart half. The consent provider also calls
-  /// [setAnalyticsCollectionEnabled], which is what actually stops the
-  /// ungated legacy methods below *and* Firebase's automatic events
-  /// (session_start, user_engagement) that no Dart-side flag can reach.
+  /// [setAnalyticsCollectionEnabled], which is what actually stops Firebase's
+  /// automatic events (session_start, user_engagement) that no Dart-side flag
+  /// can reach.
   static bool enabled = true;
 
   /// Test seam: counts every event that passed the [enabled] guard and
@@ -84,71 +88,23 @@ class AnalyticsService {
   // ============================================================
 
   /// Log user login
-  static Future<void> logLogin({required String loginMethod}) async {
-    try {
-      await _analytics.logLogin(loginMethod: loginMethod);
-      if (_debugMode) {
-        debugPrint('📊 Event: login (method: $loginMethod)');
-      }
-    } catch (e) {
-      _logError('logLogin', e);
-    }
-  }
+  static Future<void> logLogin({required String loginMethod}) =>
+      _log(AnalyticsEvents.login, {'method': loginMethod});
 
   /// Log successful login
-  static Future<void> logLoginSuccess({required String loginMethod}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.loginSuccess,
-        parameters: {'method': loginMethod},
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: login_success (method: $loginMethod)');
-      }
-    } catch (e) {
-      _logError('logLoginSuccess', e);
-    }
-  }
+  static Future<void> logLoginSuccess({required String loginMethod}) =>
+      _log(AnalyticsEvents.loginSuccess, {'method': loginMethod});
 
-  /// Log successful demo login.
-  static Future<void> logDemoLogin() async {
-    try {
-      // One event per login: the method says it was the demo account.
-      await _analytics.logLogin(loginMethod: 'demo');
-      if (_debugMode) {
-        debugPrint('📊 Event: login (method: demo)');
-      }
-    } catch (e) {
-      _logError('logDemoLogin', e);
-    }
-  }
+  /// Log successful demo login. One event per login: the method says it was
+  /// the demo account.
+  static Future<void> logDemoLogin() => logLogin(loginMethod: 'demo');
 
   /// Log user logout
-  static Future<void> logLogout() async {
-    try {
-      await _analytics.logEvent(name: AnalyticsEvents.logout);
-      if (_debugMode) {
-        debugPrint('📊 Event: logout');
-      }
-    } catch (e) {
-      _logError('logLogout', e);
-    }
-  }
+  static Future<void> logLogout() => _log(AnalyticsEvents.logout);
 
   /// Log user signup
-  static Future<void> logSignup({required String signupMethod}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.signup,
-        parameters: {'method': signupMethod},
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: signup (method: $signupMethod)');
-      }
-    } catch (e) {
-      _logError('logSignup', e);
-    }
-  }
+  static Future<void> logSignup({required String signupMethod}) =>
+      _log(AnalyticsEvents.signup, {'method': signupMethod});
 
   // ============================================================
   // BAND MANAGEMENT EVENTS
@@ -157,36 +113,15 @@ class AnalyticsService {
   /// Log band creation
   static Future<void> logBandCreated({
     required String bandId,
-    required String bandName,
     required int memberCount,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.bandCreated,
-        parameters: {
-          AnalyticsParams.bandId: bandId,
-          AnalyticsParams.bandName: bandName,
-          AnalyticsParams.memberCount: memberCount,
-        },
-      );
-      if (_debugMode) {
-        debugPrint(
-          '📊 Event: band_created (name: $bandName, members: $memberCount)',
-        );
-      }
-    } catch (e) {
-      _logError('logBandCreated', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.bandCreated, {
+    AnalyticsParams.bandId: bandId,
+    AnalyticsParams.memberCount: memberCount,
+  });
 
   /// Log band creation from Band object
-  static Future<void> logBandCreatedFromBand(Band band) async {
-    await logBandCreated(
-      bandId: band.id,
-      bandName: band.name,
-      memberCount: band.members.length,
-    );
-  }
+  static Future<void> logBandCreatedFromBand(Band band) =>
+      logBandCreated(bandId: band.id, memberCount: band.members.length);
 
   /// A: a user joined a band. [source] is 'link' when the join screen was
   /// opened from an invite link/App Link with the code filled in, 'code' when
@@ -204,22 +139,10 @@ class AnalyticsService {
   static Future<void> logMemberRemoved({
     required String bandId,
     required String memberRole,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.memberRemoved,
-        parameters: {
-          AnalyticsParams.bandId: bandId,
-          AnalyticsParams.memberRole: memberRole,
-        },
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: member_removed (role: $memberRole)');
-      }
-    } catch (e) {
-      _logError('logMemberRemoved', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.memberRemoved, {
+    AnalyticsParams.bandId: bandId,
+    AnalyticsParams.memberRole: memberRole,
+  });
 
   // ============================================================
   // SONG MANAGEMENT EVENTS
@@ -228,118 +151,52 @@ class AnalyticsService {
   /// Log song added
   static Future<void> logSongAdded({
     required String songId,
-    required String songTitle,
-    required String artistName,
     required bool hasLyrics,
     required bool hasChords,
     int? bpm,
     String? timeSignature,
     String? bandId,
-  }) async {
-    try {
-      final params = <String, Object>{
-        AnalyticsParams.songId: songId,
-        AnalyticsParams.songTitle: songTitle,
-        AnalyticsParams.artistName: artistName,
-        AnalyticsParams.hasLyrics: hasLyrics,
-        AnalyticsParams.hasChords: hasChords,
-      };
-
-      if (bpm != null) params[AnalyticsParams.bpm] = bpm;
-      if (timeSignature != null) {
-        params[AnalyticsParams.timeSignature] = timeSignature;
-      }
-      if (bandId != null) params[AnalyticsParams.bandId] = bandId;
-
-      await _analytics.logEvent(
-        name: AnalyticsEvents.songAdded,
-        parameters: params,
-      );
-      if (_debugMode) {
-        debugPrint(
-          '📊 Event: song_added (title: $songTitle, artist: $artistName)',
-        );
-      }
-    } catch (e) {
-      _logError('logSongAdded', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.songAdded, {
+    AnalyticsParams.songId: songId,
+    AnalyticsParams.hasLyrics: hasLyrics,
+    AnalyticsParams.hasChords: hasChords,
+    AnalyticsParams.bpm: ?bpm,
+    AnalyticsParams.timeSignature: ?timeSignature,
+    AnalyticsParams.bandId: ?bandId,
+  });
 
   /// Log song added from Song object
-  static Future<void> logSongAddedFromSong(Song song) async {
-    await logSongAdded(
-      songId: song.id,
-      songTitle: song.title,
-      artistName: song.artist,
-      hasLyrics: false, // Would need actual content check
-      hasChords: false, // Would need actual content check
-      bpm: song.originalBPM ?? song.ourBPM,
-      timeSignature: '${song.accentBeats}/${song.regularBeats}',
-      bandId: song.bandId,
-    );
-  }
+  static Future<void> logSongAddedFromSong(Song song) => logSongAdded(
+    songId: song.id,
+    hasLyrics: false, // Would need actual content check
+    hasChords: false, // Would need actual content check
+    bpm: song.originalBPM ?? song.ourBPM,
+    timeSignature: '${song.accentBeats}/${song.regularBeats}',
+    bandId: song.bandId,
+  );
 
   /// Log song edited
   static Future<void> logSongEdited({
     required String songId,
     required List<String> fieldsChanged,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.songEdited,
-        parameters: {
-          AnalyticsParams.songId: songId,
-          AnalyticsParams.fieldsChanged: fieldsChanged.join(','),
-        },
-      );
-      if (_debugMode) {
-        debugPrint(
-          '📊 Event: song_edited (id: $songId, fields: ${fieldsChanged.join(', ')})',
-        );
-      }
-    } catch (e) {
-      _logError('logSongEdited', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.songEdited, {
+    AnalyticsParams.songId: songId,
+    AnalyticsParams.fieldsChanged: fieldsChanged.join(','),
+  });
 
   /// Log song deleted
-  /// Logged from the repository choke point, so only the id is available —
-  /// the title was dropped rather than plumbed through every confirm dialog
-  /// (unbounded free text is a wasted GA4 param anyway).
-  static Future<void> logSongDeleted({required String songId}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.songDeleted,
-        parameters: {AnalyticsParams.songId: songId},
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: song_deleted ($songId)');
-      }
-    } catch (e) {
-      _logError('logSongDeleted', e);
-    }
-  }
+  /// Logged from the repository choke point, so only the id is available.
+  static Future<void> logSongDeleted({required String songId}) =>
+      _log(AnalyticsEvents.songDeleted, {AnalyticsParams.songId: songId});
 
   /// Log song shared
   static Future<void> logSongShared({
     required String songId,
     required String shareMethod,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.songShared,
-        parameters: {
-          AnalyticsParams.songId: songId,
-          'share_method': shareMethod,
-        },
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: song_shared (method: $shareMethod)');
-      }
-    } catch (e) {
-      _logError('logSongShared', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.songShared, {
+    AnalyticsParams.songId: songId,
+    'share_method': shareMethod,
+  });
 
   // ============================================================
   // SETLIST MANAGEMENT EVENTS
@@ -348,82 +205,44 @@ class AnalyticsService {
   /// Log setlist created
   static Future<void> logSetlistCreated({
     required String setlistId,
-    required String setlistName,
     required String bandId,
     required int songCount,
     bool hasEventDate = false,
     bool hasLocation = false,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.setlistCreated,
-        parameters: {
-          AnalyticsParams.setlistId: setlistId,
-          AnalyticsParams.setlistName: setlistName,
-          AnalyticsParams.bandId: bandId,
-          AnalyticsParams.songCount: songCount,
-          AnalyticsParams.hasEventDate: hasEventDate,
-          AnalyticsParams.hasLocation: hasLocation,
-        },
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: setlist_created (name: $setlistName)');
-      }
-    } catch (e) {
-      _logError('logSetlistCreated', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.setlistCreated, {
+    AnalyticsParams.setlistId: setlistId,
+    AnalyticsParams.bandId: bandId,
+    AnalyticsParams.songCount: songCount,
+    AnalyticsParams.hasEventDate: hasEventDate,
+    AnalyticsParams.hasLocation: hasLocation,
+  });
 
   /// Log setlist created from Setlist object
-  static Future<void> logSetlistCreatedFromSetlist(Setlist setlist) async {
-    await logSetlistCreated(
-      setlistId: setlist.id,
-      setlistName: setlist.name,
-      bandId: setlist.bandId,
-      songCount: setlist.songIds.length,
-      hasEventDate: setlist.eventDateTime != null,
-      hasLocation: setlist.eventLocation != null,
-    );
-  }
+  static Future<void> logSetlistCreatedFromSetlist(Setlist setlist) =>
+      logSetlistCreated(
+        setlistId: setlist.id,
+        bandId: setlist.bandId,
+        songCount: setlist.songIds.length,
+        hasEventDate: setlist.eventDateTime != null,
+        hasLocation: setlist.eventLocation != null,
+      );
 
   /// Log setlist deleted
-  /// See [logSongDeleted] for why the name isn't carried.
-  static Future<void> logSetlistDeleted({required String setlistId}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.setlistDeleted,
-        parameters: {AnalyticsParams.setlistId: setlistId},
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: setlist_deleted ($setlistId)');
-      }
-    } catch (e) {
-      _logError('logSetlistDeleted', e);
-    }
-  }
+  static Future<void> logSetlistDeleted({required String setlistId}) => _log(
+    AnalyticsEvents.setlistDeleted,
+    {AnalyticsParams.setlistId: setlistId},
+  );
 
   /// Log setlist exported
   static Future<void> logSetlistExported({
     required String setlistId,
     required String format,
     required int songCount,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.setlistExported,
-        parameters: {
-          AnalyticsParams.setlistId: setlistId,
-          AnalyticsParams.exportFormat: format,
-          AnalyticsParams.songCount: songCount,
-        },
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: setlist_exported (format: $format)');
-      }
-    } catch (e) {
-      _logError('logSetlistExported', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.setlistExported, {
+    AnalyticsParams.setlistId: setlistId,
+    AnalyticsParams.exportFormat: format,
+    AnalyticsParams.songCount: songCount,
+  });
 
   // ============================================================
   // TOOLS USAGE EVENTS
@@ -435,26 +254,12 @@ class AnalyticsService {
     required String timeSignature,
     int subdivision = 1,
     String soundType = 'digital',
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.metronomeStarted,
-        parameters: {
-          AnalyticsParams.bpm: bpm,
-          AnalyticsParams.timeSignature: timeSignature,
-          AnalyticsParams.subdivision: subdivision,
-          AnalyticsParams.soundType: soundType,
-        },
-      );
-      if (_debugMode) {
-        debugPrint(
-          '📊 Event: metronome_started (bpm: $bpm, time: $timeSignature)',
-        );
-      }
-    } catch (e) {
-      _logError('logMetronomeStarted', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.metronomeStarted, {
+    AnalyticsParams.bpm: bpm,
+    AnalyticsParams.timeSignature: timeSignature,
+    AnalyticsParams.subdivision: subdivision,
+    AnalyticsParams.soundType: soundType,
+  });
 
   /// Log a tuner lifecycle event. Parameters must never contain audio data.
   static Future<void> logTunerEvent(
@@ -478,12 +283,7 @@ class AnalyticsService {
     if (!allowedEvents.contains(name)) {
       throw ArgumentError.value(name, 'name', 'Unknown tuner event');
     }
-    try {
-      await _analytics.logEvent(name: name, parameters: parameters);
-      if (_debugMode) debugPrint('📊 Event: $name');
-    } catch (error) {
-      _logError('logTunerEvent', error);
-    }
+    await _log(name, parameters);
   }
 
   // ============================================================
@@ -491,66 +291,28 @@ class AnalyticsService {
   // ============================================================
 
   /// Log an imported drum pattern.
-  static Future<void> logDrumPatternImported({required int hitCount}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.drumPatternImported,
-        parameters: {AnalyticsParams.hitCount: hitCount},
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: drum_pattern_imported (hit_count: $hitCount)');
-      }
-    } catch (e) {
-      _logError('logDrumPatternImported', e);
-    }
-  }
+  static Future<void> logDrumPatternImported({required int hitCount}) => _log(
+    AnalyticsEvents.drumPatternImported,
+    {AnalyticsParams.hitCount: hitCount},
+  );
 
   /// Log a saved drum pattern.
-  static Future<void> logDrumPatternSaved({required int hitCount}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.drumPatternSaved,
-        parameters: {AnalyticsParams.hitCount: hitCount},
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: drum_pattern_saved (hit_count: $hitCount)');
-      }
-    } catch (e) {
-      _logError('logDrumPatternSaved', e);
-    }
-  }
+  static Future<void> logDrumPatternSaved({required int hitCount}) => _log(
+    AnalyticsEvents.drumPatternSaved,
+    {AnalyticsParams.hitCount: hitCount},
+  );
 
   /// Log drum play started.
-  static Future<void> logDrumPlayStarted({required bool syncWithClick}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.drumPlayStarted,
-        parameters: {AnalyticsParams.syncWithClick: syncWithClick},
-      );
-      if (_debugMode) {
-        debugPrint(
-          '📊 Event: drum_play_started (sync_with_click: $syncWithClick)',
-        );
-      }
-    } catch (e) {
-      _logError('logDrumPlayStarted', e);
-    }
-  }
+  static Future<void> logDrumPlayStarted({required bool syncWithClick}) => _log(
+    AnalyticsEvents.drumPlayStarted,
+    {AnalyticsParams.syncWithClick: syncWithClick},
+  );
 
   /// Log drum sync toggled.
-  static Future<void> logDrumSyncToggled({required bool enabled}) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.drumSyncToggled,
-        parameters: {AnalyticsParams.syncWithClick: enabled},
-      );
-      if (_debugMode) {
-        debugPrint('📊 Event: drum_sync_toggled (sync_with_click: $enabled)');
-      }
-    } catch (e) {
-      _logError('logDrumSyncToggled', e);
-    }
-  }
+  static Future<void> logDrumSyncToggled({required bool enabled}) => _log(
+    AnalyticsEvents.drumSyncToggled,
+    {AnalyticsParams.syncWithClick: enabled},
+  );
 
   // Navigation: `screen_view` comes from the router's FirebaseAnalyticsObserver
   // (see createAppRouter), not from anything in this file.
@@ -563,47 +325,19 @@ class AnalyticsService {
   static Future<void> logPdfExported({
     required String itemType,
     required int itemCount,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.pdfExported,
-        parameters: {
-          'item_type': itemType,
-          AnalyticsParams.itemCount: itemCount,
-        },
-      );
-      if (_debugMode) {
-        debugPrint(
-          '📊 Event: pdf_exported (type: $itemType, count: $itemCount)',
-        );
-      }
-    } catch (e) {
-      _logError('logPdfExported', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.pdfExported, {
+    'item_type': itemType,
+    AnalyticsParams.itemCount: itemCount,
+  });
 
   /// Log CSV export
   static Future<void> logCsvExported({
     required String itemType,
     required int itemCount,
-  }) async {
-    try {
-      await _analytics.logEvent(
-        name: AnalyticsEvents.csvExported,
-        parameters: {
-          'item_type': itemType,
-          AnalyticsParams.itemCount: itemCount,
-        },
-      );
-      if (_debugMode) {
-        debugPrint(
-          '📊 Event: csv_exported (type: $itemType, count: $itemCount)',
-        );
-      }
-    } catch (e) {
-      _logError('logCsvExported', e);
-    }
-  }
+  }) => _log(AnalyticsEvents.csvExported, {
+    'item_type': itemType,
+    AnalyticsParams.itemCount: itemCount,
+  });
 
   // ============================================================
   // USER PROPERTIES
@@ -657,15 +391,8 @@ class AnalyticsService {
   // ============================================================
   // HEART FRAMEWORK EVENTS (UX audit, 2026-07)
   // ============================================================
-  //
-  // The ~40 methods above predate this file's central choke point: each calls
-  // `_analytics.logEvent` directly inside its own try/catch and so does not
-  // check [enabled]. They are gated at the SDK level instead — the consent
-  // provider calls [setAnalyticsCollectionEnabled], which drops everything,
-  // including Firebase's automatic events. Every method below routes through
-  // [_log] and is gated twice over.
 
-  /// Central choke point for the HEART events below.
+  /// Central choke point for every event.
   static Future<void> _log(
     String name, [
     Map<String, Object>? parameters,
@@ -676,17 +403,16 @@ class AnalyticsService {
       // GA4 takes only string and number values. A bool trips the plugin's
       // debug assert (the event is lost in debug builds and DebugView) and is
       // not a valid value in release either, so send flags as 1/0.
-      await _analytics.logEvent(
-        name: name,
-        parameters: parameters?.map(
-          (key, value) =>
-              MapEntry(key, value is bool ? (value ? 1 : 0) : value),
-        ),
-      );
+      final sent = parameters == null
+          ? null
+          : <String, Object>{
+              for (final MapEntry(:key, :value) in parameters.entries)
+                if (AnalyticsParams.allowed.contains(key))
+                  key: value is bool ? (value ? 1 : 0) : value,
+            };
+      await _analytics.logEvent(name: name, parameters: sent);
       if (_debugMode) {
-        debugPrint(
-          '📊 Event: $name${parameters != null ? ' $parameters' : ''}',
-        );
+        debugPrint('📊 Event: $name${sent != null ? ' $sent' : ''}');
       }
     } catch (e) {
       _logError(name, e);
@@ -714,9 +440,15 @@ class AnalyticsService {
   static Future<void> logBackUsed({required String source}) =>
       _log(AnalyticsEvents.backUsed, {'source': source});
 
-  /// T: the app-wide `⋮` menu sheet was opened. [screen] is the sheet's title.
+  /// T: the app-wide `⋮` menu sheet was opened. [screen] is the sheet's title,
+  /// which on many screens is a name the user typed, so only the fixed titles
+  /// are sent.
   static Future<void> logMenuOpened({required String screen}) =>
-      _log(AnalyticsEvents.menuOpened, {'screen': screen});
+      _log(AnalyticsEvents.menuOpened, {
+        'screen': AnalyticsParams.fixedScreens.contains(screen)
+            ? screen
+            : 'other',
+      });
 
   /// T: an undo-capable snackbar was shown for [action].
   static Future<void> logUndoShown({required String action}) =>

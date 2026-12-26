@@ -114,6 +114,18 @@ class TunerState {
       signalState == TunerSignalState.inTune;
   bool get isInTune => signalState == TunerSignalState.inTune;
 
+  /// What to tell the player while there is no valid pitch.
+  String get signalLabel => switch (signalState) {
+    // Below the noise floor but with audible input → ask for a louder note
+    // rather than implying nothing is heard.
+    TunerSignalState.noSignal =>
+      inputLevelDb > -70
+          ? 'Too quiet — play one note louder'
+          : 'Play ${manualTargetNote ?? 'a note'}',
+    TunerSignalState.unstable => 'Let the note ring',
+    _ => 'Tap the microphone to start',
+  };
+
   TunerState copyWith({
     TunerMode? mode,
     double? frequency,
@@ -246,6 +258,10 @@ class TunerNotifier extends Notifier<TunerState> {
   final TunerPresetRepository _presetRepository;
 
   Timer? _toneTimer;
+
+  /// Changes with every start and stop, so a start that waits for permission
+  /// sees that it was cancelled.
+  int _listenGeneration = 0;
   bool _instrumentsLoaded = false;
   double? _smoothedCents;
   String? _candidateNote;
@@ -255,12 +271,21 @@ class TunerNotifier extends Notifier<TunerState> {
   bool _inTuneEventSent = false;
   String? _pendingPresetId;
   final Map<String, TunerPreset> _customPresetsById = {};
+  String? _presetsUid;
 
   @override
   TunerState build() {
     _pitchDetector.onSample = _handlePitchSample;
     Future.microtask(_restorePreferences);
     Future.microtask(_loadInstrumentsAndPresets);
+    _presetsUid = ref.read(appUserProvider).value?.uid;
+    ref.listen(appUserProvider, (_, next) {
+      if (next case AsyncData(:final value) when value?.uid != _presetsUid) {
+        _presetsUid = value?.uid;
+        _dropSyncedPresets((_) => true);
+        unawaited(loadContextPresets());
+      }
+    });
     ref.onDispose(() {
       _toneTimer?.cancel();
       unawaited(_toneGenerator.dispose());
@@ -290,6 +315,8 @@ class TunerNotifier extends Notifier<TunerState> {
             .clamp(1, 20),
         sensitivity: sensitivity.clamp(0.0, 100.0),
         droneEnabled: values['droneEnabled'] as bool? ?? false,
+        hapticEnabled: values['hapticEnabled'] as bool? ?? true,
+        stageModeEnabled: values['stageModeEnabled'] as bool? ?? false,
         recentPresetIds:
             (values['recentPresetIds'] as List<String>?) ?? const [],
         transpositionSemitones:
@@ -363,6 +390,7 @@ class TunerNotifier extends Notifier<TunerState> {
         customTunings: customTunings,
         customTuningScopes: customScopes,
       );
+      _targetFirstString();
       final pendingPresetId = _pendingPresetId;
       if (pendingPresetId != null) selectPresetById(pendingPresetId);
       unawaited(loadContextPresets());
@@ -444,7 +472,9 @@ class TunerNotifier extends Notifier<TunerState> {
     // isStarting: a Stop tapped while startTone is still awaiting (context
     // resume on web, engine init on native) must cancel the pending start —
     // the generators' operation guards make this stopTone call do that.
-    if (!state.isPlaying && !state.isStarting && !_toneGenerator.isPlaying) {
+    if (!state.isPlaying &&
+        !(state.isStarting && state.mode == TunerMode.generate) &&
+        !_toneGenerator.isPlaying) {
       return;
     }
     await _toneGenerator.stopTone();
@@ -461,36 +491,41 @@ class TunerNotifier extends Notifier<TunerState> {
         state.isStarting) {
       return;
     }
+    final generation = ++_listenGeneration;
+    bool cancelled() => !ref.mounted || generation != _listenGeneration;
     state = state.copyWith(isStarting: true, errorMessage: null);
-    var permission = await _pitchDetector.permissionStatus();
-    final requestedPermission = permission != TunerPermissionState.granted;
-    if (requestedPermission &&
-        permission != TunerPermissionState.permanentlyDenied &&
-        permission != TunerPermissionState.unavailable) {
-      unawaited(AnalyticsService.logTunerEvent('tuner_permission_prompted'));
-      permission = await _pitchDetector.requestPermission();
-    }
-    state = state.copyWith(permissionState: permission);
-    if (permission != TunerPermissionState.granted) {
-      state = state.copyWith(
-        isStarting: false,
-        errorMessage: _permissionError(permission),
-      );
-      unawaited(
-        AnalyticsService.logTunerEvent('tuner_permission_denied', {
-          'state': permission.name,
-        }),
-      );
-      return;
-    }
-
-    if (requestedPermission) {
-      unawaited(AnalyticsService.logTunerEvent('tuner_permission_granted'));
-    }
     try {
+      var permission = await _pitchDetector.permissionStatus();
+      if (cancelled()) return;
+      final requestedPermission = permission != TunerPermissionState.granted;
+      if (requestedPermission &&
+          permission != TunerPermissionState.permanentlyDenied &&
+          permission != TunerPermissionState.unavailable) {
+        unawaited(AnalyticsService.logTunerEvent('tuner_permission_prompted'));
+        permission = await _pitchDetector.requestPermission();
+        if (cancelled()) return;
+      }
+      state = state.copyWith(permissionState: permission);
+      if (permission != TunerPermissionState.granted) {
+        state = state.copyWith(
+          isStarting: false,
+          errorMessage: _permissionError(permission),
+        );
+        unawaited(
+          AnalyticsService.logTunerEvent('tuner_permission_denied', {
+            'state': permission.name,
+          }),
+        );
+        return;
+      }
+
+      if (requestedPermission) {
+        unawaited(AnalyticsService.logTunerEvent('tuner_permission_granted'));
+      }
       _resetStability();
       _applyDetectionRange();
       await _pitchDetector.startListening();
+      if (cancelled()) return;
       state = state.copyWith(
         isListening: true,
         isStarting: false,
@@ -499,6 +534,7 @@ class TunerNotifier extends Notifier<TunerState> {
       );
       unawaited(AnalyticsService.logTunerEvent('tuner_listen_started'));
     } catch (error) {
+      if (cancelled()) return;
       state = state.copyWith(
         isListening: false,
         isStarting: false,
@@ -614,9 +650,17 @@ class TunerNotifier extends Notifier<TunerState> {
     return _candidateNoteCount >= 2 ? detected : state.note;
   }
 
+  bool get _isStartingToListen =>
+      state.isStarting && state.mode == TunerMode.listen;
+
   Future<void> stopListening() async {
-    if (!state.isListening && !_pitchDetector.isListening) return;
+    final wasListening = state.isListening;
+    if (!wasListening && !_isStartingToListen && !_pitchDetector.isListening) {
+      return;
+    }
+    _listenGeneration++;
     await _pitchDetector.stopListening();
+    if (!ref.mounted) return;
     _resetStability();
     state = state.copyWith(
       isListening: false,
@@ -626,7 +670,9 @@ class TunerNotifier extends Notifier<TunerState> {
       confidence: 0,
       inputLevelDb: -120,
     );
-    unawaited(AnalyticsService.logTunerEvent('tuner_listen_stopped'));
+    if (wasListening) {
+      unawaited(AnalyticsService.logTunerEvent('tuner_listen_stopped'));
+    }
   }
 
   Future<void> toggleListening() =>
@@ -634,6 +680,12 @@ class TunerNotifier extends Notifier<TunerState> {
 
   Future<void> stopAll() async {
     await Future.wait<void>([stopPlaying(), stopListening()]);
+  }
+
+  /// The app went inactive. The system's microphone question does that too, so
+  /// a start that waits for the answer goes on.
+  Future<void> stopUnlessStarting() async {
+    if (!_isStartingToListen) await stopAll();
   }
 
   Future<void> openPermissionSettings() async {
@@ -702,6 +754,7 @@ class TunerNotifier extends Notifier<TunerState> {
 
   void toggleHapticFeedback() {
     state = state.copyWith(hapticEnabled: !state.hapticEnabled);
+    unawaited(_preferences.saveHapticEnabled(value: state.hapticEnabled));
   }
 
   void triggerHaptic(String type) {
@@ -743,6 +796,7 @@ class TunerNotifier extends Notifier<TunerState> {
       selectedTuning: tuning,
       manualTargetStringIndex: null,
     );
+    _targetFirstString();
     _applyDetectionRange();
     _rememberPreset(instrument, tuning);
   }
@@ -783,6 +837,7 @@ class TunerNotifier extends Notifier<TunerState> {
       referenceA4: preset?.referenceHz,
       centsTolerance: preset?.centsTolerance,
     );
+    _targetFirstString();
     if (preset != null) {
       unawaited(_preferences.saveReferenceHz(preset.referenceHz));
       unawaited(_preferences.saveTolerance(preset.centsTolerance));
@@ -823,6 +878,8 @@ class TunerNotifier extends Notifier<TunerState> {
               selectedTuning: tuning,
               manualTargetStringIndex: null,
             );
+            _targetFirstString();
+            _applyDetectionRange();
             _rememberPreset(instrument, tuning);
             return true;
           }
@@ -840,13 +897,60 @@ class TunerNotifier extends Notifier<TunerState> {
     return false;
   }
 
+  /// Takes synced presets that match [gone] out of the list. Presets saved on
+  /// this device only always stay.
+  void _dropSyncedPresets(bool Function(TunerPreset preset) gone) {
+    final ids = {
+      for (final preset in _customPresetsById.values)
+        if (preset.scope != TunerPresetScope.local && gone(preset)) preset.id,
+    };
+    if (ids.isEmpty) return;
+    ids.forEach(_customPresetsById.remove);
+    final selectionGone = ids.contains(state.selectedTuning?.id);
+    state = state.copyWith(
+      customTunings: [
+        for (final tuning in state.customTunings)
+          if (!ids.contains(tuning.id)) tuning,
+      ],
+      customTuningScopes: {
+        for (final MapEntry(:key, :value) in state.customTuningScopes.entries)
+          if (!ids.contains(key)) key: value,
+      },
+      selectedTuning: selectionGone
+          ? state.selectedInstrument?.defaultTuning
+          : state.selectedTuning,
+      manualTargetStringIndex: selectionGone
+          ? null
+          : state.manualTargetStringIndex,
+    );
+    if (selectionGone) {
+      _targetFirstString();
+      _applyDetectionRange();
+    }
+  }
+
   Future<void> loadContextPresets({String? bandId, String? songId}) async {
+    final uid = _presetsUid;
+    // A preset saved while the answer is on its way is not in that answer.
+    final known = _customPresetsById.keys.toSet();
     try {
       final presets = await _presetRepository.loadSynced(
         bandId: bandId,
         songId: songId,
       );
-      if (!ref.mounted || presets.isEmpty) return;
+      if (!ref.mounted || uid != _presetsUid) return;
+      final loaded = {for (final preset in presets) preset.id};
+      _dropSyncedPresets(
+        (preset) =>
+            known.contains(preset.id) &&
+            !loaded.contains(preset.id) &&
+            switch (preset.scope) {
+              TunerPresetScope.band => preset.bandId == bandId,
+              TunerPresetScope.song => preset.songId == songId,
+              _ => true,
+            },
+      );
+      if (presets.isEmpty) return;
       final byId = <String, Tuning>{
         for (final tuning in state.customTunings) tuning.id: tuning,
       };
@@ -874,12 +978,25 @@ class TunerNotifier extends Notifier<TunerState> {
   }
 
   void setDetectionMode(DetectionMode mode) {
-    state = state.copyWith(
-      detectionMode: mode,
-      manualTargetStringIndex: mode == DetectionMode.auto
-          ? null
-          : state.manualTargetStringIndex,
-    );
+    if (mode == state.detectionMode) return;
+    state = state.copyWith(detectionMode: mode, manualTargetStringIndex: null);
+    _restartPitch();
+    _targetFirstString();
+  }
+
+  /// Manual always has a target, also right after the tuning changed.
+  void _targetFirstString() {
+    if (state.detectionMode == DetectionMode.manual) {
+      setManualTargetStringIndex(0);
+    }
+  }
+
+  /// Forgets the last pitch: it was measured against another target.
+  void _restartPitch() {
+    _resetStability();
+    if (state.isListening) {
+      state = state.copyWith(signalState: TunerSignalState.noSignal, cents: 0);
+    }
   }
 
   void toggleDetectionMode() {
@@ -898,7 +1015,7 @@ class TunerNotifier extends Notifier<TunerState> {
       note: tuning.notes[index],
       cents: 0,
     );
-    _resetStability();
+    _restartPitch();
   }
 
   void setTargetNoteByIndex(int chromaticIndex) {
@@ -1055,10 +1172,11 @@ class TunerNotifier extends Notifier<TunerState> {
       stageModeEnabled: !state.stageModeEnabled,
       stageModeActive: false,
     );
+    unawaited(_preferences.saveStageModeEnabled(value: state.stageModeEnabled));
   }
 
   void setStageModeActive({required bool active}) {
-    state = state.copyWith(stageModeActive: active);
+    state = state.copyWith(stageModeActive: active && state.stageModeEnabled);
   }
 
   void exitStageMode() => state = state.copyWith(stageModeActive: false);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
@@ -31,6 +33,7 @@ Future<void> pumpHomeScreen(
   required MockFirebaseAuth mockAuth,
   AppUser? user,
   List<Band> bands = const [],
+  Stream<List<Band>> Function()? bandsStream,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -50,7 +53,9 @@ Future<void> pumpHomeScreen(
             firebaseAuthProvider.overrideWith((ref) => mockAuth),
             appUserProvider.overrideWith(() => TestAppUserNotifier(user)),
             songsProvider.overrideWith((ref) => Stream.value([])),
-            bandsProvider.overrideWith((ref) => Stream.value(bands)),
+            bandsProvider.overrideWith(
+              (ref) => bandsStream?.call() ?? Stream.value(bands),
+            ),
             setlistsProvider.overrideWith((ref) => Stream.value([])),
           ],
           child: const HomeScreen(),
@@ -188,6 +193,55 @@ void main() {
         expect(find.text('Band B'), findsOneWidget);
       },
     );
+
+    testWidgets('rehearsals says when the bands could not be loaded', (
+      tester,
+    ) async {
+      var online = false;
+      Band band(String id) => Band(
+        id: id,
+        name: 'Band $id',
+        createdBy: 'u',
+        createdAt: DateTime(2024),
+      );
+      await pumpHomeScreen(
+        tester,
+        mockAuth: mockAuth,
+        user: MockDataHelper.createMockAppUser(),
+        bandsStream: () => online
+            ? Stream.value([band('A'), band('B')])
+            : Stream.error(Exception('offline')),
+      );
+
+      await tester.tap(find.text('Rehearsals'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Create a band'), findsNothing);
+      expect(find.text('Could not load your bands.'), findsOneWidget);
+
+      online = true;
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Band A'), findsOneWidget);
+      expect(find.text('Band B'), findsOneWidget);
+    });
+
+    testWidgets('rehearsals does not wait for the bands for ever', (
+      tester,
+    ) async {
+      await pumpHomeScreen(
+        tester,
+        mockAuth: mockAuth,
+        user: MockDataHelper.createMockAppUser(),
+        bandsStream: () => Stream.fromFuture(Completer<List<Band>>().future),
+      );
+
+      await tester.tap(find.text('Rehearsals'));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump();
+      expect(find.text('Could not load your bands.'), findsOneWidget);
+    });
 
     testWidgets('has responsive layout', (tester) async {
       final mockUser = MockDataHelper.createMockAppUser();

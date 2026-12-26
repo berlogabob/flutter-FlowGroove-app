@@ -21,7 +21,7 @@ function fakeDb({ songs = [], setlists = [] } = {}) {
       doc: (id = "commit") => ({
         id,
         set: async (v, opts) => {
-          docs.set(id, opts && opts.merge ? { ...docs.get(id), ...v } : v);
+          docs.set(id, opts && (opts.merge || opts.mergeFields) ? { ...docs.get(id), ...v } : v);
         },
         get: async () => ({ id, exists: docs.has(id), data: () => docs.get(id) }),
         collection: (sub) => col(`${name}/${sub}`),
@@ -102,6 +102,19 @@ for (const [kind, make] of [["plain", flat], ["linked", linked]]) {
       assert.ok(shown(store).sections[0].id);
     });
   });
+
+  if (kind === "linked") {
+    it("an import says which fields a linked song cannot take", async () => {
+      const { db, store } = fakeDb({ songs: [make({})] });
+      const out = await runTool(db, UID, "write", "create_setlist_with_songs", {
+        name: "Gig",
+        entries: [{ title: "Venus", artist: "Shocking Blue", ourKey: "Em", isrc: "X1" }],
+      });
+      assert.equal(shown(store).ourKey, "Em");
+      assert.equal(shown(store).isrc, undefined);
+      assert.match(out.result.warnings.join(" "), /not saved: Venus \(isrc\)/);
+    });
+  }
 
   describe(`section identity on a ${kind} song`, () => {
     const sections = [

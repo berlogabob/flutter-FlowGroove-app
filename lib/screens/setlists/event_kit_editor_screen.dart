@@ -395,30 +395,35 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
                       if (p.notes != null) p.notes!,
                     ].join(' · '),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.link, size: 18),
-                        tooltip: 'Share this event with ${p.name}',
-                        onPressed: () => _share(p),
-                      ),
-                      IconButton(
-                        tooltip: 'Remove person',
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () => _mutate(
-                          _kit.copyWith(people: [..._kit.people]..remove(p)),
-                          'people',
+                  trailing: !_canEdit(EventArea.eventInfo)
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.link, size: 18),
+                              tooltip: 'Share this event with ${p.name}',
+                              onPressed: () => _share(p),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove person',
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () => _mutate(
+                                _kit.copyWith(
+                                  people: [..._kit.people]..remove(p),
+                                ),
+                                'people',
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
                 ),
-              ActionChip(
-                avatar: const Icon(Icons.person_add_alt, size: 18),
-                label: const Text('Add person'),
-                onPressed: _addPerson,
-              ),
+              if (_canEdit(EventArea.eventInfo))
+                ActionChip(
+                  avatar: const Icon(Icons.person_add_alt, size: 18),
+                  label: const Text('Add person'),
+                  onPressed: _addPerson,
+                ),
               const SizedBox(height: MonoPulseSpacing.lg),
             ],
             if (_canView(EventArea.rider)) ...[
@@ -1627,6 +1632,8 @@ class _SuggestionCandidatesEditorState
             setlistId: widget.setlistId,
           );
       if (!mounted) return;
+      // An old copy cannot say what is published now.
+      if (view.copiedAt != null) throw StateError('no answer');
       setState(
         () => _published = {
           for (final song in view.suggestionCandidates) song['id'] as String,

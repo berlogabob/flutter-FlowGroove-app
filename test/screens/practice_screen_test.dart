@@ -275,7 +275,10 @@ void main() {
         await tester.pump();
         expect(find.text('Actual song title'), findsNWidgets(2));
         expect(find.text('Removed song'), findsNothing);
-        expect(find.textContaining('private song diagnostic'), findsNothing);
+        expect(
+          find.textContaining('private song refresh diagnostic'),
+          findsNothing,
+        );
         await tester.scrollUntilVisible(
           find.text('Freestyle'),
           150,
@@ -345,5 +348,96 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
+  });
+
+  Future<void> pumpPractice(
+    WidgetTester tester,
+    List<dynamic> overrides,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpRoutedTestApp(
+      tester,
+      initialLocation: '/practice-test',
+      overrides: [
+        offlineProvider.overrideWithValue(false),
+        lastPracticeContextProvider.overrideWith((ref) async => null),
+        songsProvider.overrideWith((ref) => Stream.value([])),
+        ...overrides,
+      ],
+      routes: [
+        GoRoute(
+          path: '/practice-test',
+          builder: (_, _) => const PracticeScreen(),
+        ),
+      ],
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('a session on a band song shows the title it was played under', (
+    tester,
+  ) async {
+    await pumpPractice(tester, [
+      practiceStatsProvider.overrideWith(
+        (ref) async => const PracticeStats(
+          totalSecondsThisWeek: 120,
+          sessionCountThisWeek: 1,
+          streakDays: 1,
+          dailySeconds: [0, 0, 0, 0, 0, 0, 120],
+          perSongSeconds: {'band-song': 120},
+        ),
+      ),
+      practiceSessionsProvider.overrideWith(
+        (ref) async => [
+          MetronomeSession(
+            id: 'session',
+            startedAt: DateTime(2026, 10, 25),
+            startBpm: 100,
+            elapsedSeconds: 120,
+            songId: 'band-song',
+            songTitle: 'Band anthem',
+          ),
+        ],
+      ),
+      myHomeworkProvider.overrideWith((ref) async => []),
+    ]);
+    // Once in "Practice time by song", once in "Recent sessions".
+    expect(find.text('Band anthem'), findsNWidgets(2));
+    expect(find.textContaining('Removed song'), findsNothing);
+  });
+
+  testWidgets('failed statistics show an error at once, with a Retry', (
+    tester,
+  ) async {
+    var fail = true;
+    Future<PracticeStats> loadStats() async => fail
+        ? throw StateError('private stats diagnostic')
+        : PracticeStats.empty;
+    Future<List<MetronomeSession>> loadSessions() async =>
+        fail ? throw StateError('private stats diagnostic') : [];
+    Future<List<HomeworkItem>> loadHomework() async =>
+        fail ? throw StateError('private stats diagnostic') : [];
+    await pumpPractice(tester, [
+      practiceStatsProvider.overrideWith((ref) => loadStats()),
+      practiceSessionsProvider.overrideWith((ref) => loadSessions()),
+      myHomeworkProvider.overrideWith((ref) => loadHomework()),
+    ]);
+    expect(find.text('Unable to load practice'), findsOneWidget);
+    expect(find.text('Unable to load sessions'), findsOneWidget);
+    expect(find.text('Unable to load homework'), findsOneWidget);
+    expect(find.text('No practice yet'), findsNothing);
+    expect(find.textContaining('private stats'), findsNothing);
+    fail = false;
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Retry').first);
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(find.text('No practice yet'), findsOneWidget);
+    expect(find.textContaining('Unable to load'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
   });
 }

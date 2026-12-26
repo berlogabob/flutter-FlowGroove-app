@@ -82,7 +82,7 @@ describe("MCP gateway", function () {
     // invalid BPM rejected
     let res = mockRes();
     await gateway.handle(
-      mockReq(token, "create_song", { song: { title: "Bad", ourBPM: 5 } }),
+      mockReq(token, "create_song", { song: { title: "Bad", ourBPM: 500 } }),
       res,
     );
     assert.equal(res._j.error, "invalid");
@@ -124,5 +124,87 @@ describe("MCP gateway", function () {
     const res = mockRes();
     await gateway.handle(mockReq(token, "nuke_everything"), res);
     assert.equal(res._s, 400);
+  });
+
+  const send = async (token, tool, args) => {
+    const res = mockRes();
+    await gateway.handle(mockReq(token, tool, args), res);
+    return { status: res._s, body: res._j };
+  };
+  const songsOf = (uid) => db.collection("users").doc(uid).collection("songs");
+
+  it("a missing song is an error answer", async () => {
+    const token = await seedKey("u3", "write");
+    for (const [tool, args] of [
+      ["get_song", { id: "nope" }],
+      ["export_song", { id: "nope" }],
+      ["update_song", { id: "nope", song: { ourKey: "C" } }],
+    ]) {
+      assert.deepEqual(
+        await send(token, tool, args),
+        { status: 400, body: { error: "not_found" } },
+        tool,
+      );
+    }
+  });
+
+  it("a refused song is an error answer that says what is wrong", async () => {
+    const token = await seedKey("u3", "write");
+    const out = await send(token, "create_song", { song: { title: "Bad", ourBPM: 500 } });
+    assert.equal(out.status, 400);
+    assert.equal(out.body.error, "invalid");
+    assert.match(out.body.errors.join(" "), /ourBPM/);
+  });
+
+  it("201 songs: the list says there is more, and gives the rest", async () => {
+    const token = await seedKey("u4", "read");
+    const batch = db.batch();
+    for (let i = 0; i < 201; i++) {
+      const id = `s${String(i).padStart(3, "0")}`;
+      batch.set(songsOf("u4").doc(id), { id, title: id });
+    }
+    await batch.commit();
+    const first = (await send(token, "list_songs")).body;
+    assert.equal(first.songs.length, 200);
+    assert.equal(first.more, true);
+    const rest = (await send(token, "list_songs", { after: first.next })).body;
+    assert.deepEqual(rest.songs.map((s) => s.id), ["s200"]);
+    assert.equal("more" in rest, false);
+  });
+
+  it("songs added to one setlist at the same moment all stay", async () => {
+    const token = await seedKey("u5", "write");
+    const ids = ["a", "b", "c", "d"];
+    await Promise.all(ids.map((id) => songsOf("u5").doc(id).set({ id, title: id })));
+    const setlist = db.collection("users").doc("u5").collection("setlists").doc("sl");
+    await setlist.set({ id: "sl", songIds: [], items: [] });
+    await Promise.all(
+      ids.map((id) => send(token, "add_songs_to_setlist", { id: "sl", songIds: [id, "ghost"] })),
+    );
+    const saved = (await setlist.get()).data();
+    assert.deepEqual([...saved.songIds].sort(), ids);
+    assert.deepEqual(saved.items.map((i) => i.songId).sort(), ids);
+  });
+
+  it("too many calls in a minute are refused, for that user only", async () => {
+    const token = await seedKey("u6", "read");
+    let last;
+    let calls = 0;
+    do {
+      last = await send(token, "validate_song", { song: { title: "X" } });
+      calls += 1;
+    } while (last.status === 200 && calls < 70);
+    assert.equal(last.status, 429);
+    assert.equal(calls, 61);
+    const other = await seedKey("u7", "read");
+    assert.equal((await send(other, "list_songs")).status, 200);
+  });
+
+  it("a fault inside does not show its details", async () => {
+    const token = await seedKey("u8", "read");
+    assert.deepEqual(
+      await send(token, "get_song", { id: "a/b" }),
+      { status: 500, body: { error: "internal" } },
+    );
   });
 });

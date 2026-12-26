@@ -1653,6 +1653,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
               : '${remove ? 'Removed cut' : 'Cut'} at bar $bar',
         ),
         behavior: SnackBarBehavior.floating,
+        persist: false,
         duration: const Duration(seconds: 5),
         action: SnackBarAction(
           label: 'Undo',

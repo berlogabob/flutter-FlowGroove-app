@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 // Firebase Core's installed test mocks; no production dependency is needed.
@@ -20,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/mocks.mocks.dart';
 import '../../helpers/routed_test_harness.dart';
@@ -184,6 +186,37 @@ void main() {
     });
   }
 
+  testWidgets('without an answer no old list of open songs is shown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    var offline = false;
+    final service = EventShareService(
+      account: () => 'u1',
+      invoker: (name, args) async => offline
+          ? throw FirebaseFunctionsException(code: 'unavailable', message: '')
+          : {'suggestionCandidates': <Object?>[]},
+    );
+    await service.getEventView(ownerUid: 'u1', setlistId: 'sl1');
+    offline = true;
+    await pump(
+      tester,
+      personal: true,
+      ownerUid: 'u1',
+      songs: [
+        Song(
+          id: 's1',
+          title: 'Song',
+          artist: '',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ),
+      ],
+      shareService: service,
+    );
+    expect(find.textContaining('open to suggest'), findsNothing);
+  });
+
   testWidgets('at 50 only published candidates can be switched off', (
     tester,
   ) async {
@@ -265,6 +298,32 @@ void main() {
       expect(find.text('Share links inventory'), findsNothing);
       expect(find.text('Open to suggest'), findsNothing);
       expect(calls, 0);
+    });
+  }
+
+  for (final level in ['view', 'edit']) {
+    testWidgets('a band member with "$level" sees the crew and rider', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        access: {
+          for (final area in ['eventInfo', 'stage', 'rider']) area: level,
+        },
+        withSetlist: setlist.copyWith(
+          eventKit: const EventKit(
+            people: [EventPerson(id: 'p1', name: 'Ana', role: 'photographer')],
+            rider: [RiderItem(label: 'XLR cables')],
+          ),
+        ),
+      );
+      expect(find.widgetWithText(ListTile, 'Ana'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('XLR cables'), 150);
+
+      final buttons = level == 'edit' ? findsOneWidget : findsNothing;
+      expect(find.text('Add person', skipOffstage: false), buttons);
+      expect(find.byTooltip('Remove person', skipOffstage: false), buttons);
+      expect(find.byTooltip('Remove rider item', skipOffstage: false), buttons);
     });
   }
 

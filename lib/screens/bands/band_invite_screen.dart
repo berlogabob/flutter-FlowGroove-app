@@ -9,6 +9,7 @@ import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/menu_items_scope.dart';
+import '../../widgets/share_sheet.dart';
 
 /// Invite/share screen: QR code + invite code with copy-link and native share.
 class BandInviteScreen extends StatelessWidget {
@@ -29,11 +30,12 @@ class BandInviteScreen extends StatelessWidget {
     showAppSnackBar(context, 'Invite link copied to clipboard!');
   }
 
-  Future<void> _share() async {
+  Future<void> _share(BuildContext context) async {
     await SharePlus.instance.share(
       ShareParams(
         text: _shareText,
         subject: 'Join my band "${band.name}" on FlowGroove',
+        sharePositionOrigin: shareOrigin(context),
       ),
     );
   }
@@ -98,7 +100,7 @@ class BandInviteScreen extends StatelessWidget {
                           const SizedBox(width: MonoPulseSpacing.md),
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: _share,
+                              onPressed: () => _share(context),
                               icon: const Icon(Icons.share),
                               label: const Text('Share'),
                             ),

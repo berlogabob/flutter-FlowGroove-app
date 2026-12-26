@@ -80,11 +80,14 @@ class FakePendingEventTokenStore extends PendingEventTokenStore {
   int readCount = 0;
 
   @override
-  Future<String?> getAndClearPendingEventToken() async {
+  Future<String?> getPendingEventToken() async {
     readCount += 1;
-    final token = pendingToken;
+    return pendingToken;
+  }
+
+  @override
+  Future<void> clear() async {
     pendingToken = null;
-    return token;
   }
 
   @override

@@ -8,7 +8,7 @@ void main() {
     expect(p, contains('schemaVersion'));
     expect(p, contains('chordChart'));
     expect(p, contains('ChordPro'));
-    expect(p, contains('40–300')); // BPM range constraint
+    expect(p, contains('1–400')); // BPM range of the app
   });
 
   test('seeds the prompt with a provided title and artist', () {

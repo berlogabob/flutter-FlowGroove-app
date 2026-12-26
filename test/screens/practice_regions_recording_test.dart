@@ -1077,8 +1077,19 @@ void main() {
         ),
       );
       await settleAudio(tester);
-      expect(pending.queued, isEmpty);
+      // The new files wait for the next sweep; the original is not touched.
+      expect(pending.queued, [
+        for (var i = 1; i <= storage.uploads.length; i++)
+          'https://storage.test/o/new.wav?upload=$i',
+      ]);
+      expect(pending.queued, hasLength(action == 'Shrink file' ? 1 : 2));
       expect(pending.flushed, isEmpty);
+      // The "(2)" recording goes too.
+      expect(repo.deleted, [
+        for (final entry in repo.saved)
+          if (entry.id != 'e1') entry.id,
+      ]);
+      expect(repo.deleted, hasLength(action == 'Shrink file' ? 0 : 1));
       expect(audio.players.values.single.loadedUri, _url);
       expect(
         find.textContaining(
@@ -1157,6 +1168,16 @@ void main() {
     expect(repo.saved, isEmpty);
     expect(storage.uploads, isEmpty);
     expect(pending.queued, isEmpty);
+  });
+
+  testWidgets('a shared file keeps a Cyrillic name', (tester) async {
+    await pump(
+      tester,
+      _entry(peaks: _peaks).copyWith(title: 'Песня: дубль 2/3'),
+      bytes: _buildWav(Uint8List(20 * 16000)),
+    );
+    await openMore(tester, 'Share');
+    expect(share.shared.single.fileNameOverrides, ['Песня дубль 23.wav']);
   });
 
   for (final demo in [true, false]) {

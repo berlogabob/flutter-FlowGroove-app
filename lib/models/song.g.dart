@@ -32,7 +32,7 @@ Song _$SongFromJson(Map<String, dynamic> json) => Song(
   regularBeats: (json['regularBeats'] as num?)?.toInt() ?? 1,
   beatModes: json['beatModes'] == null
       ? []
-      : _beatModesFromJson(json['beatModes']),
+      : beatModesFromJson(json['beatModes']),
   sections: json['sections'] == null ? [] : _sectionsFromJson(json['sections']),
   spotifyId: json['spotifyId'] as String?,
   musicbrainzId: json['musicbrainzId'] as String?,
@@ -75,7 +75,7 @@ Map<String, dynamic> _$SongToJson(Song instance) => <String, dynamic>{
   'contributedAt': _dateTimeToJson(instance.contributedAt),
   'accentBeats': instance.accentBeats,
   'regularBeats': instance.regularBeats,
-  'beatModes': _beatModesToJson(instance.beatModes),
+  'beatModes': beatModesToJson(instance.beatModes),
   'sections': _sectionsToJson(instance.sections),
   'spotifyId': instance.spotifyId,
   'musicbrainzId': instance.musicbrainzId,

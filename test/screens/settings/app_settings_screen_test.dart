@@ -3,6 +3,7 @@ import 'package:flowgroove/providers/haptics_provider.dart';
 import 'package:flowgroove/providers/keep_screen_on_provider.dart';
 import 'package:flowgroove/providers/theme_mode_provider.dart';
 import 'package:flowgroove/screens/settings/app_settings_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +27,42 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
+
+  testWidgets('the footer link uses the Telegram address that resolves', (
+    tester,
+  ) async {
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    final launched = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(launcher, (call) async {
+      if (call.method == 'launch') {
+        launched.add((call.arguments as Map)['url'] as String);
+      }
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+    await pump(tester);
+    await tester.scrollUntilVisible(
+      find.text('berloga'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('berloga'));
+    await tester.pump();
+
+    expect(launched, ['https://telegram.me/berloga']);
+  });
+
+  testWidgets('the two battery rows have different names', (tester) async {
+    await pump(tester);
+    await tester.scrollUntilVisible(
+      find.text('Battery exemption'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Battery exemption'), findsOneWidget);
+    expect(find.text('Keep timing reliable'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   group('AppSettingsScreen (#129)', () {
     testWidgets('shows all v1 settings rows', (tester) async {

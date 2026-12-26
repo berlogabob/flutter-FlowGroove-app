@@ -52,10 +52,19 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    // With large text the sort control leaves the search field no room beside it.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    return Flex(
+      direction: stacked ? Axis.vertical : Axis.horizontal,
+      mainAxisSize: stacked ? MainAxisSize.min : MainAxisSize.max,
+      crossAxisAlignment: stacked
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.center,
       children: [
         // Filter input
-        Expanded(
+        Flexible(
+          flex: stacked ? 0 : 1,
+          fit: FlexFit.tight,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
@@ -90,7 +99,7 @@ class _UnifiedFilterSortWidgetState extends State<UnifiedFilterSortWidget> {
             ),
           ),
         ),
-        const SizedBox(width: MonoPulseSpacing.sm),
+        const SizedBox.square(dimension: MonoPulseSpacing.sm),
 
         // Sort dropdown
         Container(

@@ -8,8 +8,6 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/api_error.dart';
 import '../providers/auth/auth_provider.dart';
-import '../providers/auth/error_provider.dart';
-import '../providers/data/data_providers.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -65,6 +63,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _handleError(ApiError.fromException(e, stackTrace: stackTrace));
       return;
     }
+    // dispose() has already run: nobody would ever cancel this.
+    if (!mounted) return;
     _webGoogleAuthSub = GoogleSignIn.instance.authenticationEvents.listen(
       _onWebGoogleAuthEvent,
       onError: (Object e, StackTrace stackTrace) {
@@ -75,7 +75,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _handleError(ApiError.fromException(e, stackTrace: stackTrace));
       },
     );
-    if (mounted) setState(() => _webGoogleReady = true);
+    setState(() => _webGoogleReady = true);
   }
 
   Future<void> _onWebGoogleAuthEvent(
@@ -112,48 +112,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await analytics.logLogin(loginMethod: loginMethod);
     await analytics.logLoginSuccess(loginMethod: loginMethod);
 
-    // Honour a share token captured before login — someone opened an event
-    // link that grants them something to EDIT, which needs an account. Claiming
-    // binds the grant to this uid; after that the security rules let them work
-    // directly. Runs before the join code because a share link is the more
-    // specific intent.
-    final pendingEventToken = await ref
-        .read(pendingEventTokenStoreProvider)
-        .getAndClearPendingEventToken();
-    if (!mounted) return;
-    if (pendingEventToken != null) {
-      await claimPendingEvent(
-        context,
-        pendingEventToken,
-        ref.read(eventShareServiceProvider),
-      );
-      return;
-    }
-
-    // Honour a pending live session captured before login.
-    final pendingLiveSession = await ref
-        .read(pendingLiveSessionStoreProvider)
-        .getAndClearPendingLiveSession();
-    if (!mounted) return;
-    if (pendingLiveSession != null) {
-      context.go('/live?s=$pendingLiveSession');
-      return;
-    }
-
-    // Honour a pending join code captured before login.
-    final pendingJoinCode = await ref
-        .read(pendingJoinCodeStoreProvider)
-        .getAndClearPendingJoinCode();
-    if (!mounted) return;
-
-    if (pendingJoinCode != null) {
-      await context.pushNamed(
-        'join-band',
-        queryParameters: {'code': pendingJoinCode},
-      );
-    } else {
-      context.go('/main/home');
-    }
+    if (mounted) await goToPendingTarget(context, ref);
   }
 
   void _onEmailChanged(String value) {
@@ -183,7 +142,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _currentError = null;
     });
-    ref.read(errorStateProvider.notifier).clearError();
   }
 
   void _handleError(ApiError error) {
@@ -191,7 +149,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _currentError = error;
     });
-    ref.read(errorStateProvider.notifier).handleError(error);
   }
 
   Future<void> _login() async {

@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/api_error.dart';
 import '../models/band.dart';
 import 'band_repository.dart';
+import 'doc_patch.dart';
 import 'firestore_timeout.dart';
 
 /// Firestore implementation of [BandRepository].
@@ -108,9 +110,11 @@ class FirestoreBandRepository implements BandRepository {
           .map((snapshot) {
             final bands = <Band>[];
             for (final doc in snapshot.docs) {
-              final data = doc.data();
-              data['id'] = doc.id;
-              bands.add(Band.fromJson(data));
+              try {
+                bands.add(Band.fromJson({...doc.data(), 'id': doc.id}));
+              } catch (e) {
+                debugPrint('❌ Failed to parse band ${doc.id}: $e');
+              }
             }
             return bands;
           })
@@ -148,20 +152,49 @@ class FirestoreBandRepository implements BandRepository {
   }
 
   @override
-  Future<void> updateBandDetails(
-    String bandId, {
-    required String? description,
-    required List<String> tags,
+  Future<void> saveBandEdit(
+    Band edited, {
+    required Band original,
+    String? uid,
   }) async {
+    Json editable(Band band) => {
+      'name': band.name,
+      'description': band.description,
+      'photoURL': band.photoURL,
+      'tags': band.tags,
+      'inviteCode': band.inviteCode,
+    };
+    final before = editable(original);
+    final after = editable(edited);
+    final changed = changedFields(before, after);
+    if (changed.isEmpty) return;
     try {
       _requireAuth();
-      await withFirestoreTimeout(
-        'updateBandDetails $bandId',
-        () => _firestore.collection('bands').doc(bandId).update({
-          'description': description,
-          'tags': tags,
-        }),
-      );
+      final userId = uid ?? _currentUserId;
+      await withFirestoreTimeout('saveBandEdit ${edited.id}', () async {
+        await savePatch(
+          doc: _firestore.collection('bands').doc(edited.id),
+          changes: (current) => {
+            ...changed,
+            if (current != null && changed.containsKey('tags'))
+              'tags': mergeNames(original.tags, edited.tags, [
+                ...?(current['tags'] as List?)?.cast<String>(),
+              ]),
+          },
+          ask: AskAboutTexts(
+            const {'name': 'name', 'description': 'description'},
+            before: before,
+            after: after,
+          ),
+        );
+        // The user's own reference to the band has a copy of these.
+        await _firestore
+            .collection('users')
+            .doc(userId)
+            .collection('bands')
+            .doc(edited.id)
+            .set(changed, SetOptions(merge: true));
+      });
     } on FirebaseException catch (e, stackTrace) {
       if (e.code == 'permission-denied') {
         throw ApiError.permission(

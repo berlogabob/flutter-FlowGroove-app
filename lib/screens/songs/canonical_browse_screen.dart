@@ -11,6 +11,7 @@ import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/standard_screen_scaffold.dart';
 
 /// Browse the shared canonical catalog and copy songs into the personal
@@ -30,6 +31,10 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
   List<CanonicalSong> _results = const [];
   bool _loading = false;
   bool _searched = false;
+  String? _error;
+
+  /// Only the answer to the latest text may change the list.
+  int _request = 0;
   final _importing = <String>{};
   final _imported = <String>{};
 
@@ -41,16 +46,20 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
   }
 
   void _onQueryChanged(String q) {
+    _request++;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () => _search(q));
   }
 
   Future<void> _search(String q) async {
+    final request = ++_request;
     final query = q.trim();
     if (query.length < 2) {
       setState(() {
         _results = const [];
+        _loading = false;
         _searched = false;
+        _error = null;
       });
       return;
     }
@@ -58,23 +67,25 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
     try {
       final repo = ref.read(canonicalSongRepositoryProvider);
       final results = await repo.search(query: query);
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _results = results;
         _loading = false;
         _searched = true;
+        _error = null;
       });
     } catch (e, stack) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      showAppSnackBar(
-        context,
-        userMessage(
+      if (!mounted || request != _request) return;
+      setState(() {
+        _results = const [];
+        _loading = false;
+        _searched = true;
+        _error = userMessage(
           e,
           what: 'Could not search the catalog.',
           stackTrace: stack,
-        ),
-      );
+        );
+      });
     }
   }
 
@@ -145,6 +156,13 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
             'into your library — key, BPM and structure included.',
       );
     }
+    if (_error != null && !_loading) {
+      return EmptyState(
+        icon: Icons.error_outline,
+        message: 'Search failed',
+        hint: _error,
+      );
+    }
     if (_results.isEmpty && !_loading) {
       return const EmptyState(
         icon: Icons.search_off,
@@ -154,13 +172,31 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
             'joins the catalog for everyone.',
       );
     }
+    // Until the library has loaded, Add could make a second copy.
+    final library = ref.watch(songsProvider);
+    final songs = library.value;
+    if (songs == null && library.hasFailed) {
+      return Center(
+        child: ErrorBanner(
+          message: userMessage(
+            library.error!,
+            what: 'Could not load your songs.',
+            stackTrace: library.stackTrace,
+          ),
+          onRetry: () => reloadList(ref, songsProvider),
+          showRetry: true,
+          style: ErrorBannerStyle.card,
+        ),
+      );
+    }
+    final owned = {...?songs?.map((song) => song.canonicalSongId)};
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance),
       itemCount: _results.length,
       itemBuilder: (context, i) {
         final c = _results[i];
-        final busy = _importing.contains(c.id);
-        final done = _imported.contains(c.id);
+        final busy = songs == null || _importing.contains(c.id);
+        final done = _imported.contains(c.id) || owned.contains(c.id);
         return ListTile(
           title: Text(c.displayTitle),
           subtitle: Text(_subtitle(c)),

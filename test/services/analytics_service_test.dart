@@ -5,9 +5,6 @@ import 'package:firebase_core/firebase_core.dart';
 // Firebase Core's installed test mocks; no production dependency is needed.
 // ignore: depend_on_referenced_packages
 import 'package:firebase_core_platform_interface/test.dart';
-import 'package:flowgroove/models/band.dart';
-import 'package:flowgroove/models/setlist.dart';
-import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/services/analytics_events.dart';
 import 'package:flowgroove/services/analytics_service.dart';
 import 'package:flutter/services.dart';
@@ -182,48 +179,7 @@ void main() {
         },
       );
     });
-    group('Event Data Classes', () {
-      test('BandCreatedEventData creates correct event', () {
-        final band = Band(
-          id: 'test-band',
-          name: 'Test Band',
-          createdBy: 'user-123',
-          createdAt: DateTime.now(),
-          members: [
-            BandMember(
-              uid: 'user-123',
-              role: BandMember.roleAdmin,
-              displayName: 'Test User',
-            ),
-          ],
-        );
-
-        final eventData = BandCreatedEventData.fromBand(band);
-
-        expect(eventData.eventName, AnalyticsEvents.bandCreated);
-        expect(eventData.parameters['band_id'], equals('test-band'));
-        expect(eventData.parameters['band_name'], equals('Test Band'));
-        expect(eventData.parameters['member_count'], equals(1));
-      });
-
-      test('SongAddedEventData creates correct event', () {
-        final song = Song(
-          id: 'test-song',
-          title: 'Test Song',
-          artist: 'Test Artist',
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-          originalBPM: 120,
-        );
-
-        final eventData = SongAddedEventData.fromSong(song);
-
-        expect(eventData.eventName, AnalyticsEvents.songAdded);
-        expect(eventData.parameters['song_id'], equals('test-song'));
-        expect(eventData.parameters['song_title'], equals('Test Song'));
-        expect(eventData.parameters['artist_name'], equals('Test Artist'));
-      });
-
+    group('Event names', () {
       test('Drum events register with the correct event names', () {
         expect(
           AnalyticsEvents.drumPatternImported,
@@ -238,65 +194,11 @@ void main() {
         expect(AnalyticsParams.syncWithClick, equals('sync_with_click'));
         expect(AnalyticsParams.hitCount, equals('hit_count'));
       });
-
-      test('DrumPatternImportedEventData creates correct event', () {
-        final eventData = DrumPatternImportedEventData(filePath: 'pat.dmx');
-
-        expect(eventData.eventName, AnalyticsEvents.drumPatternImported);
-        expect(eventData.parameters['file_path'], equals('pat.dmx'));
-      });
-
-      test('DrumPatternSavedEventData creates correct event', () {
-        final eventData = DrumPatternSavedEventData(
-          drumPatternId: 'p1',
-          hitCount: 42,
-        );
-
-        expect(eventData.eventName, AnalyticsEvents.drumPatternSaved);
-        expect(eventData.parameters['drum_pattern_id'], equals('p1'));
-        expect(eventData.parameters['hit_count'], equals(42));
-      });
-
-      test('DrumPlayStartedEventData creates correct event', () {
-        final eventData = DrumPlayStartedEventData(bpm: 120);
-
-        expect(eventData.eventName, AnalyticsEvents.drumPlayStarted);
-        expect(eventData.parameters['bpm'], equals(120));
-      });
-
-      test('DrumSyncToggledEventData creates correct event', () {
-        final eventData = DrumSyncToggledEventData(syncWithClick: true);
-
-        expect(eventData.eventName, AnalyticsEvents.drumSyncToggled);
-        expect(eventData.parameters['sync_with_click'], isTrue);
-      });
-
-      test('SetlistCreatedEventData creates correct event', () {
-        final setlist = Setlist(
-          id: 'test-setlist',
-          bandId: 'test-band',
-          name: 'Test Setlist',
-          songIds: ['song1', 'song2', 'song3'],
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
-
-        final eventData = SetlistCreatedEventData.fromSetlist(setlist);
-
-        expect(eventData.eventName, AnalyticsEvents.setlistCreated);
-        expect(eventData.parameters['setlist_id'], equals('test-setlist'));
-        expect(eventData.parameters['setlist_name'], equals('Test Setlist'));
-        expect(eventData.parameters['band_id'], equals('test-band'));
-        expect(eventData.parameters['song_count'], equals(3));
-        expect(eventData.parameters['has_event_date'], isFalse);
-      });
     });
 
     group('Drum service methods', () {
-      // These route straight through `_analytics.logEvent` (like the legacy
-      // methods), so the calls are swallowed by the try/catch in the unit test
-      // environment where Firebase isn't initialized. We only assert they don't
-      // throw.
+      // What they send is checked in analytics_parameters_test.dart. Here we
+      // only assert they don't throw.
       test('logDrumPatternImported logs without throwing', () async {
         await AnalyticsService.logDrumPatternImported(hitCount: 42);
       });

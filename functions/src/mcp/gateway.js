@@ -11,12 +11,10 @@ if (!admin.apps.length) {
   admin.initializeApp();
 }
 const db = admin.firestore();
-const { runTool } = require("./tools");
+const { answerCall } = require("./tools");
 const { spotifySecrets } = require("../metadata/credentials");
 
 const MAX_BODY = 100 * 1024; // reject absurd payloads
-// ponytail: no real rate limiter — per-key lastUsedAt only. Add a token-bucket
-// keyed on the apiKey doc if abuse shows up.
 
 function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -54,18 +52,16 @@ async function handle(req, res) {
     }
 
     const body = req.body || {};
-    const out = await runTool(db, auth.uid, auth.scope, body.tool, body.args || {});
-    if (out.error) {
-      res.status(out.status || 400).json({ error: out.error });
-      return;
+    const out = await answerCall(db, auth.uid, auth.scope, body.tool, body.args || {});
+    if (out.status === 200) {
+      auth.ref
+        .update({ lastUsedAt: admin.firestore.FieldValue.serverTimestamp() })
+        .catch(() => {});
     }
-
-    auth.ref
-      .update({ lastUsedAt: admin.firestore.FieldValue.serverTimestamp() })
-      .catch(() => {});
-    res.status(200).json(out.result);
+    res.status(out.status).json(out.body);
   } catch (e) {
-    res.status(500).json({ error: "internal", detail: String(e && e.message) });
+    console.error("[mcp] gateway failed", e);
+    res.status(500).json({ error: "internal" });
   }
 }
 

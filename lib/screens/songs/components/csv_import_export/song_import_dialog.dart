@@ -290,6 +290,10 @@ class _SongImportDialogState extends State<SongImportDialog> {
     setState(() => _isLoading = true);
     final result = await _service.importFromFile();
     if (!mounted) return;
+    if (result == null) {
+      setState(() => _isLoading = false);
+      return;
+    }
     _setResult(result);
   }
 

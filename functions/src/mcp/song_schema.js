@@ -1,9 +1,8 @@
 /**
  * Server-side validator for FlowGroove Song JSON (see SONG_JSON_SCHEMA.md at repo root).
  * Mirrors the Dart client validator (lib/services/json/song_json_codec.dart) against
- * the same documented schema.
- * ponytail: two small validators, one documented schema. Promote to a shared
- * song.schema.json only if drift bites.
+ * the same documented schema. song_fields.json at the repo root lists the fields
+ * and limits; tests on both sides fail when a validator leaves one out.
  */
 const SCHEMA_VERSION = 1;
 // Case-insensitive on purpose. The old anchored /^[A-G][#b]?m?$/ required an
@@ -17,7 +16,34 @@ const KNOWN = new Set([
   "id", "title", "artist", "originalKey", "ourKey", "originalBPM", "ourBPM",
   "notes", "tags", "spotifyUrl", "links", "youtubeUrl", "sections",
   "spotifyId", "musicbrainzId", "isrc", "album", "durationMs",
+  "accentBeats", "regularBeats", "beatModes", "deezerId",
+  "defaultTuningPresetId", "variantType", "variantOf",
 ]);
+const LIMITS = { bpm: [1, 400], beats: [1, 64] };
+const BEAT_MODES = ["normal", "accent", "silent"]; // lib/models/beat_mode.dart
+
+// NaN for anything that is not a number or a number written as text: Number()
+// alone turns null, "" and [] into 0.
+function toNumber(value) {
+  if (typeof value === "string" && value.trim()) return Number(value);
+  return typeof value === "number" ? value : NaN;
+}
+
+/**
+ * The beat pattern as it is stored, { "beat-subdivision": mode }, from that or
+ * from rows of modes. Firestore cannot hold nested arrays.
+ */
+function beatPattern(value) {
+  const cells = Array.isArray(value)
+    ? value.flatMap((row, i) => (Array.isArray(row) ? row : [])
+      .map((mode, j) => [`${i}-${j}`, mode]))
+    : Object.entries(typeof value === "object" && value !== null ? value : {});
+  const good = cells.filter(([key, mode]) => {
+    const [, beat, sub] = /^(\d{1,2})-(\d{1,2})$/.exec(key) || [];
+    return beat < LIMITS.beats[1] && sub < LIMITS.beats[1] && BEAT_MODES.includes(mode);
+  });
+  return { cells: Object.fromEntries(good), dropped: cells.length - good.length };
+}
 
 /**
  * Canonical spelling for a musical key, or null if it is not one.
@@ -68,21 +94,32 @@ function validateSong(raw) {
     }
     return normalized;
   };
-  const bpm = (field) => {
+  const whole = (field, [min, max]) => {
     const v = raw[field];
     if (v == null) return null;
-    const n = typeof v === "number" ? v : Number(v);
-    if (!Number.isFinite(n) || n < 40 || n > 300) {
-      errors.push(`invalid ${field} "${v}" (expected 40-300)`);
+    const n = Math.round(toNumber(v));
+    if (!(n >= min && n <= max)) {
+      errors.push(`invalid ${field} "${v}" (expected ${min}-${max})`);
       return null;
     }
-    return Math.round(n);
+    return n;
   };
 
   const originalKey = key("originalKey");
   const ourKey = key("ourKey");
-  const originalBPM = bpm("originalBPM");
-  const ourBPM = bpm("ourBPM");
+  const originalBPM = whole("originalBPM", LIMITS.bpm);
+  const ourBPM = whole("ourBPM", LIMITS.bpm);
+  const accentBeats = whole("accentBeats", LIMITS.beats);
+  const regularBeats = whole("regularBeats", LIMITS.beats);
+  const beatModes = beatPattern(raw.beatModes);
+  if (beatModes.dropped) {
+    warnings.push(`ignored ${beatModes.dropped} unusable cell(s) in beatModes`);
+  }
+  const durationMs = Math.round(toNumber(raw.durationMs));
+  const hasDuration = Number.isFinite(durationMs) && durationMs > 0;
+  if (raw.durationMs != null && !hasDuration) {
+    warnings.push(`ignored durationMs "${raw.durationMs}" (expected a number above 0)`);
+  }
 
   const tags = Array.isArray(raw.tags)
     ? raw.tags.filter((t) => typeof t === "string")
@@ -143,9 +180,15 @@ function validateSong(raw) {
   if (str("spotifyId")) song.spotifyId = raw.spotifyId;
   if (str("musicbrainzId")) song.musicbrainzId = raw.musicbrainzId;
   if (str("isrc")) song.isrc = raw.isrc;
-  if (Number.isFinite(Number(raw.durationMs))) song.durationMs = Math.round(Number(raw.durationMs));
+  if (hasDuration) song.durationMs = durationMs;
+  if (accentBeats != null) song.accentBeats = accentBeats;
+  if (regularBeats != null) song.regularBeats = regularBeats;
+  if (Object.keys(beatModes.cells).length) song.beatModes = beatModes.cells;
+  for (const f of ["deezerId", "defaultTuningPresetId", "variantType", "variantOf"]) {
+    if (str(f)) song[f] = raw[f];
+  }
 
   return { valid: true, errors, warnings, song };
 }
 
-module.exports = { validateSong, normalizeKey, SCHEMA_VERSION };
+module.exports = { validateSong, normalizeKey, SCHEMA_VERSION, LIMITS };

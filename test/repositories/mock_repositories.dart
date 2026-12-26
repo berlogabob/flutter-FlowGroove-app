@@ -119,6 +119,16 @@ class MockSongRepository implements SongRepository {
   }
 
   @override
+  Future<void> saveSongEdit(
+    Song edited, {
+    required Song original,
+    String? uid,
+    String? bandId,
+  }) => bandId != null
+      ? updateBandSong(edited, bandId)
+      : updateSong(edited, uid: uid);
+
+  @override
   Future<void> revertBandSongToCanonical(Song song, String bandId) async {
     if (_bandSongs[bandId]?[song.id] == null) {
       throw Exception('Song not found in band');
@@ -187,14 +197,12 @@ class MockBandRepository implements BandRepository {
   }
 
   @override
-  Future<void> updateBandDetails(
-    String bandId, {
-    required String? description,
-    required List<String> tags,
+  Future<void> saveBandEdit(
+    Band edited, {
+    required Band original,
+    String? uid,
   }) async {
-    final band = _bands[bandId];
-    if (band == null) return;
-    _bands[bandId] = band.copyWith(description: description, tags: tags);
+    if (_bands.containsKey(edited.id)) _bands[edited.id] = edited;
   }
 
   @override

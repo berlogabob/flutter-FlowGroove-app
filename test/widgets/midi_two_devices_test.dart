@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fake_lab_firestore.dart';
 import '../helpers/mocks.mocks.dart';
+import '../helpers/two_phones.dart' show deviceNetwork;
 
 class _Metronome extends MetronomeNotifier {
   @override
@@ -104,7 +105,10 @@ SongLabEntry _elsewhere() => _entry([
 ]).copyWith(title: 'New name', notes: [(ms: 1, text: 'louder')]);
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    deviceNetwork('wifi');
+  });
 
   Future<void> pump(
     WidgetTester tester,

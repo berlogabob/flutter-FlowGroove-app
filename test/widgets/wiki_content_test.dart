@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flowgroove/widgets/help_sheet.dart';
 import 'package:flowgroove/widgets/wiki_content.dart';
@@ -104,5 +105,41 @@ void main() {
       expect(wikiKeyForHref('nope/'), null);
       expect(wikiKeyForHref(''), null);
     });
+  });
+
+  test('every link inside the help pages leads to a page', () {
+    final link = RegExp(r'\]\(([^)\s]+)\)');
+    final slug = RegExp(r'^slug: (\S+)$', multiLine: true);
+    final slugs = {
+      for (final post in Directory('site/content/blog').listSync())
+        if (post is File && post.path.endsWith('.md'))
+          slug.firstMatch(post.readAsStringSync())?.group(1),
+    };
+    for (final file in Directory('site/content/wiki').listSync()) {
+      final from = (file as File).uri.pathSegments.last.replaceAll('.md', '');
+      for (final match in link.allMatches(file.readAsStringSync())) {
+        final href = match.group(1)!;
+        if (href.startsWith('http') || href.startsWith('mailto:')) continue;
+        final key = wikiKeyForHref(href);
+        if (key != null) {
+          expect(File(wikiAssetForKey(key)).existsSync(), isTrue, reason: href);
+          continue;
+        }
+        // A link out of the help opens on the public site.
+        final url = siteUrlForHref(href, from: from);
+        expect(url.origin, 'https://flowgroove.app', reason: href);
+        final page = url.path.replaceAll(RegExp(r'^/|/$'), '');
+        // A blog post takes its address from its `slug`, not its file name.
+        final isPost =
+            page.startsWith('blog/') && slugs.contains(page.substring(5));
+        expect(
+          isPost ||
+              File('site/content/$page.md').existsSync() ||
+              File('site/content/$page/_index.md').existsSync(),
+          isTrue,
+          reason: '$href in $from',
+        );
+      }
+    }
   });
 }

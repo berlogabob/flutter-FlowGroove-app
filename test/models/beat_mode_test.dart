@@ -1,7 +1,31 @@
 import 'package:flowgroove/models/beat_mode.dart';
+import 'package:flowgroove/models/canonical_song.dart';
+import 'package:flowgroove/models/song.dart';
+import 'package:flowgroove/models/song_delta.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a damaged beat pattern key is left out, not made into a huge grid', () {
+    const pattern = {'0-0': 'accent', '500-0': 'silent', 'x-1': 'silent'};
+    const expected = [
+      [BeatMode.accent],
+    ];
+    expect(Song.fromJson(const {'beatModes': pattern}).beatModes, expected);
+    expect(
+      CanonicalSong.fromJson(const {
+        'id': 'c1',
+        'title': 'T',
+        'artist': 'A',
+        'baseBeatModes': pattern,
+      }).baseBeatModes,
+      expected,
+    );
+    expect(
+      SongDelta.fromJson(const {'beatModes': pattern}).beatModes,
+      expected,
+    );
+  });
+
   group('BeatMode Enum', () {
     group('Enum Values', () {
       test('has three values: normal, accent, silent', () {

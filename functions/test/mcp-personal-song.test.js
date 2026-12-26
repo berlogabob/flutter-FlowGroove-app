@@ -125,8 +125,8 @@ describe("update_song on a flat personal song", () => {
 
   it("reports not_found for a missing song and requires an id", async () => {
     const { db, writes } = fakeUserDb([FLAT_SONG]);
-    assert.equal((await call(db, { id: "nope", song: { ourKey: "C" } })).result.error, "not_found");
-    assert.match((await call(db, { song: { ourKey: "C" } })).result.error, /id is required/);
+    assert.equal((await call(db, { id: "nope", song: { ourKey: "C" } })).error, "not_found");
+    assert.match((await call(db, { song: { ourKey: "C" } })).error, /id is required/);
     assert.equal(writes.length, 0);
   });
 });
@@ -195,6 +195,31 @@ describe("update_song on a linked (schemaVersion 2) personal song", () => {
     assert.equal(materialized.durationMs, 283000);
     // The legitimate delta field in the same patch still applies.
     assert.equal(delta.ourKey, "Dm");
+  });
+
+  it("saves the user's own key, tempo and Spotify link where the app reads them", async () => {
+    const { db, writes } = fakeUserDb([LINKED_SONG]);
+    const own = { originalKey: "Dm", originalBPM: 120, spotifyUrl: "https://open.spotify.com/track/x" };
+    const out = await call(db, { id: "linked1", song: own });
+
+    const { materialized, delta } = writes.find((w) => w.sub === "songs").v;
+    for (const [field, value] of Object.entries(own)) {
+      assert.equal(delta[field], value, field);
+      assert.equal(materialized[field], value, field);
+    }
+    assert.deepEqual(out.result.warnings, []);
+  });
+
+  it("says so when a field cannot be changed on a linked song, and saves nothing", async () => {
+    const { db, writes } = fakeUserDb([LINKED_SONG]);
+    const out = await call(db, {
+      id: "linked1", song: { isrc: "USMC17446153", spotifyId: "sp", musicbrainzId: "mb" },
+    });
+
+    for (const field of ["isrc", "spotifyId", "musicbrainzId"]) {
+      assert.match(out.result.warnings.join(" | "), new RegExp(`${field} is owned by the canonical song`));
+    }
+    assert.equal(writes.length, 0);
   });
 
   it("does not invent a bandId on a personal song", async () => {

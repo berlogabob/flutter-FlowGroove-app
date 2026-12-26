@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../models/song.dart';
 import '../../utils/chordpro.dart';
+import '../../utils/safe_file_name.dart';
 import '../analytics_service.dart';
 
 /// Exports a song's "our version" as a standard ChordPro `.cho` file and opens
@@ -25,7 +26,7 @@ Future<bool> shareSongChordPro(Song song) async {
 /// text) as a `.cho` file. (#79 — export from the editor menu.)
 Future<bool> shareChordProText(String text, String title) async {
   try {
-    final fileName = '${_sanitize(title)}.cho';
+    final fileName = '${safeFileStem(title, fallback: 'song')}.cho';
     await SharePlus.instance.share(
       ShareParams(
         files: [
@@ -44,9 +45,4 @@ Future<bool> shareChordProText(String text, String title) async {
     debugPrint('ChordPro share failed: $e\n$stackTrace');
     return false;
   }
-}
-
-String _sanitize(String title) {
-  final cleaned = title.trim().replaceAll(RegExp(r'[^\w\s-]'), '').trim();
-  return cleaned.isEmpty ? 'song' : cleaned;
 }

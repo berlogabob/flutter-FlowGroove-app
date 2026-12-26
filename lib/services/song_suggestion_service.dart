@@ -44,7 +44,8 @@ class SongSuggestionService {
   /// [query] - User's search query (minimum 2 characters)
   /// [limit] - Maximum number of suggestions to return
   ///
-  /// Returns list of [SongSuggestion] from all sources.
+  /// Returns list of [SongSuggestion] from all sources. Throws when a source
+  /// failed and nothing at all was found.
   Future<List<SongSuggestion>> getSuggestions({
     required String query,
     int limit = 10,
@@ -63,15 +64,34 @@ class SongSuggestionService {
     // lookupTrackMetadata callable once a match is chosen. This also matches how
     // the feature is documented: matches come from MusicBrainz, tempo from
     // Deezer at enrichment time.
+    // One failing source must not hide what the other found.
+    (Object, StackTrace)? failure;
+    Future<List<SongSuggestion>> attempt(
+      Future<List<SongSuggestion>> search,
+    ) async {
+      try {
+        return await search;
+      } catch (e, stack) {
+        failure ??= (e, stack);
+        return const [];
+      }
+    }
+
     final results = await Future.wait([
-      if (_canonicalRepo != null) _searchCanonical(title, artist),
-      _searchMusicBrainz(title, artist),
+      if (_canonicalRepo != null) attempt(_searchCanonical(title, artist)),
+      attempt(_searchMusicBrainz(title, artist)),
     ]);
 
     // Merge all results
     final allSuggestions = <SongSuggestion>[];
     for (final result in results) {
       allSuggestions.addAll(result);
+    }
+
+    // Nothing found and a source failed: that is not "no such song".
+    final error = failure;
+    if (allSuggestions.isEmpty && error != null) {
+      Error.throwWithStackTrace(error.$1, error.$2);
     }
 
     // Deduplicate and sort
@@ -105,42 +125,38 @@ class SongSuggestionService {
     final canonicalRepo = _canonicalRepo;
     if (canonicalRepo == null) return [];
 
-    try {
-      final query = title.isNotEmpty ? title : artist;
-      final canonicalSongs = await canonicalRepo.search(query: query, limit: 8);
-      final suggestions = <SongSuggestion>[];
+    final query = title.isNotEmpty ? title : artist;
+    final canonicalSongs = await canonicalRepo.search(query: query, limit: 8);
+    final suggestions = <SongSuggestion>[];
 
-      for (final song in canonicalSongs) {
-        final matchResult = FuzzyMatcher.calculateMatchScore(
-          inputTitle: title,
-          inputArtist: artist,
-          targetTitle: song.title,
-          targetArtist: song.artist,
-          targetAlbum: song.album,
+    for (final song in canonicalSongs) {
+      final matchResult = FuzzyMatcher.calculateMatchScore(
+        inputTitle: title,
+        inputArtist: artist,
+        targetTitle: song.title,
+        targetArtist: song.artist,
+        targetAlbum: song.album,
+      );
+
+      if (matchResult.overall >= 0.6) {
+        suggestions.add(
+          SongSuggestion.fromCanonical(
+            id: song.id,
+            title: song.title,
+            artist: song.artist,
+            canonicalSongId: song.id,
+            album: song.album,
+            bpm: song.baseBpm,
+            key: song.baseKey,
+            durationMs: song.durationMs,
+            musicBrainzId: song.musicBrainzId,
+            matchScore: matchResult.overall,
+          ),
         );
-
-        if (matchResult.overall >= 0.6) {
-          suggestions.add(
-            SongSuggestion.fromCanonical(
-              id: song.id,
-              title: song.title,
-              artist: song.artist,
-              canonicalSongId: song.id,
-              album: song.album,
-              bpm: song.baseBpm,
-              key: song.baseKey,
-              durationMs: song.durationMs,
-              musicBrainzId: song.musicBrainzId,
-              matchScore: matchResult.overall,
-            ),
-          );
-        }
       }
-
-      return suggestions;
-    } catch (e) {
-      return [];
     }
+
+    return suggestions;
   }
 
   /// Search MusicBrainz — the primary external source for matches. Keyless and
@@ -150,46 +166,40 @@ class SongSuggestionService {
     String title,
     String artist,
   ) async {
-    try {
-      // Search MusicBrainz
-      final recordings = await _musicBrainz.searchRecording(
-        title: title,
-        artist: artist,
-        limit: 8,
-      );
+    // Search MusicBrainz
+    final recordings = await _musicBrainz.searchRecording(
+      title: title,
+      artist: artist,
+      limit: 8,
+    );
 
-      // Score and filter each recording against the query, exactly like the
-      // other sources — MusicBrainz returns many loose / same-title / foreign
-      // (e.g. Cyrillic) matches that must not be promoted to the top with a
-      // flat score. (#75)
-      final suggestions = <SongSuggestion>[];
-      for (final rec in recordings) {
-        final match = FuzzyMatcher.calculateMatchScore(
-          inputTitle: title,
-          inputArtist: artist,
-          targetTitle: rec.title,
-          targetArtist: rec.artist,
-          targetAlbum: rec.album,
-        );
-        if (match.overall < 0.6) continue;
-        suggestions.add(
-          SongSuggestion.fromMusicBrainz(
-            id: rec.id,
-            title: rec.title,
-            artist: rec.artist,
-            musicBrainzId: rec.id,
-            durationMs: rec.lengthMs,
-            releaseYear: rec.releaseYear,
-            album: rec.album,
-          ).copyWith(matchScore: match.overall),
-        );
-      }
-      return suggestions;
-    } catch (e) {
-      // MusicBrainz errors are expected (rate limits, network, etc.)
-      // Return empty list - not critical
-      return [];
+    // Score and filter each recording against the query, exactly like the
+    // other sources — MusicBrainz returns many loose / same-title / foreign
+    // (e.g. Cyrillic) matches that must not be promoted to the top with a
+    // flat score. (#75)
+    final suggestions = <SongSuggestion>[];
+    for (final rec in recordings) {
+      final match = FuzzyMatcher.calculateMatchScore(
+        inputTitle: title,
+        inputArtist: artist,
+        targetTitle: rec.title,
+        targetArtist: rec.artist,
+        targetAlbum: rec.album,
+      );
+      if (match.overall < 0.6) continue;
+      suggestions.add(
+        SongSuggestion.fromMusicBrainz(
+          id: rec.id,
+          title: rec.title,
+          artist: rec.artist,
+          musicBrainzId: rec.id,
+          durationMs: rec.lengthMs,
+          releaseYear: rec.releaseYear,
+          album: rec.album,
+        ).copyWith(matchScore: match.overall),
+      );
     }
+    return suggestions;
   }
 
   /// Deduplicate suggestions across sources

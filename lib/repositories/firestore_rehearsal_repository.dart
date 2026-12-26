@@ -3,11 +3,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/api_error.dart';
-import '../models/event_kit_merge.dart' show mergeEntries;
 import '../models/rehearsal.dart';
-import '../models/setlist.dart' show jsonEquals;
+import 'doc_patch.dart';
 import 'rehearsal_repository.dart';
-import 'setlist_rehearsal_edit.dart';
 
 class FirestoreRehearsalRepository implements RehearsalRepository {
   FirestoreRehearsalRepository({
@@ -97,9 +95,9 @@ class FirestoreRehearsalRepository implements RehearsalRepository {
   Future<void> saveRehearsal(Rehearsal rehearsal) async {
     try {
       _requireAuth();
-      await _col(
-        rehearsal.bandId,
-      ).doc(rehearsal.id).set(rehearsal.toJson(), SetOptions(merge: true));
+      await _col(rehearsal.bandId)
+          .doc(rehearsal.id)
+          .set(rehearsal.toJson(), SetOptions(merge: true));
     } catch (e, stackTrace) {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }
@@ -112,36 +110,30 @@ class FirestoreRehearsalRepository implements RehearsalRepository {
   }) async {
     final before = original.toJson();
     final after = edited.toJson();
-    var bothChanged = const <String>{};
+    var clashes = const <String>{};
 
-    Map<String, Object?> changes(Map<String, dynamic>? current) {
-      final fields = <String, Object?>{
-        for (final MapEntry(:key, :value) in after.entries)
-          if (!jsonEquals(value, before[key])) key: value,
-        'updatedAt': after['updatedAt'],
-      };
+    Map<String, Object?> changes(Json? current) {
+      final fields = changedFields(before, after)
+        ..['updatedAt'] = after['updatedAt'];
       if (current == null) return fields;
-      bothChanged = {
+      clashes = {
         for (final MapEntry(:key, value: word) in _fieldWords.entries)
-          if (fields.containsKey(key) &&
-              !jsonEquals(current[key], before[key]) &&
-              !jsonEquals(current[key], after[key]))
-            word,
+          if (bothChanged(before[key], after[key], current[key])) word,
       };
       final latest = Rehearsal.fromJson({...current, 'id': edited.id});
       if (fields.containsKey('candidateSlots')) {
-        // A time someone just confirmed cannot be taken away unseen.
+        // A time someone just confirmed cannot be taken away unseen: for this
+        // edit it was not there to be removed.
         final confirmed = latest.confirmedSlotId == original.confirmedSlotId
             ? null
-            : latest.confirmedSlot;
-        fields['candidateSlots'] = mergeEntries(
-          base: _slots(original),
-          ours: [
-            ..._slots(edited),
-            if (confirmed != null &&
-                edited.candidateSlots.every((s) => s.id != confirmed.id))
-              confirmed.toJson(),
+            : latest.confirmedSlotId;
+        final kept = edited.candidateSlots.every((s) => s.id != confirmed);
+        fields['candidateSlots'] = mergeList(
+          base: [
+            for (final slot in _slots(original))
+              if (!kept || slot['id'] != confirmed) slot,
           ],
+          ours: _slots(edited),
           theirs: _slots(latest),
           idOf: (slot) => '${slot['id']}',
         );
@@ -153,12 +145,12 @@ class FirestoreRehearsalRepository implements RehearsalRepository {
         final nowRequired = edited.requiredMemberUids;
         final nowOptional = edited.optionalMemberUids;
         // Someone this edit moved to one list is not left in the other.
-        fields['requiredMemberUids'] = _mergeUids(
+        fields['requiredMemberUids'] = mergeNames(
           wasRequired,
           nowRequired,
           latest.requiredMemberUids,
         )..removeWhere((u) => _added(u, wasOptional, nowOptional));
-        fields['optionalMemberUids'] = _mergeUids(
+        fields['optionalMemberUids'] = mergeNames(
           wasOptional,
           nowOptional,
           latest.optionalMemberUids,
@@ -169,13 +161,13 @@ class FirestoreRehearsalRepository implements RehearsalRepository {
 
     try {
       _requireAuth();
-      await applyEdit(
-        firestore: _firestore,
+      await savePatch(
         doc: _col(edited.bandId).doc(edited.id),
         changes: changes,
+        ask: AskAboutTexts(_textWords, before: before, after: after),
         restore: after,
       );
-      return bothChanged;
+      return clashes;
     } catch (e, stackTrace) {
       throw ApiError.fromException(e, stackTrace: stackTrace);
     }
@@ -188,24 +180,17 @@ class FirestoreRehearsalRepository implements RehearsalRepository {
   static bool _added(String uid, List<String> was, List<String> now) =>
       now.contains(uid) && !was.contains(uid);
 
-  static List<String> _mergeUids(
-    List<String> was,
-    List<String> ours,
-    List<String> theirs,
-  ) => [
-    for (final uid in theirs)
-      if (ours.contains(uid) || !was.contains(uid)) uid,
-    for (final uid in ours)
-      if (!theirs.contains(uid) && !was.contains(uid)) uid,
-  ];
+  static const _textWords = {
+    'title': 'title',
+    'location': 'location',
+    'notes': 'notes',
+  };
 
   // Times and members are merged one by one, so they cannot clash.
   static const _fieldWords = {
-    'title': 'title',
+    ..._textWords,
     'setlistId': 'setlist',
-    'location': 'location',
     'venueType': 'venue',
-    'notes': 'notes',
     'status': 'status',
     'confirmedSlotId': 'confirmed time',
     'responseDeadline': 'deadline',

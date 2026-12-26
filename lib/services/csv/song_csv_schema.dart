@@ -6,11 +6,15 @@
 /// Schema follows the pattern:
 /// - Core fields: title, artist, keys, BPMs, etc.
 /// - Keys are split into components: base, accidental, scale
-/// - Sections: section_{n}_{field} (up to 10 sections)
-/// - Links: link_{n}_{field} (up to 5 links)
+/// - Sections: section_{n}_{field} (10 column sets, more when a song has more)
+/// - Links: link_{n}_{field} (5 column sets, more when a song has more)
 /// - Beat modes: single compact field (metronomePattern)
 /// - Tags: comma-separated string
 library;
+
+import 'dart:math';
+
+import '../../models/metronome_tempo_range.dart';
 
 class SongCsvSchema {
   // Core fields (required)
@@ -59,8 +63,19 @@ class SongCsvSchema {
   // Tags (comma-separated)
   static const String tags = 'tags';
 
-  // Sections (up to 10 sections)
-  static const int maxSections = 10;
+  // The recording, the tuner preset and the version
+  static const String album = 'album';
+  static const String durationMs = 'durationMs';
+  static const String spotifyId = 'spotifyId';
+  static const String musicbrainzId = 'musicbrainzId';
+  static const String isrc = 'isrc';
+  static const String deezerId = 'deezerId';
+  static const String defaultTuningPresetId = 'defaultTuningPresetId';
+  static const String variantType = 'variantType';
+  static const String variantOf = 'variantOf';
+
+  // Sections: at least this many are in every file
+  static const int minSections = 10;
   static const List<String> sectionFields = [
     'name',
     'notes',
@@ -69,8 +84,8 @@ class SongCsvSchema {
     'chart', // ChordPro lyrics+chords for this section
   ];
 
-  // Links (up to 5 links)
-  static const int maxLinks = 5;
+  // Links: at least this many are in every file
+  static const int minLinks = 5;
   static const List<String> linkFields = ['url', 'title', 'type'];
 
   // Beat modes - compact format (single field)
@@ -108,40 +123,27 @@ class SongCsvSchema {
     regularBeats,
     metronomePattern,
     tags,
+    album,
+    durationMs,
+    spotifyId,
+    musicbrainzId,
+    isrc,
+    deezerId,
+    defaultTuningPresetId,
+    variantType,
+    variantOf,
     // Section headers will be generated dynamically
     // Link headers will be generated dynamically
   ];
 
-  /// Generate all possible section headers
-  static List<String> getSectionHeaders() {
-    final headers = <String>[];
-    for (int i = 1; i <= maxSections; i++) {
-      for (final field in sectionFields) {
-        headers.add('section_${i}_$field');
-      }
-    }
-    return headers;
-  }
-
-  /// Generate all possible link headers
-  static List<String> getLinkHeaders() {
-    final headers = <String>[];
-    for (int i = 1; i <= maxLinks; i++) {
-      for (final field in linkFields) {
-        headers.add('link_${i}_$field');
-      }
-    }
-    return headers;
-  }
-
-  /// Get all headers including dynamic ones
-  static List<String> getAllHeaders() {
-    final headers = <String>[];
-    headers.addAll(allHeaders);
-    headers.addAll(getSectionHeaders());
-    headers.addAll(getLinkHeaders());
-    return headers;
-  }
+  /// All headers for songs with up to [sections] sections and [links] links.
+  static List<String> getAllHeaders({int sections = 0, int links = 0}) => [
+    ...allHeaders,
+    for (var i = 1; i <= max(sections, minSections); i++)
+      for (final field in sectionFields) 'section_${i}_$field',
+    for (var i = 1; i <= max(links, minLinks); i++)
+      for (final field in linkFields) 'link_${i}_$field',
+  ];
 
   static String getExportHeader(String canonicalHeader) =>
       exportLabels[canonicalHeader] ?? canonicalHeader;
@@ -154,8 +156,17 @@ class SongCsvSchema {
     final alias = _coreAliases[normalized];
     if (alias != null) return alias;
 
-    for (final canonical in <String>[...getAllHeaders(), originalKey, ourKey]) {
+    for (final canonical in <String>[...allHeaders, originalKey, ourKey]) {
       if (_normalizeHeader(canonical) == normalized) return canonical;
+    }
+
+    final numbered = RegExp(r'^(section|link)([1-9]\d{0,2})([a-z]+)$')
+        .firstMatch(normalized);
+    if (numbered != null) {
+      final group = numbered.group(1)!;
+      final field = numbered.group(3)!;
+      final fields = group == 'section' ? sectionFields : linkFields;
+      if (fields.contains(field)) return '${group}_${numbered.group(2)}_$field';
     }
 
     final beatMode = RegExp(r'^beatmode(\d+)(\d+)$').firstMatch(normalized);
@@ -171,36 +182,18 @@ class SongCsvSchema {
       .toLowerCase()
       .replaceAll(RegExp('[^a-z0-9]'), '');
 
-  /// Validate a header name against the schema
-  static bool isValidHeader(String header) {
-    if (allHeaders.contains(header)) return true;
+  // A spreadsheet runs a cell that starts with one of these as a formula; an
+  // apostrophe in front keeps it text. Apostrophes before it are counted too,
+  // so that a cell comes back exactly as it was.
+  static final _formula = RegExp(r"^'*[=+\-@\t\r]");
 
-    // Allow legacy single-field key headers for backward compatibility
-    if (header == originalKey || header == ourKey) return true;
+  static String escapeCell(String cell) =>
+      _formula.hasMatch(cell) ? "'$cell" : cell;
 
-    // Allow legacy beat mode headers for backward compatibility
-    if (header.startsWith('beatMode_')) return true;
-
-    // Check section headers: section_{n}_{field}
-    final sectionMatch = RegExp(r'^section_(\d+)_(\w+)$').firstMatch(header);
-    if (sectionMatch != null) {
-      final sectionNum = int.tryParse(sectionMatch.group(1)!) ?? 0;
-      final field = sectionMatch.group(2)!;
-      return sectionNum >= 1 &&
-          sectionNum <= maxSections &&
-          sectionFields.contains(field);
-    }
-
-    // Check link headers: link_{n}_{field}
-    final linkMatch = RegExp(r'^link_(\d+)_(\w+)$').firstMatch(header);
-    if (linkMatch != null) {
-      final linkNum = int.tryParse(linkMatch.group(1)!) ?? 0;
-      final field = linkMatch.group(2)!;
-      return linkNum >= 1 && linkNum <= maxLinks && linkFields.contains(field);
-    }
-
-    return false;
-  }
+  static String unescapeCell(String cell) =>
+      cell.startsWith("'") && _formula.hasMatch(cell)
+      ? cell.substring(1)
+      : cell;
 
   /// Encode beat modes to compact string format.
   /// Format: "{{4,2},{[1,0,0,0],[1,0,0,0]}}"
@@ -323,11 +316,11 @@ class SongCsvSchema {
 
 /// Validation rules for CSV data
 class SongCsvValidation {
-  /// Validate BPM value (must be integer between 40-300)
+  /// Validate BPM value (a whole number the metronome can play)
   static bool isValidBpm(Object? value) {
     if (value == null || value.toString().isEmpty) return true; // Optional
     final bpm = int.tryParse(value.toString());
-    return bpm != null && bpm >= 40 && bpm <= 300;
+    return bpm != null && MetronomeTempoRange.contains(bpm);
   }
 
   /// Validate key base (A-G)

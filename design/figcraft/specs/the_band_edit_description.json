@@ -1,7 +1,7 @@
 {
   "name": "The band: Edit Description",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/bands/the_band_screen.dart:391",
+  "source": "lib/screens/bands/the_band_screen.dart:385",
   "slot": 11,
   "modal": "dialog",
   "body": [

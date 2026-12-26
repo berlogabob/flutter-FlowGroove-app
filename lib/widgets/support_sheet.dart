@@ -3,10 +3,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/analytics_service.dart';
 import '../services/telegram_service.dart';
+import '../utils/snackbar.dart';
 import 'app_sheet.dart';
 
-/// Support contact menu. One-way links only — no backend, no cost.
-/// Extend by adding another ListTile (e.g. Email, GitHub issue).
+/// Support menu: one-way links only. Add a ListTile for another channel.
 void showSupportSheet(BuildContext context, {String? appVersion}) {
   final greeting =
       'Hi FlowGroove support 👋'
@@ -25,9 +25,10 @@ void showSupportSheet(BuildContext context, {String? appVersion}) {
             onTap: () {
               Navigator.pop(sheetContext);
               AnalyticsService.logSupportContacted(channel: 'telegram');
-              launchUrl(
+              _openSupport(
+                context,
+                'Telegram',
                 Uri.parse(TelegramService.botLink()),
-                mode: LaunchMode.externalApplication,
               );
             },
           ),
@@ -38,11 +39,12 @@ void showSupportSheet(BuildContext context, {String? appVersion}) {
             onTap: () {
               Navigator.pop(sheetContext);
               AnalyticsService.logSupportContacted(channel: 'whatsapp');
-              launchUrl(
+              _openSupport(
+                context,
+                'WhatsApp',
                 Uri.parse(
                   'https://wa.me/351913436987?text=${Uri.encodeComponent(greeting)}',
                 ),
-                mode: LaunchMode.externalApplication,
               );
             },
           ),
@@ -50,4 +52,17 @@ void showSupportSheet(BuildContext context, {String? appVersion}) {
       ),
     ),
   );
+}
+
+/// Opens a support chat, and says so when the device cannot.
+Future<void> _openSupport(BuildContext context, String name, Uri url) async {
+  var opened = false;
+  try {
+    opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    debugPrint('Support link failed: $e');
+  }
+  if (!opened && context.mounted) {
+    showAppSnackBar(context, 'Could not open $name.', error: true);
+  }
 }

@@ -12,9 +12,10 @@ import '../../models/setlist_break_type.dart';
 import '../../models/song.dart';
 import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
+import '../../repositories/doc_patch.dart' show jsonEquals;
 import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
-import '../../utils/confirmed_write.dart';
+import '../../services/save_state.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_sheet.dart';
@@ -487,9 +488,8 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       return;
     }
 
-    // Whatever the user left alone is passed on exactly as stored. A tidied-up
-    // copy (trimmed text, refreshed song titles) would count as a change and
-    // be saved over a bandmate's.
+    // What the user left alone is passed on exactly as stored: a tidied-up copy
+    // would count as a change and be saved over a bandmate's.
     final storedItems = widget.setlist?.effectiveItems ?? const [];
     final itemsUntouched = jsonEquals(
       [for (final item in _selectedItems) item.toJson()],
@@ -527,16 +527,21 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
 
     setState(() => _isSaving = true);
     try {
-      // Await the backend ack with a deadline: on a flaky network the write
-      // future can hang while the write sits in the local queue — say
-      // "queued", never a false "saved".
-      final ack = await awaitServerAck(
-        _writeSetlist(
-          setlist,
-          bandId: _isBandScope ? bandId : null,
-          uid: user.uid,
-        ),
+      // Also watches a save that hangs, and keeps the text of a refused one.
+      final kind = _isBandScope ? 'Band setlist' : 'Setlist';
+      final to = _isBandScope ? bandId : null;
+      final saves = ref.read(savesProvider.notifier);
+      final result = await saves.save(
+        account: user.uid,
+        id: _saveId,
+        what: '$kind "${setlist.name}"',
+        text: _textToKeep(setlist),
+        write: _setlistWrite(setlist, bandId: to, uid: user.uid),
       );
+      if (result.state == SaveState.notSaved) {
+        if (mounted) showAppSnackBar(context, result.message, error: true);
+        return;
+      }
 
       await AnalyticsService.logSetlistCreatedFromSetlist(setlist);
       await AnalyticsService.logSetlistSaved(
@@ -553,14 +558,8 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       }
 
       // Show snackbar
-      showAppSnackBar(
-        context,
-        ack == WriteAck.queued
-            ? 'No connection — "${setlist.name}" is queued and will sync '
-                  "when you're back online"
-            : '${_isBandScope ? 'Band setlist' : 'Setlist'} "${setlist.name}" '
-                  '${_isEditing ? 'updated' : 'created'}$_mergeNote',
-      );
+      final synced = result.state == SaveState.synced;
+      showAppSnackBar(context, '${result.message}${synced ? _mergeNote : ''}');
 
       // Clear unsaved changes flag after successful save
       setState(() => _hasUnsavedChanges = false);
@@ -572,12 +571,13 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         Navigator.pop(context);
       }
     } catch (error) {
+      // Not the server's answer, which [Saves] reports: something went wrong
+      // around the save. The form stays open with everything in it, and
+      // saving again is safe.
       if (!mounted) return;
       showAppSnackBar(
         context,
-        _isBandScope
-            ? 'Could not save the shared setlist. Check your band permissions and try again.'
-            : userMessage(error, what: 'Could not save the setlist.'),
+        userMessage(error, what: 'Could not save the setlist.'),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -609,68 +609,83 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
         widget.setlist;
   }
 
-  /// Writes the form. An edit is applied on top of the newest stored copy:
-  /// saving the copy this form opened with used to put back the running
-  /// order, venue and notes as they were then, erasing whatever a bandmate
-  /// saved in the meantime.
+  /// Writes the form. Of an edit only what differs from the copy this form
+  /// opened with, on top of the newest stored one: whatever a bandmate saved in
+  /// the meantime stays, and a text both changed is asked about.
   ///
   /// Both writes are started before either is awaited so that, offline, they
   /// enter Firestore's queue together and in order.
-  Future<void> _writeSetlist(
-    Setlist edited, {
+  ///
+  /// Everything is read from the form here; the returned write can also run
+  /// again after the form is closed.
+  Future<void> Function() _setlistWrite(
+    Setlist setlist, {
     required String? bandId,
     required String uid,
   }) {
     final service = ref.read(firestoreProvider);
     final original = widget.setlist;
     final latest = _latestStored(bandId);
-    final setlist = original != null && latest != null
-        ? edited.rebasedOn(latest, original: original)
-        : edited;
-    final bothChanged = original != null && latest != null
-        ? edited.conflictsWith(latest, original: original)
-        : const <String>{};
-    _mergeNote = bothChanged.isEmpty
-        ? _noteFor(original, latest, bandId)
-        : '. ${bothChangedMessage(bothChanged)}';
+    _mergeNote = _noteFor(original, latest, bandId);
     // Only an edit of a setlist that is still there is saved by field; a new
     // or deleted one has nothing to be put on top of.
     final repository = ref.read(setlistRepositoryProvider);
     final isStored =
         original != null && latest != null && !_deletedMeanwhile(bandId);
-    final Future<void> body;
-    if (isStored) {
-      body = repository
-          .saveSetlistEdit(setlist, original: latest, uid: uid)
-          .then((result) {
-            final all = {...bothChanged, ...result.bothChanged};
-            if (all.isNotEmpty) _mergeNote = '. ${bothChangedMessage(all)}';
-          });
-    } else {
-      body = bandId != null
-          ? service.saveBandSetlist(setlist, bandId)
-          : service.saveSetlist(setlist, uid: uid);
-    }
     final roster = _rosterToSave(bandId);
-    if (roster == null) return body;
-    final Future<void> people = isStored
-        ? repository.editEventKitArea(
-            setlistId: setlist.id,
-            area: 'people',
-            before: original.eventKit ?? const EventKit(),
-            after: _eventKit ?? const EventKit(),
-            bandId: bandId,
-            uid: uid,
-          )
-        : service.updateEventKitArea(
-            setlistId: setlist.id,
-            area: 'people',
-            value: [for (final p in roster) p.toJson()],
-            bandId: bandId,
-            uid: uid,
-          );
-    return Future.wait([body, people]);
+    final kit = _eventKit ?? const EventKit();
+    return () {
+      final Future<void> body;
+      if (isStored) {
+        body = repository
+            .saveSetlistEdit(setlist, original: original, uid: uid)
+            .then((result) {
+              final both = result.bothChanged;
+              if (both.isNotEmpty) _mergeNote = '. ${bothChangedMessage(both)}';
+            });
+      } else {
+        body = bandId != null
+            ? service.saveBandSetlist(setlist, bandId)
+            : service.saveSetlist(setlist, uid: uid);
+      }
+      if (roster == null) return body;
+      final Future<void> people = isStored
+          ? repository.editEventKitArea(
+              setlistId: setlist.id,
+              area: 'people',
+              before: original.eventKit ?? const EventKit(),
+              after: kit,
+              bandId: bandId,
+              uid: uid,
+            )
+          : service.updateEventKitArea(
+              setlistId: setlist.id,
+              area: 'people',
+              value: [for (final p in roster) p.toJson()],
+              bandId: bandId,
+              uid: uid,
+            );
+      return allWrites([body, people]);
+    };
   }
+
+  final _saveId = const Uuid().v4();
+
+  /// The setlist as text, for the user to copy if the server refuses it.
+  static String _textToKeep(Setlist setlist) => [
+    setlist.name,
+    ?setlist.description,
+    if (setlist.eventDateTime case final date?)
+      DateFormat('d MMM yyyy, HH:mm').format(date),
+    ?setlist.eventLocation,
+    for (final item in setlist.effectiveItems)
+      if (item.isBreak)
+        '- ${item.breakLabel ?? 'Break'}'
+      else
+        '- ${item.songTitle ?? 'Unavailable song'}',
+    for (final person in setlist.eventKit?.people ?? const <EventPerson>[])
+      person.name,
+  ].join('\n');
 
   /// Appended to the "updated" message when this save had to be combined
   /// with someone else's: empty when nobody else touched the setlist.
@@ -903,31 +918,36 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                     ),
                   ],
                   const SizedBox(height: MonoPulseSpacing.xxl),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Songs (${_selectedItems.where((i) => !i.isBreak).length})',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton.icon(
-                            onPressed: _addBreak,
-                            icon: const Icon(Icons.horizontal_rule),
-                            label: const Text('Break'),
-                          ),
-                          TextButton.icon(
-                            onPressed: availableSongsAsync.isLoading
-                                ? null
-                                : _showSongPicker,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add'),
-                          ),
-                        ],
-                      ),
-                    ],
+                  // With large text the buttons move to their own line.
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Songs (${_selectedItems.where((i) => !i.isBreak).length})',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton.icon(
+                              onPressed: _addBreak,
+                              icon: const Icon(Icons.horizontal_rule),
+                              label: const Text('Break'),
+                            ),
+                            TextButton.icon(
+                              onPressed: availableSongsAsync.isLoading
+                                  ? null
+                                  : _showSongPicker,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Add'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: MonoPulseSpacing.sm),
                   if (availableSongsAsync.hasError) ...[

@@ -66,6 +66,7 @@ void main() {
     expect(find.text('Setlists'), findsOneWidget);
     expect(find.text('Library source'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
   });
 
   testWidgets('switches to the setlists tab directly', (tester) async {

@@ -1,6 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/event_access.dart';
 import '../models/event_kit.dart';
@@ -113,9 +119,12 @@ class EventView {
     this.runningOrderItems,
     this.baseFingerprint,
     this.liveSessionId,
+    this.copiedAt,
   });
 
-  factory EventView.fromMap(Map<String, dynamic> map) {
+  /// [copiedAt] marks a copy kept on this device. It is for reading only: a
+  /// change made on it could overwrite newer work of the band.
+  factory EventView.fromMap(Map<String, dynamic> map, {DateTime? copiedAt}) {
     final viewer = _map(map['viewer']);
     final runningOrder = _map(map['runningOrder']);
     final fingerprint = runningOrder['baseFingerprint'];
@@ -132,9 +141,10 @@ class EventView {
       name: map['name'] as String? ?? '',
       access: sanitizeAccess({
         for (final e in _map(viewer['access']).entries)
-          if (e.value is String) e.key: e.value as String,
+          if (e.value is String)
+            e.key: copiedAt == null ? e.value as String : EventAccessLevel.view,
       }),
-      canSuggest: viewer['canSuggest'] as bool? ?? false,
+      canSuggest: copiedAt == null && (viewer['canSuggest'] as bool? ?? false),
       viewerName: viewer['name'] as String? ?? '',
       eventDateTime: DateTime.tryParse(map['eventDateTime'] as String? ?? ''),
       eventLocation: map['eventLocation'] as String?,
@@ -152,9 +162,19 @@ class EventView {
       runningOrderReady: isReady,
       runningOrderItems: isReady ? runningItems : null,
       baseFingerprint: isReady ? fingerprint : null,
-      liveSessionId: map['liveSessionId'] as String?,
+      liveSessionId: copiedAt == null ? map['liveSessionId'] as String? : null,
+      copiedAt: copiedAt,
     );
   }
+
+  /// When this copy was made; null when it came from the server just now.
+  final DateTime? copiedAt;
+
+  /// What to tell the reader of a copy; null when this is not one.
+  String? get copyNote => copiedAt == null
+      ? null
+      : 'Could not load the latest version. This is your copy from '
+            '${DateFormat('d MMM yyyy, HH:mm').format(copiedAt!.toLocal())}.';
 
   final String? bandId;
   final String? ownerUid;
@@ -330,13 +350,22 @@ class EventSharePage {
 }
 
 class EventShareService {
-  EventShareService({this._functions, this._invoker});
+  EventShareService({
+    this._functions,
+    this._invoker,
+    String? Function()? account,
+  }) : _account = account ?? _signedInAccount;
 
   // Resolved on first use, not in the initializer: touching
   // FirebaseFunctions.instance needs an initialized Firebase app, which a unit
   // test supplying its own invoker has no reason to stand up.
   final FirebaseFunctions? _functions;
   final CallableInvoker? _invoker;
+
+  /// Whose copies are used: the signed-in user's id, null when signed out.
+  final String? Function() _account;
+
+  static String? _signedInAccount() => FirebaseAuth.instance.currentUser?.uid;
 
   static final _options = HttpsCallableOptions(
     timeout: const Duration(seconds: 30),
@@ -408,19 +437,129 @@ class EventShareService {
 
   /// The one read path: a share [token], or a signed-in member/guest asking for
   /// [bandId]/[setlistId].
+  ///
+  /// When no answer comes, returns the copy of the last answer on this device,
+  /// if there is one (see [EventView.copiedAt]). A refusal deletes that copy.
   Future<EventView> getEventView({
     String? token,
     String? bandId,
     String? ownerUid,
     String? setlistId,
   }) async {
-    final out = await _call('getEventView', {
-      'token': token,
-      'bandId': bandId,
-      'ownerUid': ownerUid,
-      'setlistId': setlistId,
-    });
-    return EventView.fromMap(out);
+    final copies = _copiesKey();
+    // Hashed: a link opens the event, so it is not written to the device.
+    final link = sha256
+        .convert(utf8.encode(jsonEncode([token, bandId, ownerUid, setlistId])))
+        .toString();
+    final Map<String, dynamic> out;
+    try {
+      out = await _call('getEventView', {
+        'token': token,
+        'bandId': bandId,
+        'ownerUid': ownerUid,
+        'setlistId': setlistId,
+      });
+    } on FirebaseFunctionsException catch (e) {
+      if (_refusals.contains(e.code)) {
+        await _saveCopy(copies, link, null);
+      } else if (_noAnswer.contains(e.code)) {
+        final copy = await _readCopy(copies, link);
+        if (copy != null) return copy;
+      }
+      rethrow;
+    }
+    final view = EventView.fromMap(out);
+    // Not awaited: slow storage must not hold up the event.
+    unawaited(_saveCopy(copies, link, out));
+    return view;
+  }
+
+  /// The server refusing the link itself; see functions/src/events.js.
+  static const _refusals = {
+    'permission-denied',
+    'not-found',
+    'invalid-argument',
+  };
+
+  /// No network, as each platform reports it: a browser says "internal", an
+  /// iPhone may say "unknown".
+  static const _noAnswer = {
+    'unavailable',
+    'deadline-exceeded',
+    'internal',
+    'unknown',
+  };
+
+  /// Enough for the gigs ahead, and small enough for a browser's storage.
+  static const _maxCopies = 10;
+
+  static String _keyFor(String? account) => 'event_copies.${account ?? ''}';
+
+  /// Where this account's copies are; null when that cannot be told.
+  String? _copiesKey() {
+    try {
+      return _keyFor(_account());
+    } catch (e) {
+      debugPrint('No event copies: $e');
+      return null;
+    }
+  }
+
+  /// Erases the copies of [account], for sign-out.
+  static Future<void> clearCopies(String account) async =>
+      (await SharedPreferences.getInstance()).remove(_keyFor(account));
+
+  static Map<String, dynamic> _decodeCopies(String? raw) {
+    if (raw == null) return {};
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<EventView?> _readCopy(String? copies, String link) async {
+    if (copies == null) return null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final copy = _decodeCopies(prefs.getString(copies))[link];
+      if (copy is! Map) return null;
+      return EventView.fromMap(
+        Map<String, dynamic>.from(copy['view'] as Map),
+        copiedAt: DateTime.parse(copy['at'] as String),
+      );
+    } catch (e) {
+      debugPrint('Could not read the event copy: $e');
+      return null;
+    }
+  }
+
+  /// Keeps [view] as the newest copy, or deletes the copy when it is null.
+  /// Never fails: the event was already read, or refused.
+  Future<void> _saveCopy(
+    String? copies,
+    String link,
+    Map<String, dynamic>? view,
+  ) async {
+    if (copies == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // Someone may have signed out meanwhile; their copies are erased by then.
+      if (view != null && _copiesKey() != copies) return;
+      final all = _decodeCopies(prefs.getString(copies))..remove(link);
+      if (view != null) {
+        all[link] = {
+          'at': DateTime.now().toUtc().toIso8601String(),
+          'view': view,
+        };
+      }
+      while (all.length > _maxCopies) {
+        all.remove(all.keys.first);
+      }
+      await prefs.setString(copies, jsonEncode(all));
+    } catch (e) {
+      debugPrint('Could not keep the event copy: $e');
+    }
   }
 
   /// Binds a share link to the signed-in account — the link → sign in → edit

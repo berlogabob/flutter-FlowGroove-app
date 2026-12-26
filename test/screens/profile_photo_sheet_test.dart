@@ -1,12 +1,16 @@
 import 'dart:async';
-import 'dart:io' show HttpClient, HttpClientRequest;
+import 'dart:io';
 
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/theme/mono_pulse_theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mockito/mockito.dart';
 
 import '../design_render/fixtures.dart';
+import '../helpers/fake_firestore.dart';
+import '../helpers/mocks.mocks.dart';
 import '../helpers/routed_test_harness.dart';
 
 class _HangingHttpClient extends Fake implements HttpClient {
@@ -127,5 +131,109 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Choose from Gallery'), findsNothing);
+  });
+
+  testWidgets('a photo that cannot be removed says so and offers a retry', (
+    tester,
+  ) async {
+    await _openSheet(tester); // No Firebase here: the removal fails.
+    await tester.tap(find.text('Remove Photo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not remove the photo.'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not remove the photo.'), findsOneWidget);
+  });
+
+  testWidgets('the avatar is a named button for a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpRoutedTestApp(
+      tester,
+      initialLocation: '/main/profile',
+      overrides: renderOverrides(key: 'profile'),
+      productionRoutes: true,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Change profile photo')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a picture left on the phone is not shown as this user', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('profile');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/profile_photo.jpg').writeAsBytesSync([1, 2, 3]);
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => dir.path,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await tester.runAsync(() async {
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/main/profile',
+        overrides: renderOverrides(key: 'profile'),
+        productionRoutes: true,
+      );
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await tester.pump();
+    });
+    expect(
+      tester
+          .widget<CircleAvatar>(find.byType(CircleAvatar).first)
+          .backgroundImage,
+      isNull,
+    );
+  });
+
+  testWidgets('a name changed offline says where it is', (tester) async {
+    final user = MockUser();
+    when(user.uid).thenReturn('test-user-id');
+    final auth = MockFirebaseAuth();
+    when(auth.currentUser).thenReturn(user);
+    final firestore = FakeFirestore()..offline = true;
+    await pumpRoutedTestApp(
+      tester,
+      initialLocation: '/main/profile',
+      overrides: [
+        for (final o in renderOverrides(key: 'profile'))
+          if (!{
+            firebaseAuthProvider,
+            firebaseFirestoreProvider,
+          }.contains((o as dynamic).origin))
+            o,
+        firebaseAuthProvider.overrideWithValue(auth),
+        firebaseFirestoreProvider.overrideWithValue(firestore),
+      ],
+      productionRoutes: true,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit name'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'Riley Two');
+    await tester.tap(find.byTooltip('Save name'));
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump();
+    expect(firestore.docs['users/test-user-id'], {'displayName': 'Riley Two'});
+    expect(
+      find.text(
+        'Your name is saved on this phone. It will sync when you are online.',
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 30));
   });
 }

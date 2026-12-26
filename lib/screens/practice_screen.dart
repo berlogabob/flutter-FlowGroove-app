@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/metronome_session.dart';
-import '../models/song.dart';
 import '../providers/data/data_providers.dart';
 import '../providers/homework_provider.dart';
 import '../providers/practice_stats_provider.dart';
@@ -23,17 +22,25 @@ class PracticeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final stats =
-        ref.watch(practiceStatsProvider).asData?.value ?? PracticeStats.empty;
+    final statsAsync = ref.watch(practiceStatsProvider);
+    final stats = statsAsync.asData?.value ?? PracticeStats.empty;
     final sessionsAsync = ref.watch(practiceSessionsProvider);
     final homeworkAsync = ref.watch(myHomeworkProvider);
     final songsAsync = ref.watch(songsProvider);
-    final titles = {
-      for (final s in songsAsync.value ?? const <Song>[]) s.id: s.title,
+    // Band songs are not in the personal library: they go by the title stored
+    // with the newest session (the list is newest first).
+    final titles = <String, String>{
+      if (sessionsAsync.value case final sessions?)
+        for (final s in sessions.reversed)
+          if (s.songId case final id?)
+            if (s.songTitle?.trim() case final title? when title.isNotEmpty)
+              id: title,
+      if (songsAsync.value case final songs?)
+        for (final s in songs) s.id: s.title,
     };
-    final missingTitle = songsAsync.hasError
+    final missingTitle = songsAsync.hasError || sessionsAsync.hasFailed
         ? 'Song unavailable'
-        : songsAsync.hasValue
+        : songsAsync.hasValue && sessionsAsync.hasValue
         ? 'Removed song'
         : 'Loading song…';
 
@@ -50,7 +57,14 @@ class PracticeScreen extends ConsumerWidget {
             label: const Text('Start practice'),
           ),
           const SizedBox(height: MonoPulseSpacing.lg),
-          const PracticeDashboardCard(tappable: false),
+          if (statsAsync.hasFailed)
+            ..._failed(
+              context,
+              'Unable to load practice',
+              () => ref.invalidate(practiceStatsProvider),
+            )
+          else
+            const PracticeDashboardCard(tappable: false),
           if (!stats.isEmptyWeek) ...[
             const SizedBox(height: MonoPulseSpacing.lg),
             _sectionTitle(context, 'Practice time by song'),
@@ -62,7 +76,12 @@ class PracticeScreen extends ConsumerWidget {
           ],
           const SizedBox(height: MonoPulseSpacing.lg),
           _sectionTitle(context, 'Homework'),
-          ...homeworkAsync.when<List<Widget>>(
+          ..._list(
+            context,
+            homeworkAsync,
+            loading: 'Loading homework…',
+            failed: 'Unable to load homework',
+            retry: () => ref.invalidate(myHomeworkProvider),
             data: (homework) => homework.isEmpty
                 ? [
                     _quietText(
@@ -74,17 +93,6 @@ class PracticeScreen extends ConsumerWidget {
                     for (final item in homework.take(10))
                       _homeworkRow(context, item),
                   ],
-            loading: () => [_quietText(context, 'Loading homework…')],
-            error: (_, _) => [
-              _quietText(context, 'Unable to load homework'),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => ref.invalidate(myHomeworkProvider),
-                  child: const Text('Retry'),
-                ),
-              ),
-            ],
           ),
           const SizedBox(height: MonoPulseSpacing.lg),
           _sectionTitle(context, 'Tools'),
@@ -114,7 +122,12 @@ class PracticeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: MonoPulseSpacing.lg),
           _sectionTitle(context, 'Recent sessions'),
-          ...sessionsAsync.when<List<Widget>>(
+          ..._list(
+            context,
+            sessionsAsync,
+            loading: 'Loading sessions…',
+            failed: 'Unable to load sessions',
+            retry: () => ref.invalidate(practiceSessionsProvider),
             data: (sessions) => sessions.isEmpty
                 ? [
                     _quietText(
@@ -129,17 +142,6 @@ class PracticeScreen extends ConsumerWidget {
                     titles,
                     missingTitle,
                   ),
-            loading: () => [_quietText(context, 'Loading sessions…')],
-            error: (_, _) => [
-              _quietText(context, 'Unable to load sessions'),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => ref.invalidate(practiceSessionsProvider),
-                  child: const Text('Retry'),
-                ),
-              ),
-            ],
           ),
           const SizedBox(height: 96),
         ],
@@ -180,6 +182,32 @@ class PracticeScreen extends ConsumerWidget {
       ),
     ),
   );
+
+  List<Widget> _failed(BuildContext context, String text, VoidCallback retry) =>
+      [
+        _quietText(context, text),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: retry, child: const Text('Retry')),
+        ),
+      ];
+
+  /// Says that a list failed from the first failure on: `when` alone calls it
+  /// "loading" while Riverpod retries.
+  List<Widget> _list<T>(
+    BuildContext context,
+    AsyncValue<List<T>> list, {
+    required String loading,
+    required String failed,
+    required VoidCallback retry,
+    required List<Widget> Function(List<T> items) data,
+  }) => list.hasFailed
+      ? _failed(context, failed, retry)
+      : list.when(
+          data: data,
+          loading: () => [_quietText(context, loading)],
+          error: (_, _) => _failed(context, failed, retry),
+        );
 
   Widget _homeworkRow(BuildContext context, HomeworkItem item) {
     final due = item.task.dueAt;
@@ -240,12 +268,7 @@ class PracticeScreen extends ConsumerWidget {
         lastDay = day;
         final label = day == DateTime(today.year, today.month, today.day)
             ? 'Today'
-            : day ==
-                  DateTime(
-                    today.year,
-                    today.month,
-                    today.day,
-                  ).subtract(const Duration(days: 1))
+            : day == DateTime(today.year, today.month, today.day - 1)
             ? 'Yesterday'
             : '${day.day}/${day.month}/${day.year}';
         rows.add(
@@ -264,14 +287,11 @@ class PracticeScreen extends ConsumerWidget {
         );
       }
       final snapshot = s.songTitle?.trim();
-      final currentTitle = titles[s.songId];
       final song = s.songId == null
           ? 'Freestyle'
           : snapshot != null && snapshot.isNotEmpty
-          ? currentTitle == null
-                ? '$snapshot · $missingTitle'
-                : snapshot
-          : currentTitle ?? missingTitle;
+          ? snapshot
+          : titles[s.songId] ?? missingTitle;
       rows.add(
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,

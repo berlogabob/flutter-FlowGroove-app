@@ -412,6 +412,7 @@ class _RecordingCard extends ConsumerWidget {
                 SnackBar(
                   content: const Text("Couldn't restore — try again"),
                   backgroundColor: MonoPulseColors.error,
+                  persist: false,
                   action: SnackBarAction(label: 'Retry', onPressed: undo),
                 ),
               );

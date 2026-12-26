@@ -8,10 +8,12 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../models/api_error.dart';
 import '../../models/user.dart';
+import '../../repositories/firestore_timeout.dart';
 import '../../services/analytics_service.dart';
 import '../../services/cache_service.dart';
 import '../../services/secure_storage_service.dart';
 import '../../utils/music_role_icon.dart';
+import '../../utils/snackbar.dart';
 
 /// Provider for the FirebaseAuth instance.
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
@@ -87,12 +89,18 @@ class PendingEventTokenStore {
     await secureStorage.write(key: 'pending_event_token', value: token);
   }
 
-  Future<String?> getAndClearPendingEventToken() async {
-    final token = await secureStorage.read(key: 'pending_event_token');
-    if (token != null) {
+  /// Reading keeps it: only a claim that worked, or was refused for good, may
+  /// [clear] it.
+  Future<String?> getPendingEventToken() =>
+      secureStorage.read(key: 'pending_event_token');
+
+  /// Never throws: a leftover link is no reason to fail what the user did.
+  Future<void> clear() async {
+    try {
       await secureStorage.delete(key: 'pending_event_token');
+    } catch (_) {
+      // Logged by secureStorage.
     }
-    return token;
   }
 }
 
@@ -196,13 +204,26 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
   /// runs once per sign-in instead of on every users/{uid} emission.
   String? _analyticsSyncedUid;
 
+  /// Profiles being made now, by uid: sign-in and the live document may both
+  /// ask for one.
+  final _profileSaves = <String, Future<void>>{};
+  Timer? _profileRetry;
+  int _failedProfileSaves = 0;
+
+  /// The account that is being deleted: its profile must stay gone.
+  String? _deletingUid;
+
   @override
   AsyncValue<AppUser?> build() {
+    ref.onDispose(() => _profileRetry?.cancel());
     final authState = ref.watch(authStateProvider);
 
     return authState.when(
       data: (user) {
-        if (user == null) return const AsyncValue.data(null);
+        if (user == null) {
+          _failedProfileSaves = 0;
+          return const AsyncValue.data(null);
+        }
 
         String displayName = user.displayName ?? '';
         if (displayName.isEmpty) {
@@ -215,10 +236,15 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
         // the AppUser, so avatar/role updates reach all screens without an
         // app restart (#91). While the doc is still loading (or missing),
         // fall back to auth-only data.
-        final data = ref.watch(userDocProvider).asData?.value;
-        _syncAnalytics(user, data);
+        final doc = ref.watch(userDocProvider);
+        final data = doc.asData?.value;
 
         if (data == null) {
+          // Registration makes no profile itself, and any earlier try may have
+          // failed: this is where every account ends up with one.
+          if (doc.hasValue && !doc.isLoading) {
+            unawaited(_ensureUserDocument(user));
+          }
           return AsyncValue.data(
             AppUser(
               uid: user.uid,
@@ -251,22 +277,23 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
         final photoURL =
             (data['photoURL'] as String?) ?? telegramPhotoURL ?? user.photoURL;
 
-        return AsyncValue.data(
-          AppUser(
-            uid: user.uid,
-            email: user.email,
-            displayName: displayName,
-            photoURL: photoURL,
-            accessRole: (data['accessRole'] as String?) ?? 'member',
-            musicRoles: List<String>.from(
-              (data['musicRoles'] as List?) ?? const [],
-            ),
-            systemTags: List<String>.from(
-              (data['systemTags'] as List?) ?? const [],
-            ),
-            createdAt: DateTime.now(),
+        final appUser = AppUser(
+          uid: user.uid,
+          email: user.email,
+          displayName: displayName,
+          photoURL: photoURL,
+          accessRole: (data['accessRole'] as String?) ?? 'member',
+          musicRoles: List<String>.from(
+            (data['musicRoles'] as List?) ?? const [],
           ),
+          systemTags: List<String>.from(
+            (data['systemTags'] as List?) ?? const [],
+          ),
+          bandIds: List<String>.from((data['bandIds'] as List?) ?? const []),
+          createdAt: _createdAt(data['createdAt']),
         );
+        _syncAnalytics(appUser);
+        return AsyncValue.data(appUser);
       },
       loading: () => const AsyncValue.loading(),
       error: (error, stack) {
@@ -277,27 +304,27 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
     );
   }
 
+  /// The app writes an ISO string, other writers a Timestamp.
+  static DateTime _createdAt(Object? value) =>
+      switch (value) {
+        Timestamp() => value.toDate(),
+        String() => DateTime.tryParse(value),
+        _ => null,
+      } ??
+      DateTime.now();
+
   /// Syncs analytics user-properties once per signed-in uid.
-  void _syncAnalytics(User user, Map<String, dynamic>? data) {
-    if (data == null || _analyticsSyncedUid == user.uid) return;
+  void _syncAnalytics(AppUser user) {
+    if (_analyticsSyncedUid == user.uid) return;
     _analyticsSyncedUid = user.uid;
 
-    final bandCount = (data['bandIds'] as List?)?.length ?? 0;
     final analytics = ref.read(analyticsClientProvider);
-    final snapshot = AppUser(
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      photoURL: user.photoURL,
-      accessRole: (data['accessRole'] as String?) ?? 'member',
-      musicRoles: List<String>.from((data['musicRoles'] as List?) ?? const []),
-      systemTags: List<String>.from((data['systemTags'] as List?) ?? const []),
-      bandIds: List.generate(bandCount, (i) => 'band_$i'),
-      createdAt: DateTime.now(),
-    );
     Future(() async {
       try {
-        await analytics.setUserProperties(user: snapshot, bandCount: bandCount);
+        await analytics.setUserProperties(
+          user: user,
+          bandCount: user.bandIds.length,
+        );
       } catch (e) {
         debugPrint('Error setting user properties: $e');
       }
@@ -348,6 +375,8 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
 
       await auth.signOut();
       unawaited(ref.read(analyticsClientProvider).logLogout());
+      // An event link that is still waiting was this person's, not the next's.
+      unawaited(ref.read(pendingEventTokenStoreProvider).clear());
       state = const AsyncValue.data(null);
     } on FirebaseAuthException catch (e, stackTrace) {
       final apiError = _mapFirebaseAuthException(e);
@@ -487,12 +516,20 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
     return credential;
   }
 
-  /// Maps auth failures in [body] to [ApiError] and records them in [state].
+  /// Maps failures of a Google sign-in in [body] to [ApiError] and
+  /// records them in [state].
   Future<T> _guardAuthErrors<T>(Future<T> Function() body) async {
     try {
       return await body();
     } on FirebaseAuthException catch (e, stackTrace) {
-      final apiError = _mapFirebaseAuthException(e);
+      // Google has no password to get wrong: the code means its answer was
+      // rejected.
+      final apiError = e.code == 'invalid-credential'
+          ? ApiError.auth(
+              message: 'Google sign-in did not work. Please try again.',
+              exception: e,
+            )
+          : _mapFirebaseAuthException(e);
       state = AsyncValue.error(apiError, stackTrace);
       throw apiError;
     } on ApiError {
@@ -504,45 +541,93 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
     }
   }
 
-  /// Ensures a Firestore user document exists for [user], creating a default
-  /// one (accessRole `member`) on first social sign-in.
+  /// Makes the default profile (accessRole `member`) when [user] has none.
+  /// Never throws: after a failure the user is told and it is tried again until
+  /// it works.
   Future<void> _ensureUserDocument(User? user) async {
     if (user == null) return;
+    await (_profileSaves[user.uid] ??= _saveMissingProfile(user)
+        .whenComplete(() {
+          _profileSaves.remove(user.uid);
+        }));
+  }
+
+  Future<void> _saveMissingProfile(User user) async {
     final firestore = _readFirestoreIfAvailable();
-    if (firestore == null) return;
+    if (firestore == null || user.uid == _deletingUid) return;
+    _profileRetry?.cancel();
     try {
       final docRef = firestore.collection('users').doc(user.uid);
-      final doc = await docRef.get();
-      if (doc.exists) return;
-
-      final fallbackName = user.email?.split('@').first;
-      final appUser = AppUser(
-        uid: user.uid,
-        email: user.email,
-        displayName: (user.displayName?.isNotEmpty ?? false)
-            ? user.displayName
-            : (fallbackName?.isNotEmpty ?? false)
-            ? fallbackName
-            : 'User',
-        photoURL: user.photoURL,
-        createdAt: DateTime.now(),
-      );
-      await docRef.set(appUser.toJson());
+      // A transaction asks the server, so a profile that is only missing on
+      // this phone is never replaced.
+      await firestore
+          .runTransaction((transaction) async {
+            if ((await transaction.get(docRef)).exists) return;
+            // Fails when the account was deleted on another device.
+            await user.reload();
+            final fallbackName = user.email?.split('@').first;
+            transaction.set(
+              docRef,
+              AppUser(
+                uid: user.uid,
+                email: user.email,
+                displayName: (user.displayName?.isNotEmpty ?? false)
+                    ? user.displayName
+                    : (fallbackName?.isNotEmpty ?? false)
+                    ? fallbackName
+                    : 'User',
+                photoURL: user.photoURL,
+                createdAt: DateTime.now(),
+              ).toJson(),
+            );
+          })
+          .timeout(const Duration(seconds: 10));
+      if (_failedProfileSaves > 0) {
+        _failedProfileSaves = 0;
+        showGlobalSnackBar('Your profile is ready.');
+      }
     } catch (e) {
       debugPrint('Error ensuring user document: $e');
+      if (e is FirebaseAuthException &&
+          const {
+            'user-not-found',
+            'user-disabled',
+            'user-token-expired',
+          }.contains(e.code)) {
+        return;
+      }
+      if (!ref.mounted ||
+          ref.read(firebaseAuthProvider).currentUser?.uid != user.uid) {
+        return;
+      }
+      if (_failedProfileSaves++ == 0) {
+        showGlobalSnackBar(
+          'Your profile is not ready yet. The app keeps trying.',
+          error: true,
+        );
+      }
+      _profileRetry = Timer(
+        Duration(
+          seconds: _failedProfileSaves > 5 ? 60 : 2 * _failedProfileSaves,
+        ),
+        () => _ensureUserDocument(user),
+      );
     }
   }
 
-  /// Checks for a pending join code stored before login redirect.
-  ///
-  /// Returns the join code if one was stored, null otherwise.
-  /// Clears the stored code after retrieving it.
-  static Future<String?> getAndClearPendingJoinCode() async {
-    final code = await secureStorage.read(key: 'pending_join_code');
-    if (code != null) {
-      await secureStorage.delete(key: 'pending_join_code');
+  /// Runs [delete], which deletes this account on the server, without putting
+  /// back the profile that disappears meanwhile.
+  Future<void> whileDeletingAccount(Future<void> Function() delete) async {
+    final user = _readFirebaseAuthOrThrow().currentUser;
+    _deletingUid = user?.uid;
+    _profileRetry?.cancel();
+    try {
+      await delete();
+    } catch (_) {
+      _deletingUid = null;
+      unawaited(_ensureUserDocument(user));
+      rethrow;
     }
-    return code;
   }
 
   /// Creates a new user with email and password.
@@ -605,14 +690,16 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
     }
 
     try {
-      await firestore
-          .collection('users')
-          .doc(user.uid)
-          .set(fields, SetOptions(merge: true));
+      await withFirestoreTimeout(
+        'updateUserDoc',
+        () => firestore
+            .collection('users')
+            .doc(user.uid)
+            .set(fields, SetOptions(merge: true)),
+      );
     } catch (e, stackTrace) {
-      final apiError = ApiError.fromException(e, stackTrace: stackTrace);
-      state = AsyncValue.error(apiError, stackTrace);
-      throw apiError;
+      // Not in [state]: the user is still signed in, and may try again.
+      throw ApiError.fromException(e, stackTrace: stackTrace);
     }
   }
 
@@ -639,26 +726,21 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
 
   /// Updates the user's display name.
   ///
-  /// Updates both Firebase Auth and Firestore.
+  /// The profile name is the one the app shows. The name in Firebase Auth is
+  /// only its fallback, so nobody waits for that.
   ///
   /// Throws [ApiError] if update fails.
   Future<void> updateDisplayName(String newName) async {
-    if (state.value == null) {
-      throw ApiError.auth(message: 'No user logged in');
-    }
-
-    try {
-      final firebaseUser = _readFirebaseAuthOrThrow().currentUser;
-      if (firebaseUser != null) {
-        await firebaseUser.updateDisplayName(newName);
-      }
-    } catch (e, stackTrace) {
-      final apiError = ApiError.fromException(e, stackTrace: stackTrace);
-      state = AsyncValue.error(apiError, stackTrace);
-      throw apiError;
-    }
-
     await _updateUserDoc({'displayName': newName});
+    unawaited(_updateAuthName(newName));
+  }
+
+  Future<void> _updateAuthName(String newName) async {
+    try {
+      await _readFirebaseAuthOrThrow().currentUser?.updateDisplayName(newName);
+    } catch (e) {
+      debugPrint('Name in Firebase Auth not updated: $e');
+    }
   }
 
   /// Maps Firebase Auth exceptions to ApiError with user-friendly messages.
@@ -669,8 +751,9 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
         message.contains('invalid credential') ||
         message.contains('invalid login') ||
         message.contains('invalid_login_credentials')) {
+      // Firebase does not say which of the two it was.
       return ApiError.auth(
-        message: 'Incorrect password. Please try again.',
+        message: 'Wrong email or password. Please try again.',
         exception: e,
       );
     }
@@ -726,13 +809,5 @@ class AppUserNotifier extends Notifier<AsyncValue<AppUser?>> {
       default:
         return ApiError.fromException(e);
     }
-  }
-}
-
-/// Extension on Ref for convenient auth error handling.
-extension AuthErrorHandling on Ref {
-  /// Handles a Firebase Auth exception by converting it to ApiError.
-  ApiError handleAuthException(FirebaseAuthException e) {
-    return AppUserNotifier()._mapFirebaseAuthException(e);
   }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../models/api_error.dart';
 
@@ -77,7 +78,8 @@ class AvatarFunctionService {
   /// `photoURL`. Throws [ApiError] (e.g. permission) on failure.
   Future<String> setBandAvatar(File file, String bandId) async {
     try {
-      final bytes = await file.readAsBytes();
+      // XFile, because on the web the path is a blob URL that File cannot read.
+      final bytes = await XFile(file.path).readAsBytes();
       final callable = _functions.httpsCallable('setBandAvatar');
       final result = await callable.call<Map<String, dynamic>>({
         'bandId': bandId,

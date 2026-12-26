@@ -4,6 +4,8 @@
 /// with validation and error reporting.
 library;
 
+import 'dart:math';
+
 import 'package:csv/csv.dart';
 import 'package:flowgroove/models/link.dart';
 import 'package:flowgroove/models/section.dart';
@@ -11,6 +13,7 @@ import 'package:flowgroove/models/song.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/beat_mode.dart';
+import '../../models/metronome_tempo_range.dart';
 import '../../utils/user_message.dart';
 import 'song_csv_schema.dart';
 
@@ -137,7 +140,9 @@ class SongCsvParser {
     // Map headers to values
     for (int i = 0; i < headers.length && i < row.length; i++) {
       final header = headers[i];
-      if (header != null) songData[header] = row[i];
+      if (header != null) {
+        songData[header] = SongCsvSchema.unescapeCell(row[i]);
+      }
     }
 
     // Parse core fields
@@ -290,6 +295,15 @@ class SongCsvParser {
       lineNumber,
     );
 
+    for (final bpm in [originalBPM, ourBPM]) {
+      if (!SongCsvValidation.isValidBpm(bpm)) {
+        errors.add(
+          'Invalid BPM at line $lineNumber: $bpm '
+          '(expected ${MetronomeTempoRange.label})',
+        );
+      }
+    }
+
     final spotifyUrl = _getStringValue(
       songData,
       SongCsvSchema.spotifyUrl,
@@ -302,13 +316,6 @@ class SongCsvParser {
       errors,
       lineNumber,
     );
-    final bandId = _getStringValue(
-      songData,
-      SongCsvSchema.bandId,
-      errors,
-      lineNumber,
-    );
-
     final accentBeats =
         _getIntValue(songData, SongCsvSchema.accentBeats, errors, lineNumber) ??
         4;
@@ -320,6 +327,26 @@ class SongCsvParser {
           lineNumber,
         ) ??
         1;
+
+    for (final beats in [accentBeats, regularBeats]) {
+      if (beats < 1 || beats > maxBeatCells) {
+        errors.add(
+          'Invalid beats at line $lineNumber: $beats '
+          '(expected 1-$maxBeatCells)',
+        );
+      }
+    }
+    if (errors.isNotEmpty) return SongParseResultItem(errors: errors);
+
+    String? text(String field) =>
+        _getStringValue(songData, field, errors, lineNumber);
+    final durationMs = _getIntValue(
+      songData,
+      SongCsvSchema.durationMs,
+      errors,
+      lineNumber,
+    );
+    final musicbrainzId = text(SongCsvSchema.musicbrainzId);
 
     // Parse tags
     final tagsStr = _getStringValue(
@@ -392,7 +419,6 @@ class SongCsvParser {
         links: links,
         notes: notes,
         tags: tags,
-        bandId: bandId,
         spotifyUrl: spotifyUrl,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -400,6 +426,17 @@ class SongCsvParser {
         regularBeats: regularBeats,
         beatModes: beatModes,
         sections: sections,
+        album: text(SongCsvSchema.album),
+        // Older songs can hold a length of 0, which means "not known".
+        durationMs: (durationMs ?? 0) > 0 ? durationMs : null,
+        spotifyId: text(SongCsvSchema.spotifyId),
+        musicbrainzId: musicbrainzId,
+        isrc: text(SongCsvSchema.isrc),
+        deezerId: text(SongCsvSchema.deezerId),
+        defaultTuningPresetId: text(SongCsvSchema.defaultTuningPresetId),
+        variantType: text(SongCsvSchema.variantType),
+        variantOf: text(SongCsvSchema.variantOf),
+        isFromMusicBrainz: musicbrainzId != null,
       );
       return SongParseResultItem(success: song);
     } catch (e, stack) {
@@ -411,6 +448,11 @@ class SongCsvParser {
     }
   }
 
+  /// The highest number in the "section_3_name" or "link_2_url" columns.
+  int _count(Map<String, dynamic> data, String prefix) => data.keys
+      .where((key) => key.startsWith(prefix))
+      .fold(0, (n, key) => max(n, int.parse(key.split('_')[1])));
+
   /// Parse sections from CSV data
   List<Section> _parseSections(
     Map<String, dynamic> data,
@@ -419,7 +461,7 @@ class SongCsvParser {
   ) {
     final sections = <Section>[];
 
-    for (int i = 1; i <= SongCsvSchema.maxSections; i++) {
+    for (int i = 1; i <= _count(data, 'section_'); i++) {
       final name = _getStringValue(
         data,
         'section_${i}_name',
@@ -526,7 +568,7 @@ class SongCsvParser {
   ) {
     final links = <Link>[];
 
-    for (int i = 1; i <= SongCsvSchema.maxLinks; i++) {
+    for (int i = 1; i <= _count(data, 'link_'); i++) {
       final url = _getStringValue(data, 'link_${i}_url', errors, lineNumber);
       if (url == null) continue; // Skip empty links
 
@@ -555,6 +597,12 @@ class SongCsvParser {
     int lineNumber,
   ) {
     final beatModes = <List<BeatMode>>[];
+    // No pattern in the file: the song has none.
+    if (!data.entries.any(
+      (e) => e.key.startsWith('beatMode_') && e.value.toString().isNotEmpty,
+    )) {
+      return beatModes;
+    }
 
     // Initialize with default values
     for (int i = 0; i < accentBeats; i++) {

@@ -202,6 +202,26 @@ void main() {
     return fake;
   }
 
+  testWidgets('a copy says from when it is and can be loaded again', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      EventView.fromMap({
+        'setlistId': 'sl1',
+        'name': 'Sputnik Bar',
+      }, copiedAt: DateTime(2026, 12, 26, 14, 5)),
+    );
+    expect(find.textContaining('26 Dec 2026, 14:05'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(fake.loads, 2);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, _view(access: const {}));
+    expect(find.text('Retry'), findsNothing);
+  });
+
   testWidgets('Join live appears only for a live event', (tester) async {
     await pump(tester, _view(access: const {}));
     expect(find.text('Join live'), findsNothing);

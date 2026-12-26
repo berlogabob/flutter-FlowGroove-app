@@ -22,14 +22,13 @@ abstract class BandRepository {
   /// Saves a band to the global 'bands' collection.
   Future<void> saveBandToGlobal(Band band);
 
-  /// Updates only the About fields (`description`, `tags`) of the shared
-  /// `bands/{id}` document. Field-level, so it never rewrites the member list
-  /// or anything else a bandmate may have changed since the screen loaded.
-  Future<void> updateBandDetails(
-    String bandId, {
-    required String? description,
-    required List<String> tags,
-  });
+  /// Saves what [edited] changed since [original] in the band's name,
+  /// description, tags, picture and invite code, on top of the newest stored
+  /// copy; never the members. Use this for every edit of a stored band.
+  ///
+  /// A name or description someone else changed meanwhile is not replaced at
+  /// first: that is an `EditClash`, and saving again replaces it.
+  Future<void> saveBandEdit(Band edited, {required Band original, String? uid});
 
   /// Writes a band to BOTH the global `bands/{id}` collection and the user's
   /// `users/{uid}/bands/{id}` reference in a single atomic batch (one round

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/instrument.dart';
@@ -8,6 +9,8 @@ import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
 import 'package:flowgroove/repositories/tuner_preset_repository.dart';
+import 'package:flowgroove/services/audio/pitch_analysis.dart';
+import 'package:flowgroove/services/audio/pitch_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -29,13 +32,16 @@ class _Presets extends TunerPresetRepository {
   List<TunerPreset> loaded = [];
   bool fail = false;
   Completer<void>? pending;
+  Completer<void>? loading;
   @override
   Future<List<TunerPreset>> loadLocal() async => [];
   @override
-  Future<List<TunerPreset>> loadSynced({
-    String? bandId,
-    String? songId,
-  }) async => loaded;
+  Future<List<TunerPreset>> loadSynced({String? bandId, String? songId}) async {
+    final result = loaded;
+    await loading?.future;
+    return result;
+  }
+
   @override
   Future<void> save(TunerPreset preset) async {
     if (fail) throw StateError('offline');
@@ -51,8 +57,195 @@ class _Presets extends TunerPresetRepository {
   }
 }
 
+class _Microphone implements AudioInput {
+  TunerPermissionState permission = TunerPermissionState.denied;
+  Completer<TunerPermissionState> question = Completer();
+  bool failStatus = false;
+  int startCount = 0;
+
+  @override
+  bool isRecording = false;
+  @override
+  int get sampleRate => 44100;
+  @override
+  Future<TunerPermissionState> permissionStatus() async {
+    if (failStatus) throw StateError('plugin');
+    return permission;
+  }
+
+  @override
+  Future<TunerPermissionState> requestPermission() async =>
+      permission = await question.future;
+  @override
+  Future<Stream<Uint8List>> start() async {
+    startCount++;
+    isRecording = true;
+    return const Stream.empty();
+  }
+
+  @override
+  Future<void> stop() async => isRecording = false;
+  @override
+  Future<void> dispose() => stop();
+}
+
+/// Waits until the notifier has its instruments, however slow the machine is.
+Future<void> _loaded(ProviderContainer container) async {
+  while (container.read(tunerProvider).instruments.isEmpty) {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+  }
+  await pumpEventQueue();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('haptic feedback and stage mode survive a restart', () async {
+    SharedPreferences.setMockInitialValues({});
+    Future<TunerState> restart({bool toggle = false}) async {
+      final container = ProviderContainer();
+      final notifier = container.read(tunerProvider.notifier);
+      await pumpEventQueue();
+      if (toggle) {
+        notifier
+          ..toggleHapticFeedback()
+          ..toggleStageModeEnabled();
+        await pumpEventQueue();
+      }
+      final state = container.read(tunerProvider);
+      container.dispose();
+      return state;
+    }
+
+    final first = await restart();
+    expect((first.hapticEnabled, first.stageModeEnabled), (true, false));
+    await restart(toggle: true);
+    final restored = await restart();
+    expect((restored.hapticEnabled, restored.stageModeEnabled), (false, true));
+    expect(restored.stageModeActive, isFalse);
+  });
+
+  // Expected values from the equal-temperament table, not from the app's code.
+  for (final (frequency, note, cents) in [
+    (445.0, 'A4', 20),
+    (430.0, 'A4', -40),
+    (82.0, 'E2', -9),
+    (270.0, 'C#4', -45),
+    (1000.0, 'B5', 21),
+  ]) {
+    test('$frequency Hz is $note, $cents cents', () async {
+      SharedPreferences.setMockInitialValues({});
+      final detector = PitchDetector(
+        audioInput: _Microphone()..permission = TunerPermissionState.granted,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          tunerProvider.overrideWith(
+            () => TunerNotifier(pitchDetector: detector),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(tunerProvider.notifier);
+      expect(notifier.frequencyToNote(frequency).displayName, note);
+      expect(notifier.calculateCents(frequency), cents);
+
+      await notifier.startListening();
+      for (var i = 0; i < 2; i++) {
+        detector.onSample!(
+          PitchSample(
+            signalState: TunerSignalState.detected,
+            frequencyHz: frequency,
+            confidence: 1,
+            rmsDb: -20,
+          ),
+        );
+      }
+      final state = container.read(tunerProvider);
+      expect(state.note, note);
+      expect(state.cents, cents);
+    });
+  }
+
+  group('Microphone', () {
+    late _Microphone microphone;
+    late ProviderContainer container;
+    late TunerNotifier notifier;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      microphone = _Microphone();
+      container = ProviderContainer(
+        overrides: [
+          tunerProvider.overrideWith(
+            () => TunerNotifier(
+              pitchDetector: PitchDetector(audioInput: microphone),
+              presetRepository: _Presets(),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      notifier = container.read(tunerProvider.notifier);
+    });
+
+    for (final (name, leave) in [
+      ('leaving', (TunerNotifier tuner) => tuner.stopAll()),
+      (
+        'switching to Tone',
+        (TunerNotifier tuner) => tuner.setMode(TunerMode.generate),
+      ),
+    ]) {
+      test('$name during the permission question keeps it off', () async {
+        final start = notifier.startListening();
+        await pumpEventQueue();
+        expect(container.read(tunerProvider).isStarting, isTrue);
+
+        await leave(notifier);
+        expect(container.read(tunerProvider).isStarting, isFalse);
+        microphone.question.complete(TunerPermissionState.granted);
+        await start;
+
+        expect(microphone.startCount, 0);
+        expect(microphone.isRecording, isFalse);
+        expect(container.read(tunerProvider).isListening, isFalse);
+        expect(container.read(tunerProvider).isStarting, isFalse);
+      });
+    }
+
+    test('the question making the app inactive does not cancel it', () async {
+      final start = notifier.startListening();
+      await pumpEventQueue();
+      await notifier.stopUnlessStarting();
+      microphone.question.complete(TunerPermissionState.granted);
+      await start;
+      expect(microphone.isRecording, isTrue);
+      expect(container.read(tunerProvider).isListening, isTrue);
+
+      await notifier.stopUnlessStarting();
+      expect(microphone.isRecording, isFalse);
+      expect(container.read(tunerProvider).isListening, isFalse);
+    });
+
+    test('a failed permission check does not lock the tuner', () async {
+      microphone.failStatus = true;
+      await notifier.startListening();
+      expect(container.read(tunerProvider).isStarting, isFalse);
+      expect(container.read(tunerProvider).errorMessage, isNotNull);
+
+      microphone.failStatus = false;
+      final start = notifier.startListening();
+      await pumpEventQueue();
+      microphone.question.completeError(StateError('browser'));
+      await start;
+      expect(container.read(tunerProvider).isStarting, isFalse);
+
+      microphone.permission = TunerPermissionState.granted;
+      await notifier.startListening();
+      expect(container.read(tunerProvider).isListening, isTrue);
+      expect(container.read(tunerProvider).errorMessage, isNull);
+    });
+  });
 
   test(
     'synced account save rejects demo before repository transport',
@@ -79,7 +272,7 @@ void main() {
       );
       addTearDown(container.dispose);
       final notifier = container.read(tunerProvider.notifier);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _loaded(container);
       await expectLater(
         notifier.addCustomTuning(
           const Tuning(id: 'test', name: 'Test', notes: ['E2']),
@@ -113,7 +306,7 @@ void main() {
     );
     addTearDown(container.dispose);
     final notifier = container.read(tunerProvider.notifier);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await _loaded(container);
     await notifier.addCustomTuning(
       const Tuning(id: 'test', name: 'Test', notes: ['E2']),
       scope: TunerPresetScope.account,
@@ -169,7 +362,7 @@ void main() {
       container.listen(bandsProvider, (_, _) {});
       container.read(appUserProvider);
       notifier = container.read(tunerProvider.notifier);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _loaded(container);
     });
 
     for (final denied in [
@@ -387,6 +580,88 @@ void main() {
       expect(container.read(tunerProvider).customTunings.single.id, tuning.id);
     });
 
+    TunerPreset preset(
+      String id, {
+      TunerPresetScope scope = TunerPresetScope.account,
+      String? bandId,
+    }) => TunerPreset(
+      id: id,
+      name: id,
+      instrumentType: InstrumentType.custom,
+      tuningNotes: const [],
+      scope: scope,
+      ownerId: 'u1',
+      bandId: bandId,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+    List<String> tuningIds() => [
+      for (final tuning in container.read(tunerProvider).customTunings)
+        tuning.id,
+    ];
+
+    for (final next in ['other', null]) {
+      test(
+        'tunings of the last account are gone for ${next ?? 'nobody'}',
+        () async {
+          container.listen(tunerProvider, (_, _) {});
+          await notifier.addCustomTuning(tuning);
+          repository.loaded = [preset('mine')];
+          await notifier.loadContextPresets();
+          expect(notifier.selectPresetById('mine'), isTrue);
+
+          repository.loaded = next == null ? [] : [preset('theirs')];
+          identity.change(
+            AsyncValue.data(
+              next == null
+                  ? null
+                  : AppUser(uid: next, createdAt: DateTime(2026)),
+            ),
+          );
+          await pumpEventQueue();
+
+          final state = container.read(tunerProvider);
+          expect(tuningIds(), [tuning.id, if (next != null) 'theirs']);
+          expect(state.customTuningScopes.keys, isNot(contains('mine')));
+          expect(
+            state.selectedTuning?.id,
+            state.selectedInstrument!.defaultTuning.id,
+          );
+        },
+      );
+    }
+
+    test('an answer for the last account is dropped after a switch', () async {
+      container.listen(tunerProvider, (_, _) {});
+      final answer = repository.loading = Completer<void>();
+      repository.loaded = [preset('mine')];
+      final load = notifier.loadContextPresets();
+      repository
+        ..loading = null
+        ..loaded = [];
+      identity.change(const AsyncValue.data(null));
+      await pumpEventQueue();
+      answer.complete();
+      await load;
+      expect(tuningIds(), isEmpty);
+    });
+
+    test('a tuning deleted on another phone leaves the list', () async {
+      await notifier.addCustomTuning(tuning);
+      repository.loaded = [
+        preset('account'),
+        preset('band', scope: TunerPresetScope.band, bandId: 'b1'),
+      ];
+      await notifier.loadContextPresets(bandId: 'b1');
+      expect(tuningIds(), [tuning.id, 'account', 'band']);
+
+      repository.loaded = [];
+      await notifier.loadContextPresets();
+      expect(tuningIds(), [tuning.id, 'band'], reason: 'band was not asked');
+      await notifier.loadContextPresets(bandId: 'b1');
+      expect(tuningIds(), [tuning.id]);
+    });
+
     test('account change during save does not publish stale success', () async {
       repository.pending = Completer<void>();
       final save = notifier.addCustomTuning(
@@ -586,7 +861,6 @@ void main() {
         final cents = container.read(tunerCentsProvider);
         expect(cents, 0);
       });
-
     });
 
     group('NoteData Class', () {
@@ -636,8 +910,7 @@ void main() {
 
         final state = container.read(tunerProvider);
         expect(state.frequency, 523.25);
-        // Note should be updated based on frequency
-        expect(state.note, isNotEmpty);
+        expect(state.note, 'C5');
       });
 
       test('multiple frequency updates work correctly', () {
@@ -706,6 +979,5 @@ void main() {
         expect(notifier.calculateCents(523.25), inInclusiveRange(-50, 50));
       });
     });
-
   });
 }

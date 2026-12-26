@@ -29,6 +29,13 @@ class _RecordingFirestore implements FirestoreService {
       calls.add('user:${band.name}');
 
   @override
+  Future<void> saveBandEdit(
+    Band edited, {
+    required Band original,
+    String? uid,
+  }) async => calls.add('edit:${original.name}>${edited.name} by $uid');
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
@@ -88,7 +95,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      expect(fs.calls, ['global:Renamed', 'user:Renamed']);
+      expect(fs.calls, ['edit:Band 123>Renamed by test-user-id']);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(TheBandScreen), findsOneWidget);
     });

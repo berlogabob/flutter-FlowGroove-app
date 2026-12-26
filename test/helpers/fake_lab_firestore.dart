@@ -102,6 +102,12 @@ class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
   final FakeLabFirestore db;
 
   @override
+  FirebaseFirestore get firestore => db;
+
+  @override
+  String get path => 'entry';
+
+  @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
       _Collection(db);
 

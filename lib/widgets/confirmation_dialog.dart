@@ -80,6 +80,7 @@ class ConfirmationDialog extends StatelessWidget {
     String title = 'Delete Item',
     String message = 'Are you sure you want to delete this item?',
     String confirmLabel = 'Delete',
+    String cancelLabel = 'Cancel',
   }) {
     return showDialog<bool>(
       context: context,
@@ -87,6 +88,7 @@ class ConfirmationDialog extends StatelessWidget {
         title: title,
         message: message,
         confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
       ),
     ).then((value) => value ?? false);
   }

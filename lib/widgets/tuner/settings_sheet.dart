@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../app_sheet.dart';
 import '../section_header.dart';
 
-class TunerSettingsSheet extends ConsumerWidget {
+class TunerSettingsSheet extends ConsumerWidget implements SheetWithClose {
   const TunerSettingsSheet({super.key});
 
   @override

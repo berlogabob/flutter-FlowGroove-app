@@ -15,6 +15,7 @@ import '../../providers/permissions_provider.dart';
 import '../../services/analytics_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
+import '../../utils/user_message.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../widgets/invite_code_field.dart';
@@ -39,6 +40,10 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
   ApiError? _currentError;
   bool _hasUnsavedChanges = false;
 
+  /// The new band, once a first try to save it was made. That try may still be
+  /// waiting on this phone, so the next one saves the same band, not another.
+  Band? _created;
+
   bool get _isEditing => widget.band != null;
 
   void _markAsChanged() {
@@ -51,7 +56,7 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
   void initState() {
     super.initState();
     if (_isEditing) {
-      _nameController.text = widget.band!.name;
+      _nameController.text = (_opened = widget.band!).name;
       _descriptionController.text = widget.band!.description ?? '';
     }
   }
@@ -94,12 +99,12 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
       final description = _descriptionController.text.trim().isNotEmpty
           ? _descriptionController.text.trim()
           : null;
-      final existing = widget.band;
+      final existing = _opened;
       final band = existing != null
           // copyWith, not a fresh Band: a rebuilt one has no tags and no
           // picture, and saving it cleared both for every member.
           ? existing.copyWith(name: name, description: description)
-          : Band(
+          : (_created ??= Band(
               id: const Uuid().v4(),
               name: name,
               description: description,
@@ -118,11 +123,11 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
               // ponytail: drop-and-retry only if band count ever nears birthday-collision range.
               inviteCode: Band.generateUniqueInviteCode(),
               createdAt: DateTime.now(),
-            );
+            )).copyWith(name: name, description: description);
 
-      // One atomic batch write to both the global collection and the user's
-      // reference (was two sequential `set` calls).
-      await service.saveBandBatch(band, uid: user.uid);
+      await (existing == null
+          ? service.saveBandBatch(band, uid: user.uid)
+          : service.saveBandEdit(band, original: existing, uid: user.uid));
 
       // Analytics is non-blocking — don't make the user wait on it.
       unawaited(AnalyticsService.logBandCreatedFromBand(band));
@@ -141,17 +146,24 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
           Navigator.pop(context);
         }
       }
-    } on ApiError catch (e) {
-      _handleError(e);
-      if (mounted) {
-        showAppSnackBar(context, e.message);
-      }
     } catch (e, stackTrace) {
-      final error = ApiError.fromException(e, stackTrace: stackTrace);
-      _handleError(error);
-      if (mounted) {
-        showAppSnackBar(context, error.message);
+      // The screen may be gone; the failure is still shown.
+      if (!mounted) {
+        showGlobalSnackBar(
+          userMessage(
+            e,
+            what: 'The band is not saved.',
+            stackTrace: stackTrace,
+          ),
+          error: true,
+        );
+        return;
       }
+      final error = e is ApiError
+          ? e
+          : ApiError.fromException(e, stackTrace: stackTrace);
+      _handleError(error);
+      showAppSnackBar(context, error.message);
     } finally {
       if (mounted) {
         setState(() {
@@ -239,6 +251,9 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
       ),
     );
   }
+
+  /// The band being edited as it was when this form opened.
+  Band? _opened;
 
   @override
   Widget build(BuildContext context) {

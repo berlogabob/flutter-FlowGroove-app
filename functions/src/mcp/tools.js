@@ -126,7 +126,8 @@ function exportShape(id, data) {
   // on the doc — a one-way round trip.
   for (const f of ["originalKey", "ourKey", "originalBPM", "ourBPM", "notes",
     "tags", "spotifyUrl", "links", "album", "spotifyId", "musicbrainzId", "isrc",
-    "durationMs"]) {
+    "durationMs", "accentBeats", "regularBeats", "beatModes", "deezerId",
+    "defaultTuningPresetId", "variantType", "variantOf"]) {
     if (data[f] != null) out[f] = data[f];
   }
   if (Array.isArray(data.sections)) {
@@ -175,19 +176,42 @@ function withSectionIds(song, current) {
   };
 }
 
-async function listSongs(db, uid) {
-  const snap = await songsCol(db, uid).limit(200).get();
-  return { songs: snap.docs.map(songListItem) };
+// Can this name a document? Firestore throws on anything else.
+const isDocId = (id) => typeof id === "string" && id !== "" && !id.includes("/") &&
+  id !== "." && id !== ".." && !/^__.*__$/.test(id) && Buffer.byteLength(id) <= 1500;
+
+/**
+ * One page of a list, in the order of the ids. `cut` goes into the answer: empty
+ * when this is the end, else { more: true, next }, where `next` is the `after`
+ * of the following call. An agent that takes a cut list for the whole library
+ * adds songs that are already there.
+ */
+async function listPage(query, size, after) {
+  // Some clients send "" or null for an argument they do not use.
+  if (after && !isDocId(after)) {
+    return { error: "after must be the `next` of an earlier list" };
+  }
+  const from = after
+    ? query.orderBy(admin.firestore.FieldPath.documentId()).startAfter(after)
+    : query;
+  const { docs } = await from.limit(size + 1).get();
+  if (docs.length <= size) return { docs, cut: {} };
+  return { docs: docs.slice(0, size), cut: { more: true, next: docs[size - 1].id } };
 }
 
-async function listBands(db, uid) {
-  const snap = await db
-    .collection("bands")
-    .where("memberUids", "array-contains", uid)
-    .limit(100)
-    .get();
+async function listSongs(db, uid, after) {
+  const page = await listPage(songsCol(db, uid), 200, after);
+  if (page.error) return page;
+  return { songs: page.docs.map(songListItem), ...page.cut };
+}
+
+async function listBands(db, uid, after) {
+  const mine = db.collection("bands").where("memberUids", "array-contains", uid);
+  const page = await listPage(mine, 100, after);
+  if (page.error) return page;
   return {
-    bands: snap.docs.map((d) => {
+    ...page.cut,
+    bands: page.docs.map((d) => {
       const b = d.data();
       const role = (b.adminUids || []).includes(uid)
         ? "admin"
@@ -199,11 +223,12 @@ async function listBands(db, uid) {
   };
 }
 
-async function listBandSongs(db, uid, bandId) {
+async function listBandSongs(db, uid, bandId, after) {
   const role = await getBandRole(db, uid, bandId);
   if (!role) return { error: "not a member of this band", status: 403 };
-  const snap = await bandSongsCol(db, bandId).limit(200).get();
-  return { songs: snap.docs.map(songListItem) };
+  const page = await listPage(bandSongsCol(db, bandId), 200, after);
+  if (page.error) return page;
+  return { songs: page.docs.map(songListItem), ...page.cut };
 }
 
 async function createBandSong(db, uid, bandId, song) {
@@ -235,15 +260,18 @@ async function getBandSong(db, uid, bandId, id) {
 }
 
 // Fields a linked song may override on top of its canonical, per
-// SongDeltaField.allowed in lib/models/song_delta.dart. Anything else
-// (title/artist/album/duration) belongs to the canonical song and cannot be
-// changed from here.
-const DELTA_FIELDS = ["ourKey", "ourBPM", "notes", "tags", "links", "sections"];
-
-// Owned by the canonical song. On a linked doc these are dropped from the write
-// entirely, not merely warned about — an earlier version warned and then merged
-// them into `materialized` anyway, which made the warning untrue.
-const CANONICAL_OWNED_FIELDS = ["title", "artist", "album", "durationMs"];
+// SongDeltaField.allowed in lib/models/song_delta.dart. Anything else (album,
+// duration, ISRC, provider ids) belongs to the canonical song: the app reads it
+// there and never from `materialized`, so it is not written and the caller is
+// told. The app also lets people override title and artist; that stays theirs.
+const DELTA_FIELDS = [
+  "ourKey", "ourBPM", "notes", "tags", "links", "sections",
+  "originalKey", "originalBPM", "spotifyUrl",
+  "accentBeats", "regularBeats", "beatModes", "deezerId",
+  "defaultTuningPresetId", "variantType", "variantOf",
+];
+// One beat pattern: any of the three without the others is a different beat.
+const BEAT_FIELDS = ["accentBeats", "regularBeats", "beatModes"];
 
 /**
  * Apply a partial patch to an existing song doc, personal or band.
@@ -284,18 +312,21 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
   const now = admin.firestore.FieldValue.serverTimestamp();
 
   if (!isLinked(data)) {
-    await ref.set({ ...clean, id, updatedAt: now }, { merge: true });
+    const doc = { ...clean, id, updatedAt: now };
+    // Not merge:true, which would join an old and a new beat pattern.
+    await ref.set(doc, { mergeFields: Object.keys(doc) });
     return { id, warnings };
   }
 
   const notes = [...warnings];
-  for (const f of CANONICAL_OWNED_FIELDS) {
-    if (clean[f] === undefined) continue;
+  for (const f of Object.keys(clean)) {
+    if (DELTA_FIELDS.includes(f)) continue;
     if (clean[f] !== current[f]) {
       notes.push(`${f} is owned by the canonical song and was not changed`);
     }
     delete clean[f];
   }
+  if (!Object.keys(clean).length) return { id, warnings: notes };
 
   const delta = { ...(data.delta || {}) };
   for (const f of DELTA_FIELDS) {
@@ -308,7 +339,14 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
 
   const commitId = ref.collection("commits").doc().id;
   const batch = db.batch();
-  batch.set(ref, { delta, materialized, latestCommitId: commitId, updatedAt: now }, { merge: true });
+  batch.set(ref, { delta, materialized, latestCommitId: commitId, updatedAt: now }, {
+    mergeFields: [
+      ...Object.keys(clean).flatMap((f) => [`delta.${f}`, `materialized.${f}`]),
+      "materialized.id", "materialized.updatedAt",
+      ...(bandId ? ["materialized.bandId"] : []),
+      "latestCommitId", "updatedAt",
+    ],
+  });
   batch.set(ref.collection("commits").doc(commitId), {
     id: commitId,
     parentCommitId: data.latestCommitId || null,
@@ -343,19 +381,21 @@ async function updateBandSong(db, uid, bandId, args) {
   });
 }
 
-async function listSetlists(db, uid, bandId) {
+async function listSetlists(db, uid, bandId, after) {
   if (bandId) {
     const role = await getBandRole(db, uid, bandId);
     if (!role) return { error: "not a member of this band", status: 403 };
   }
-  const snap = await setlistsColFor(db, uid, bandId).limit(100).get();
+  const page = await listPage(setlistsColFor(db, uid, bandId), 100, after);
+  if (page.error) return page;
   // Personal list: hide band setlists mis-saved into users/{uid}/setlists —
   // their song ids point at band copies and read as "Unavailable" here. Matches
   // the app's own filter (FirestoreSetlistRepository.watchSetlists).
   const docs = bandId
-    ? snap.docs
-    : snap.docs.filter((d) => !(d.data().bandId || ""));
+    ? page.docs
+    : page.docs.filter((d) => !(d.data().bandId || ""));
   return {
+    ...page.cut,
     setlists: docs.map((d) => {
       const s = d.data();
       return {
@@ -365,6 +405,15 @@ async function listSetlists(db, uid, bandId) {
       };
     }),
   };
+}
+
+/** Which of `ids` are documents in `col`, as a Set. Reads only those. */
+async function existingIds(db, col, ids) {
+  const refs = [...new Set(ids)].filter(isDocId).map((id) => col.doc(id));
+  if (!refs.length) return new Set();
+  // One small field: only whether the song is there matters.
+  const docs = await db.getAll(...refs, { fieldMask: ["title"] });
+  return new Set(docs.filter((d) => d.exists).map((d) => d.id));
 }
 
 async function createSetlist(db, uid, bandId, args) {
@@ -380,8 +429,7 @@ async function createSetlist(db, uid, bandId, args) {
   const requested = Array.isArray(args.songIds) ? args.songIds.filter(Boolean) : [];
   // Only reference songs that actually exist in the target library — never create
   // a setlist full of dangling "Unavailable" rows. Unknown ids are reported back.
-  const snap = await songsColFor(db, uid, bandId).limit(MAX_LIBRARY_SCAN).get();
-  const known = new Set(snap.docs.map((d) => d.id));
+  const known = await existingIds(db, songsColFor(db, uid, bandId), requested);
   const songIds = requested.filter((s) => known.has(s));
   const unknown = requested.filter((s) => !known.has(s));
   const id = crypto.randomUUID();
@@ -450,6 +498,7 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
   const items = [];
   const invalid = [];
   const kept = [];
+  const notSaved = [];
   let created = 0;
   let updated = 0;
   let breaks = 0;
@@ -482,11 +531,18 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
       const current = fieldsById.get(songId);
       const patch = {};
       const keptFields = [];
+      const refused = [];
+      const plainBeat = (current.accentBeats ?? 4) === 4 &&
+        (current.regularBeats ?? 1) === 1 && isBlank(current.beatModes);
       for (const [f, value] of Object.entries(song)) {
-        if (isBlank(value) || (isLinkedSong && CANONICAL_OWNED_FIELDS.includes(f))) continue;
-        if (isBlank(current[f])) patch[f] = value;
-        else if (f !== "title" && f !== "artist") keptFields.push(f);
+        // The song was found by title and artist: nothing to say about those.
+        if (isBlank(value) || f === "title" || f === "artist") continue;
+        if (isLinkedSong && !DELTA_FIELDS.includes(f)) {
+          if (value !== current[f]) refused.push(f);
+        } else if (BEAT_FIELDS.includes(f) ? plainBeat : isBlank(current[f])) patch[f] = value;
+        else keptFields.push(f);
       }
+      if (refused.length) notSaved.push(`${song.title} (${refused.join(", ")})`);
       if (keptFields.length) kept.push(`${song.title} (${keptFields.join(", ")})`);
       if (Object.keys(patch).length) {
         const ref = targetSongs.doc(songId);
@@ -546,6 +602,9 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
       `To change them, use ${bandId ? "update_band_song" : "update_song"}.`,
     );
   }
+  if (notSaved.length) {
+    warnings.push(`owned by the canonical song and not saved: ${notSaved.join("; ")}`);
+  }
   if (warnings.length) out.warnings = warnings;
   return out;
 }
@@ -569,33 +628,38 @@ async function addSongsToSetlist(db, uid, bandId, args) {
     .filter((s) => typeof s === "string" && s);
   if (!requested.length) return { error: "songIds is required" };
 
-  const ref = setlistsColFor(db, uid, bandId).doc(id);
-  const doc = await ref.get();
-  if (!doc.exists) return { error: "not_found" };
-
-  const snap = await songsColFor(db, uid, bandId).limit(MAX_LIBRARY_SCAN).get();
-  const known = new Set(snap.docs.map((d) => d.id));
+  const known = await existingIds(db, songsColFor(db, uid, bandId), requested);
   const toAdd = requested.filter((s) => known.has(s));
   const unknown = requested.filter((s) => !known.has(s));
 
-  const cur = doc.data() || {};
-  const songIds = Array.isArray(cur.songIds) ? cur.songIds : [];
-  // An older setlist has only songIds. The app reads `items` whenever it is not
-  // empty, so the earlier songs must go in too, with the ids the app gives them
-  // (Setlist.effectiveItems in lib/models/setlist.dart).
-  const items = Array.isArray(cur.items) && cur.items.length
-    ? cur.items
-    : songIds.map((sid, i) => ({ id: `legacy-${i}-${sid}`, songId: sid }));
-  await ref.set(
-    {
-      songIds: [...songIds, ...toAdd],
-      items: [...items, ...toAdd.map((sid) => ({ id: crypto.randomUUID(), songId: sid }))],
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
+  const ref = setlistsColFor(db, uid, bandId).doc(id);
+  // In a transaction: both lists are written whole, so a change somebody saves
+  // after our read must be read again, not written over.
+  const songCount = await db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) return null;
+    const cur = doc.data() || {};
+    const songIds = Array.isArray(cur.songIds) ? cur.songIds : [];
+    // An older setlist has only songIds. The app reads `items` whenever it is not
+    // empty, so the earlier songs must go in too, with the ids the app gives them
+    // (Setlist.effectiveItems in lib/models/setlist.dart).
+    const items = Array.isArray(cur.items) && cur.items.length
+      ? cur.items
+      : songIds.map((sid, i) => ({ id: `legacy-${i}-${sid}`, songId: sid }));
+    tx.set(
+      ref,
+      {
+        songIds: [...songIds, ...toAdd],
+        items: [...items, ...toAdd.map((sid) => ({ id: crypto.randomUUID(), songId: sid }))],
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return songIds.length + toAdd.length;
+  });
+  if (songCount === null) return { error: "not_found" };
 
-  const out = { id, added: toAdd.length, songCount: songIds.length + toAdd.length };
+  const out = { id, added: toAdd.length, songCount };
   if (unknown.length) {
     out.warnings = [
       `${unknown.length} song id(s) are not in this ${bandId ? "band" : "user's library"} and were skipped.`,
@@ -634,6 +698,7 @@ async function getSong(db, uid, id) {
 }
 
 async function exportSong(db, uid, id) {
+  if (!id) return { error: "id is required" };
   const doc = await songsCol(db, uid).doc(id).get();
   if (!doc.exists) return { error: "not_found" };
   return { schemaVersion: SCHEMA_VERSION, songs: [exportShape(doc.id, songFields(doc.data()))] };
@@ -692,7 +757,7 @@ const LYRIC_SECTION_LABEL = /^(verse|chorus|bridge|lyrics)\b/i;
 function isBlank(value) {
   if (value === null || value === undefined) return true;
   if (typeof value === "string") return value.trim().length === 0;
-  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === "object") return Object.keys(value).length === 0;
   return false;
 }
 
@@ -803,7 +868,8 @@ async function enrichSong(db, uid, args, deps) {
   for (const [songField, resolverField] of Object.entries(SONG_FIELD_FROM_RESOLVER)) {
     const value = resolved[resolverField];
     if (isBlank(value)) continue;
-    if (linked && !DELTA_FIELDS.includes(songField)) {
+    // Looked up, not the user's own choice, so not an override either.
+    if (linked) {
       skipped[songField] = "owned by the canonical song";
       continue;
     }
@@ -900,25 +966,26 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
   }
   switch (tool) {
     case "list_songs":
-      return { result: await listSongs(db, uid) };
+      return wrap(await listSongs(db, uid, args.after));
     case "get_song":
-      return { result: await getSong(db, uid, args.id) };
+      return wrap(await getSong(db, uid, args.id));
+    // A dry run: { valid: false } is its answer, not a failed call.
     case "validate_song":
       return { result: validateSong(args.song || {}) };
     case "export_song":
-      return { result: await exportSong(db, uid, args.id) };
+      return wrap(await exportSong(db, uid, args.id));
     case "create_song":
-      return { result: await createSong(db, uid, args) };
+      return wrap(await createSong(db, uid, args));
     case "update_song":
-      return { result: await updateSong(db, uid, args) };
+      return wrap(await updateSong(db, uid, args));
     case "lookup_metadata":
       return wrap(await lookupMetadata(args, deps, db));
     case "enrich_song":
       return wrap(await enrichSong(db, uid, args, deps));
     case "list_bands":
-      return { result: await listBands(db, uid) };
+      return wrap(await listBands(db, uid, args.after));
     case "list_band_songs":
-      return wrap(await listBandSongs(db, uid, args.bandId));
+      return wrap(await listBandSongs(db, uid, args.bandId, args.after));
     case "get_band_song":
       return wrap(await getBandSong(db, uid, args.bandId, args.id));
     case "create_band_song":
@@ -928,7 +995,7 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
     // Setlist tools: bandId is optional AND placeholder-tolerant (see
     // normalizeBandId) — no bandId means the user's personal library.
     case "list_setlists":
-      return wrap(await listSetlists(db, uid, normalizeBandId(args.bandId)));
+      return wrap(await listSetlists(db, uid, normalizeBandId(args.bandId), args.after));
     case "create_setlist":
       return wrap(await createSetlist(db, uid, normalizeBandId(args.bandId), args));
     case "create_setlist_with_songs":
@@ -941,7 +1008,7 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
     // but AI clients kept hunting for these exact names (and passing
     // bandId:"personal") instead of omitting the argument. bandId is IGNORED here.
     case "list_personal_setlists":
-      return wrap(await listSetlists(db, uid, undefined));
+      return wrap(await listSetlists(db, uid, undefined, args.after));
     case "create_personal_setlist":
       // Songs already in the personal bank → songIds; fresh song JSON → entries.
       return wrap(
@@ -958,11 +1025,67 @@ async function runTool(db, uid, scope, tool, args, deps = {}) {
   }
 }
 
-// Band/setlist helpers may return their own { error, status }; pass those
-// through unchanged, otherwise wrap a success value as { result }.
+// Helpers may return their own { error, status, errors }; pass those through,
+// otherwise wrap a success value as { result }. `errors` says which fields of a
+// refused song are wrong.
 function wrap(out) {
-  if (out && out.error) return { error: out.error, status: out.status || 400 };
+  if (out && out.error) {
+    return {
+      error: out.error,
+      status: out.status || 400,
+      ...(out.errors ? { errors: out.errors } : {}),
+    };
+  }
   return { result: out };
+}
+
+const CALL_WINDOW_MS = 60 * 1000;
+const MAX_CALLS_PER_WINDOW = 60;
+
+/**
+ * Counts one call of this user, over all keys and both servers. Returns null, or
+ * an error when the minute is full.
+ *
+ * The count is under users/{uid}, so it goes with the account. No Firestore rule
+ * names it: only the server can read or change it.
+ */
+async function takeCall(db, uid, now = Date.now()) {
+  const ref = db.collection("users").doc(uid).collection("mcpUsage").doc("calls");
+  return db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    const { windowStart, count } = doc.exists ? doc.data() : {};
+    // abs(): the clocks of two server instances differ a little.
+    const open = Math.abs(now - windowStart) < CALL_WINDOW_MS;
+    if (open && count >= MAX_CALLS_PER_WINDOW) {
+      const seconds = Math.ceil((windowStart + CALL_WINDOW_MS - now) / 1000);
+      return {
+        error: `too many calls (${MAX_CALLS_PER_WINDOW} a minute), nothing was done; ` +
+          `try again in ${seconds} seconds`,
+        status: 429,
+      };
+    }
+    tx.set(ref, open
+      ? { windowStart, count: count + 1 }
+      : { windowStart: now, count: 1 });
+    return null;
+  });
+}
+
+/**
+ * One call from an AI client, for both servers: { status, body }. Anything but
+ * 200 is a failed call. Local scripts use runTool, which has no limit on calls.
+ */
+async function answerCall(db, uid, scope, tool, args) {
+  try {
+    const out = await takeCall(db, uid) || await runTool(db, uid, scope, tool, args);
+    if (!out.error) return { status: 200, body: out.result };
+    const { error, errors, status = 400 } = out;
+    return { status, body: { error, ...(errors ? { errors } : {}) } };
+  } catch (e) {
+    // The details are for the log only.
+    console.error(`[mcp] ${tool} failed`, e);
+    return { status: 500, body: { error: "internal" } };
+  }
 }
 
 module.exports = {
@@ -971,5 +1094,5 @@ module.exports = {
   listSetlists, createSetlist,
   createSetlistWithSongs, addSongsToSetlist, deleteSetlist, normalizeBandId,
   getBandRole, runTool, validateSong, WRITE_TOOLS, SCHEMA_VERSION,
-  lookupMetadata, enrichSong, provenanceLinks,
+  lookupMetadata, enrichSong, provenanceLinks, takeCall, answerCall,
 };

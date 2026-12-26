@@ -29,8 +29,9 @@ class SongCsvService {
 
   /// Import songs from a CSV file.
   ///
-  /// Returns [SongParseResult] with successful songs and any errors.
-  Future<SongParseResult> importFromFile() async {
+  /// Returns [SongParseResult] with successful songs and any errors, or null
+  /// when the user closed the file window.
+  Future<SongParseResult?> importFromFile() async {
     try {
       // Pick file
       final platformFile = await FilePicker.pickFile(
@@ -38,20 +39,9 @@ class SongCsvService {
         allowedExtensions: ['csv'],
       );
 
-      if (platformFile == null) {
-        return SongParseResult(successful: [], errors: ['No file selected']);
-      }
+      if (platformFile == null) return null;
 
-      final content = await _readPickedFile(platformFile);
-      if (content == null) {
-        return SongParseResult(
-          successful: [],
-          errors: ['Could not read selected CSV file'],
-        );
-      }
-
-      // Parse CSV
-      return _parser.parse(content);
+      return importFromBytes(await readPickedBytes(platformFile));
     } catch (e, stackTrace) {
       return SongParseResult(
         successful: [],
@@ -64,7 +54,20 @@ class SongCsvService {
 
   /// Import songs from CSV bytes returned by a file picker or drag/drop.
   SongParseResult importFromBytes(Uint8List bytes) {
-    return _parser.parse(utf8.decode(bytes, allowMalformed: true));
+    final String content;
+    try {
+      // Strict: a file in another encoding would be saved with broken letters.
+      content = utf8.decode(bytes);
+    } on FormatException {
+      return SongParseResult(
+        successful: [],
+        errors: [
+          'This file is not UTF-8 text. In your spreadsheet, save it as '
+              '"CSV UTF-8" and import it again.',
+        ],
+      );
+    }
+    return _parser.parse(content);
   }
 
   /// Import songs from CSV string (e.g., copy-paste from Google Sheets).
@@ -83,8 +86,9 @@ class SongCsvService {
 
   /// Export songs to a CSV file and save to device.
   ///
-  /// Returns true if the save/download action was started successfully.
-  Future<bool> exportToFile(List<Song> songs) async {
+  /// Returns true if the save/download action was started, false if it failed
+  /// and null when the user closed the save window.
+  Future<bool?> exportToFile(List<Song> songs) async {
     try {
       final filePath = await FilePicker.saveFile(
         dialogTitle: 'Export FlowGroove songs',
@@ -95,16 +99,14 @@ class SongCsvService {
       );
 
       // On web, file_picker starts a browser download and returns null.
-      final ok = kIsWeb || filePath != null;
-      if (ok) {
-        unawaited(
-          AnalyticsService.logCsvExported(
-            itemType: 'song',
-            itemCount: songs.length,
-          ),
-        );
-      }
-      return ok;
+      if (!kIsWeb && filePath == null) return null;
+      unawaited(
+        AnalyticsService.logCsvExported(
+          itemType: 'song',
+          itemCount: songs.length,
+        ),
+      );
+      return true;
     } catch (e, stackTrace) {
       debugPrint('Export failed: $e\n$stackTrace');
       return false;
@@ -189,14 +191,6 @@ class SongCsvService {
     );
 
     return _serializer.serialize([template]);
-  }
-
-  Future<String?> _readPickedFile(PlatformFile file) async {
-    try {
-      return utf8.decode(await readPickedBytes(file), allowMalformed: true);
-    } catch (_) {
-      return null;
-    }
   }
 
   String _createExportFileName() {

@@ -10,6 +10,8 @@ class TunerPreferences {
   static const _recentPresetKey = 'tuner.recent_preset_ids';
   static const _droneKey = 'tuner.drone_enabled';
   static const _transpositionKey = 'tuner.transposition';
+  static const _hapticKey = 'tuner.haptic_enabled';
+  static const _stageModeKey = 'tuner.stage_mode_enabled';
 
   Future<SharedPreferences> get _preferences => SharedPreferences.getInstance();
 
@@ -25,6 +27,8 @@ class TunerPreferences {
       'recentPresetIds': preferences.getStringList(_recentPresetKey),
       'droneEnabled': preferences.getBool(_droneKey),
       'transposition': preferences.getInt(_transpositionKey),
+      'hapticEnabled': preferences.getBool(_hapticKey),
+      'stageModeEnabled': preferences.getBool(_stageModeKey),
     };
   }
 
@@ -67,6 +71,18 @@ class TunerPreferences {
   Future<void> saveDroneEnabled({required bool value}) async {
     await _ignoreUnavailable(() async {
       await (await _preferences).setBool(_droneKey, value);
+    });
+  }
+
+  Future<void> saveHapticEnabled({required bool value}) async {
+    await _ignoreUnavailable(() async {
+      await (await _preferences).setBool(_hapticKey, value);
+    });
+  }
+
+  Future<void> saveStageModeEnabled({required bool value}) async {
+    await _ignoreUnavailable(() async {
+      await (await _preferences).setBool(_stageModeKey, value);
     });
   }
 

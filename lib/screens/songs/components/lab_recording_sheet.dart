@@ -78,31 +78,6 @@ Future<LabRecordingResult?> showLabRecordingSheet(
   builder: (_) => LabRecordingSheet(autoStart: autoStart),
 );
 
-/// The sheet's drag handle, drawn as the theme draws the framework's.
-class _DragHandle extends StatelessWidget {
-  const _DragHandle();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    button: true,
-    onTap: () => Navigator.maybePop(context),
-    child: SizedBox(
-      height: kMinInteractiveDimension,
-      child: Center(
-        child: Container(
-          width: MonoPulseSpacing.xxxl,
-          height: MonoPulseSpacing.xs,
-          decoration: BoxDecoration(
-            color: Theme.of(context).bottomSheetTheme.dragHandleColor,
-            borderRadius: BorderRadius.circular(MonoPulseRadius.xsmall),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Capture-or-attach sheet for Song Lab audio ideas (#69). Capture, don't
 /// edit: record / pick a file, name it, add manual timestamp notes
 /// ("00:42 good chorus entry"). Live amplitude bars while recording;
@@ -638,7 +613,7 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const _DragHandle(),
+            const SheetHandle(),
             Flexible(child: _content(context)),
           ],
         ),

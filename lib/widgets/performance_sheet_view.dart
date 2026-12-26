@@ -119,6 +119,9 @@ class PerformanceSheetViewState extends State<PerformanceSheetView>
     final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
     _lastTick = elapsed;
     if (!_scroll.hasClients) return;
+    // jumpTo would cancel the user's own drag or flick: let it finish, then go
+    // on from wherever it left the sheet.
+    if (_scroll.position.isScrollingNotifier.value) return;
     final max = _scroll.position.maxScrollExtent;
     final next = _scroll.offset + _speed * dt;
     if (next >= max) {

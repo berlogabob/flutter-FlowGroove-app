@@ -1,23 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/mcp_api_key_service.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_sheet.dart';
+import '../../widgets/async_list.dart';
 import '../../widgets/bottom_nav_or_action_bar.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/custom_button.dart';
+import '../../widgets/empty_state.dart';
 
-/// Manages per-user API keys for the MCP endpoint: mint (shown once), list, revoke,
-/// plus a short "connect your AI" guide.
+/// API keys for the user's own AI: create (shown once), list, revoke, and steps.
 class ApiAccessScreen extends StatefulWidget {
   const ApiAccessScreen({super.key});
-
-  /// Public MCP gateway endpoint.
-  static const gatewayUrl =
-      'https://us-central1-repsync-app-8685c.cloudfunctions.net/mcpGateway';
 
   @override
   State<ApiAccessScreen> createState() => _ApiAccessScreenState();
@@ -137,40 +137,40 @@ class _ApiAccessScreenState extends State<ApiAccessScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(MonoPulseSpacing.lg),
+          padding: const EdgeInsets.all(MonoPulseSpacing.lg)
+              .copyWith(bottom: MonoPulseSpacing.fabClearance),
           children: [
             Text(
-              'Connect your own AI to FlowGroove. Create a key, run the FlowGroove '
-              'MCP server locally, and your assistant (Claude, ChatGPT, Gemini) can '
-              'read and add songs. FlowGroove never uses your AI tokens.',
+              'Let your own AI app, such as Claude or ChatGPT, read and add songs '
+              'in FlowGroove. It runs on your AI plan.',
               style: MonoPulseTypography.bodyMedium.copyWith(
                 color: context.mp.textSecondary,
               ),
             ),
             const SizedBox(height: MonoPulseSpacing.lg),
-            const _GuideCard(gatewayUrl: ApiAccessScreen.gatewayUrl),
+            const _GuideCard(),
             const SizedBox(height: MonoPulseSpacing.lg),
             const Text('Your keys', style: MonoPulseTypography.titleMedium),
             const SizedBox(height: MonoPulseSpacing.sm),
             FutureBuilder<List<ApiKeyInfo>>(
               future: _keys,
-              builder: (context, snap) {
-                if (snap.connectionState == ConnectionState.waiting) {
-                  return const Padding(
-                    padding: EdgeInsets.all(MonoPulseSpacing.xxl),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final keys = snap.data ?? const [];
-                if (keys.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: MonoPulseSpacing.lg,
-                    ),
-                    child: Text('No keys yet. Create one to get started.'),
-                  );
-                }
-                return Column(
+              builder: (context, snap) => AsyncList<ApiKeyInfo>(
+                value: snap.connectionState == ConnectionState.waiting
+                    ? const AsyncValue.loading()
+                    : snap.hasError
+                    ? AsyncValue.error(
+                        snap.error!,
+                        snap.stackTrace ?? StackTrace.empty,
+                      )
+                    : AsyncValue.data(snap.requireData),
+                failedMessage: 'Could not load your keys.',
+                onRetry: _reload,
+                empty: const EmptyState(
+                  icon: Icons.key,
+                  message: 'No keys yet',
+                  hint: 'You only need one if your AI app asks for a key',
+                ),
+                builder: (keys) => Column(
                   children: [
                     for (final k in keys)
                       ListTile(
@@ -187,8 +187,8 @@ class _ApiAccessScreenState extends State<ApiAccessScreen> {
                         ),
                       ),
                   ],
-                );
-              },
+                ),
+              ),
             ),
           ],
         ),
@@ -198,8 +198,12 @@ class _ApiAccessScreenState extends State<ApiAccessScreen> {
 }
 
 class _GuideCard extends StatelessWidget {
-  const _GuideCard({required this.gatewayUrl});
-  final String gatewayUrl;
+  const _GuideCard();
+
+  static const _connectorUrl = 'https://app.flowgroove.app/mcp';
+  static final _helpUrl = Uri.parse(
+    'https://flowgroove.app/wiki/ai-and-import/',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -214,16 +218,34 @@ class _GuideCard extends StatelessWidget {
         children: [
           const Text('How to connect', style: MonoPulseTypography.titleMedium),
           const SizedBox(height: MonoPulseSpacing.sm),
-          const Text('Gateway URL:'),
-          SelectableText(
-            gatewayUrl,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          const Text(
+            '1. In your AI app, open Settings, then Connectors. In ChatGPT, turn '
+            'on Developer mode there first. Some apps need a paid plan.',
+          ),
+          const SizedBox(height: MonoPulseSpacing.sm),
+          const Text('2. Add a custom connector with this address:'),
+          const SelectableText(
+            _connectorUrl,
+            style: MonoPulseTypography.titleMedium,
           ),
           const SizedBox(height: MonoPulseSpacing.sm),
           const Text(
-            'Run the MCP server (see mcp/README.md) with FLOWGROOVE_API_KEY set to '
-            'your key and FLOWGROOVE_GATEWAY_URL set to the URL above, then add it '
-            'to your AI client.',
+            '3. Connect, and sign in with the Google account you use in '
+            'FlowGroove.',
+          ),
+          const SizedBox(height: MonoPulseSpacing.sm),
+          const Text('4. Ask it: "List my FlowGroove songs."'),
+          const SizedBox(height: MonoPulseSpacing.md),
+          const Text(
+            'This needs no key. Create a key only for a tool that asks for one.',
+          ),
+          const SizedBox(height: MonoPulseSpacing.sm),
+          CustomButton(
+            label: 'Help and developer details',
+            icon: Icons.open_in_new,
+            variant: ButtonVariant.outline,
+            onPressed: () =>
+                launchUrl(_helpUrl, mode: LaunchMode.externalApplication),
           ),
         ],
       ),

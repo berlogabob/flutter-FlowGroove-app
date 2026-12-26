@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
+import 'package:flowgroove/providers/data/data_providers.dart';
+import 'package:flowgroove/screens/login_screen.dart';
+import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 
@@ -312,6 +317,144 @@ void main() {
         find.text('Incorrect password. Please try again.'),
         findsOneWidget,
       );
+    });
+
+    Future<GoRouter> signIn(
+      WidgetTester tester, {
+      String email = 'test@example.com',
+      List<RouteBase>? routes,
+      List<dynamic> extra = const [],
+    }) async {
+      final router = await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/login',
+        overrides: [...overrides(), ...extra],
+        routes: routes,
+      );
+      await tester.enterText(find.byType(TextFormField).at(0), email);
+      await tester.enterText(find.byType(TextFormField).at(1), 'Password123');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets(
+      'a refused sign-in does not claim to know which part is wrong',
+      (tester) async {
+        when(
+          mockAuth.signInWithEmailAndPassword(
+            email: 'test@example.com',
+            password: 'Password123',
+          ),
+        ).thenThrow(FirebaseAuthException(code: 'invalid-credential'));
+        await signIn(tester);
+        expect(
+          find.text('Wrong email or password. Please try again.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    for (final email in ["o'neil@example.com", 'жук@пример.рф']) {
+      testWidgets('signs in with $email', (tester) async {
+        when(
+          mockAuth.signInWithEmailAndPassword(
+            email: email,
+            password: 'Password123',
+          ),
+        ).thenAnswer((_) async => createMockUserCredential());
+        final router = await signIn(tester, email: email);
+        expect(currentRouterUri(router).path, '/main/home');
+      });
+    }
+
+    testWidgets('Back from a band invite does not show the login form', (
+      tester,
+    ) async {
+      pendingJoinCodeStore.pendingCode = 'ABC123';
+      when(
+        mockAuth.signInWithEmailAndPassword(
+          email: 'test@example.com',
+          password: 'Password123',
+        ),
+      ).thenAnswer((_) async => createMockUserCredential());
+      final router = await signIn(tester);
+      expect(find.text('route:join-band'), findsOneWidget);
+      expect(router.canPop(), isFalse);
+    });
+
+    group('an event link', () {
+      late List<String> claims;
+      Object? failure;
+
+      Future<void> open(WidgetTester tester) async {
+        pendingEventTokenStore.pendingToken = 'share-token';
+        claims = [];
+        when(
+          mockAuth.signInWithEmailAndPassword(
+            email: 'test@example.com',
+            password: 'Password123',
+          ),
+        ).thenAnswer((_) async => createMockUserCredential());
+        await signIn(
+          tester,
+          routes: [
+            GoRoute(
+              path: '/login',
+              builder: (context, state) => const LoginScreen(),
+            ),
+            GoRoute(
+              path: '/main/home',
+              builder: (context, state) => const TestRouteMarker('home'),
+            ),
+            GoRoute(
+              path: '/main/bands/:id/setlists/:setlistId',
+              name: 'band-setlist-view',
+              builder: (context, state) => const TestRouteMarker('event'),
+            ),
+          ],
+          extra: [
+            eventShareServiceProvider.overrideWithValue(
+              EventShareService(
+                invoker: (name, args) async {
+                  claims.add(args['token'] as String);
+                  if (failure != null) throw failure!;
+                  return {'bandId': 'band-1', 'setlistId': 'gig-1'};
+                },
+              ),
+            ),
+          ],
+        );
+      }
+
+      testWidgets('is kept when the connection fails, and can be tried again', (
+        tester,
+      ) async {
+        failure = FirebaseFunctionsException(
+          code: 'unavailable',
+          message: 'down',
+        );
+        await open(tester);
+        expect(find.text('route:home'), findsOneWidget);
+        expect(pendingEventTokenStore.pendingToken, 'share-token');
+
+        failure = null;
+        await tester.tap(find.text('Try again'));
+        await tester.pumpAndSettle();
+        expect(find.text('route:event'), findsOneWidget);
+        expect(claims, ['share-token', 'share-token']);
+        expect(pendingEventTokenStore.pendingToken, isNull);
+      });
+
+      testWidgets('is forgotten when the server refuses it', (tester) async {
+        failure = FirebaseFunctionsException(
+          code: 'permission-denied',
+          message: 'used',
+        );
+        await open(tester);
+        expect(find.text('Try again'), findsNothing);
+        expect(pendingEventTokenStore.pendingToken, isNull);
+      });
     });
   });
 }

@@ -57,12 +57,16 @@ function zodShape(schema, z) {
   return shape;
 }
 
+// Said by every list tool; the sizes are in tools.js.
+const MORE = " When the answer has more:true the list is CUT: call again with after set to " +
+  "its `next` before you say that something is missing or add it.";
+
 const TOOLS = [
   {
     name: "list_songs",
     description:
-      "List the user's FlowGroove songs.",
-    schema: {},
+      "List the user's FlowGroove songs, up to 200 at a time." + MORE,
+    schema: { after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
@@ -117,15 +121,15 @@ const TOOLS = [
   {
     name: "list_bands",
     description:
-      "List the bands the user belongs to, with the user's role (admin/editor/viewer). Use a band id for the band_song / setlist tools.",
-    schema: {},
+      "List the bands the user belongs to, with the user's role (admin/editor/viewer). Use a band id for the band_song / setlist tools. Up to 100 at a time." + MORE,
+    schema: { after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
     name: "list_band_songs",
     description:
-      "List songs in a band (member only).",
-    schema: { bandId: "string" },
+      "List songs in a band (member only), up to 200 at a time." + MORE,
+    schema: { bandId: "string", after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
@@ -138,7 +142,7 @@ const TOOLS = [
   {
     name: "update_band_song",
     description:
-      "Fill in / update an EXISTING band song (admin/editor only). `id` comes from list_band_songs. `song` is a PARTIAL FlowGroove Song JSON — send only what changes: ourKey (e.g. \"Em\"), ourBPM, notes, tags, links, and sections[] where each part is { name, chordChart } with lyrics+chords in ChordPro (\"[Am]lyric [F]line\"). title/artist/album are owned by the shared canonical song and are ignored here.",
+      "Fill in / update an EXISTING band song (admin/editor only). `id` comes from list_band_songs. `song` is a PARTIAL FlowGroove Song JSON — send only what changes: ourKey (e.g. \"Em\"), ourBPM, originalKey, originalBPM, spotifyUrl, notes, tags, links, and sections[] where each part is { name, chordChart } with lyrics+chords in ChordPro (\"[Am]lyric [F]line\"). On a song linked to the shared catalog, title/artist/album/isrc and the other ids are not changed; `warnings` names what was not saved.",
     schema: { bandId: "string", id: "string", song: { type: "record", describe: "A song object in FlowGroove Song JSON (see the schema)." } },
     annotations: { readOnlyHint: false, destructiveHint: true },
   },
@@ -152,8 +156,8 @@ const TOOLS = [
   {
     name: "list_setlists",
     description:
-      "List setlists. Omit bandId for the user's PERSONAL setlists (the default); pass bandId only for a named band (member only).",
-    schema: { bandId: "string?" },
+      "List setlists. Omit bandId for the user's PERSONAL setlists (the default); pass bandId only for a named band (member only). Up to 100 at a time." + MORE,
+    schema: { bandId: "string?", after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {
@@ -187,8 +191,8 @@ const TOOLS = [
   {
     name: "list_personal_setlists",
     description:
-      "List the user's PERSONAL setlists/playlists (not a band's). No arguments.",
-    schema: {},
+      "List the user's PERSONAL setlists/playlists (not a band's), up to 100 at a time." + MORE,
+    schema: { after: "string?" },
     annotations: { readOnlyHint: true },
   },
   {

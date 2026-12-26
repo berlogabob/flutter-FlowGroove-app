@@ -22,6 +22,7 @@ class AutocompleteSearchState {
     this.isLoading = false,
     this.error,
     this.selectedIndex = -1,
+    this.searched = false,
   });
 
   const AutocompleteSearchState.initial()
@@ -29,12 +30,16 @@ class AutocompleteSearchState {
       suggestions = const [],
       isLoading = false,
       error = null,
-      selectedIndex = -1;
+      selectedIndex = -1,
+      searched = false;
   final String query;
   final List<SongSuggestion> suggestions;
   final bool isLoading;
   final String? error;
   final int selectedIndex;
+
+  /// The search for [query] has finished, with songs, none, or an [error].
+  final bool searched;
 
   AutocompleteSearchState copyWith({
     String? query,
@@ -42,6 +47,7 @@ class AutocompleteSearchState {
     bool? isLoading,
     String? error,
     int? selectedIndex,
+    bool? searched,
   }) {
     return AutocompleteSearchState(
       query: query ?? this.query,
@@ -49,21 +55,30 @@ class AutocompleteSearchState {
       isLoading: isLoading ?? this.isLoading,
       error: error,
       selectedIndex: selectedIndex ?? this.selectedIndex,
+      searched: searched ?? this.searched,
     );
   }
 }
+
+/// One MusicBrainz client for the app, so its request pacing is shared.
+final musicBrainzServiceProvider = Provider<MusicBrainzService>(
+  (ref) => MusicBrainzService(),
+);
 
 /// Notifier for autocomplete search.
 class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
   Timer? _debounceTimer;
   SongSuggestionService? _service;
 
+  /// Only the answer to the latest request may change the state.
+  int _request = 0;
+
   SongSuggestionService get _suggestionService {
     // Autofill searches external catalogs only (canonical/Spotify/
     // MusicBrainz) — the user's own library is not a suggestion source (#78).
     _service ??= SongSuggestionService(
       canonicalRepo: ref.read(canonicalSongRepositoryProvider),
-      musicBrainz: MusicBrainzService(),
+      musicBrainz: ref.read(musicBrainzServiceProvider),
     );
     return _service!;
   }
@@ -84,9 +99,9 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Update search query with debouncing.
   void updateQuery(String query, {int debounceMs = 300}) {
-    state = state.copyWith(query: query, selectedIndex: -1);
+    state = state.copyWith(query: query, selectedIndex: -1, searched: false);
 
-    _debounceTimer?.cancel();
+    _dropPendingSearch();
 
     if (query.length < 2) {
       state = state.copyWith(suggestions: [], isLoading: false);
@@ -102,17 +117,25 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Fetch suggestions from all sources.
   Future<void> _fetchSuggestions(String query) async {
+    final request = _request;
     try {
       final suggestions = await _suggestionService.getSuggestions(
         query: query,
         limit: 8,
       );
 
-      state = state.copyWith(suggestions: suggestions, isLoading: false);
+      if (!_isCurrent(request)) return;
+      state = state.copyWith(
+        suggestions: suggestions,
+        isLoading: false,
+        searched: true,
+      );
     } catch (e, stack) {
+      if (!_isCurrent(request)) return;
       state = state.copyWith(
         suggestions: [],
         isLoading: false,
+        searched: true,
         error: userMessage(e, what: 'Could not search.', stackTrace: stack),
       );
     }
@@ -120,10 +143,12 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Select a suggestion.
   void selectSuggestion(SongSuggestion suggestion) {
+    _dropPendingSearch();
     state = state.copyWith(
       query: suggestion.title,
       suggestions: [],
       isLoading: false,
+      searched: false,
     );
   }
 
@@ -136,8 +161,15 @@ class AutocompleteSearchNotifier extends Notifier<AutocompleteSearchState> {
 
   /// Clear search state.
   void clear() {
-    _debounceTimer?.cancel();
+    _dropPendingSearch();
     state = const AutocompleteSearchState.initial();
+  }
+
+  bool _isCurrent(int request) => ref.mounted && request == _request;
+
+  void _dropPendingSearch() {
+    _debounceTimer?.cancel();
+    _request++;
   }
 
   void dispose() {

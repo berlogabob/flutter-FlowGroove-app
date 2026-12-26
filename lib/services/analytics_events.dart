@@ -1,12 +1,7 @@
 // FlowGroove Analytics Events Definition
 // Centralized event definitions for Firebase Analytics
 //
-// This file defines all analytics events used in the FlowGroove app.
-// Each event is strongly typed with required and optional parameters.
-
-import '../models/band.dart';
-import '../models/setlist.dart';
-import '../models/song.dart';
+// Event names, parameter names and what an event may carry.
 
 /// Analytics event names - single source of truth
 class AnalyticsEvents {
@@ -167,153 +162,84 @@ class AnalyticsParams {
   static const String userId = 'user_id';
   static const String email = 'email';
   static const String createdAt = 'created_at';
+
+  /// The only parameters an event may carry: ids, counts, fixed words and
+  /// 0 or 1. A parameter that is not listed here is not sent.
+  static const Set<String> allowed = {
+    bandId,
+    songId,
+    setlistId,
+    memberCount,
+    songCount,
+    itemCount,
+    hitCount,
+    bpm,
+    timeSignature,
+    subdivision,
+    soundType,
+    memberRole,
+    exportFormat,
+    fieldsChanged,
+    hasLyrics,
+    hasChords,
+    hasEventDate,
+    hasLocation,
+    syncWithClick,
+    'action',
+    'answer',
+    'channel',
+    'drone',
+    'enabled',
+    'filter_type',
+    'has_bpm',
+    'has_key',
+    'has_setlist',
+    'is_band',
+    'item_type',
+    'length_ms',
+    'method',
+    'note',
+    'preset_id',
+    'scope',
+    'screen',
+    'share_method',
+    'source',
+    'state',
+    'target',
+    'tool',
+    'type',
+    'value',
+  };
+
+  /// Screen titles written in the app. Any other title is a typed name.
+  static const Set<String> fixedScreens = {
+    'Add Song',
+    'Create Band',
+    'Create Band Setlist',
+    'Create Setlist',
+    'Duplicate songs',
+    'Edit Band',
+    'Edit Band Setlist',
+    'Edit Rehearsal',
+    'Edit Setlist',
+    'Edit Song',
+    'Home',
+    'Join Band',
+    'Menu',
+    'Metronome',
+    'More',
+    'My Bands',
+    'New Rehearsal',
+    'Practice',
+    'Profile',
+    'Recorder',
+    'Rehearsal',
+    'Rehearsals',
+    'Setlists',
+    'Song',
+    'Song catalog',
+    'Song editor',
+    'Songs',
+    'Tuner',
+  };
 }
-
-/// Type-safe analytics event data
-abstract class AnalyticsEventData {
-  const AnalyticsEventData({required this.eventName, required this.parameters});
-  final String eventName;
-  final Map<String, Object> parameters;
-
-  Map<String, Object> toParameters() => parameters;
-}
-
-// Authentication Events
-// Band Events
-class BandCreatedEventData extends AnalyticsEventData {
-  BandCreatedEventData({
-    required String bandId,
-    required String bandName,
-    required int memberCount,
-  }) : super(
-         eventName: AnalyticsEvents.bandCreated,
-         parameters: {
-           AnalyticsParams.bandId: bandId,
-           AnalyticsParams.bandName: bandName,
-           AnalyticsParams.memberCount: memberCount,
-         },
-       );
-
-  factory BandCreatedEventData.fromBand(Band band) {
-    return BandCreatedEventData(
-      bandId: band.id,
-      bandName: band.name,
-      memberCount: band.members.length,
-    );
-  }
-}
-
-// Song Events
-class SongAddedEventData extends AnalyticsEventData {
-  SongAddedEventData({
-    required String songId,
-    required String songTitle,
-    required String artistName,
-    required bool hasLyrics,
-    required bool hasChords,
-    int? bpm,
-    String? timeSignature,
-    String? bandId,
-  }) : super(
-         eventName: AnalyticsEvents.songAdded,
-         parameters: {
-           AnalyticsParams.songId: songId,
-           AnalyticsParams.songTitle: songTitle,
-           AnalyticsParams.artistName: artistName,
-           AnalyticsParams.hasLyrics: hasLyrics,
-           AnalyticsParams.hasChords: hasChords,
-           AnalyticsParams.bpm: ?bpm,
-           AnalyticsParams.timeSignature: ?timeSignature,
-           AnalyticsParams.bandId: ?bandId,
-         },
-       );
-
-  factory SongAddedEventData.fromSong(Song song) {
-    return SongAddedEventData(
-      songId: song.id,
-      songTitle: song.title,
-      artistName: song.artist,
-      hasLyrics: false, // Would need to check actual content
-      hasChords: false, // Would need to check actual content
-      bpm: song.originalBPM ?? song.ourBPM,
-      timeSignature: '${song.accentBeats}/${song.regularBeats}',
-      bandId: song.bandId,
-    );
-  }
-}
-
-// Setlist Events
-class SetlistCreatedEventData extends AnalyticsEventData {
-  SetlistCreatedEventData({
-    required String setlistId,
-    required String setlistName,
-    required String bandId,
-    required int songCount,
-    bool hasEventDate = false,
-    bool hasLocation = false,
-  }) : super(
-         eventName: AnalyticsEvents.setlistCreated,
-         parameters: {
-           AnalyticsParams.setlistId: setlistId,
-           AnalyticsParams.setlistName: setlistName,
-           AnalyticsParams.bandId: bandId,
-           AnalyticsParams.songCount: songCount,
-           AnalyticsParams.hasEventDate: hasEventDate,
-           AnalyticsParams.hasLocation: hasLocation,
-         },
-       );
-
-  factory SetlistCreatedEventData.fromSetlist(Setlist setlist) {
-    return SetlistCreatedEventData(
-      setlistId: setlist.id,
-      setlistName: setlist.name,
-      bandId: setlist.bandId,
-      songCount: setlist.songIds.length,
-      hasEventDate: setlist.eventDateTime != null,
-      hasLocation: setlist.eventLocation != null,
-    );
-  }
-}
-
-// Metronome Events
-// Drum Events
-class DrumPatternImportedEventData extends AnalyticsEventData {
-  DrumPatternImportedEventData({required String filePath})
-    : super(
-        eventName: AnalyticsEvents.drumPatternImported,
-        parameters: {'file_path': filePath},
-      );
-}
-
-class DrumPatternSavedEventData extends AnalyticsEventData {
-  DrumPatternSavedEventData({required String drumPatternId, int? hitCount})
-    : super(
-        eventName: AnalyticsEvents.drumPatternSaved,
-        parameters: {
-          'drum_pattern_id': drumPatternId,
-          AnalyticsParams.hitCount: ?hitCount,
-        },
-      );
-}
-
-class DrumPlayStartedEventData extends AnalyticsEventData {
-  DrumPlayStartedEventData({required int bpm, int? hitCount})
-    : super(
-        eventName: AnalyticsEvents.drumPlayStarted,
-        parameters: {
-          AnalyticsParams.bpm: bpm,
-          AnalyticsParams.hitCount: ?hitCount,
-        },
-      );
-}
-
-class DrumSyncToggledEventData extends AnalyticsEventData {
-  DrumSyncToggledEventData({required bool syncWithClick})
-    : super(
-        eventName: AnalyticsEvents.drumSyncToggled,
-        parameters: {AnalyticsParams.syncWithClick: syncWithClick},
-      );
-}
-
-// Tuner Events
-// Screen View Events

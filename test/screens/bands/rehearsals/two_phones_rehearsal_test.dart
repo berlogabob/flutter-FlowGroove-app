@@ -87,7 +87,7 @@ void main() {
     ];
   }
 
-  Future<void> openForm(WidgetTester tester) async {
+  Future<void> openForm(WidgetTester tester, {bool isNew = false}) async {
     tester.view
       ..physicalSize = const Size(1200, 3000)
       ..devicePixelRatio = 1;
@@ -101,8 +101,10 @@ void main() {
           routes: [
             GoRoute(
               path: 'edit',
-              builder: (_, _) =>
-                  RehearsalEditScreen(band: band, rehearsal: opened),
+              builder: (_, _) => RehearsalEditScreen(
+                band: band,
+                rehearsal: isNew ? null : opened,
+              ),
             ),
           ],
         ),
@@ -112,7 +114,11 @@ void main() {
     await pumpAppWidget(
       tester,
       Router<Object>.withConfig(config: router),
-      overrides: overrides(),
+      overrides: [
+        ...overrides(),
+        bandRehearsalsProvider('band-1')
+            .overrideWith((ref) => Stream.value([opened])),
+      ],
     );
     await tester.pumpAndSettle();
   }
@@ -160,7 +166,7 @@ void main() {
     await save(tester);
     await tester.pump(const Duration(seconds: 11));
     // Both pages of the closing transition show the one message.
-    expect(find.textContaining('queued'), findsWidgets);
+    expect(find.textContaining('is saved on this phone'), findsWidgets);
 
     phone2((now) => now.copyWith(title: 'Renamed'));
     phone1.reconnect();
@@ -170,7 +176,27 @@ void main() {
     expect(stored().notes, 'Bring cables');
   });
 
-  testWidgets('both changed the notes: the user is told', (tester) async {
+  testWidgets('offline a new rehearsal closes the form', (tester) async {
+    phone1.online = false;
+    await openForm(tester, isNew: true);
+    await tester.tap(find.text('Use'));
+    await tester.pump();
+    await save(tester);
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.textContaining('is saved on this phone'), findsWidgets);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(find.text('back'), findsOneWidget);
+
+    phone1.reconnect();
+    expect(
+      server.docs.keys.where((k) => k.startsWith('bands/band-1/rehearsals/')),
+      hasLength(2),
+    );
+  });
+
+  testWidgets('both changed the notes: the user is asked first', (
+    tester,
+  ) async {
     await openForm(tester);
     phone2((now) => now.copyWith(notes: 'Their notes'));
     await tester.enterText(
@@ -179,11 +205,15 @@ void main() {
     );
     await save(tester);
 
-    expect(stored().notes, 'Bring cables');
+    expect(stored().notes, 'Their notes');
     expect(
-      find.textContaining('Someone else also changed the notes'),
+      find.textContaining('Someone else changed the notes too'),
       findsWidgets,
     );
+    expect(find.text('Bring cables'), findsOneWidget);
+
+    await save(tester);
+    expect(stored().notes, 'Bring cables');
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
@@ -241,6 +271,9 @@ void main() {
     await tester.pumpAndSettle();
     phone2((now) => now.copyWith(notes: 'Their notes'));
     await tester.tap(find.textContaining('Cancel').last);
+    await tester.pumpAndSettle();
+    // It asks first.
+    await tester.tap(find.text('Cancel rehearsal').last);
     await tester.pumpAndSettle();
 
     expect(stored().status, Rehearsal.statusCancelled);

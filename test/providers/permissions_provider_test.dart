@@ -85,7 +85,6 @@ void main() {
 
     expect(c.read(canEditBandProvider('b1')), isTrue);
     expect(c.read(isBandAdminProvider('b1')), isTrue);
-    expect(c.read(canManageBandMembersProvider('b1')), isTrue);
   });
 
   test('viewer (absent from both arrays) cannot edit', () async {

@@ -179,6 +179,12 @@ class SongMergeResolver {
       ),
       isrc: fillString(librarySong.isrc, imported.isrc),
       deezerId: fillString(librarySong.deezerId, imported.deezerId),
+      defaultTuningPresetId: fillString(
+        librarySong.defaultTuningPresetId,
+        imported.defaultTuningPresetId,
+      ),
+      variantType: fillString(librarySong.variantType, imported.variantType),
+      variantOf: fillString(librarySong.variantOf, imported.variantOf),
       album: fillString(librarySong.album, imported.album),
       durationMs: fillInt(librarySong.durationMs, imported.durationMs),
       tags: _mergeTags(librarySong.tags, imported.tags),

@@ -129,6 +129,42 @@ void main() {
     });
 
     group('ConnectivityService methods', () {
+      test('a late offline probe does not undo a newer online event', () async {
+        final probe = Completer<bool>();
+        final client = FakeConnectivityClient(
+          checkConnectivity: () async => [ConnectivityResult.wifi],
+        );
+        final container = createContainer(client, probe: () => probe.future);
+        primeConnectivityProvider(container);
+        await flushAsyncWork();
+
+        client.emit([ConnectivityResult.none]);
+        await flushAsyncWork();
+        client.emit([ConnectivityResult.wifi]);
+        await flushAsyncWork();
+        probe.complete(false);
+        await flushAsyncWork();
+
+        expect(container.read(connectivityProvider), isTrue);
+      });
+
+      test('events are heard while the first probe is running', () async {
+        final probe = Completer<bool>();
+        final client = FakeConnectivityClient(
+          checkConnectivity: () async => [ConnectivityResult.none],
+        );
+        final container = createContainer(client, probe: () => probe.future);
+        primeConnectivityProvider(container);
+        await flushAsyncWork();
+
+        client.emit([ConnectivityResult.wifi]);
+        await flushAsyncWork();
+        probe.complete(false);
+        await flushAsyncWork();
+
+        expect(container.read(connectivityProvider), isTrue);
+      });
+
       test('initial wifi result keeps provider online', () async {
         final client = FakeConnectivityClient(
           checkConnectivity: () async => <ConnectivityResult>[

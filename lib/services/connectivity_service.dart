@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,6 +70,9 @@ class ConnectivityService extends Notifier<bool> {
   Timer? _offlineRecheckTimer;
   bool _isDisposed = false;
 
+  /// Counts connectivity readings, so a slow probe knows it is out of date.
+  int _reading = 0;
+
   @override
   bool build() {
     _disposeSubscription();
@@ -84,7 +88,9 @@ class ConnectivityService extends Notifier<bool> {
   Future<void> _initConnectivity(ConnectivityClient client) async {
     try {
       final result = await client.checkConnectivity();
-      await _applyResults(result);
+      // Not awaited: its offline probe takes seconds, and an event that
+      // arrives meanwhile has to be heard.
+      unawaited(_applyResults(result));
     } catch (e) {
       debugPrint('ConnectivityService initial check failed: $e');
     }
@@ -111,6 +117,7 @@ class ConnectivityService extends Notifier<bool> {
   /// request first, since navigator.onLine lies on web.
   Future<void> _applyResults(List<ConnectivityResult> results) async {
     if (_isDisposed) return;
+    _reading++;
     if (_isConnected(results)) {
       _stopOfflineRecheck();
       state = true;
@@ -121,8 +128,10 @@ class ConnectivityService extends Notifier<bool> {
 
   Future<void> _verifyOffline() async {
     final probe = ref.read(reachabilityProbeProvider);
+    final reading = _reading;
     final reachable = await probe();
-    if (_isDisposed) return;
+    // A newer reading has arrived: this answer is about the past.
+    if (_isDisposed || reading != _reading) return;
     if (reachable) {
       _stopOfflineRecheck();
       state = true;

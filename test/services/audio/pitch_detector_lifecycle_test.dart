@@ -31,12 +31,79 @@ void main() {
     await detector.dispose();
     expect(input.disposeCount, 1);
   });
+
+  test('a stop while the microphone opens releases it', () async {
+    final input = _FakeAudioInput(TunerPermissionState.granted);
+    final opening = input.opening = Completer<void>();
+    final detector = PitchDetector(audioInput: input);
+
+    final start = detector.startListening();
+    await pumpEventQueue();
+    expect(input.startCount, 1);
+    await detector.stopListening();
+    opening.complete();
+    await start;
+
+    expect(input.isRecording, isFalse);
+    expect(detector.isListening, isFalse);
+  });
+
+  test('a stop during the permission check never opens it', () async {
+    final input = _FakeAudioInput(TunerPermissionState.granted);
+    final detector = PitchDetector(audioInput: input);
+
+    final start = detector.startListening();
+    await detector.stopListening();
+    await start;
+
+    expect(input.startCount, 0);
+    expect(detector.isListening, isFalse);
+  });
+
+  test('a new start waits until the cancelled one is closed', () async {
+    final input = _FakeAudioInput(TunerPermissionState.granted);
+    final opening = input.opening = Completer<void>();
+    final detector = PitchDetector(audioInput: input);
+
+    final first = detector.startListening();
+    await pumpEventQueue();
+    await detector.stopListening();
+    final second = detector.startListening();
+    await pumpEventQueue();
+    expect(input.startCount, 1);
+    opening.complete();
+    await Future.wait([first, second]);
+
+    expect(input.startCount, 2);
+    expect(input.stopCount, 1);
+    expect(input.isRecording, isTrue);
+    expect(detector.isListening, isTrue);
+    await detector.stopListening();
+    expect(input.isRecording, isFalse);
+  });
+
+  test('dispose while the microphone opens releases it', () async {
+    final input = _FakeAudioInput(TunerPermissionState.granted);
+    final opening = input.opening = Completer<void>();
+    final detector = PitchDetector(audioInput: input);
+
+    final start = detector.startListening();
+    await pumpEventQueue();
+    final dispose = detector.dispose();
+    opening.complete();
+    await Future.wait([start, dispose]);
+
+    expect(input.isRecording, isFalse);
+    expect(input.disposeCount, 1);
+  });
 }
 
 class _FakeAudioInput implements AudioInput {
   _FakeAudioInput(this.permission);
   final TunerPermissionState permission;
-  final StreamController<Uint8List> controller = StreamController<Uint8List>();
+  final StreamController<Uint8List> controller =
+      StreamController<Uint8List>.broadcast();
+  Completer<void>? opening;
   int startCount = 0;
   int stopCount = 0;
   int disposeCount = 0;
@@ -56,6 +123,7 @@ class _FakeAudioInput implements AudioInput {
   @override
   Future<Stream<Uint8List>> start() async {
     startCount++;
+    await opening?.future;
     isRecording = true;
     return controller.stream;
   }

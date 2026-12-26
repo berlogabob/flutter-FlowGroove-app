@@ -628,7 +628,6 @@ List<RouteBase> _buildAppRoutes() {
                   path: ':id/edit',
                   name: 'edit-setlist',
                   builder: (context, state) {
-                    final setlist = _extraAs<Setlist>(state);
                     final scope =
                         state.uri.queryParameters['scope'] ==
                             SetlistStorageScope.band.name
@@ -638,9 +637,10 @@ List<RouteBase> _buildAppRoutes() {
                     return SetlistRouteResolver(
                       setlistId: state.pathParameters['id'],
                       bandId: bandId,
-                      extra: setlist,
-                      builder: (live) => CreateSetlistScreen(
-                        setlist: live,
+                      extra: _extraAs<Setlist>(state),
+                      forEditing: true,
+                      builder: (opened) => CreateSetlistScreen(
+                        setlist: opened,
                         bandId: bandId,
                         storageScope: scope,
                       ),
@@ -925,13 +925,13 @@ class BandRouteResolver extends ConsumerWidget {
     }
 
     if (extra != null) return builder(extra!);
-    if (bandsAsync.hasError && !bandsAsync.isLoading) {
+    if (bandsAsync.hasFailed) {
       return RouteLoadError(
         message: 'Could not load this band.',
-        onRetry: () => ref.invalidate(bandsProvider),
+        onRetry: () => reloadList(ref, bandsProvider),
       );
     }
-    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return _routeLoading;
   }
 
   Widget _bandLoadError(BuildContext context) =>
@@ -943,23 +943,73 @@ class BandRouteResolver extends ConsumerWidget {
 /// Same rationale as [BandRouteResolver]: `state.extra` is a navigation-time
 /// snapshot that go_router does not persist across restarts/deep links, and it
 /// goes stale if the setlist was renamed elsewhere (#91). Prefer the live
-/// setlist from the stream; fall back to `extra` while the stream loads.
-class SetlistRouteResolver extends ConsumerWidget {
+/// setlist from the stream; fall back to `extra` only until the list has
+/// loaded: a loaded list without the setlist means it was deleted.
+///
+/// [forEditing] opens a form instead of a view. The form fills its fields once
+/// and compares them on save with the copy it was given, so it waits for the
+/// live setlist and then keeps that copy: a newer one would make fields the
+/// user never touched look like their edits. (Saving looks up the newest
+/// stored copy itself.) `extra` opens the form only when loading failed.
+class SetlistRouteResolver extends ConsumerStatefulWidget {
   const SetlistRouteResolver({
     required this.setlistId,
     required this.bandId,
     required this.builder,
     this.extra,
+    this.forEditing = false,
     super.key,
   });
 
   final String? setlistId;
   final String? bandId;
   final Setlist? extra;
-  final Widget Function(Setlist? setlist) builder;
+  final bool forEditing;
+  final Widget Function(Setlist setlist) builder;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SetlistRouteResolver> createState() =>
+      _SetlistRouteResolverState();
+}
+
+class _SetlistRouteResolverState extends ConsumerState<SetlistRouteResolver> {
+  /// The copy the form was opened with, see [SetlistRouteResolver.forEditing].
+  Setlist? _opened;
+
+  @override
+  void didUpdateWidget(SetlistRouteResolver oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.setlistId != widget.setlistId ||
+        oldWidget.bandId != widget.bandId) {
+      _opened = null;
+    }
+  }
+
+  Widget _show(Setlist setlist) {
+    if (widget.forEditing) _opened = setlist;
+    return KeyedSubtree(
+      key: ValueKey((widget.bandId, widget.setlistId)),
+      child: widget.builder(setlist),
+    );
+  }
+
+  /// Without a live setlist: the snapshot, an error or a spinner.
+  Widget _showFallback({required bool failed, required VoidCallback onRetry}) {
+    final extra = widget.extra;
+    if (extra != null && (failed || !widget.forEditing)) return _show(extra);
+    if (!failed) return _routeLoading;
+    return RouteLoadError(
+      message: 'Could not load this setlist.',
+      onRetry: onRetry,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final SetlistRouteResolver(:setlistId, :bandId) = widget;
+    final bands = bandId == null ? null : ref.watch(bandsProvider).value;
+    if (_opened case final opened?) return _show(opened);
+
     // A guest cannot run the band-setlists LIST query, so for them this used to
     // fall through to `extra` — the navigation-time snapshot. Tapping in from
     // "Guest appearances" worked; a refresh or a cold link had no `extra` and
@@ -974,45 +1024,51 @@ class SetlistRouteResolver extends ConsumerWidget {
     // a beat later.
     if (bandId != null &&
         setlistId != null &&
-        isEventGuestOf(ref.watch(bandsProvider).value, bandId!) == true) {
-      final view = ref.watch(eventViewProvider((bandId!, setlistId!))).value;
-      if (view != null) return builder(setlistFromEventView(view, bandId));
-      return builder(extra);
+        isEventGuestOf(bands, bandId) == true) {
+      final provider = eventViewProvider((bandId, setlistId));
+      final event = ref.watch(provider);
+      if (event.value case final view?) {
+        return _show(setlistFromEventView(view, bandId));
+      }
+      return _showFallback(
+        failed: event.hasFailed,
+        onRetry: () => reloadList(ref, provider),
+      );
     }
 
-    final setlistsAsync = bandId != null
-        ? ref.watch(bandSetlistsProvider(bandId!))
-        : ref.watch(setlistsProvider);
+    final provider = bandId != null
+        ? bandSetlistsProvider(bandId)
+        : setlistsProvider;
+    final setlistsAsync = ref.watch(provider);
     final setlists = setlistsAsync.asData?.value;
     if (setlists != null) {
       for (final candidate in setlists) {
-        if (candidate.id == setlistId) return builder(candidate);
+        if (candidate.id == setlistId) return _show(candidate);
+      }
+      // While it loads again (after a save) the list may still be the old one.
+      if (!setlistsAsync.isLoading) {
+        return const RouteLoadError(
+          message: 'This setlist was deleted or you no longer have access.',
+        );
       }
     }
-    if (extra != null) return builder(extra);
-    // No snapshot to fall back to: a loaded list without this id means the
-    // setlist is gone, and an errored stream will not recover on its own.
-    // Either used to leave the screen on a spinner for ever.
-    if (setlistsAsync.hasError && !setlistsAsync.isLoading) {
-      return RouteLoadError(
-        message: 'Could not load this setlist.',
-        onRetry: () => bandId != null
-            ? ref.invalidate(bandSetlistsProvider(bandId!))
-            : ref.invalidate(setlistsProvider),
-      );
-    }
-    if (setlists != null && !setlistsAsync.isLoading) {
-      return const RouteLoadError(
-        message: 'This setlist was deleted or you no longer have access.',
-      );
-    }
-    return builder(null);
+    return _showFallback(
+      failed: setlistsAsync.hasFailed,
+      onRetry: () => reloadList(ref, provider),
+    );
   }
 }
 
+const _routeLoading = Scaffold(
+  body: Center(child: CircularProgressIndicator()),
+);
+
 /// Resolves the [Rehearsal] for the edit-rehearsal route. `extra` is gone after
 /// a page refresh; without this the form opened empty and saved a duplicate.
-class RehearsalRouteResolver extends ConsumerWidget {
+///
+/// Like [SetlistRouteResolver.forEditing]: the form opens with the stored
+/// rehearsal and keeps that copy; `extra` is used only when loading failed.
+class RehearsalRouteResolver extends ConsumerStatefulWidget {
   const RehearsalRouteResolver({
     required this.bandId,
     required this.rehearsalId,
@@ -1027,20 +1083,45 @@ class RehearsalRouteResolver extends ConsumerWidget {
   final Widget Function(Rehearsal rehearsal) builder;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (extra != null) return builder(extra!);
-    final provider = rehearsalProvider((bandId, rehearsalId));
-    final async = ref.watch(provider);
-    if (async.value case final rehearsal?) return builder(rehearsal);
-    if (async.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+  ConsumerState<RehearsalRouteResolver> createState() =>
+      _RehearsalRouteResolverState();
+}
+
+class _RehearsalRouteResolverState
+    extends ConsumerState<RehearsalRouteResolver> {
+  Rehearsal? _opened;
+
+  @override
+  void didUpdateWidget(RehearsalRouteResolver oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rehearsalId != widget.rehearsalId ||
+        oldWidget.bandId != widget.bandId) {
+      _opened = null;
     }
-    if (async.hasError) {
+  }
+
+  Widget _show(Rehearsal rehearsal) {
+    _opened = rehearsal;
+    return KeyedSubtree(
+      key: ValueKey((widget.bandId, widget.rehearsalId)),
+      child: widget.builder(rehearsal),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_opened case final opened?) return _show(opened);
+    final provider = rehearsalProvider((widget.bandId, widget.rehearsalId));
+    final async = ref.watch(provider);
+    if (async.value case final rehearsal?) return _show(rehearsal);
+    if (async.hasFailed) {
+      if (widget.extra case final extra?) return _show(extra);
       return RouteLoadError(
         message: 'Could not load this rehearsal.',
-        onRetry: () => ref.invalidate(provider),
+        onRetry: () => reloadList(ref, provider),
       );
     }
+    if (async.isLoading) return _routeLoading;
     return const RouteLoadError(
       message: 'This rehearsal was deleted or you no longer have access.',
     );

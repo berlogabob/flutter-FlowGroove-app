@@ -14,30 +14,37 @@ class HomeworkItem {
   final Song song;
 }
 
-final myHomeworkProvider = FutureProvider.autoDispose<List<HomeworkItem>>((
-  ref,
-) => Future<List<HomeworkItem>>.sync(() async {
-  final songs = await ref.watch(songsProvider.future);
-  final repo = ref.watch(labRepositoryProvider);
+const _readsAtOnce = 25;
 
-  // ponytail: N one-shot reads — fine for library-sized N; a collection-group
-  // query (index + rules) when it hurts.
-  final items = <HomeworkItem>[];
-  for (final song in songs) {
-    final tasks = await repo.listOpenTasks(song.id);
-    items.addAll(tasks.map((t) => HomeworkItem(task: t, song: song)));
-  }
+final myHomeworkProvider = FutureProvider.autoDispose<List<HomeworkItem>>(
+  (ref) => Future<List<HomeworkItem>>.sync(() async {
+    final songs = await ref.watch(songsProvider.future);
+    final repo = ref.watch(labRepositoryProvider);
 
-  // Due-dated first (soonest), then priority, then newest.
-  items.sort((a, b) {
-    final ad = a.task.dueAt;
-    final bd = b.task.dueAt;
-    if (ad != null && bd != null) return ad.compareTo(bd);
-    if (ad != null) return -1;
-    if (bd != null) return 1;
-    final p = b.task.priority.compareTo(a.task.priority);
-    if (p != 0) return p;
-    return b.task.createdAt.compareTo(a.task.createdAt);
-  });
-  return items;
-}).timeout(const Duration(seconds: 30)));
+    // ponytail: one read per song, many at a time; a collection-group query
+    // (index + rules) when it hurts.
+    final items = <HomeworkItem>[];
+    for (var i = 0; i < songs.length; i += _readsAtOnce) {
+      final batch = songs.skip(i).take(_readsAtOnce).toList();
+      final found = await Future.wait([
+        for (final song in batch) repo.listOpenTasks(song.id),
+      ]);
+      for (final (j, tasks) in found.indexed) {
+        items.addAll(tasks.map((t) => HomeworkItem(task: t, song: batch[j])));
+      }
+    }
+
+    // Due-dated first (soonest), then priority, then newest.
+    items.sort((a, b) {
+      final ad = a.task.dueAt;
+      final bd = b.task.dueAt;
+      if (ad != null && bd != null) return ad.compareTo(bd);
+      if (ad != null) return -1;
+      if (bd != null) return 1;
+      final p = b.task.priority.compareTo(a.task.priority);
+      if (p != 0) return p;
+      return b.task.createdAt.compareTo(a.task.createdAt);
+    });
+    return items;
+  }).timeout(const Duration(seconds: 30)),
+);

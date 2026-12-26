@@ -10,6 +10,7 @@ import 'package:flowgroove/screens/main_shell.dart';
 import 'package:flowgroove/screens/setlists/create_setlist_screen.dart'
     show SetlistStorageScope;
 import 'package:flowgroove/screens/setlists/setlist_view_screen.dart';
+import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/widgets/menu_items_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,7 @@ void main() {
       String? bandId,
       SetlistStorageScope storageScope = SetlistStorageScope.personal,
       bool bandSongsFail = false,
+      EventView Function()? guestEvent,
     }) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
@@ -186,7 +188,7 @@ void main() {
           // timeout timer trips the pending-timer check.
           bandsProvider.overrideWith(
             (ref) => Stream<List<Band>>.value([
-              if (bandId != null)
+              if (bandId != null && guestEvent == null)
                 Band(
                   id: bandId,
                   name: 'Band',
@@ -196,6 +198,8 @@ void main() {
                 ),
             ]),
           ),
+          if (guestEvent != null)
+            eventViewProvider.overrideWith((ref, key) async => guestEvent()),
           ...buildMetronomeTestOverrides(overrideMetronomeProvider: true),
         ],
       );
@@ -229,6 +233,29 @@ void main() {
       expect(find.text('120'), findsOneWidget);
       expect(find.text('G'), findsOneWidget);
       expect(find.text('90'), findsOneWidget);
+    });
+
+    testWidgets('a guest reading a copy sees from when it is', (tester) async {
+      DateTime? copiedAt = DateTime(2026, 12, 26, 14, 5);
+      await pumpView(
+        tester,
+        bandId: 'band-1',
+        canEdit: false,
+        guestEvent: () => EventView.fromMap({
+          'setlistId': 'setlist-1',
+          'songs': [
+            {'id': 's1', 'title': 'First Song'},
+          ],
+        }, copiedAt: copiedAt),
+      );
+      expect(find.text('First Song'), findsOneWidget);
+      expect(find.textContaining('26 Dec 2026, 14:05'), findsOneWidget);
+
+      copiedAt = null;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('First Song'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
     });
 
     testWidgets('Play and key line up whatever the BPM width (A24 report)', (

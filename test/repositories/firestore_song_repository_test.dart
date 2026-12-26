@@ -4,6 +4,7 @@ import 'package:flowgroove/models/api_error.dart';
 import 'package:flowgroove/models/canonical_song.dart';
 import 'package:flowgroove/models/link.dart';
 import 'package:flowgroove/models/song.dart';
+import 'package:flowgroove/repositories/doc_patch.dart' show EditClash;
 import 'package:flowgroove/repositories/firestore_song_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -134,6 +135,28 @@ void main() {
   });
 
   group('a song linked to the catalog', () {
+    test('two edits from the same old copy are both saved, and someone '
+        "else's text is not replaced", () async {
+      await repo.saveSong(song().copyWith(notes: 'Slow'));
+      final opened = await stored();
+      Future<void> edit(Song edited) =>
+          repo.saveSongEdit(edited, original: opened);
+
+      await edit(opened.copyWith(notes: null, ourKey: 'D'));
+      await edit(opened.copyWith(notes: 'Fast', ourKey: 'E'));
+      expect((await stored()).notes, 'Fast');
+      expect((await stored()).ourKey, 'E');
+
+      await repo.updateSongFields('s1', fields: {'notes': 'Theirs'});
+      await expectLater(
+        edit(opened.copyWith(notes: 'Mine')),
+        throwsA(isA<EditClash>()),
+      );
+      await edit(opened.copyWith(ourBPM: 90));
+      expect((await stored()).notes, 'Theirs');
+      expect((await stored()).ourBPM, 90);
+    });
+
     test('keeps the fields the user edited after save and reload', () async {
       await repo.saveSong(song());
       await repo.updateSong(

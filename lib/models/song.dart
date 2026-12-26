@@ -102,8 +102,8 @@ class Song {
   final int regularBeats; // Subdivisions per beat (bottom row)
   @JsonKey(
     defaultValue: [],
-    fromJson: _beatModesFromJson,
-    toJson: _beatModesToJson,
+    fromJson: beatModesFromJson,
+    toJson: beatModesToJson,
   )
   final List<List<BeatMode>> beatModes; // 2D: beats × subdivisions (independent modes)
 
@@ -286,87 +286,6 @@ class Song {
         (s.chordChart != null && s.chordChart!.trim().isNotEmpty) ||
         s.notes.trim().isNotEmpty,
   );
-}
-
-// Helper methods for BeatMode serialization
-List<List<BeatMode>> _beatModesFromJson(dynamic value) {
-  if (value == null) return [];
-
-  // Support both nested arrays (legacy) and map format (new)
-  if (value is List) {
-    return value.map((beatRow) {
-      if (beatRow is List) {
-        return beatRow.map((modeValue) {
-          if (modeValue is String) {
-            return BeatMode.values.firstWhere(
-              (mode) => mode.name == modeValue,
-              orElse: () => BeatMode.normal,
-            );
-          }
-          return BeatMode.normal;
-        }).toList();
-      }
-      return <BeatMode>[];
-    }).toList();
-  }
-
-  // Support map format: {"0-0": "accent", "0-1": "normal", ...}
-  if (value is Map) {
-    if (value.isEmpty) return [];
-
-    final result = <List<BeatMode>>[];
-
-    // Find max dimensions
-    int maxBeat = 0;
-    int maxSubdivision = 0;
-    value.forEach((key, modeValue) {
-      final parts = key.toString().split('-');
-      if (parts.length == 2) {
-        final beat = int.tryParse(parts[0]) ?? 0;
-        final subdivision = int.tryParse(parts[1]) ?? 0;
-        if (beat > maxBeat) maxBeat = beat;
-        if (subdivision > maxSubdivision) maxSubdivision = subdivision;
-      }
-    });
-
-    // Initialize grid
-    for (int i = 0; i <= maxBeat; i++) {
-      final row = <BeatMode>[];
-      for (int j = 0; j <= maxSubdivision; j++) {
-        row.add(BeatMode.normal);
-      }
-      result.add(row);
-    }
-
-    // Fill values
-    value.forEach((key, modeValue) {
-      final parts = key.toString().split('-');
-      if (parts.length == 2) {
-        final beat = int.tryParse(parts[0]) ?? 0;
-        final subdivision = int.tryParse(parts[1]) ?? 0;
-        if (beat < result.length && subdivision < result[beat].length) {
-          result[beat][subdivision] = BeatMode.values.firstWhere(
-            (mode) => mode.name == modeValue,
-            orElse: () => BeatMode.normal,
-          );
-        }
-      }
-    });
-
-    return result;
-  }
-
-  return [];
-}
-
-Map<String, String> _beatModesToJson(List<List<BeatMode>> value) {
-  final result = <String, String>{};
-  for (int i = 0; i < value.length; i++) {
-    for (int j = 0; j < value[i].length; j++) {
-      result['$i-$j'] = value[i][j].name;
-    }
-  }
-  return result;
 }
 
 DateTime _parseDateTime(dynamic value) {

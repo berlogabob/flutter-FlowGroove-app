@@ -110,7 +110,17 @@ class DashboardGrid extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
-                    children: _quickActionsSection(context, breakpoint),
+                    children: _quickActionsSection(
+                      context,
+                      breakpoint,
+                      // Columns follow the pane, which is half the screen.
+                      columnsFor: getBreakpoint(
+                        (constraints.maxWidth -
+                                padding.horizontal -
+                                sectionSpacing) /
+                            2,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -156,13 +166,14 @@ class DashboardGrid extends StatelessWidget {
 
   List<Widget> _quickActionsSection(
     BuildContext context,
-    ScreenBreakpoint breakpoint,
-  ) {
+    ScreenBreakpoint breakpoint, {
+    ScreenBreakpoint? columnsFor,
+  }) {
     if (quickActions.isEmpty) return const [];
     return [
       _buildSectionTitle(context, 'Quick Actions', breakpoint),
       const SizedBox(height: MonoPulseSpacing.md),
-      _buildResponsiveQuickActionsGrid(breakpoint),
+      _buildResponsiveQuickActionsGrid(breakpoint, columnsFor ?? breakpoint),
     ];
   }
 
@@ -246,9 +257,12 @@ class DashboardGrid extends StatelessWidget {
     );
   }
 
-  Widget _buildResponsiveQuickActionsGrid(ScreenBreakpoint breakpoint) {
+  Widget _buildResponsiveQuickActionsGrid(
+    ScreenBreakpoint breakpoint,
+    ScreenBreakpoint columnsFor,
+  ) {
     // Mobile: 2 columns, Tablet/Desktop: 4 columns (2x2 grid)
-    final crossAxisCount = breakpoint == ScreenBreakpoint.mobile ? 2 : 4;
+    final crossAxisCount = columnsFor == ScreenBreakpoint.mobile ? 2 : 4;
     return _buildFixedGrid(
       children: quickActions,
       crossAxisCount: crossAxisCount,

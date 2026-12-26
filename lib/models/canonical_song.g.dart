@@ -43,7 +43,7 @@ CanonicalSong _$CanonicalSongFromJson(
   baseRegularBeats: (json['baseRegularBeats'] as num?)?.toInt() ?? 1,
   baseBeatModes: json['baseBeatModes'] == null
       ? []
-      : _beatModesFromJson(json['baseBeatModes']),
+      : beatModesFromJson(json['baseBeatModes']),
   baseLinks: json['baseLinks'] == null ? [] : _linksFromJson(json['baseLinks']),
   createdAt: _parseDateTime(json['createdAt']),
   updatedAt: _parseDateTime(json['updatedAt']),
@@ -77,7 +77,7 @@ Map<String, dynamic> _$CanonicalSongToJson(CanonicalSong instance) =>
       'baseSections': _sectionsToJson(instance.baseSections),
       'baseAccentBeats': instance.baseAccentBeats,
       'baseRegularBeats': instance.baseRegularBeats,
-      'baseBeatModes': _beatModesToJson(instance.baseBeatModes),
+      'baseBeatModes': beatModesToJson(instance.baseBeatModes),
       'baseLinks': _linksToJson(instance.baseLinks),
       'createdAt': _dateTimeToJson(instance.createdAt),
       'updatedAt': _dateTimeToJson(instance.updatedAt),

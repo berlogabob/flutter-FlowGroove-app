@@ -12,6 +12,7 @@ import '../../models/setlist.dart';
 import '../../models/setlist_break_type.dart';
 import '../../models/song.dart';
 import '../../utils/chordpro.dart';
+import '../../utils/safe_file_name.dart';
 import '../analytics_service.dart';
 
 /// PDF layout for a setlist export.
@@ -87,12 +88,10 @@ class PdfService {
       // Preserve the original case of the letter we replaced.
       return ch == lower ? mapped : mapped.toUpperCase();
     }).join();
-    final cleaned = folded
-        .trim()
-        .replaceAll(RegExp(r'[^\w\s-]'), '')
-        .trim()
-        .replaceAll(RegExp(r'\s+'), '_');
-    return cleaned.isEmpty ? 'flowgroove' : cleaned;
+    return safeFileStem(
+      folded,
+      fallback: 'flowgroove',
+    ).replaceAll(RegExp(r'\s+'), '_');
   }
 
   /// Exports a single song's performance sheet (chords over lyrics per section)

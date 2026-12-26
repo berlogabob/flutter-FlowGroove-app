@@ -7,22 +7,97 @@ import '../../utils/music_role_icon.dart';
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/user_avatar.dart';
 
+/// The permission role the database goes by: the band's uid arrays, never
+/// `members[].role`, which can drift.
+String bandRoleOf(Band band, String uid) {
+  if (band.adminUids.contains(uid)) return BandMember.roleAdmin;
+  if (band.editorUids.contains(uid)) return BandMember.roleEditor;
+  return BandMember.roleViewer;
+}
+
+String formatBandRole(String role) => switch (role) {
+  BandMember.roleAdmin => 'Admin',
+  BandMember.roleEditor => 'Editor',
+  _ => 'Viewer',
+};
+
+/// One row of a band's member list.
+class BandMemberTile extends StatelessWidget {
+  const BandMemberTile({
+    required this.member,
+    required this.role,
+    this.onTap,
+    this.trailing,
+    super.key,
+  });
+
+  final BandMember member;
+
+  /// See [bandRoleOf].
+  final String role;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = memberLabel(
+      displayName: member.displayName,
+      email: member.email,
+    );
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      onTap: onTap,
+      leading: UserAvatar(photoURL: null, displayName: name, radius: 20),
+      title: Text(
+        name,
+        style: MonoPulseTypography.bodyLarge.copyWith(
+          color: context.mp.textPrimary,
+          fontWeight: MonoPulseTypography.medium,
+        ),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            formatBandRole(role),
+            style: MonoPulseTypography.bodyMedium.copyWith(
+              color: context.mp.textSecondary,
+            ),
+          ),
+          if (member.musicRoles.isNotEmpty) ...[
+            const SizedBox(height: MonoPulseSpacing.xs),
+            Wrap(
+              spacing: MonoPulseSpacing.xs,
+              runSpacing: MonoPulseSpacing.xs,
+              children: member.musicRoles.map((role) {
+                return Chip(
+                  label: Text(
+                    MusicRoleIcon.getDisplayWithIcon(role),
+                    style: MonoPulseTypography.labelSmall,
+                  ),
+                  padding: EdgeInsets.zero,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: MonoPulseColors.accentOrange10,
+                  labelStyle: MonoPulseTypography.labelSmall.copyWith(
+                    color: MonoPulseColors.accentOrange,
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+      trailing: trailing,
+    );
+  }
+}
+
 /// Read-only list of band members with their permission and music roles.
 class BandMembersScreen extends StatelessWidget {
   const BandMembersScreen({required this.band, super.key});
 
   final Band band;
-
-  String _formatRole(String role) {
-    switch (role) {
-      case BandMember.roleAdmin:
-        return 'Admin';
-      case BandMember.roleEditor:
-        return 'Editor';
-      default:
-        return 'Viewer';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,65 +121,11 @@ class BandMembersScreen extends StatelessWidget {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final member = band.members[index];
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: UserAvatar(
-                        photoURL: null,
-                        displayName: memberLabel(
-                          displayName: member.displayName,
-                          email: member.email,
-                        ),
-                        radius: 20,
-                      ),
-                      title: Text(
-                        memberLabel(
-                          displayName: member.displayName,
-                          email: member.email,
-                        ),
-                        style: TextStyle(
-                          color: context.mp.textPrimary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _formatRole(member.role),
-                            style: TextStyle(color: context.mp.textSecondary),
-                          ),
-                          if (member.musicRoles.isNotEmpty) ...[
-                            const SizedBox(height: MonoPulseSpacing.xs),
-                            Wrap(
-                              spacing: 4,
-                              runSpacing: 4,
-                              children: member.musicRoles.map((role) {
-                                final icon = MusicRoleIcon.getIcon(role);
-                                final displayName =
-                                    MusicRoleIcon.getDisplayName(role);
-                                return Chip(
-                                  label: Text(
-                                    icon != null
-                                        ? '$icon $displayName'
-                                        : displayName,
-                                    style: MonoPulseTypography.labelSmall,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  materialTapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor:
-                                      MonoPulseColors.accentOrange10,
-                                  labelStyle: const TextStyle(
-                                    color: MonoPulseColors.accentOrange,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ],
-                      ),
-                      trailing: member.role == BandMember.roleAdmin
+                    final role = bandRoleOf(band, member.uid);
+                    return BandMemberTile(
+                      member: member,
+                      role: role,
+                      trailing: role == BandMember.roleAdmin
                           ? const Icon(
                               Icons.star,
                               color: MonoPulseColors.accentOrange,

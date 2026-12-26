@@ -23,13 +23,13 @@ Map<String, dynamic> _$CandidateSlotToJson(CandidateSlot instance) =>
 RehearsalVote _$RehearsalVoteFromJson(Map<String, dynamic> json) =>
     RehearsalVote(
       uid: json['uid'] as String? ?? '',
+      updatedAt: _parseDateTime(json['updatedAt']),
       answers:
           (json['answers'] as Map<String, dynamic>?)?.map(
             (k, e) => MapEntry(k, e as String),
           ) ??
           {},
       comment: json['comment'] as String?,
-      updatedAt: _parseDateTime(json['updatedAt']),
     );
 
 Map<String, dynamic> _$RehearsalVoteToJson(RehearsalVote instance) =>
@@ -45,6 +45,8 @@ Rehearsal _$RehearsalFromJson(Map<String, dynamic> json) => Rehearsal(
   bandId: json['bandId'] as String? ?? '',
   createdBy: json['createdBy'] as String? ?? '',
   title: json['title'] as String? ?? '',
+  createdAt: _parseDateTime(json['createdAt']),
+  updatedAt: _parseDateTime(json['updatedAt']),
   description: json['description'] as String?,
   candidateSlots:
       (json['candidateSlots'] as List<dynamic>?)
@@ -70,8 +72,6 @@ Rehearsal _$RehearsalFromJson(Map<String, dynamic> json) => Rehearsal(
   confirmedSlotId: json['confirmedSlotId'] as String?,
   responseDeadline: _parseNullableDateTime(json['responseDeadline']),
   venueType: json['venueType'] as String?,
-  createdAt: _parseDateTime(json['createdAt']),
-  updatedAt: _parseDateTime(json['updatedAt']),
 );
 
 Map<String, dynamic> _$RehearsalToJson(Rehearsal instance) => <String, dynamic>{

@@ -54,6 +54,14 @@ function fakeDb(bandDoc, songs = [], setlists = []) {
       }),
       where: () => ({ limit: () => ({ get: async () => ({ docs: [] }) }) }),
     }),
+    // The last argument is the read options, not a ref.
+    getAll: async (...refs) => Promise.all(
+      refs.filter((r) => r.get).map(async (r) => ({ id: r.id, ...(await r.get()) })),
+    ),
+    runTransaction: async (run) => run({
+      get: (ref) => ref.get(),
+      set: (ref, v) => { ref.set(v); },
+    }),
     // batch.set(ref, v) routes through the ref's own set(), landing in writes.
     batch: () => ({
       set: (ref, v) => { ref.set(v); },

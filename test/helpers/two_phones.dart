@@ -27,6 +27,20 @@ Json _copy(Json data) => jsonDecode(jsonEncode(data)) as Json;
 class FakeServer {
   final docs = <String, Json>{};
 
+  /// Set to refuse an edit made on an older revision than the stored one, as
+  /// the database rules can.
+  bool checksRevision = false;
+
+  void _check(String path, Json? before) {
+    final stored = before?['rev'];
+    final edited = docs[path]?['revOf'];
+    if (!checksRevision || stored == null || edited == null) return;
+    // An app that does not know the number leaves it as it is.
+    if (docs[path]!['rev'] == stored || edited == stored) return;
+    docs[path] = before!;
+    throw _error('permission-denied');
+  }
+
   void put(String path, Json data) => docs[path] = _copy(data);
 }
 
@@ -49,6 +63,21 @@ class FakePhone extends Fake implements FirebaseFirestore {
   /// Set to refuse reads of the current document, as for an invited guest.
   bool readsRefused = false;
 
+  /// With [readsRefused]: the copy from before that is still on this phone.
+  bool keepsOldCopy = false;
+
+  /// Set to have the server refuse every write, as for a removed member.
+  bool writesRefused = false;
+
+  void _send(void Function(Map<String, Json>) apply) {
+    if (writesRefused) throw _error('permission-denied');
+    final before = {for (final e in server.docs.entries) e.key: _copy(e.value)};
+    apply(server.docs);
+    for (final path in before.keys) {
+      server._check(path, before[path]);
+    }
+  }
+
   /// This phone receives what the server holds now.
   void sync() {
     local
@@ -59,15 +88,16 @@ class FakePhone extends Fake implements FirebaseFirestore {
   /// Back online: the queued writes reach the server in order.
   void reconnect() {
     online = true;
-    for (final (apply, done) in _queue) {
+    final queue = [..._queue];
+    _queue.clear();
+    for (final (apply, done) in queue) {
       try {
-        apply(server.docs);
+        _send(apply);
         done.complete();
       } on FirebaseException catch (e) {
         done.completeError(e);
       }
     }
-    _queue.clear();
     sync();
   }
 
@@ -83,7 +113,7 @@ class FakePhone extends Fake implements FirebaseFirestore {
       _queue.add((apply, done));
       return done.future;
     }
-    return Future.sync(() => apply(server.docs));
+    return Future.sync(() => _send(apply));
   }
 
   @override
@@ -100,9 +130,7 @@ class FakePhone extends Fake implements FirebaseFirestore {
     if (!online) throw _error('unavailable');
     final transaction = _Transaction(this);
     final result = await transactionHandler(transaction);
-    for (final apply in transaction.pending) {
-      apply(server.docs);
-    }
+    transaction.pending.forEach(_send);
     return result;
   }
 }
@@ -133,17 +161,24 @@ class _Document extends Fake implements DocumentReference<Json> {
   String get id => path.split('/').last;
 
   @override
+  FirebaseFirestore get firestore => phone;
+
+  @override
   CollectionReference<Json> collection(String collectionPath) =>
       _Collection(phone, '$path/$collectionPath');
 
   @override
   Future<DocumentSnapshot<Json>> get([GetOptions? options]) async {
     final fromCache = options?.source == Source.cache;
-    if (phone.readsRefused) {
+    if (phone.readsRefused && !(fromCache && phone.keepsOldCopy)) {
       throw _error(fromCache ? 'unavailable' : 'permission-denied');
     }
     if (!fromCache && !phone.online) throw _error('unavailable');
-    return _Snapshot(id, (fromCache ? phone.local : phone.server.docs)[path]);
+    return _Snapshot(
+      id,
+      (fromCache ? phone.local : phone.server.docs)[path],
+      waiting: phone._queue.isNotEmpty,
+    );
   }
 
   @override
@@ -208,17 +243,31 @@ class _Transaction extends Fake implements Transaction {
 }
 
 class _Snapshot extends Fake implements DocumentSnapshot<Json> {
-  _Snapshot(this.id, Json? data) : _data = data == null ? null : _copy(data);
+  _Snapshot(this.id, Json? data, {this.waiting = false})
+    : _data = data == null ? null : _copy(data);
 
   @override
   final String id;
   final Json? _data;
+
+  /// This phone has writes the server does not know yet.
+  final bool waiting;
+
+  @override
+  SnapshotMetadata get metadata => _Metadata(waiting);
 
   @override
   bool get exists => _data != null;
 
   @override
   Json? data() => _data;
+}
+
+class _Metadata extends Fake implements SnapshotMetadata {
+  _Metadata(this.hasPendingWrites);
+
+  @override
+  final bool hasPendingWrites;
 }
 
 void _set(
@@ -250,8 +299,10 @@ void _update(Map<String, Json> docs, String path, Map<String, Object?> data) {
       if (target[part] is! Map) target[part] = <String, dynamic>{};
       target = target[part] as Json;
     }
-    if (value is FieldValue) {
-      target.remove(parts.last); // The only one used here is delete().
+    if (value == FieldValue.increment(1)) {
+      target[parts.last] = (target[parts.last] as int? ?? 0) + 1;
+    } else if (value is FieldValue) {
+      target.remove(parts.last); // The only other one used is delete().
     } else {
       target[parts.last] = jsonDecode(jsonEncode(value));
     }

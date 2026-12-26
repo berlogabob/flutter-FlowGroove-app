@@ -19,11 +19,13 @@ class _RecordingFirestore implements FirestoreService {
   final calls = <String>[];
 
   @override
-  Future<void> updateBandDetails(
-    String bandId, {
-    required String? description,
-    required List<String> tags,
-  }) async => calls.add('details:$bandId:$description');
+  Future<void> saveBandEdit(
+    Band edited, {
+    required Band original,
+    String? uid,
+  }) async => calls.add(
+    'edit:${edited.id}:${original.description}>${edited.description}',
+  );
 
   @override
   Future<void> saveBand(Band band, {String? uid}) async =>
@@ -83,6 +85,6 @@ void main() {
         .onTap!();
     await tester.pumpAndSettle();
 
-    expect(fs.calls, ['details:band-123:We play loud']);
+    expect(fs.calls, ['edit:band-123:${band.description}>We play loud']);
   });
 }

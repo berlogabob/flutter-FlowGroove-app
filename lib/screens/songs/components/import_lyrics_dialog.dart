@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
@@ -23,6 +25,9 @@ class ImportedSong {
     this.ourKey,
     this.ourBpm,
     this.timeTop,
+    this.tags = const [],
+    this.notes,
+    this.leftOut = const [],
   });
 
   final List<Section> sections;
@@ -31,13 +36,37 @@ class ImportedSong {
   final String? ourKey;
   final int? ourBpm;
   final int? timeTop;
+  final List<String> tags;
+  final String? notes;
+
+  /// What the pasted text holds that is not imported, in words for the user.
+  final List<String> leftOut;
+
+  ImportedSong withExtras(Iterable<String> tags, String? notes) => ImportedSong(
+    sections: sections,
+    title: title,
+    artist: artist,
+    ourKey: ourKey,
+    ourBpm: ourBpm,
+    timeTop: timeTop,
+    tags: tags.toList(),
+    notes: notes,
+  );
 
   bool get hasMeta =>
       title != null ||
       artist != null ||
       ourKey != null ||
       ourBpm != null ||
-      timeTop != null;
+      timeTop != null ||
+      tags.isNotEmpty ||
+      notes != null;
+}
+
+/// [added] on its own line under [notes], unless they hold it already.
+String? joinNotes(String? notes, String? added) {
+  if (added == null || (notes ?? '').contains(added)) return notes;
+  return (notes ?? '').trim().isEmpty ? added : '$notes\n$added';
 }
 
 /// Bottom sheet to paste ChordPro / lyrics+chords and import it. A full ChordPro
@@ -78,22 +107,9 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
   ImportedSong get _parsed {
     final text = _controller.text;
 
-    // A pasted AI answer in Song JSON (#73): valid JSON wins, otherwise fall
-    // through — a ChordPro doc also starts with '{' but never decodes as JSON.
-    final trimmed = text.trim();
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      final r = const SongJsonCodec().parse(trimmed);
-      if (r.successful.isNotEmpty) {
-        final s = r.successful.first;
-        return ImportedSong(
-          sections: s.sections,
-          title: s.title.isNotEmpty ? s.title : null,
-          artist: s.artist.isNotEmpty ? s.artist : null,
-          ourKey: s.ourKey,
-          ourBpm: s.ourBPM,
-        );
-      }
-    }
+    // A pasted AI answer in Song JSON (#73). `{"` is never ChordPro, so such a
+    // text is read as JSON or refused, not saved as lyrics.
+    if (RegExp(r'\{\s*"').hasMatch(text)) return _fromJson(text);
 
     // A doc with directives → full ChordPro sync (metadata + structured sections).
     // ponytail: the `{` heuristic is enough; looser lyric pastes have none.
@@ -130,6 +146,50 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
     return ImportedSong(sections: sections);
   }
 
+  ImportedSong _fromJson(String text) {
+    // AI chats like to wrap their answer in a ``` block.
+    final json = text
+        .replaceAll(RegExp(r'^\s*```\w*\s*$', multiLine: true), '')
+        .trim();
+    try {
+      jsonDecode(json);
+    } on FormatException {
+      return ImportedSong(
+        sections: const [],
+        leftOut: const [
+          'This JSON is broken or cut off. Copy the whole answer and paste it '
+              'again.',
+        ],
+      );
+    }
+    final r = const SongJsonCodec().parse(json);
+    if (r.successful.isEmpty) {
+      return ImportedSong(sections: const [], leftOut: r.errors);
+    }
+    final s = r.successful.first;
+    final more = r.successful.length - 1;
+    final notes = s.notes?.trim() ?? '';
+    return ImportedSong(
+      sections: s.sections,
+      title: s.title,
+      artist: s.artist.isNotEmpty ? s.artist : null,
+      ourKey: s.ourKey ?? s.originalKey,
+      ourBpm: s.ourBPM ?? s.originalBPM,
+      // The codec fills in 4 when the answer says nothing.
+      timeTop: json.contains('"accentBeats"') ? s.accentBeats : null,
+      tags: s.tags,
+      notes: notes.isEmpty ? null : notes,
+      leftOut: [
+        if (more > 0)
+          'Only the first song is imported here, $more more '
+              '${more == 1 ? 'song is' : 'songs are'} not. Use Import on the '
+              'song list to add all of them.',
+        ...r.errors,
+        ...r.warnings,
+      ],
+    );
+  }
+
   void _import() => Navigator.pop(context, _parsed);
 
   Future<void> _copyAiPrompt() async {
@@ -154,6 +214,8 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
     if (p.ourKey != null) '${p.ourKey} · ${keyToScale(p.ourKey!).quality}',
     if (p.ourBpm != null) '${p.ourBpm} BPM',
     if (p.timeTop != null) '${p.timeTop}/4',
+    if (p.tags.isNotEmpty) p.tags.join(', '),
+    if (p.notes != null) 'notes: ${p.notes}',
   ].join('   ·   ');
 
   @override
@@ -199,6 +261,15 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
               minLines: 5,
               onChanged: (_) => setState(() {}),
             ),
+            for (final message in parsed.leftOut) ...[
+              const SizedBox(height: MonoPulseSpacing.sm),
+              Text(
+                message,
+                style: MonoPulseTypography.bodyMedium.copyWith(
+                  color: MonoPulseColors.warning,
+                ),
+              ),
+            ],
             if (parsed.hasMeta) ...[
               const SizedBox(height: MonoPulseSpacing.lg),
               Text(

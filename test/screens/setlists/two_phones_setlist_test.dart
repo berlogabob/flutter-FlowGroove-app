@@ -132,7 +132,7 @@ void main() {
     phone1.online = false;
     await changeDescription(tester, 'New notes');
     await tester.pump(const Duration(seconds: 11));
-    expect(find.textContaining('is queued'), findsOneWidget);
+    expect(find.textContaining('is saved on this phone'), findsOneWidget);
 
     phone2(
       (now) => now.copyWith(
@@ -162,18 +162,23 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('online, both changed the notes: the user is told', (
+  testWidgets('online, both changed the notes: the user is asked first', (
     tester,
   ) async {
     phone2((now) => now.copyWith(description: 'Their notes'));
     await changeDescription(tester, 'New notes');
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(stored().description, 'New notes');
+    expect(stored().description, 'Their notes');
     expect(
-      find.textContaining('Someone else also changed the description'),
-      findsOneWidget,
+      find.textContaining('Someone else changed the description too'),
+      findsWidgets,
     );
+    expect(find.text('New notes'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(PrimaryActionBar, 'Save Changes'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(stored().description, 'New notes');
     await tester.pump(const Duration(seconds: 5));
   });
 

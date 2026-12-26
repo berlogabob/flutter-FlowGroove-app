@@ -1,3 +1,4 @@
+import '../../models/metronome_tempo_range.dart';
 import 'song_json_codec.dart';
 
 /// Ready-made prompt that tells a user's own AI (ChatGPT / Claude / Gemini) to
@@ -23,7 +24,8 @@ Envelope:
 Song fields:
 - "title" (required), "artist"
 - "originalKey", "ourKey" — like "C", "G#", "Am", "Bbm"
-- "originalBPM", "ourBPM" — integers 40–300
+- "originalBPM", "ourBPM" — integers ${MetronomeTempoRange.minimum}–${MetronomeTempoRange.maximum}
+- "accentBeats" — beats per bar, integer
 - "tags" — array of strings; "notes" — string
 - "sections" — array of { "name", "duration" (bars, int), "notes",
   "chordChart" } where "chordChart" is ChordPro: lyrics with the chord in

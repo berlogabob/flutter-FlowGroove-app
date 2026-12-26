@@ -3,15 +3,13 @@
 /// save may carry the other's part back to how it was.
 library;
 
-import 'dart:convert';
 import 'dart:math' as math;
 
 import '../models/audio_region.dart' show minEdgeMs, minRegionMs;
 import '../models/song_lab.dart';
 import '../services/audio/audio_note_edit.dart'
     show bodyWithoutMarkers, entryNotes;
-
-typedef _Json = Map<String, dynamic>;
+import 'doc_patch.dart';
 
 /// The stored fields to write for the edit from [before] to [after]; a null
 /// value removes the field and `midiSong.x` is a field inside `midiSong`.
@@ -28,28 +26,28 @@ Map<String, Object?> labEntryUpdate(
   final b = after.toJson();
   final now = stored ?? a;
   // Times in another file mean something else: nothing to merge with.
-  final newFile = !_same(before.attachmentIds, after.attachmentIds);
+  final newFile = !jsonEquals(before.attachmentIds, after.attachmentIds);
   const special = {'updatedAt', 'regions', 'notes', 'midiSong'};
   final update = <String, Object?>{
     for (final key in {...a.keys, ...b.keys})
-      if (!special.contains(key) && !_same(a[key] ?? '', b[key] ?? ''))
+      if (!special.contains(key) && !jsonEquals(a[key] ?? '', b[key] ?? ''))
         key: b[key],
   };
 
-  if (!_same(a['regions'], b['regions'])) {
+  if (!jsonEquals(a['regions'], b['regions'])) {
     update['regions'] = newFile
         ? b['regions']
         : _mergeRegions(
-            _list(a['regions']),
-            _list(b['regions']),
-            _list(now['regions']),
+            jsonList(a['regions']),
+            jsonList(b['regions']),
+            jsonList(now['regions']),
           );
   }
 
   final oldNotes = entryNotes(before);
   final newNotes = entryNotes(after);
-  if (!_same(a['notes'], b['notes']) ||
-      !_same(_notesJson(oldNotes), _notesJson(newNotes))) {
+  if (!jsonEquals(a['notes'], b['notes']) ||
+      !jsonEquals(_notesJson(oldNotes), _notesJson(newNotes))) {
     final notes = newFile
         ? newNotes
         : ({
@@ -69,18 +67,18 @@ Map<String, Object?> labEntryUpdate(
     }
   }
 
-  final oldMidi = a['midiSong'] as _Json?;
-  final newMidi = b['midiSong'] as _Json?;
+  final oldMidi = a['midiSong'] as Json?;
+  final newMidi = b['midiSong'] as Json?;
   if (oldMidi == null || newMidi == null || now['midiSong'] is! Map) {
-    if (!_same(oldMidi, newMidi)) update['midiSong'] = newMidi;
+    if (!jsonEquals(oldMidi, newMidi)) update['midiSong'] = newMidi;
   } else {
     for (final key in {...oldMidi.keys, ...newMidi.keys}) {
-      if (_same(oldMidi[key], newMidi[key])) continue;
+      if (jsonEquals(oldMidi[key], newMidi[key])) continue;
       update['midiSong.$key'] = key == 'tracks'
           ? _mergeTracks(
-              _list(oldMidi[key]),
-              _list(newMidi[key]),
-              _list((now['midiSong'] as Map)[key]),
+              jsonList(oldMidi[key]),
+              jsonList(newMidi[key]),
+              jsonList((now['midiSong'] as Map)[key]),
             )
           : newMidi[key];
     }
@@ -113,73 +111,57 @@ SongLabEntry mergeLabEntry(
   if (update.isEmpty) return current;
   update.forEach((key, value) {
     final path = key.split('.');
-    final map = path.length == 1 ? json : json[path.first] as _Json;
+    final map = path.length == 1 ? json : json[path.first] as Json;
     value == null ? map.remove(path.last) : map[path.last] = value;
   });
   return SongLabEntry.fromJson(json);
 }
 
-bool _same(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
-
-List<_Json> _list(Object? value) => [
-  if (value is List)
-    for (final item in value)
-      if (item is Map) _Json.from(item),
-];
-
-List<_Json> _notesJson(List<AudioMarker> notes) => [
+List<Json> _notesJson(List<AudioMarker> notes) => [
   for (final note in notes) {'ms': note.ms, 'text': note.text},
 ];
 
-/// [target] with the fields that differ between [before] and [after].
-_Json _withChanges(_Json target, _Json before, _Json after) => {
-  for (final MapEntry(:key, :value) in target.entries)
-    if (after.containsKey(key) || !before.containsKey(key)) key: value,
-  for (final MapEntry(:key, :value) in after.entries)
-    if (!_same(before[key], value)) key: value,
-};
-
-List<_Json> _mergeTracks(
-  List<_Json> before,
-  List<_Json> after,
-  List<_Json> stored,
+List<Json> _mergeTracks(
+  List<Json> before,
+  List<Json> after,
+  List<Json> stored,
 ) {
-  (Object?, Object?) id(_Json track) => (track['index'], track['channel']);
+  (Object?, Object?) id(Json track) => (track['index'], track['channel']);
   final old = {for (final track in before) id(track): track};
   final edited = {for (final track in after) id(track): track};
   final known = {for (final track in stored) id(track)};
   // A track the editor filled in from the file: only its settings are edits.
-  _Json untouched(_Json track) => {
+  Json untouched(Json track) => {
     for (final MapEntry(:key, :value) in track.entries)
       if (!key.endsWith('Override') && key != 'editedNotes') key: value,
     'mute': false,
     'volume': 1.0,
   };
-  _Json base(_Json track) => old[id(track)] ?? untouched(track);
+  Json base(Json track) => old[id(track)] ?? untouched(track);
 
   return [
     for (final track in stored)
       if (edited[id(track)] case final mine?)
-        _withChanges(track, base(mine), mine)
+        mergeFields(base: base(mine), ours: mine, theirs: track)
       else if (!old.containsKey(id(track)))
         track,
     for (final track in after)
-      if (!known.contains(id(track)) && !_same(base(track), track)) track,
+      if (!known.contains(id(track)) && !jsonEquals(base(track), track)) track,
   ];
 }
 
-List<_Json> _mergeRegions(
-  List<_Json> before,
-  List<_Json> after,
-  List<_Json> stored,
+List<Json> _mergeRegions(
+  List<Json> before,
+  List<Json> after,
+  List<Json> stored,
 ) {
-  Map<Object?, _Json> byId(List<_Json> regions) => {
+  Map<Object?, Json> byId(List<Json> regions) => {
     for (final region in regions) region['id']: region,
   };
   final old = byId(before);
   final edited = byId(after);
   final known = byId(stored);
-  if (_same(before, stored) ||
+  if (jsonEquals(before, stored) ||
       // A new map instead of the old one, as the user confirmed.
       (old.isNotEmpty &&
           edited.isNotEmpty &&
@@ -194,7 +176,11 @@ List<_Json> _mergeRegions(
     [
       for (final region in stored)
         if (edited[region['id']] case final mine?)
-          _withChanges(region, old[region['id']] ?? const {}, mine)
+          mergeFields(
+            base: old[region['id']] ?? const {},
+            ours: mine,
+            theirs: region,
+          )
         else if (!old.containsKey(region['id']))
           region,
       // A part that is gone from [stored] was removed by someone: it stays so.
@@ -207,10 +193,10 @@ List<_Json> _mergeRegions(
   );
 }
 
-int _start(_Json region) => (region['startMs'] as num?)?.toInt() ?? 0;
-int _end(_Json region) => (region['endMs'] as num?)?.toInt() ?? 0;
+int _start(Json region) => (region['startMs'] as num?)?.toInt() ?? 0;
+int _end(Json region) => (region['endMs'] as num?)?.toInt() ?? 0;
 
-bool _isGapless(List<_Json> regions) {
+bool _isGapless(List<Json> regions) {
   for (var i = 1; i < regions.length; i++) {
     if (_start(regions[i]) != _end(regions[i - 1])) return false;
   }
@@ -219,11 +205,7 @@ bool _isGapless(List<_Json> regions) {
 
 /// Two people's cuts in one map: every part runs to the next one's start, and
 /// parts too short to play join their neighbour.
-List<_Json> _gapless(
-  List<_Json> merged,
-  List<_Json> after,
-  List<_Json> stored,
-) {
+List<Json> _gapless(List<Json> merged, List<Json> after, List<Json> stored) {
   final order = List.generate(merged.length, (i) => i)
     ..sort((x, y) {
       final byStart = _start(merged[x]).compareTo(_start(merged[y]));
@@ -240,7 +222,7 @@ List<_Json> _gapless(
     return regions;
   }
 
-  final kept = <_Json>[];
+  final kept = <Json>[];
   for (final (i, region) in regions.indexed) {
     final from = kept.isEmpty ? start : _start(region);
     final to = i + 1 < regions.length ? _start(regions[i + 1]) : end;

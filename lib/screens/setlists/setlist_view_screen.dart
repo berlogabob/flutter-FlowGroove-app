@@ -21,6 +21,7 @@ import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/event_suggestions_inbox.dart';
 import '../../widgets/live/live_now_card.dart';
 import '../../widgets/loading_indicator.dart';
@@ -262,11 +263,29 @@ class SetlistViewScreen extends ConsumerWidget {
     final liveNow = bandId != null
         ? LiveNowCard(setlistId: setlist.id)
         : const SizedBox.shrink();
+    // A guest without a network reads the copy kept on this device.
+    final guestEvent =
+        bandId != null &&
+            isEventGuestOf(ref.watch(bandsProvider).value, bandId!) == true
+        ? eventViewProvider((bandId!, setlist.id))
+        : null;
+    final copyNote = guestEvent == null
+        ? null
+        : ref.watch(guestEvent).value?.copyNote;
+    final copyBanner = copyNote == null
+        ? const SizedBox.shrink()
+        : ErrorBanner(
+            message: copyNote,
+            style: ErrorBannerStyle.inline,
+            onRetry: () => ref.invalidate(guestEvent!),
+            showRetry: true,
+          );
 
     if (items.isEmpty && (setlist.eventKit?.isEmpty ?? true)) {
       return ListView(
         padding: const EdgeInsets.all(MonoPulseSpacing.lg),
         children: [
+          copyBanner,
           liveNow,
           if (bandId == null) inbox,
           const EmptyState(
@@ -306,6 +325,7 @@ class SetlistViewScreen extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              copyBanner,
               liveNow,
               inbox,
               if (items.any((item) => !item.isBreak))

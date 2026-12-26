@@ -13,6 +13,7 @@ import '../../models/time_signature.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/metronome_provider.dart';
 import '../../providers/live_session_providers.dart';
+import '../../services/server_clock.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/live_clock.dart';
 import '../../widgets/app_badge.dart';
@@ -40,7 +41,11 @@ class LiveFollowScreen extends ConsumerStatefulWidget {
 class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  int _offset = 0;
+  late final ServerClock _clock;
+
+  /// The shared clock's offset in use; null until it is known, and the page
+  /// then runs on this device's own clock and says so.
+  int? _offset;
   late final MetronomeNotifier _metronome;
   Timer? _clickTimer;
   LiveSession? _session;
@@ -54,6 +59,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
   void initState() {
     super.initState();
     _metronome = ref.read(metronomeProvider.notifier);
+    _clock = ref.read(serverClockProvider)..addListener(_onClock);
     ref.listenManual(liveSessionProvider(widget.sessionId), (_, next) {
       final incoming = next.asData?.value;
       final oldIndex = _session?.setlist?.index;
@@ -71,7 +77,6 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     _ticker = createTicker((_) {
       if (mounted) setState(() {});
     })..start();
-    _syncClock();
     // A host that dies sends nothing more: look again now and then, so the
     // click stops once its heartbeat has gone stale.
     _hostCheck = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -81,19 +86,21 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
 
   /// Live by status and still heard from (see [LiveSession.hostGone]).
   bool _hostLive(LiveSession session) =>
-      session.isLive &&
-      !session.hostGone(ref.read(serverClockProvider).serverNow(_offset));
+      session.isLive && !session.hostGone(_serverNow);
 
-  Future<void> _syncClock() async {
-    try {
-      final offset = await ref.read(serverClockProvider).offsetMs();
-      if (mounted) {
-        setState(() => _offset = offset);
-        _syncMetronome();
-      }
-    } catch (_) {
-      // The local clock remains usable if server time is unavailable.
+  int get _serverNow => _clock.serverNow(_offset ?? 0);
+
+  void _onClock() {
+    final offset = _clock.offset;
+    final used = _offset;
+    // A new offset restarts the click, so a difference that is only the
+    // inexactness of the measurement is left alone.
+    if (offset != null &&
+        (used == null || (offset - used).abs() > _clock.errorMs!)) {
+      _offset = offset;
+      _syncMetronome();
     }
+    setState(() {});
   }
 
   void _syncMetronome() {
@@ -119,7 +126,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
       transport.beatsPerBar,
       transport.anchorBar,
       transport.anchorServerMs,
-      _offset,
+      _offset ?? 0,
     );
     if (_clickTiming == timing) return;
     _clickTiming = timing;
@@ -129,7 +136,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     _metronome.setTimeSignature(
       TimeSignature(numerator: transport.beatsPerBar, denominator: 4),
     );
-    final serverNow = ref.read(serverClockProvider).serverNow(_offset);
+    final serverNow = _serverNow;
     final position = livePosition(transport, serverNow);
     final nextBar =
         serverNow +
@@ -150,6 +157,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     _songTimer?.cancel();
     _hostCheck?.cancel();
     if (_clickTiming != null) _metronome.stop();
+    _clock.removeListener(_onClock);
     _ticker.dispose();
     super.dispose();
   }
@@ -217,10 +225,7 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
     final transport = session.transport;
     final valid = transport.bpm > 0 && transport.beatsPerBar > 0;
     final position = valid
-        ? livePosition(
-            transport,
-            ref.read(serverClockProvider).serverNow(_offset),
-          )
+        ? livePosition(transport, _serverNow)
         : (bar: transport.anchorBar, beat: 0, phase: 0.0);
     final live = _hostLive(session);
     final gone = session.isLive && !live;
@@ -271,6 +276,8 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
                   ? 'Host is offline'
                   : ended
                   ? 'Host has ended'
+                  : _clock.failed
+                  ? 'May be out of time · trying again'
                   : jam
                   ? (playing
                         ? 'Jam · following host'

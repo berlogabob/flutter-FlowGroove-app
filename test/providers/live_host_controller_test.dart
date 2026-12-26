@@ -100,6 +100,9 @@ class FakeMetronome extends MetronomeNotifier {
 }
 
 void main() {
+  // The shared clock measures again when the app comes back.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('event live state follows the hosted session lifecycle', () async {
     SharedPreferences.setMockInitialValues({});
     final auth = MockFirebaseAuth();
@@ -157,6 +160,43 @@ void main() {
       'sessionId': null,
       'endedSessionId': 'session',
     });
+  });
+
+  testWidgets('what the host publishes follows the shared clock', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(auth.currentUser).thenReturn(user);
+    when(user.uid).thenReturn('host');
+    final repository = FakeLiveSessionRepository();
+    final metronome = FakeMetronome();
+    var serverMs = 1500;
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        backingTransportProvider.overrideWith(FakeBackingTransport.new),
+        metronomeProvider.overrideWith(() => metronome),
+        liveSessionRepositoryProvider.overrideWithValue(repository),
+        serverClockProvider.overrideWithValue(
+          ServerClock(fetchServerMs: () async => serverMs, now: () => 1000),
+        ),
+      ],
+    );
+    final controller = container.read(liveHostControllerProvider.notifier);
+    await controller.start(liveJamSong(container.read(metronomeProvider)));
+    metronome.tempo(121);
+    await tester.pump();
+    expect(repository.updates.last.anchorServerMs, 1500);
+
+    serverMs = 1540;
+    await tester.pump(ServerClock.resyncEvery);
+    await tester.pump();
+    metronome.tempo(122);
+    await tester.pump();
+    expect(repository.updates.last.anchorServerMs, 1540);
+    container.dispose();
   });
 
   test('a personal event without ownerUid is linked to the host', () async {
