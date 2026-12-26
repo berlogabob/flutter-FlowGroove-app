@@ -48,7 +48,7 @@ class BackingSheet extends ConsumerWidget {
               leading: const Icon(Icons.piano_outlined),
               title: Text(e.title?.isNotEmpty == true ? e.title! : 'MIDI song'),
               subtitle: Text(
-                '${e.midiSong!.tracks.length} instruments'
+                '${_instruments(e.midiSong!.tracks.length)}'
                 '${ref.watch(midiHiddenProvider).contains(e.id) ? ' · hidden, tap to show' : ''}',
               ),
               trailing: IconButton(
@@ -91,3 +91,6 @@ class BackingSheet extends ConsumerWidget {
     );
   }
 }
+
+String _instruments(int count) =>
+    '$count ${count == 1 ? 'instrument' : 'instruments'}';
