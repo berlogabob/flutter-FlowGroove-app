@@ -10,7 +10,7 @@ summary: "FlowGroove privacy policy — how we collect, use, and protect your da
 
 # Privacy Policy
 
-**Last Updated:** December 13, 2026
+**Last Updated:** December 26, 2026
 
 ## Who We Are
 
@@ -39,10 +39,19 @@ This privacy policy explains how we collect, use, store, and protect your person
 - **Support data:** Bug reports, feature requests, emails
 
 ### Information We Collect Automatically
-- **Usage data:** How you use FlowGroove (via Google Analytics 4, anonymized).
-  This is **on by default** and you can switch it off at any time in the app under
-  **Settings ▸ Privacy ▸ Share usage analytics**. Turning it off stops analytics
-  collection entirely, including automatic session events.
+- **Usage data in the app:** Which screens and features you use, through Google
+  Analytics. Events carry counts, fixed words and internal ids of songs,
+  setlists and bands, not the text you type. This is **on by default** and you can
+  switch it off at any time in the app under **Settings ▸ Privacy ▸ Share usage
+  analytics**.
+- **Usage data on this website:** Only if you say **Yes** to the question the
+  site asks. Then Google Analytics counts visits and Microsoft Clarity records how
+  pages are used (clicks, scrolling, page views). If you say No, or do not
+  answer, neither is loaded.
+- **Shared event links:** If you open an event link in the web app without an
+  account, the app collects no usage analytics. We count how many times each link
+  is opened and when it was last opened. A suggestion you send is saved with the
+  event, under the name the band gave your link.
 - **Crash reports (Android and iOS apps):** When the app crashes, Firebase
   Crashlytics records the error, the app version and the device model and OS.
   It follows the same **Share usage analytics** switch: turn it off and no crash
@@ -51,12 +60,15 @@ This privacy policy explains how we collect, use, store, and protect your person
   Analytics also reads the device's advertising ID, which we use only for analytics
   (FlowGroove shows no ads). It follows the same **Share usage analytics** switch,
   and you can reset or delete the advertising ID in your Android settings.
-- **Log data:** IP address, access times, pages viewed
+- **Log data:** Our hosting and service providers receive your IP address with
+  each request. To stop guessing of band invite codes, we keep a scrambled
+  (hashed) form of the network address that entered a wrong code.
 
 ### Photos
 - **Profile and band pictures:** If you add a profile photo or a band picture, we
-  upload that image to Firebase Storage so your bandmates can see it. You can
-  remove or replace it at any time.
+  upload that image to Firebase Storage so your bandmates can see it. Other
+  signed-in users who have the file's address can open it too. You can remove or
+  replace it at any time.
 
 ### Microphone & Audio
 - The **tuner** uses your device microphone **only** to detect pitch, on your
@@ -65,8 +77,8 @@ This privacy policy explains how we collect, use, store, and protect your person
   take in a song's Lab) or attach an audio file to a song, the file is uploaded to
   Firebase Storage and stored with your account, so you can play it on your other
   devices. If you link a recording to a band song, the members of that band can
-  play and edit it. Recordings are made only when you press record.
-- You can delete a recording at any time. Deleting your account deletes your
+  play it, and its editors and admins can change or delete it. Recordings are made only when you press record.
+- You can delete your own recordings. Deleting your account deletes your
   personal recordings.
 
 ### Information We Don't Collect
@@ -84,8 +96,8 @@ We use your data to:
 
 ✅ **Provide the service:** Sync your setlists across devices  
 ✅ **Improve the product:** Understand which features are most used  
-✅ **Communicate with you:** Respond to support requests, send updates  
-✅ **Ensure security:** Detect and prevent fraud or abuse  
+✅ **Communicate with you:** Respond to support requests  
+✅ **Ensure security:** Prevent abuse, such as guessing invite codes  
 ✅ **Comply with legal obligations:** Meet EU regulatory requirements  
 
 ---
@@ -95,8 +107,10 @@ We use your data to:
 Under the General Data Protection Regulation (GDPR), we process your data based on:
 
 1. **Contractual necessity** — To provide FlowGroove services you requested
-2. **Legitimate interests** — To improve and secure our product
-3. **Consent** — For analytics and marketing cookies (you can withdraw anytime)
+2. **Legitimate interests** — To improve and secure our product, including usage
+   analytics and crash reports in the app, which you can switch off
+3. **Consent** — For statistics and visit recording on this website (you can
+   withdraw at any time)
 4. **Legal obligation** — To comply with EU laws and regulations
 
 ---
@@ -106,10 +120,13 @@ Under the General Data Protection Regulation (GDPR), we process your data based 
 We **don't sell** your personal data. We only share with:
 
 ### Service Providers
-- **Google Firebase:** Sign-in, cloud storage (including your photos and recordings) and real-time sync (encrypted)
-- **Google Analytics 4:** Anonymous usage analytics
+- **Google Firebase:** Sign-in, hosting of the web app, storage (including your photos and recordings) and sync
+- **Google Analytics 4:** Usage statistics in the app, and on this website if you say Yes
 - **Firebase Crashlytics:** Crash reports from the mobile apps
-- **Microsoft Clarity:** User behavior heatmaps on the website (anonymized; not used in the mobile apps)
+- **Microsoft Clarity:** Visit recording on this website if you say Yes (not used in the app)
+- **Music databases (MusicBrainz, Spotify, Deezer, lyrics.ovh):** The title and artist of a song, when the app looks up its details or lyrics
+- **Telegram:** Only if you link your account or use our bot, to send messages and reminders and to copy your profile picture
+- **WorkOS:** Only if you connect an AI assistant to your account, to sign it in. The assistant then reads and changes your songs and setlists as you ask it to
 
 ### Legal Requirements
 We may disclose data if required by law or to protect rights, safety, and property.
@@ -118,11 +135,8 @@ We may disclose data if required by law or to protect rights, safety, and proper
 
 ## How We Protect Your Data
 
-- **Encryption in transit:** All data sent via HTTPS/TLS
-- **Encryption at rest:** Data stored encrypted in Firebase
-- **Access controls:** Only authorized personnel can access data
-- **Regular audits:** Security reviews conducted quarterly
-- **Backups:** Daily automated backups with 30-day retention
+- **Encryption in transit:** The app and this website use HTTPS
+- **Access rules:** Server rules decide who can read and change each record. Your practice log can be read only by you
 
 ---
 
@@ -134,8 +148,8 @@ Under GDPR, you have the right to:
 |-------|-------------|-----------------|
 | **Access** | Request a copy of your data | Email privacy@flowgroove.app |
 | **Rectification** | Correct inaccurate data | Update in app settings or email us |
-| **Erasure** | Request deletion of your data | Email privacy@flowgroove.app |
-| **Portability** | Export your data in standard format | Use in-app export feature |
+| **Erasure** | Request deletion of your data | **Delete account** in the app, or email privacy@flowgroove.app |
+| **Portability** | Export your data in standard format | Export songs as CSV in the app, or email us for the rest |
 | **Restriction** | Limit how we process your data | Email privacy@flowgroove.app |
 | **Objection** | Object to certain processing | Email privacy@flowgroove.app |
 
@@ -143,29 +157,27 @@ We respond to all requests within **30 days**.
 
 ---
 
-## Cookies
+## Cookies and Browser Storage
 
-FlowGroove uses the following cookies:
+### Needed to work
+- **App:** The browser or device keeps your sign-in, your settings and a copy of your data for offline use
+- **This website:** The browser remembers your light or dark theme and your answer to the cookie question
 
-### Essential Cookies
-- **Session cookie:** Keeps you logged in (required)
-- **Preference cookie:** Remembers your theme choice (required)
+### Statistics
+- **App:** Google Analytics cookies, unless you switch usage analytics off
+- **This website:** Google Analytics and Microsoft Clarity cookies, only if you say Yes
 
-### Analytics Cookies
-- **GA4 cookie:** Anonymous usage statistics (optional)
-- **Clarity cookie:** User behavior tracking (optional)
-
-You can manage cookie preferences in your browser settings or via our cookie consent banner.
+To change your answer on this website, choose **Cookie choice** at the bottom of
+a page. Saying No removes the statistics cookies of this site. You can also
+delete cookies in your browser settings.
 
 ---
 
 ## Data Retention
 
-We retain your data for as long as:
-
-- **Active account:** Indefinitely
-- **Deleted account:** 30 days (backup retention), then permanently deleted
-- **Inactive account (12+ months):** We'll email you before deletion
+- **Active account:** We keep your data while your account exists
+- **Deleted song:** Its notes and recordings stay on our server for 30 days, so that a mistake can be repaired. After that they are deleted for good
+- **Deleted account:** Deleting your account removes your account, your personal data, your profile picture and your personal recordings. What belongs to a band stays with the band
 
 ---
 
@@ -187,11 +199,8 @@ Your data may be processed outside the EU (via Google Firebase in the US). We en
 
 ## Changes to This Policy
 
-We may update this policy. We'll notify you of material changes via:
-
-- Email to registered users
-- Banner on the website
-- Updated "Last Updated" date
+We may update this policy. We publish the new version on this page with a new
+"Last Updated" date.
 
 ---
 
