@@ -89,10 +89,8 @@ class MetronomePlaybackConfig {
 
   Duration get interval {
     final micros =
-        (60000000 / (exactBpm ?? bpm).clamp(1, 600) / _safeRegularBeats)
-            .round()
-            .clamp(500, 1500000);
-    return Duration(microseconds: micros);
+        60000000 / (exactBpm ?? bpm).clamp(1, 600) / _safeRegularBeats;
+    return Duration(microseconds: micros.round());
   }
 
   MetronomePlaybackTick tickForIndex(int tickIndex) {

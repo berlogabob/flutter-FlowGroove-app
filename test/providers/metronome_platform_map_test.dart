@@ -21,6 +21,29 @@ void main() {
       expect(config.interval.inMicroseconds, (60000000 / 120.05).round());
       expect(config.toPlatformMap(initialTick: 0)['bpm'], 120.05);
     });
+    test('a slow tempo is not played faster than shown', () {
+      for (final (bpm, micros) in [
+        (39, 1538462),
+        (30, 2000000),
+        (1, 60000000),
+      ]) {
+        final config = MetronomePlaybackConfig(
+          bpm: bpm,
+          accentBeats: 4,
+          regularBeats: 1,
+          beatModes: const [],
+          waveType: 'sine',
+          volume: 0.5,
+          accentEnabled: true,
+          accentFrequency: 1000,
+          beatFrequency: 800,
+          accentBeatFrequency: 1200,
+          hapticsEnabled: false,
+        );
+        expect(config.interval.inMicroseconds, micros);
+        expect(config.toPlatformMap(initialTick: 0)['intervalMicros'], micros);
+      }
+    });
     test('encodes the core playback parameters', () {
       const config = MetronomePlaybackConfig(
         bpm: 97,
