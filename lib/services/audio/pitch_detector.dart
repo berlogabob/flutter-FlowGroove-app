@@ -226,7 +226,6 @@ class PitchDetector {
 
   AudioInput get _input => _audioInput ??= RecordAudioInput();
 
-  void Function(double frequency)? onPitchDetected;
   ValueChanged<PitchSample>? onSample;
 
   /// The microphone stream ended without [stopListening] being called.
@@ -385,18 +384,16 @@ class PitchDetector {
     if (_recentFrequencies.length > 5) _recentFrequencies.removeAt(0);
     final sorted = [..._recentFrequencies]..sort();
     final frequency = sorted[sorted.length ~/ 2];
-    final sample = PitchSample(
-      signalState: analysis.confidence >= 0.8
-          ? TunerSignalState.detected
-          : TunerSignalState.unstable,
-      frequencyHz: frequency,
-      confidence: analysis.confidence,
-      rmsDb: analysis.rmsDb,
+    _emit(
+      PitchSample(
+        signalState: analysis.confidence >= 0.8
+            ? TunerSignalState.detected
+            : TunerSignalState.unstable,
+        frequencyHz: frequency,
+        confidence: analysis.confidence,
+        rmsDb: analysis.rmsDb,
+      ),
     );
-    _emit(sample);
-    if (sample.signalState == TunerSignalState.detected) {
-      onPitchDetected?.call(frequency);
-    }
   }
 
   void _emit(PitchSample sample, {bool force = false}) {
@@ -407,34 +404,6 @@ class PitchDetector {
     }
     _lastEmission = now;
     onSample?.call(sample);
-  }
-
-  Future<double> detectPitchFromBuffer(Uint8List pcmData) async {
-    if (pcmData.isEmpty) return 0;
-    final result = PitchAnalysisResult.fromMap(
-      analysePitchFrame(<String, Object?>{
-        'bytes': pcmData,
-        'sampleRate': sampleRate,
-        'noiseFloorDb': -100.0,
-        'minFrequency': 35.0,
-        'maxFrequency': 2100.0,
-      }),
-    );
-    return result.frequencyHz ?? 0;
-  }
-
-  @Deprecated('Use detectPitchFromBuffer instead')
-  Future<double> detectPitch(List<int> pcmData) {
-    return detectPitchFromBuffer(Uint8List.fromList(pcmData));
-  }
-
-  List<double> pcm16ToDouble(Uint8List pcmData) {
-    final result = <double>[];
-    final data = ByteData.sublistView(pcmData);
-    for (var offset = 0; offset + 1 < pcmData.length; offset += 2) {
-      result.add(data.getInt16(offset, Endian.little) / 32768.0);
-    }
-    return result;
   }
 
   Future<void> stopListening() async {
