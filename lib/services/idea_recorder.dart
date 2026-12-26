@@ -13,6 +13,7 @@ import '../screens/songs/components/lab_recording_sheet.dart';
 import '../services/analytics_service.dart';
 import '../services/audio/audio_note_edit.dart';
 import '../services/audio/unsent_takes.dart';
+import '../utils/confirmed_write.dart';
 import '../utils/snackbar.dart';
 
 /// The virtual song id holding unlinked audio ideas (#145). The parent doc
@@ -169,6 +170,7 @@ Future<void> _send(
 
     if (!authorized()) return;
     final partLabel = 'part ${index + 1} of ${takes.length}';
+    final partStart = 'Part ${index + 1} of ${takes.length}';
     // Uploaded on an earlier try, so the entry may already be saved too.
     final uploadedBefore = take.url != null;
     var url = take.url;
@@ -276,7 +278,7 @@ Future<void> _send(
         showAppSnackBar(
           context,
           multiple
-              ? '$partLabel not confirmed — check connection. Earlier saved parts are kept.'
+              ? '$partStart not confirmed — check connection. Earlier saved parts are kept.'
               : 'Not confirmed — check connection',
           actionLabel: 'Retry',
           onAction: () => unawaited(again(() => attempt(reconcileOnly: true))),
@@ -287,7 +289,7 @@ Future<void> _send(
         showAppSnackBar(
           context,
           multiple
-              ? '$partLabel uploaded but not saved yet. Earlier saved parts are kept.'
+              ? '$partStart uploaded but not saved yet. Earlier saved parts are kept.'
               : 'Recording uploaded but not saved yet',
           actionLabel: 'Retry',
           onAction: () => unawaited(again(attempt)),
@@ -319,11 +321,16 @@ Future<void> _send(
 /// of the audio under the band's storage path, so bandmates can trim, split
 /// and delete it like any band recording; the personal object is deleted once
 /// the band entry is saved.
-Future<void> linkIdeaToSong(
+///
+/// [WriteAck.queued]: the server has not answered. The inbox copy stays until
+/// it has taken the new one, so a refusal loses nothing; [onLate] then gets the
+/// answer, the error or null.
+Future<WriteAck> linkIdeaToSong(
   WidgetRef ref,
   SongLabEntry idea, {
   required String songId,
   String? bandId,
+  void Function(Object? error)? onLate,
 }) async {
   final uid = ref.read(appUserProvider).asData?.value?.uid;
   if (!_hasAuthority(ref, uid, bandId) || idea.authorId != uid) {
@@ -348,29 +355,56 @@ Future<void> linkIdeaToSong(
         );
     attachments = [bandUrl, ...idea.attachmentIds.skip(1)];
   }
-  await repo.saveEntry(
-    linkedEntry(
-      idea,
-      songId: songId,
-      bandId: bandId,
-      attachmentIds: attachments,
-    ),
-    bandId: bandId,
-  );
-  if (!_hasAuthority(ref, uid, bandId)) throw StateError(_accessChanged);
-  await repo.deleteEntry(ideaInboxSongId, idea.id);
-  // Saved under the song now: a copy still waiting would put it back.
-  unawaited(ref.read(unsentTakesProvider).remove(idea.id));
-  if (bandId != null && personalUrl != null) {
-    try {
-      final pending = ref.read(pendingStorageDeletesProvider);
-      await pending.enqueue(personalUrl);
-      unawaited(pending.flush(personalUrl));
-    } catch (_) {
-      // A failed deletion stays queued for the next sweep.
+  // Read now: the card that asked is gone before the server answers.
+  final unsent = ref.read(unsentTakesProvider);
+  // Only a band copy leaves a personal file to delete.
+  final moved = bandId != null && personalUrl != null;
+  final pending = moved ? ref.read(pendingStorageDeletesProvider) : null;
+
+  Future<void> leaveInbox() async {
+    await awaitServerAck(
+      repo.deleteEntry(ideaInboxSongId, idea.id),
+      deadline: _linkDeadline,
+    );
+    // Saved under the song now: a copy still waiting would put it back.
+    unawaited(unsent.remove(idea.id));
+    if (pending != null && personalUrl != null) {
+      try {
+        await pending.enqueue(personalUrl);
+        unawaited(pending.flush(personalUrl));
+      } catch (_) {
+        // A failed deletion stays queued for the next sweep.
+      }
     }
   }
+
+  final ack = await awaitServerAck(
+    repo.saveEntry(
+      linkedEntry(
+        idea,
+        songId: songId,
+        bandId: bandId,
+        attachmentIds: attachments,
+      ),
+      bandId: bandId,
+    ),
+    deadline: _linkDeadline,
+    onLate: (error, _) {
+      // After an account switch this reaches no other document: ids are unique.
+      if (error == null) {
+        unawaited(leaveInbox().catchError((Object _) {}));
+      }
+      onLate?.call(error);
+    },
+  );
+  if (ack == WriteAck.queued) return ack;
+  if (!_hasAuthority(ref, uid, bandId)) throw StateError(_accessChanged);
+  await leaveInbox();
+  return ack;
 }
+
+/// Longer than this and the person is told the change waits on the phone.
+const _linkDeadline = Duration(seconds: 1);
 
 /// [idea] moved under [songId] (and [bandId]), every edit made on it kept.
 SongLabEntry linkedEntry(

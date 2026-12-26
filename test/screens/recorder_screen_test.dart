@@ -33,6 +33,10 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
   bool failDelete = false;
   bool failSave = false;
   int deleteAttempts = 0;
+  bool failList = false;
+
+  /// Stands for no connection: writes reach this device, never the server.
+  bool offline = false;
   final _controllers = <String, StreamController<List<SongLabEntry>>>{};
 
   StreamController<List<SongLabEntry>> _controller(String songId) =>
@@ -46,6 +50,7 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
 
   @override
   Stream<List<SongLabEntry>> watchEntries(String songId, {String? bandId}) {
+    if (failList) return Stream.error(StateError('private backend detail'));
     scheduleMicrotask(() => _emit(songId));
     return _controller(songId).stream;
   }
@@ -57,6 +62,7 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
     list.removeWhere((e) => e.id == entry.id);
     list.insert(0, entry);
     _emit(entry.songId);
+    if (offline) await Completer<void>().future;
   }
 
   @override
@@ -69,6 +75,7 @@ class _InMemoryLabRepo extends FirestoreLabRepository {
     if (failDelete) throw StateError('secret delete failure');
     entries[songId]?.removeWhere((e) => e.id == entryId);
     _emit(songId);
+    if (offline) await Completer<void>().future;
   }
 }
 
@@ -156,12 +163,13 @@ void main() {
     _PausedPendingDeletes? pending,
     bool autoStart = false,
     List<Override> extra = const [],
+    bool failList = false,
   }) async {
     final auth = MockFirebaseAuth();
     final user = MockUser();
     when(user.uid).thenReturn('u1');
     when(auth.currentUser).thenReturn(user);
-    final repo = _InMemoryLabRepo();
+    final repo = _InMemoryLabRepo()..failList = failList;
     for (final e in inbox) {
       repo.entries.putIfAbsent(e.songId, () => []).add(e);
     }
@@ -226,11 +234,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Riff in E'), findsOneWidget);
           expect(
-            tester
-                .widget<FilledButton>(
-                  find.widgetWithText(FilledButton, 'Record'),
-                )
-                .onPressed,
+            tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
             isNull,
           );
           expect(find.byType(PopupMenuButton<String>), findsNothing);
@@ -290,13 +294,64 @@ void main() {
       );
       expect(find.text('Riff in E'), findsOneWidget);
       expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Record'))
-            .onPressed,
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
       expect(find.byType(PopupMenuButton<String>), findsNothing);
     });
+    testWidgets('a list that cannot load says so and offers Retry', (
+      tester,
+    ) async {
+      final repo = await pump(tester, inbox: [recording()], failList: true);
+      expect(find.textContaining('Could not load recordings'), findsOneWidget);
+      expect(find.textContaining('Hit Record'), findsNothing);
+
+      repo.failList = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Riff in E'), findsOneWidget);
+    });
+
+    testWidgets('delete offers Undo before the server answers', (tester) async {
+      final repo = await pump(tester, inbox: [recording()]);
+      repo.offline = true;
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsOneWidget);
+    });
+
+    testWidgets('link says it is saved here and keeps the take until sent', (
+      tester,
+    ) async {
+      final repo = await pump(tester, inbox: [recording()]);
+      repo.offline = true;
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Link to song…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hey Joe'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('saved on this phone'), findsOneWidget);
+      // Removed from the list only once the server has the linked copy.
+      expect(repo.entries[ideaInboxSongId], hasLength(1));
+    });
+
+    testWidgets('a grey Record button says why', (tester) async {
+      await pump(
+        tester,
+        identity: _Identity(
+          AsyncValue.data(
+            AppUser(uid: 'u1', accessRole: 'demo', createdAt: DateTime(2026)),
+          ),
+        ),
+      );
+      expect(find.text('No recording in the demo'), findsOneWidget);
+    });
+
     testWidgets('record button on top, quiet empty state', (tester) async {
       await pump(tester);
 

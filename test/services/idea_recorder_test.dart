@@ -267,7 +267,7 @@ void main() {
     final second = repo.saved.last;
     expect(
       find.text(
-        'part 2 of 3 uploaded but not saved yet. Earlier saved parts are kept.',
+        'Part 2 of 3 uploaded but not saved yet. Earlier saved parts are kept.',
       ),
       findsOneWidget,
     );
