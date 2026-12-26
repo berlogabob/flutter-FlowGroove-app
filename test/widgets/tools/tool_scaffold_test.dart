@@ -266,103 +266,103 @@ void main() {
 
   group('ToolSpacing', () {
     testWidgets('xs returns correct values per breakpoint', (tester) async {
-      expect(getSpacingForWidth(ToolSpacing.xs, 300), equals(4));
-      expect(getSpacingForWidth(ToolSpacing.xs, 400), equals(4));
-      expect(getSpacingForWidth(ToolSpacing.xs, 800), equals(4));
-      expect(getSpacingForWidth(ToolSpacing.xs, 1200), equals(4));
+      expect(await valueAtWidth(tester, ToolSpacing.xs, 300), equals(4));
+      expect(await valueAtWidth(tester, ToolSpacing.xs, 400), equals(4));
+      expect(await valueAtWidth(tester, ToolSpacing.xs, 800), equals(4));
+      expect(await valueAtWidth(tester, ToolSpacing.xs, 1200), equals(4));
     });
 
     testWidgets('sm returns correct values per breakpoint', (tester) async {
-      expect(getSpacingForWidth(ToolSpacing.sm, 300), equals(8));
-      expect(getSpacingForWidth(ToolSpacing.sm, 400), equals(8));
-      expect(getSpacingForWidth(ToolSpacing.sm, 800), equals(8));
-      expect(getSpacingForWidth(ToolSpacing.sm, 1200), equals(8));
+      expect(await valueAtWidth(tester, ToolSpacing.sm, 300), equals(8));
+      expect(await valueAtWidth(tester, ToolSpacing.sm, 400), equals(8));
+      expect(await valueAtWidth(tester, ToolSpacing.sm, 800), equals(8));
+      expect(await valueAtWidth(tester, ToolSpacing.sm, 1200), equals(8));
     });
 
     testWidgets('md returns correct values per breakpoint', (tester) async {
-      expect(getSpacingForWidth(ToolSpacing.md, 300), equals(12));
-      expect(getSpacingForWidth(ToolSpacing.md, 400), equals(12));
-      expect(getSpacingForWidth(ToolSpacing.md, 800), equals(12));
-      expect(getSpacingForWidth(ToolSpacing.md, 1200), equals(16));
+      expect(await valueAtWidth(tester, ToolSpacing.md, 300), equals(12));
+      expect(await valueAtWidth(tester, ToolSpacing.md, 400), equals(12));
+      expect(await valueAtWidth(tester, ToolSpacing.md, 800), equals(12));
+      expect(await valueAtWidth(tester, ToolSpacing.md, 1200), equals(16));
     });
 
     testWidgets('lg returns correct values per breakpoint', (tester) async {
-      expect(getSpacingForWidth(ToolSpacing.lg, 300), equals(16));
-      expect(getSpacingForWidth(ToolSpacing.lg, 400), equals(16));
-      expect(getSpacingForWidth(ToolSpacing.lg, 800), equals(20));
-      expect(getSpacingForWidth(ToolSpacing.lg, 1200), equals(24));
+      expect(await valueAtWidth(tester, ToolSpacing.lg, 300), equals(16));
+      expect(await valueAtWidth(tester, ToolSpacing.lg, 400), equals(16));
+      expect(await valueAtWidth(tester, ToolSpacing.lg, 800), equals(20));
+      expect(await valueAtWidth(tester, ToolSpacing.lg, 1200), equals(24));
     });
 
     testWidgets('xl returns correct values per breakpoint', (tester) async {
-      expect(getSpacingForWidth(ToolSpacing.xl, 300), equals(20));
-      expect(getSpacingForWidth(ToolSpacing.xl, 400), equals(24));
-      expect(getSpacingForWidth(ToolSpacing.xl, 800), equals(28));
-      expect(getSpacingForWidth(ToolSpacing.xl, 1200), equals(32));
+      expect(await valueAtWidth(tester, ToolSpacing.xl, 300), equals(20));
+      expect(await valueAtWidth(tester, ToolSpacing.xl, 400), equals(24));
+      expect(await valueAtWidth(tester, ToolSpacing.xl, 800), equals(28));
+      expect(await valueAtWidth(tester, ToolSpacing.xl, 1200), equals(32));
     });
 
     testWidgets('xxl returns correct values per breakpoint', (tester) async {
-      expect(getSpacingForWidth(ToolSpacing.xxl, 300), equals(24));
-      expect(getSpacingForWidth(ToolSpacing.xxl, 400), equals(32));
-      expect(getSpacingForWidth(ToolSpacing.xxl, 800), equals(40));
-      expect(getSpacingForWidth(ToolSpacing.xxl, 1200), equals(48));
+      expect(await valueAtWidth(tester, ToolSpacing.xxl, 300), equals(24));
+      expect(await valueAtWidth(tester, ToolSpacing.xxl, 400), equals(32));
+      expect(await valueAtWidth(tester, ToolSpacing.xxl, 800), equals(40));
+      expect(await valueAtWidth(tester, ToolSpacing.xxl, 1200), equals(48));
     });
 
     testWidgets('xxxl returns correct values per breakpoint', (tester) async {
-      expect(getSpacingForWidth(ToolSpacing.xxxl, 300), equals(32));
-      expect(getSpacingForWidth(ToolSpacing.xxxl, 400), equals(40));
-      expect(getSpacingForWidth(ToolSpacing.xxxl, 800), equals(48));
-      expect(getSpacingForWidth(ToolSpacing.xxxl, 1200), equals(64));
+      expect(await valueAtWidth(tester, ToolSpacing.xxxl, 300), equals(32));
+      expect(await valueAtWidth(tester, ToolSpacing.xxxl, 400), equals(40));
+      expect(await valueAtWidth(tester, ToolSpacing.xxxl, 800), equals(48));
+      expect(await valueAtWidth(tester, ToolSpacing.xxxl, 1200), equals(64));
     });
   });
 
   group('ToolTouchTarget', () {
     testWidgets('small returns correct values per breakpoint', (tester) async {
-      expect(getTouchTargetForWidth(ToolTouchTarget.small, 300), equals(40));
-      expect(getTouchTargetForWidth(ToolTouchTarget.small, 400), equals(44));
-      expect(getTouchTargetForWidth(ToolTouchTarget.small, 800), equals(48));
-      expect(getTouchTargetForWidth(ToolTouchTarget.small, 1200), equals(56));
+      expect(await valueAtWidth(tester, ToolTouchTarget.small, 300), equals(40));
+      expect(await valueAtWidth(tester, ToolTouchTarget.small, 400), equals(44));
+      expect(await valueAtWidth(tester, ToolTouchTarget.small, 800), equals(48));
+      expect(await valueAtWidth(tester, ToolTouchTarget.small, 1200), equals(56));
     });
 
     testWidgets('medium returns correct values per breakpoint', (tester) async {
-      expect(getTouchTargetForWidth(ToolTouchTarget.medium, 300), equals(44));
-      expect(getTouchTargetForWidth(ToolTouchTarget.medium, 400), equals(48));
-      expect(getTouchTargetForWidth(ToolTouchTarget.medium, 800), equals(56));
-      expect(getTouchTargetForWidth(ToolTouchTarget.medium, 1200), equals(64));
+      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 300), equals(44));
+      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 400), equals(48));
+      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 800), equals(56));
+      expect(await valueAtWidth(tester, ToolTouchTarget.medium, 1200), equals(64));
     });
 
     testWidgets('large returns correct values per breakpoint', (tester) async {
-      expect(getTouchTargetForWidth(ToolTouchTarget.large, 300), equals(48));
-      expect(getTouchTargetForWidth(ToolTouchTarget.large, 400), equals(56));
-      expect(getTouchTargetForWidth(ToolTouchTarget.large, 800), equals(64));
-      expect(getTouchTargetForWidth(ToolTouchTarget.large, 1200), equals(72));
+      expect(await valueAtWidth(tester, ToolTouchTarget.large, 300), equals(48));
+      expect(await valueAtWidth(tester, ToolTouchTarget.large, 400), equals(56));
+      expect(await valueAtWidth(tester, ToolTouchTarget.large, 800), equals(64));
+      expect(await valueAtWidth(tester, ToolTouchTarget.large, 1200), equals(72));
     });
 
     testWidgets(
       'all touch targets meet accessibility minimum of 48px on expanded+',
       (tester) async {
         expect(
-          getTouchTargetForWidth(ToolTouchTarget.small, 800) >= 48,
+          await valueAtWidth(tester, ToolTouchTarget.small, 800) >= 48,
           isTrue,
         );
         expect(
-          getTouchTargetForWidth(ToolTouchTarget.medium, 800) >= 48,
+          await valueAtWidth(tester, ToolTouchTarget.medium, 800) >= 48,
           isTrue,
         );
         expect(
-          getTouchTargetForWidth(ToolTouchTarget.large, 800) >= 48,
+          await valueAtWidth(tester, ToolTouchTarget.large, 800) >= 48,
           isTrue,
         );
 
         expect(
-          getTouchTargetForWidth(ToolTouchTarget.small, 1200) >= 48,
+          await valueAtWidth(tester, ToolTouchTarget.small, 1200) >= 48,
           isTrue,
         );
         expect(
-          getTouchTargetForWidth(ToolTouchTarget.medium, 1200) >= 48,
+          await valueAtWidth(tester, ToolTouchTarget.medium, 1200) >= 48,
           isTrue,
         );
         expect(
-          getTouchTargetForWidth(ToolTouchTarget.large, 1200) >= 48,
+          await valueAtWidth(tester, ToolTouchTarget.large, 1200) >= 48,
           isTrue,
         );
       },
@@ -583,72 +583,23 @@ void main() {
   });
 }
 
-/// Helper to get spacing values for specific breakpoint widths
-double getSpacingForWidth(
-  double Function(BuildContext) spacingFn,
+/// What [value] answers on a screen [width] wide.
+Future<double> valueAtWidth(
+  WidgetTester tester,
+  double Function(BuildContext) value,
   double width,
-) {
-  final breakpoint = ToolBreakpoint.fromWidth(width);
-  switch (breakpoint) {
-    case ToolBreakpoint.compact:
-      if (spacingFn == ToolSpacing.xs) return 4;
-      if (spacingFn == ToolSpacing.sm) return 8;
-      if (spacingFn == ToolSpacing.md) return 12;
-      if (spacingFn == ToolSpacing.lg) return 16;
-      if (spacingFn == ToolSpacing.xl) return 20;
-      if (spacingFn == ToolSpacing.xxl) return 24;
-      if (spacingFn == ToolSpacing.xxxl) return 32;
-    case ToolBreakpoint.medium:
-      if (spacingFn == ToolSpacing.xs) return 4;
-      if (spacingFn == ToolSpacing.sm) return 8;
-      if (spacingFn == ToolSpacing.md) return 12;
-      if (spacingFn == ToolSpacing.lg) return 16;
-      if (spacingFn == ToolSpacing.xl) return 24;
-      if (spacingFn == ToolSpacing.xxl) return 32;
-      if (spacingFn == ToolSpacing.xxxl) return 40;
-    case ToolBreakpoint.expanded:
-      if (spacingFn == ToolSpacing.xs) return 4;
-      if (spacingFn == ToolSpacing.sm) return 8;
-      if (spacingFn == ToolSpacing.md) return 12;
-      if (spacingFn == ToolSpacing.lg) return 20;
-      if (spacingFn == ToolSpacing.xl) return 28;
-      if (spacingFn == ToolSpacing.xxl) return 40;
-      if (spacingFn == ToolSpacing.xxxl) return 48;
-    case ToolBreakpoint.desktop:
-      if (spacingFn == ToolSpacing.xs) return 4;
-      if (spacingFn == ToolSpacing.sm) return 8;
-      if (spacingFn == ToolSpacing.md) return 16;
-      if (spacingFn == ToolSpacing.lg) return 24;
-      if (spacingFn == ToolSpacing.xl) return 32;
-      if (spacingFn == ToolSpacing.xxl) return 48;
-      if (spacingFn == ToolSpacing.xxxl) return 64;
-  }
-  return 0;
-}
-
-/// Helper to get touch target values for specific breakpoint widths
-double getTouchTargetForWidth(
-  double Function(BuildContext) touchFn,
-  double width,
-) {
-  final breakpoint = ToolBreakpoint.fromWidth(width);
-  switch (breakpoint) {
-    case ToolBreakpoint.compact:
-      if (touchFn == ToolTouchTarget.small) return 40;
-      if (touchFn == ToolTouchTarget.medium) return 44;
-      if (touchFn == ToolTouchTarget.large) return 48;
-    case ToolBreakpoint.medium:
-      if (touchFn == ToolTouchTarget.small) return 44;
-      if (touchFn == ToolTouchTarget.medium) return 48;
-      if (touchFn == ToolTouchTarget.large) return 56;
-    case ToolBreakpoint.expanded:
-      if (touchFn == ToolTouchTarget.small) return 48;
-      if (touchFn == ToolTouchTarget.medium) return 56;
-      if (touchFn == ToolTouchTarget.large) return 64;
-    case ToolBreakpoint.desktop:
-      if (touchFn == ToolTouchTarget.small) return 56;
-      if (touchFn == ToolTouchTarget.medium) return 64;
-      if (touchFn == ToolTouchTarget.large) return 72;
-  }
-  return 0;
+) async {
+  late double answer;
+  await tester.pumpWidget(
+    MediaQuery(
+      data: MediaQueryData(size: Size(width, 800)),
+      child: Builder(
+        builder: (context) {
+          answer = value(context);
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
+  return answer;
 }

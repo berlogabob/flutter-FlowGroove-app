@@ -1,3 +1,4 @@
+import 'package:flowgroove/screens/songs/models/song_form_data.dart';
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/screens/songs/components/song_constructor/song_constructor.dart';
 import 'package:flowgroove/screens/songs/components/song_constructor/widgets/pill_view.dart';
@@ -323,7 +324,10 @@ void main() {
       // A parent rebuild that re-supplies the same sections (by id) must not
       // clobber edits the user just made inside the constructor.
       final hostKey = GlobalKey<_DeferredSectionsHostState>();
-      final sections = [Section(id: '1', name: 'Intro')];
+      final sections = [
+        Section(id: '1', name: 'Intro'),
+        Section(id: '2', name: 'Verse'),
+      ];
       await tester.pumpWidget(
         _DeferredSectionsHost(key: hostKey, deferredSections: sections),
       );
@@ -332,22 +336,28 @@ void main() {
 
       expect(find.text('Intro'), findsOneWidget);
 
+      // The user's edit: swipe Verse away.
+      await tester.drag(find.text('Verse'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Verse'), findsNothing);
+
       // Parent rebuilds with an id-equal list (e.g. unrelated form keystroke).
       hostKey.currentState!.rebuildWithEqualList();
       await tester.pump();
 
       expect(find.text('Intro'), findsOneWidget);
+      expect(find.text('Verse'), findsNothing);
     });
   });
 
   group('SongFormData with sections integration', () {
     test('setSections updates form data', () {
-      // This would be better in an integration test file
-      // Included here for completeness
-      final sections = [
+      final form = SongFormData();
+      form.setSections([
         Section(id: '1', name: 'Intro'),
         Section(id: '2', name: 'Verse'),
-      ];
+      ]);
+      final sections = form.sections;
 
       expect(sections.length, equals(2));
       expect(sections[0].name, equals('Intro'));

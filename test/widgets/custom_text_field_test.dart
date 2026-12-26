@@ -101,26 +101,27 @@ void main() {
     });
 
     testWidgets('validates input with validator', (tester) async {
+      final formKey = GlobalKey<FormState>();
       await pumpAppWidget(
         tester,
-        CustomTextField(
-          label: 'Email',
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Field is required';
-            }
-            return null;
-          },
+        Form(
+          key: formKey,
+          child: CustomTextField(
+            label: 'Email',
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Field is required';
+              }
+              return null;
+            },
+          ),
         ),
       );
 
-      // Try to validate empty field
       final formField = find.byType(TextFormField);
-      await tester.tap(formField);
+      expect(formKey.currentState!.validate(), isFalse);
       await tester.pump();
-
-      // Note: Validation typically requires a Form widget
-      // This test verifies the validator is set up correctly
+      expect(find.text('Field is required'), findsOneWidget);
       expect(formField, findsOneWidget);
     });
 

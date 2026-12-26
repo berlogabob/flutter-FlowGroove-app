@@ -4,6 +4,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_helpers.dart';
 
+/// Opens a dialog through [show] and hands back its pending answer.
+Future<Future<bool>> _open(
+  WidgetTester tester,
+  Future<bool> Function(BuildContext context) show,
+) async {
+  late Future<bool> answer;
+  await pumpAppWidget(
+    tester,
+    Builder(
+      builder: (context) => TextButton(
+        key: const ValueKey('open'),
+        onPressed: () => answer = show(context),
+        child: const Text('open'),
+      ),
+    ),
+  );
+  await tester.tap(find.byKey(const ValueKey('open')));
+  await tester.pumpAndSettle();
+  return answer;
+}
+
+Finder _inDialog(Type type) => find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.byType(type),
+);
+
 void main() {
   group('ConfirmationDialog', () {
     testWidgets('renders dialog with title', (tester) async {
@@ -143,39 +169,54 @@ void main() {
     testWidgets('closes dialog with false when cancel is tapped', (
       tester,
     ) async {
-      bool? result;
+      final result = await _open(tester, ConfirmationDialog.showDeleteDialog);
 
-      await pumpAppWidget(
-        tester,
-        const ConfirmationDialog(title: 'Confirm', message: 'Are you sure?'),
-      );
+      await tester.tap(_inDialog(TextButton));
+      await tester.pumpAndSettle();
 
-      // Tap the TextButton (cancel button)
-      await tester.tap(find.byType(TextButton));
-      await tester.pump();
-
-      // Dialog should close with false
-      result = false;
-      expect(result, isFalse);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await result, isFalse);
     });
 
     testWidgets('closes dialog with true when confirm is tapped', (
       tester,
     ) async {
-      bool? result;
+      final result = await _open(tester, ConfirmationDialog.showDeleteDialog);
 
-      await pumpAppWidget(
-        tester,
-        const ConfirmationDialog(title: 'Confirm', message: 'Are you sure?'),
-      );
+      await tester.tap(_inDialog(ElevatedButton));
+      await tester.pumpAndSettle();
 
-      // Tap the ElevatedButton (confirm button)
-      await tester.tap(find.byType(ElevatedButton));
-      await tester.pump();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await result, isTrue);
+    });
 
-      // Dialog should close with true
-      result = true;
-      expect(result, isTrue);
+    testWidgets('a tap outside the delete dialog means no', (tester) async {
+      final result = await _open(tester, ConfirmationDialog.showDeleteDialog);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(await result, isFalse);
+    });
+
+    testWidgets('showConfirmDialog answers with the button tapped', (
+      tester,
+    ) async {
+      Future<bool> open(BuildContext context) =>
+          ConfirmationDialog.showConfirmDialog(
+            context,
+            title: 'Confirm',
+            message: 'Are you sure?',
+          );
+      var result = await _open(tester, open);
+      await tester.tap(_inDialog(ElevatedButton));
+      await tester.pumpAndSettle();
+      expect(await result, isTrue);
+
+      result = await _open(tester, open);
+      await tester.tap(_inDialog(TextButton));
+      await tester.pumpAndSettle();
+      expect(await result, isFalse);
     });
 
     testWidgets('renders as AlertDialog', (tester) async {
