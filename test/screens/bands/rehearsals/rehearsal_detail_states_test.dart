@@ -14,8 +14,10 @@ import 'package:flowgroove/providers/permissions_provider.dart';
 import 'package:flowgroove/repositories/rehearsal_repository.dart';
 import 'package:flowgroove/screens/bands/rehearsals/rehearsal_detail_screen.dart';
 import 'package:flowgroove/services/save_state.dart';
+import 'package:flowgroove/widgets/app_menu_sheet.dart';
 import 'package:flowgroove/widgets/confirmation_dialog.dart';
 import 'package:flowgroove/widgets/custom_button.dart';
+import 'package:flowgroove/widgets/standard_screen_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -309,5 +311,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.rehearsal!.status, Rehearsal.statusCollecting);
     expect(store.rehearsal!.confirmedSlotId, isNull);
+  });
+
+  group('delete', () {
+    AppMenuItem? deleteItem(WidgetTester tester) => tester
+        .widget<StandardScreenScaffold>(find.byType(StandardScreenScaffold))
+        .menuItems
+        ?.where((item) => item.label == 'Delete rehearsal')
+        .firstOrNull;
+
+    testWidgets('asks, removes the rehearsal and goes back', (tester) async {
+      final store = await open(tester, proposal);
+      deleteItem(tester)!.onTap!();
+      await tester.pumpAndSettle();
+      expect(store.rehearsal, isNotNull);
+
+      await tester.tap(inDialog('Delete'));
+      await tester.pumpAndSettle();
+      expect(store.rehearsal, isNull);
+      expect(find.text('the list'), findsOneWidget);
+      expect(find.text('Rehearsal deleted'), findsWidgets);
+    });
+
+    testWidgets('a refused delete is shown', (tester) async {
+      final store = await open(tester, proposal);
+      store.refuse = denied;
+      deleteItem(tester)!.onTap!();
+      await tester.pumpAndSettle();
+      await tester.tap(inDialog('Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(store.rehearsal, isNotNull);
+      expect(
+        find.textContaining('Could not delete the rehearsal.'),
+        findsWidgets,
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('only a band admin has it', (tester) async {
+      await open(tester, proposal, isAdmin: false);
+      expect(deleteItem(tester), isNull);
+    });
   });
 }

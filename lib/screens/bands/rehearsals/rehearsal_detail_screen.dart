@@ -17,6 +17,7 @@ import '../../../utils/member_label.dart';
 import '../../../utils/rehearsal_scoring.dart';
 import '../../../utils/snackbar.dart';
 import '../../../utils/user_message.dart';
+import '../../../widgets/app_menu_sheet.dart';
 import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/custom_button.dart';
 import '../../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
@@ -47,6 +48,17 @@ class RehearsalDetailScreen extends ConsumerWidget {
 
     return StandardScreenScaffold(
       title: 'Rehearsal',
+      menuItems: [
+        // Only band admins may delete it.
+        if (rehearsalAsync.value case final rehearsal?
+            when ref.watch(isBandAdminProvider(band.id)))
+          AppMenuItem(
+            icon: Icons.delete_outline,
+            label: 'Delete rehearsal',
+            destructive: true,
+            onTap: () => _deleteRehearsal(context, ref, band, rehearsal),
+          ),
+      ],
       body: rehearsalAsync.when(
         loading: () => const LoadingIndicator(),
         error: (e, stack) => Center(
@@ -114,6 +126,19 @@ class _BodyState extends ConsumerState<_Body> {
   /// A new status is on its way; the buttons that change it wait.
   bool _saving = false;
 
+  /// Everyone sees it at once, so it asks first.
+  Future<void> _cancel() async {
+    final sure = await ConfirmationDialog.showDeleteDialog(
+      context,
+      title: 'Cancel this rehearsal?',
+      message: 'The band will see it as cancelled. You can reopen it later.',
+      confirmLabel: 'Cancel rehearsal',
+      cancelLabel: 'Keep it',
+    );
+    if (sure && mounted) await _setStatus(Rehearsal.statusCancelled);
+  }
+
+  /// The member's own words; a refused text is kept by [Saves].
   Future<void> _suggestTime(BuildContext context, String uid) async {
     // Read now: the page can be gone when the dialog closes.
     final saves = ref.read(savesProvider.notifier);
@@ -206,17 +231,6 @@ class _BodyState extends ConsumerState<_Body> {
       updatedAt: DateTime.now(),
     ),
   );
-
-  Future<void> _cancel() async {
-    final sure = await ConfirmationDialog.showDeleteDialog(
-      context,
-      title: 'Cancel this rehearsal?',
-      message: 'The band will see it as cancelled. You can reopen it later.',
-      confirmLabel: 'Cancel rehearsal',
-      cancelLabel: 'Keep it',
-    );
-    if (sure && mounted) await _setStatus(Rehearsal.statusCancelled);
-  }
 
   /// Only what the button changed is saved, never this screen's whole copy.
   Future<void> _saveEdit(Rehearsal edited) async {
@@ -464,14 +478,56 @@ class _BodyState extends ConsumerState<_Body> {
   }
 }
 
+/// Asks, goes back and deletes: the page has nothing left to show, and offline
+/// the server's answer can take long.
+Future<void> _deleteRehearsal(
+  BuildContext context,
+  WidgetRef ref,
+  Band band,
+  Rehearsal rehearsal,
+) async {
+  final repository = ref.read(rehearsalRepositoryProvider);
+  final sure = await ConfirmationDialog.showDeleteDialog(
+    context,
+    title: 'Delete rehearsal',
+    message:
+        'Delete "${rehearsal.title}" for the whole band? '
+        'This cannot be undone.',
+  );
+  if (!sure || !context.mounted) return;
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.goNamed('band-rehearsals', pathParameters: {'id': band.id});
+  }
+  await _send(
+    () => repository.deleteRehearsal(band.id, rehearsal.id),
+    what: 'The rehearsal',
+    notSaved: 'Could not delete the rehearsal.',
+    onPhone:
+        'Rehearsal deleted on this phone. '
+        'It will sync when you are online.',
+    synced: 'Rehearsal deleted',
+  );
+}
+
 /// Sends a change made with one tap and says when it is not synced. The answer
 /// can come after the page is gone, so it is shown on whatever page is open.
+///
+/// [notSaved], [onPhone] and [synced] replace the usual texts about [what].
 Future<void> _send(
   Future<void> Function() write, {
   required String what,
+  String? notSaved,
+  String? onPhone,
+  String? synced,
 }) async {
   void refused(Object error, StackTrace? stack) => showGlobalSnackBar(
-    SaveResult(SaveState.notSaved, what, error, stack).message,
+    userMessage(
+      error,
+      what: notSaved ?? '$what is not saved.',
+      stackTrace: stack,
+    ),
     error: true,
   );
   try {
@@ -481,9 +537,10 @@ Future<void> _send(
         if (error != null) refused(error, stack);
       },
     );
-    if (ack == WriteAck.queued) {
-      showGlobalSnackBar(SaveResult(SaveState.onThisPhone, what).message);
-    }
+    final message = ack == WriteAck.queued
+        ? onPhone ?? SaveResult(SaveState.onThisPhone, what).message
+        : synced;
+    if (message != null) showGlobalSnackBar(message);
   } catch (error, stack) {
     refused(error, stack);
   }
