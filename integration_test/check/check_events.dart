@@ -261,17 +261,18 @@ void registerEventsChecks() {
       await snackbarsGone(tester);
       await scrollTo(tester, find.byTooltip('Share this event with Check Guest'), find.byType(EventKitEditorScreen), 'share link button');
       await tapOn(tester, find.byTooltip('Share this event with Check Guest'), 'share link button');
-      // The link is copied to the clipboard; Chrome refuses clipboard writes under automation.
+      await see(tester, find.text('Link for Check Guest'), 'the sheet with the new link', seconds: 10);
+      await tapOn(tester, find.text('Copy'), 'Copy in the link sheet');
       final copied = find.textContaining('Link for Check Guest copied');
       try {
         await see(tester, copied, 'link snackbar', seconds: 10);
       } on TimeoutException {
         if (!kIsWeb) fail('expected the snackbar "Link for Check Guest copied"; on screen: ${onScreen()}');
-        checkNote = 'web: the snackbar says "Could not create the link" because Chrome refuses the clipboard write under automation (the link itself is created server-side); test limitation. ';
+        checkNote = 'web: the sheet says "Could not copy the link" because Chrome refuses the clipboard write under automation; test limitation. ';
+        await tapOn(tester, find.byTooltip('Close'), 'Close in the link sheet');
       }
       await snackbarsGone(tester);
-      // The roster's "Share links inventory" chip is gated on _canManageShares, which for a personal
-      // setlist needs ownerUid; no caller of EventKitEditorScreen passes it for the owner's own setlist.
+      // The list of links is offered to the owner of a personal setlist (needed to revoke the link just created).
       if (!found(find.text('Share links inventory'))) {
         await tester.ensureVisible(find.text('Crew & guests'));
         await pause(tester, 300);
