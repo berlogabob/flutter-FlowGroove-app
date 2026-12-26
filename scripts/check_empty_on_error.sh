@@ -17,7 +17,6 @@ baseline='
 1 lib/screens/bands/band_songs_screen.dart
 2 lib/screens/bands/rehearsals/rehearsal_detail_screen.dart
 1 lib/screens/bands/rehearsals/rehearsal_edit_screen.dart
-1 lib/screens/practice_screen.dart
 4 lib/screens/recorder_screen.dart
 1 lib/screens/setlists/create_setlist_screen.dart
 1 lib/screens/setlists/event_kit_editor_screen.dart
