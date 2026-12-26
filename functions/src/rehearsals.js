@@ -9,7 +9,7 @@
 const functionsV1 = require("firebase-functions/v1");
 const functions = require("firebase-functions");
 const { db } = require("./telegram/config");
-const { notifyUids } = require("./telegram/services/notifications");
+const { escapeMarkdown, notifyUids } = require("./telegram/services/notifications");
 
 /**
  * Required + optional invited uids, falling back to every band member. The
@@ -33,7 +33,7 @@ async function resolveInvited(bandId, data) {
 
 /** Core logic for onRehearsalCreated, injectable for tests. */
 async function notifyRehearsalCreated(bandId, data, { notify = notifyUids } = {}) {
-  const title = data.title || "Rehearsal";
+  const title = escapeMarkdown(data.title || "Rehearsal");
   const uids = await resolveInvited(bandId, data);
   const text =
     `🗳️ *New rehearsal proposal:* ${title}\n\n` +
@@ -51,7 +51,7 @@ async function notifyRehearsalConfirmed(
   if (before.status === after.status || after.status !== "confirmed") {
     return 0;
   }
-  const title = after.title || "Rehearsal";
+  const title = escapeMarkdown(after.title || "Rehearsal");
   const slot = (after.candidateSlots || []).find(
     (s) => s && s.id === after.confirmedSlotId,
   );
@@ -59,7 +59,7 @@ async function notifyRehearsalConfirmed(
     slot && slot.startTime
       ? ` on ${new Date(slot.startTime).toDateString()}`
       : "";
-  const where = after.location ? ` at ${after.location}` : "";
+  const where = after.location ? ` at ${escapeMarkdown(after.location)}` : "";
   const text = `✅ *Rehearsal confirmed:* ${title}${when}${where}`;
   const uids = await resolveInvited(bandId, after);
   return notify(uids, text);
@@ -160,7 +160,7 @@ function makeRemindRehearsalVoters({ notify = notifyUids } = {}) {
     const invited = await resolveInvited(bandId, rehearsal);
     const notVoted = invited.filter((u) => !voted.has(u));
 
-    const title = rehearsal.title || "Rehearsal";
+    const title = escapeMarkdown(rehearsal.title || "Rehearsal");
     const text = `⏰ *Reminder:* please vote on "${title}" in FlowGroove.`;
     const notified = await notify(notVoted, text);
 

@@ -17,11 +17,28 @@ function telegramClient() {
   return _client;
 }
 
-/** Sends a Markdown message to a Telegram chat id (best-effort). */
+/**
+ * Telegram legacy Markdown: escape the characters that start formatting. Every
+ * value people typed goes through this. Put it outside `*bold*`: a backslash
+ * does not escape inside an entity.
+ */
+function escapeMarkdown(text) {
+  return String(text).replace(/([_*`[])/g, "\\$1");
+}
+
+/**
+ * Sends a Markdown message to a Telegram chat id. A text Telegram cannot parse
+ * is sent again as plain text: an unformatted message beats a lost one.
+ */
 async function sendToUser(telegramId, text) {
-  return telegramClient().sendMessage(telegramId, text, {
-    parse_mode: "Markdown",
-  });
+  try {
+    return await telegramClient().sendMessage(telegramId, text, {
+      parse_mode: "Markdown",
+    });
+  } catch (e) {
+    if (!/can't parse entities/i.test(e.message)) throw e;
+    return telegramClient().sendMessage(telegramId, text);
+  }
 }
 
 /**
@@ -93,4 +110,10 @@ async function notifyUids(uids, text, { exceptUid, send } = {}) {
   return notified;
 }
 
-module.exports = { sendToUser, notifyBandMembers, notifyUids, telegramClient };
+module.exports = {
+  escapeMarkdown,
+  sendToUser,
+  notifyBandMembers,
+  notifyUids,
+  telegramClient,
+};

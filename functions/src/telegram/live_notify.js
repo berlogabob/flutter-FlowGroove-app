@@ -8,20 +8,16 @@
  */
 const functions = require("firebase-functions/v1");
 const { db } = require("./config");
-const { notifyBandMembers } = require("./services/notifications");
+const { escapeMarkdown, notifyBandMembers } = require("./services/notifications");
 
 const LIVE_ORIGIN = "https://app.flowgroove.app";
 
-/** Telegram legacy Markdown: escape the characters that start formatting. */
-function escapeMarkdown(text) {
-  return String(text).replace(/([_*`[])/g, "\\$1");
-}
-
 function liveText({ setlistName, bandName, hostName, sessionId }) {
-  const who = hostName ? `${escapeMarkdown(hostName)} is live` : "Live now";
+  // The name stays outside the bold part, where escaping works.
+  const who = hostName ? `${escapeMarkdown(hostName)} is live` : "*Live now*";
   const what = [setlistName, bandName].filter(Boolean).map(escapeMarkdown).join(" · ");
   const url = `${LIVE_ORIGIN}/#/live?s=${encodeURIComponent(sessionId)}`;
-  return `🔴 *${who}*${what ? `: ${what}` : ""}\n\n[Follow along](${url})`;
+  return `🔴 ${who}${what ? `: ${what}` : ""}\n\n[Follow along](${url})`;
 }
 
 /**
