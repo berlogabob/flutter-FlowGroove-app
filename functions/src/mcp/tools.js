@@ -259,15 +259,14 @@ async function getBandSong(db, uid, bandId, id) {
 }
 
 // Fields a linked song may override on top of its canonical, per
-// SongDeltaField.allowed in lib/models/song_delta.dart. Anything else
-// (title/artist/album/duration) belongs to the canonical song and cannot be
-// changed from here.
-const DELTA_FIELDS = ["ourKey", "ourBPM", "notes", "tags", "links", "sections"];
-
-// Owned by the canonical song. On a linked doc these are dropped from the write
-// entirely, not merely warned about — an earlier version warned and then merged
-// them into `materialized` anyway, which made the warning untrue.
-const CANONICAL_OWNED_FIELDS = ["title", "artist", "album", "durationMs"];
+// SongDeltaField.allowed in lib/models/song_delta.dart. Anything else (album,
+// duration, ISRC, provider ids) belongs to the canonical song: the app reads it
+// there and never from `materialized`, so it is not written and the caller is
+// told. The app also lets people override title and artist; that stays theirs.
+const DELTA_FIELDS = [
+  "ourKey", "ourBPM", "notes", "tags", "links", "sections",
+  "originalKey", "originalBPM", "spotifyUrl",
+];
 
 /**
  * Apply a partial patch to an existing song doc, personal or band.
@@ -313,13 +312,14 @@ async function applySongUpdate(db, { ref, data, patch, uid, bandId }) {
   }
 
   const notes = [...warnings];
-  for (const f of CANONICAL_OWNED_FIELDS) {
-    if (clean[f] === undefined) continue;
+  for (const f of Object.keys(clean)) {
+    if (DELTA_FIELDS.includes(f)) continue;
     if (clean[f] !== current[f]) {
       notes.push(`${f} is owned by the canonical song and was not changed`);
     }
     delete clean[f];
   }
+  if (!Object.keys(clean).length) return { id, warnings: notes };
 
   const delta = { ...(data.delta || {}) };
   for (const f of DELTA_FIELDS) {
@@ -484,6 +484,7 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
   const items = [];
   const invalid = [];
   const kept = [];
+  const notSaved = [];
   let created = 0;
   let updated = 0;
   let breaks = 0;
@@ -516,11 +517,16 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
       const current = fieldsById.get(songId);
       const patch = {};
       const keptFields = [];
+      const refused = [];
       for (const [f, value] of Object.entries(song)) {
-        if (isBlank(value) || (isLinkedSong && CANONICAL_OWNED_FIELDS.includes(f))) continue;
-        if (isBlank(current[f])) patch[f] = value;
-        else if (f !== "title" && f !== "artist") keptFields.push(f);
+        // The song was found by title and artist: nothing to say about those.
+        if (isBlank(value) || f === "title" || f === "artist") continue;
+        if (isLinkedSong && !DELTA_FIELDS.includes(f)) {
+          if (value !== current[f]) refused.push(f);
+        } else if (isBlank(current[f])) patch[f] = value;
+        else keptFields.push(f);
       }
+      if (refused.length) notSaved.push(`${song.title} (${refused.join(", ")})`);
       if (keptFields.length) kept.push(`${song.title} (${keptFields.join(", ")})`);
       if (Object.keys(patch).length) {
         const ref = targetSongs.doc(songId);
@@ -579,6 +585,9 @@ async function createSetlistWithSongs(db, uid, bandId, args) {
       `already in the library, these fields were kept as they are: ${kept.join("; ")}. ` +
       `To change them, use ${bandId ? "update_band_song" : "update_song"}.`,
     );
+  }
+  if (notSaved.length) {
+    warnings.push(`owned by the canonical song and not saved: ${notSaved.join("; ")}`);
   }
   if (warnings.length) out.warnings = warnings;
   return out;
@@ -843,7 +852,8 @@ async function enrichSong(db, uid, args, deps) {
   for (const [songField, resolverField] of Object.entries(SONG_FIELD_FROM_RESOLVER)) {
     const value = resolved[resolverField];
     if (isBlank(value)) continue;
-    if (linked && !DELTA_FIELDS.includes(songField)) {
+    // Looked up, not the user's own choice, so not an override either.
+    if (linked) {
       skipped[songField] = "owned by the canonical song";
       continue;
     }

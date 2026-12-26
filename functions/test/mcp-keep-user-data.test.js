@@ -103,6 +103,19 @@ for (const [kind, make] of [["plain", flat], ["linked", linked]]) {
     });
   });
 
+  if (kind === "linked") {
+    it("an import says which fields a linked song cannot take", async () => {
+      const { db, store } = fakeDb({ songs: [make({})] });
+      const out = await runTool(db, UID, "write", "create_setlist_with_songs", {
+        name: "Gig",
+        entries: [{ title: "Venus", artist: "Shocking Blue", ourKey: "Em", isrc: "X1" }],
+      });
+      assert.equal(shown(store).ourKey, "Em");
+      assert.equal(shown(store).isrc, undefined);
+      assert.match(out.result.warnings.join(" "), /not saved: Venus \(isrc\)/);
+    });
+  }
+
   describe(`section identity on a ${kind} song`, () => {
     const sections = [
       { id: "i", name: "Intro", duration: 2, notes: "", colorValue: 4283215696 },
