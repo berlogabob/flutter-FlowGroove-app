@@ -93,8 +93,8 @@ final canEditBandProvider = Provider.autoDispose.family<bool, String>((
 /// What the current user may see and change on ONE event.
 ///
 /// The single source of event permissions for the UI, for members and guests
-/// alike. A member gets every area at `edit`, which is what they had before a
-/// guest could exist. Anyone else gets the `viewer.access` map that
+/// alike. A member gets every area: at `edit` as band editor or admin, else at
+/// `view`. Anyone else gets the `viewer.access` map that
 /// `getEventView` already returns — so this costs no extra Firestore read, and
 /// it works identically for an anonymous share-link holder, who has no uid for
 /// a security rule to match on in the first place.
@@ -122,11 +122,13 @@ final eventPermissionsProvider = Provider.autoDispose
       // the rules then refused. A member sees the entry a beat later instead.
       if (isGuest == null) return _noEventAccess;
       if (!isGuest) {
+        // The rules take a member's edits from editors and admins only.
+        final level = ref.watch(canEditBandProvider(bandId))
+            ? EventAccessLevel.edit
+            : EventAccessLevel.view;
         return (
           isMember: true,
-          access: {
-            for (final area in EventArea.all) area: EventAccessLevel.edit,
-          },
+          access: {for (final area in EventArea.all) area: level},
           canSuggest: false,
         );
       }

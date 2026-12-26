@@ -268,6 +268,32 @@ void main() {
     });
   }
 
+  for (final level in ['view', 'edit']) {
+    testWidgets('a band member with "$level" sees the crew and rider', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        access: {
+          for (final area in ['eventInfo', 'stage', 'rider']) area: level,
+        },
+        withSetlist: setlist.copyWith(
+          eventKit: const EventKit(
+            people: [EventPerson(id: 'p1', name: 'Ana', role: 'photographer')],
+            rider: [RiderItem(label: 'XLR cables')],
+          ),
+        ),
+      );
+      expect(find.widgetWithText(ListTile, 'Ana'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('XLR cables'), 150);
+
+      final buttons = level == 'edit' ? findsOneWidget : findsNothing;
+      expect(find.text('Add person', skipOffstage: false), buttons);
+      expect(find.byTooltip('Remove person', skipOffstage: false), buttons);
+      expect(find.byTooltip('Remove rider item', skipOffstage: false), buttons);
+    });
+  }
+
   testWidgets(
     'share inventory initial loading and failed load retry never imply empty data',
     (tester) async {
