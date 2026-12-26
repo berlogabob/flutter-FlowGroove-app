@@ -46,6 +46,9 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
   String _searchQuery = '';
   final _textController = TextEditingController();
 
+  /// Save was tapped with a new role typed but not added.
+  bool _notAdded = false;
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +63,8 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
 
   void _toggleRole(String role) {
     setState(() {
+      // A search that led to this role is done with.
+      _clearText();
       if (_selectedRoles.contains(role)) {
         _selectedRoles.remove(role);
       } else {
@@ -68,16 +73,46 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
     });
   }
 
-  void _addCustomRole(String role) {
-    final trimmed = role.trim();
-    if (trimmed.isEmpty || _selectedRoles.contains(trimmed)) {
+  void _clearText() {
+    _textController.clear();
+    _searchQuery = '';
+    _notAdded = false;
+  }
+
+  /// The built-in or already picked role that [text] names, if any.
+  String? _matching(String text) {
+    String name(String role) =>
+        MusicRoleIcon.getDisplayName(role).toLowerCase();
+    final key = MusicRoleIcon.normalizeKeys([text]).firstOrNull;
+    for (final role in [..._selectedRoles, ...MusicRoleIcon.popularRoles]) {
+      if (MusicRoleIcon.normalizeKeys([role]).firstOrNull == key ||
+          name(role) == text.trim().toLowerCase()) {
+        return role;
+      }
+    }
+    return null;
+  }
+
+  /// Picks [role] if it is not picked yet.
+  void _pick(String role) {
+    setState(() {
+      _clearText();
+      if (!_selectedRoles.contains(role)) _selectedRoles.add(role);
+    });
+  }
+
+  void _save() {
+    final typed = _textController.text.trim();
+    final match = typed.isEmpty ? null : _matching(typed);
+    // A search that matches part of a name is not a new role; anything else
+    // typed would be lost without a word.
+    if (match != null) {
+      _pick(match);
+    } else if (typed.isNotEmpty && _filteredPopular.isEmpty) {
+      setState(() => _notAdded = true);
       return;
     }
-    setState(() {
-      _selectedRoles.add(trimmed);
-      _textController.clear();
-      _searchQuery = '';
-    });
+    Navigator.pop(context, _selectedRoles);
   }
 
   List<String> get _filteredPopular {
@@ -115,14 +150,16 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
                         tooltip: 'Clear search',
                         icon: const Icon(Icons.clear, size: 20),
                         onPressed: () {
-                          _textController.clear();
-                          setState(() => _searchQuery = '');
+                          setState(_clearText);
                         },
                         constraints: const BoxConstraints(
                           minWidth: 48,
                           minHeight: 48,
                         ),
                       )
+                    : null,
+                errorText: _notAdded
+                    ? 'Tap Add to keep this role, or clear it.'
                     : null,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(MonoPulseRadius.small),
@@ -133,14 +170,25 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
                   vertical: MonoPulseSpacing.sm,
                 ),
               ),
-              onChanged: (value) => setState(() => _searchQuery = value),
+              onChanged: (value) => setState(() {
+                _searchQuery = value;
+                _notAdded = false;
+              }),
+              // Done picks a role that exists; a new one takes the Add row.
               onSubmitted: (value) {
-                if (value.trim().isNotEmpty) {
-                  _addCustomRole(value.trim());
-                }
+                final match = _matching(value);
+                if (match != null) _pick(match);
               },
               textInputAction: TextInputAction.done,
             ),
+            if (_searchQuery.trim().isNotEmpty &&
+                _matching(_searchQuery) == null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.add),
+                title: Text('Add "${_searchQuery.trim()}"'),
+                onTap: () => _pick(_searchQuery.trim()),
+              ),
             const SizedBox(height: MonoPulseSpacing.sm),
 
             // Selected roles
@@ -195,7 +243,7 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
                 ),
                 child: Center(
                   child: Text(
-                    'No matching popular roles.\nType above to add custom role.',
+                    'No matching popular roles.',
                     textAlign: TextAlign.center,
                     style: MonoPulseTypography.bodySmall.copyWith(
                       color: context.mp.textTertiary,
@@ -237,7 +285,8 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
                         children: [
                           if (icon != null)
                             Text(icon, style: MonoPulseTypography.bodyLarge),
-                          if (icon != null) const SizedBox(width: MonoPulseSpacing.xs),
+                          if (icon != null)
+                            const SizedBox(width: MonoPulseSpacing.xs),
                           Text(
                             displayName,
                             style: MonoPulseTypography.bodySmall.copyWith(
@@ -261,10 +310,7 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        CustomButton(
-          onPressed: () => Navigator.pop(context, _selectedRoles),
-          label: 'Save',
-        ),
+        CustomButton(onPressed: _save, label: 'Save'),
       ],
     );
   }
