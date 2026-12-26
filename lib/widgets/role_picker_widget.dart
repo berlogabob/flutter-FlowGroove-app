@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/mono_pulse_theme.dart';
 import '../utils/music_role_icon.dart';
 import 'custom_button.dart';
+import 'custom_text_field.dart';
 
 /// Modal dialog for picking music roles.
 ///
@@ -140,36 +141,20 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Search field
-            TextField(
+            CustomTextField(
               controller: _textController,
-              decoration: InputDecoration(
-                hintText: 'Search or type new role...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _textController.text.isNotEmpty
-                    ? IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear, size: 20),
-                        onPressed: () {
-                          setState(_clearText);
-                        },
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                      )
-                    : null,
-                errorText: _notAdded
-                    ? 'Tap Add to keep this role, or clear it.'
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(MonoPulseRadius.small),
-                ),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: MonoPulseSpacing.md,
-                  vertical: MonoPulseSpacing.sm,
-                ),
-              ),
+              hint: 'Search or type new role...',
+              prefixIcon: Icons.search,
+              suffix: _textController.text.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.clear, size: 20),
+                      onPressed: () => setState(_clearText),
+                    )
+                  : null,
+              errorText: _notAdded
+                  ? 'Tap Add to keep this role, or clear it.'
+                  : null,
               onChanged: (value) => setState(() {
                 _searchQuery = value;
                 _notAdded = false;

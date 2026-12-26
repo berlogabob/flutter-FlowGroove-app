@@ -94,6 +94,12 @@ class FlattenTest(unittest.TestCase):
         flat = flatten({"body": [{"t": "input", "label": "Rename", "hint": "Name", "v": "Bridge"}]}, set())
         self.assertEqual(["Rename", "Name"], flat["texts"])
         self.assertEqual(["input"], flat["kinds"])
+
+    def test_an_input_in_error_shows_its_helper(self):
+        node = {"t": "input", "hint": "Name", "state": "error", "helper": "Too long"}
+        self.assertEqual(["Name", "Too long"], flatten({"body": [node]}, set())["texts"])
+        node["state"] = "filled"
+        self.assertEqual(["Name"], flatten({"body": [node]}, set())["texts"])
         # Only inputs: a text node's value stays.
         self.assertEqual(["Bridge"], flatten({"body": [{"t": "text", "v": "Bridge"}]}, set())["texts"])
 

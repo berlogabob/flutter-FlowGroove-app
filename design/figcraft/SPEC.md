@@ -224,7 +224,7 @@ Examples: `examples/modal_dialog.json`, `examples/modal_sheet.json`.
 - **AppFilterChip:** variant State (Default, Selected, Disabled). Unselected: raised surface, default border, primary text. Selected: stone with a charcoal label. Disabled uses 38% opacity.
 - **UserAvatar:** variant Type (Initials, Icon).
 - **Switch, Checkbox:** variant State (On, Off).
-- **CustomTextField:** the label sits above the field (`FieldLabel`, `LabeledField` for non-text inputs). Variants State (Hint, Filled, Focus, Error, Disabled) and Lines (Single, Multi). All states use a 2 px border and reserve a helper line. Typed text is charcoal on the white fill in both themes. Focus uses `accentOrange`; Error uses `error` and shows the helper text; Disabled uses 38% opacity.
+- **CustomTextField:** the label sits above the field (`FieldLabel`, `LabeledField` for non-text inputs). Variants State (Hint, Filled, Focus, Error, Disabled) and Lines (Single, Multi). All states use a 2 px border and reserve a helper line. Typed text is charcoal on the white fill in both themes. Focus uses `accentOrange`; Error uses `error` and shows the helper text (`helper` in the spec node); Disabled uses 38% opacity.
 - **Slider, LinearProgressIndicator:** variant Value, in 10% steps.
 - **Tab, ButtonSegment, NavTab:** variant State.
 - **AppBottomBar:** variant Tab includes Actions and navigation tabs in one component set. Screen footers place individual NavTab instances so each tab can carry its own prototype link.

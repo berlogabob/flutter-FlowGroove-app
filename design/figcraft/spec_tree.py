@@ -81,6 +81,8 @@ def flatten(spec: dict, icons: set[str]) -> dict:
                 if isinstance(value, list):
                     value = [part for part in value if not (isinstance(part, str) and part in icons)]
             add(value)
+        if kind == "input" and node.get("state") == "error":
+            add(node.get("helper"))
         if kind == "actionbar":
             # AppBottomBar draws [Back] [title | primary] [Menu]; the title sits above the nav labels.
             add(node.get("title"))

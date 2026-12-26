@@ -1828,6 +1828,8 @@ def i_input(n, pdir):
     icon_prop(p, over, n.get("trail"), layer="Trail", show="Show trail")
     if n.get("trail"):
         p["Trail"] = p.pop("Trail")
+    if n.get("helper"):
+        p["Helper"] = n["helper"]
     state = n.get("state") or ("filled" if n.get("v") else "hint")
     return dict(v={"State": state.capitalize(), "Lines": "Multi" if n.get("lines") else "Single"},
                 p=p, over=over, root={"opacity": .38} if state == "disabled" else {}, w=fill_w(pdir))
@@ -1842,7 +1844,8 @@ comp("CustomTextField", ["input"],
      props=[("Label", "text", "Label", None), ("Show label", "boolean", "Label", True),
             ("Value", "text", "Value", None), ("Icon", "text", "Icon", None),
             ("Show icon", "boolean", "Icon", False), ("Trail", "text", "Trail", None),
-            ("Show trail", "boolean", "Trail", False)])
+            ("Show trail", "boolean", "Trail", False),
+            ("Helper", "text", "Helper", "Please check this field")])
 
 STEPS = [str(i) for i in range(0, 101, 10)]
 
