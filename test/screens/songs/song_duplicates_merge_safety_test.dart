@@ -15,13 +15,16 @@ import '../../helpers/mocks.mocks.dart';
 
 class _Songs implements SongRepository {
   final List<String> deleted = [];
+  bool failDelete = false;
 
   @override
   Future<void> saveSong(Song song, {String? uid}) async {}
 
   @override
-  Future<void> deleteSong(String songId, {String? uid}) async =>
-      deleted.add(songId);
+  Future<void> deleteSong(String songId, {String? uid}) async {
+    if (failDelete) throw Exception('offline');
+    deleted.add(songId);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -153,6 +156,34 @@ void main() {
     expect(
       find.textContaining('"Night Train" by Band has Song Lab tasks'),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('a history that cannot be saved does not undo the merge', (
+    tester,
+  ) async {
+    store.unwritable.add('song_merges');
+
+    await merge(tester, setlists: () => const Stream.empty());
+
+    expect(songs.deleted, ['b']);
+    expect(find.textContaining('Merged 2 songs'), findsOneWidget);
+    expect(find.textContaining('history was not saved'), findsOneWidget);
+  });
+
+  testWidgets('a copy that cannot be deleted says what was saved', (
+    tester,
+  ) async {
+    songs.failDelete = true;
+
+    await merge(tester, setlists: () => const Stream.empty());
+
+    expect(find.textContaining('The merged song is saved'), findsOneWidget);
+    expect(find.textContaining('Merge again'), findsOneWidget);
+    // The history is kept before anything is deleted.
+    expect(
+      store.docs.keys.where((k) => k.startsWith('users/u/song_merges/')),
+      hasLength(1),
     );
   });
 }

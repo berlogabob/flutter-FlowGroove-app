@@ -178,8 +178,9 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
     final duplicates = cluster.songs.where((s) => s.id != merged.id).toList();
     setState(() => _merging = true);
     String? failure;
+    String? warning;
     try {
-      await _service.mergeCluster(
+      warning = await _service.mergeCluster(
         uid: user.uid,
         keeperBefore: cluster.songs.firstWhere((s) => s.id == merged.id),
         duplicates: duplicates,
@@ -199,8 +200,10 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
     ref.invalidate(setlistsProvider);
     showAppSnackBar(
       context,
-      failure ?? 'Merged ${cluster.songs.length} songs into "${merged.title}".',
-      error: failure != null,
+      failure ??
+          'Merged ${cluster.songs.length} songs into "${merged.title}".'
+              '${warning == null ? '' : ' $warning'}',
+      error: failure != null || warning != null,
     );
   }
 }
