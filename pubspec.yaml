@@ -1,7 +1,7 @@
 name: flowgroove
 description: "FlowGroove - Band repertoire management for cover bands"
 publish_to: "none"
-version: 0.41.1+2388
+version: 0.42.0+2389
 
 environment:
   sdk: ^3.14.0

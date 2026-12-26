@@ -414,7 +414,12 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     if (success && mounted) {
       final formData = ref.read(songFormStateProvider).formData;
       if (!widget.embedded) Navigator.pop(context);
-      showMessage('${formData.title} ${_isEditing ? 'updated' : 'added'}');
+      showMessage(
+        ref.read(songFormStateProvider.notifier).savedOffline
+            ? 'No connection. "${formData.title}" will be saved online when '
+                  "you're back."
+            : '${formData.title} ${_isEditing ? 'updated' : 'added'}',
+      );
     }
   }
 

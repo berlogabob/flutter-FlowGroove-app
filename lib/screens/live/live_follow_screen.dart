@@ -188,9 +188,23 @@ class _LiveFollowScreenState extends ConsumerState<LiveFollowScreen>
         if (live == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: const EmptyState(
-              icon: Icons.link_off,
-              message: 'Session not found',
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const EmptyState(
+                    icon: Icons.link_off,
+                    message: 'Session not found',
+                    hint: 'It may have ended. Ask the host for a new link.',
+                  ),
+                  const SizedBox(height: MonoPulseSpacing.xxl),
+                  CustomButton(
+                    label: 'Open FlowGroove',
+                    variant: ButtonVariant.outline,
+                    onPressed: () => context.go('/main/home'),
+                  ),
+                ],
+              ),
             ),
           );
         }

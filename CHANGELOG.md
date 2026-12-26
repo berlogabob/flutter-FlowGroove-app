@@ -6,6 +6,22 @@ Play Store `versionCode`).
 
 ## Unreleased
 
+## 0.42.0+2389 — 2026-12-26
+
+One look for sheets and menus, plain error messages, saved section colours, and a working Lab export.
+
+- Sheets and dialogs cover the bottom bar and share one shape, so they cannot pile up. Menus share one style, and **Delete** is always last.
+- Songs: the colour you pick for a section is saved on this device for every section with that name.
+- Song Lab: **Export history (Markdown)** works again. It failed every time.
+- Songs: saving without a connection says that the song will be saved online later. Before, it said "try again", though the song was already waiting to be sent.
+- Merge songs: a full page shows every version of each field, for any number of duplicates.
+- Errors say in plain words what went wrong and what to do. Event and live links say when you are offline, with **Retry** and a way out.
+- Dark theme: typed search text and the current song in a setlist are readable.
+- Phones with a wide system font: a key such as F#m, "Metronome" on Home and "Listen mode" in the tuner are no longer cut or broken.
+- Event kit: **Done** and **Clear** in the brand dialog no longer break the page.
+- Help opens the right page on Recorder and Practice. Export has one main button. The calendar starts the week on your region's first day.
+- Messages at the bottom no longer cover the add button. Unselected options no longer look selected. Roles, scroll speed and BPM read the same everywhere.
+
 ## 0.41.1+2388 — 2026-12-25
 
 Fixes for lost song edits, rehearsals, setlist breaks and Undo. Live followers see the whole chart.

@@ -281,6 +281,10 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     state.formData.initializeBeatModes();
   }
 
+  /// The last successful [saveSong] had no answer from the server: the song
+  /// waits in Firestore's queue on the device and is sent later.
+  bool savedOffline = false;
+
   /// Save song to repository.
   Future<bool> saveSong({
     required SongRepository songRepo,
@@ -323,7 +327,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
         existingSong,
       );
 
-      await _write(
+      savedOffline = await _write(
         songWithMetadata,
         form: form,
         startedFrom: startedFrom,
@@ -392,7 +396,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
       final song = _keepOthersEdits(form, existingSong);
       final songWithMetadata = _preserveExistingMetadata(song, existingSong);
 
-      await _write(
+      final queued = await _write(
         songWithMetadata,
         form: form,
         startedFrom: startedFrom,
@@ -403,21 +407,15 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
         isEditing: isEditing,
       );
 
+      // Queued: the form data is safe, so don't keep it "dirty" (that would
+      // retry and alert again on every resume).
       clearUnsavedChanges();
       setAutoSaving(false);
-      return AutoSaveOutcome.saved;
+      return queued ? AutoSaveOutcome.queued : AutoSaveOutcome.saved;
     } catch (e, stackTrace) {
       final error = e is ApiError
           ? e
           : ApiError.fromException(e, stackTrace: stackTrace);
-      if (error.isNetwork && !_isLinkedEdit(isEditing, existingSong)) {
-        // Offline / no server ack: the write sits in Firestore's persistent
-        // local queue and syncs later. The form data is safe — don't keep it
-        // "dirty" (that would retry + re-alert on every resume).
-        clearUnsavedChanges();
-        setAutoSaving(false);
-        return AutoSaveOutcome.queued;
-      }
       // Real failure (permission, validation, conversion): surface it on the
       // still-mounted form too.
       state = state.copyWith(error: error, isAutoSaving: false);
@@ -714,15 +712,12 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     return result ?? false;
   }
 
-  /// Whether this save edits a linked (canonical-backed) song.
+  /// Whether [song] is linked to the catalog.
   ///
-  /// Linked songs are updated in a Firestore transaction (it checks the
-  /// latest commit first). Transactions need the server and are NOT kept in
-  /// the offline queue, so a network error there means the edit is gone, not
-  /// pending. autoSave used to call that "queued" and drop the edit; now it
-  /// is a failure and the form stays dirty.
-  bool _isLinkedEdit(bool isEditing, Song? existingSong) =>
-      isEditing && (existingSong?.canonicalSongId ?? '').isNotEmpty;
+  /// A linked song is saved after a read from the server, and updated in a
+  /// transaction. Neither works from the offline queue, so a network error
+  /// there means the edit is not stored anywhere: a failure, not "queued".
+  bool _isLinked(Song song) => (song.canonicalSongId ?? '').isNotEmpty;
 
   /// The song form's own fields, as `Song.toJson` names them.
   static const _formFields = [
@@ -798,7 +793,8 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
   /// Writes [song] and remembers what is now stored. [startedFrom] is [_base]
   /// when the save began: another song may have been opened in the form since.
-  Future<void> _write(
+  /// True when the server did not answer and the write waits in the queue.
+  Future<bool> _write(
     Song song, {
     required Song form,
     required Map<String, String>? startedFrom,
@@ -808,22 +804,32 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     required String? bandId,
     required bool isEditing,
   }) async {
-    if (bandId != null) {
-      if (isEditing) {
-        await songRepo.updateBandSong(song, bandId);
+    var queued = false;
+    try {
+      if (bandId != null) {
+        if (isEditing) {
+          await songRepo.updateBandSong(song, bandId);
+        } else {
+          await songRepo.saveBandSong(song, bandId);
+        }
       } else {
-        await songRepo.saveBandSong(song, bandId);
+        if (isEditing) {
+          await songRepo.updateSong(song, uid: uid);
+        } else {
+          await songRepo.saveSong(song, uid: uid);
+        }
       }
-    } else {
-      if (isEditing) {
-        await songRepo.updateSong(song, uid: uid);
-      } else {
-        await songRepo.saveSong(song, uid: uid);
-      }
+    } catch (e, stackTrace) {
+      final error = e is ApiError
+          ? e
+          : ApiError.fromException(e, stackTrace: stackTrace);
+      if (!error.isNetwork || _isLinked(song)) rethrow;
+      queued = true;
     }
-    if (startedFrom == null || !identical(_base, startedFrom)) return;
+    if (startedFrom == null || !identical(_base, startedFrom)) return queued;
     _base = _encodeFields(form);
     _lastExisting = existing;
     _written = song;
+    return queued;
   }
 }

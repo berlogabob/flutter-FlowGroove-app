@@ -2,7 +2,7 @@
   {
     "key": "song_form_provider.DuplicateWarning",
     "kind": "dialog",
-    "source": "lib/providers/song_form_provider.dart:678",
+    "source": "lib/providers/song_form_provider.dart:676",
     "widget": "DuplicateWarning",
     "spec": "design/figcraft/specs/song_form_provider_similar_song_exists.json"
   },
@@ -880,7 +880,7 @@
   {
     "key": "add_song_screen.ImportLyricsDialog",
     "kind": "sheet",
-    "source": "lib/screens/songs/add_song_screen.dart:425",
+    "source": "lib/screens/songs/add_song_screen.dart:430",
     "widget": "ImportLyricsDialog",
     "spec": "design/figcraft/specs/import_lyrics_dialog.json"
   },

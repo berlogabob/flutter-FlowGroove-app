@@ -3,7 +3,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-ready-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.11+-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.41.1+2388-brightgreen.svg)](https://github.com/berlogabob/flutter-FlowGroove-app/releases)
+[![Version](https://img.shields.io/badge/version-0.42.0+2389-brightgreen.svg)](https://github.com/berlogabob/flutter-FlowGroove-app/releases)
 [![Live App](https://img.shields.io/badge/Live%20App-flowgroove.app-blue)](https://flowgroove.app)
 
 FlowGroove is a real-time repertoire and setlist manager for cover bands and gigging musicians. It gives the band one source of truth for songs, setlists, notes, keys, BPM, and rehearsal-ready tools, with instant sync and offline support.
@@ -249,8 +249,8 @@ Bundled third-party files keep their own licences: the [MP3 encoder](web/vendor/
 
 ## Status
 
-- Version: `0.41.1+2388`
-- Last updated: December 25, 2026
+- Version: `0.42.0+2389`
+- Last updated: December 26, 2026
 - Current project state: active development with `.codex/` as the canonical internal layer and `oldarchive/` for legacy context
 
 ## Cross-platform checks
