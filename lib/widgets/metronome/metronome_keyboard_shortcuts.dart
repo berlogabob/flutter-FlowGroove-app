@@ -7,7 +7,8 @@ import '../../providers/data/metronome_provider.dart';
 /// Keyboard layer for the metronome and Concert Mode (UX audit P3-5).
 ///
 /// Space plays or pauses, Arrow Up / `+` raise the tempo by 1 BPM and
-/// Arrow Down / `-` lower it (hold Shift for 5). The keys reach this widget
+/// Arrow Down / `-` lower it (hold Shift with an arrow for 5). The keys
+/// reach this widget
 /// while focus is inside [child], before the app-wide Space-activates and
 /// arrow-traversal shortcuts. A focused text field keeps its keys. The
 /// widget takes focus when it first shows and again when its shell tab
@@ -64,7 +65,11 @@ class _MetronomeKeyboardShortcutsState
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    final step = HardwareKeyboard.instance.isShiftPressed
+    // Shift is how most layouts type '+', so only the arrows take the big step.
+    final isArrow =
+        key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown;
+    final step = isArrow && HardwareKeyboard.instance.isShiftPressed
         ? MetronomeKeyboardShortcuts.shiftStep
         : 1;
     final metronome = ref.read(metronomeProvider.notifier);
