@@ -57,4 +57,28 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('a library that could not be loaded says so and offers no Add', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          canonicalSongRepositoryProvider.overrideWithValue(_Catalog([owned])),
+          songsProvider.overrideWith(
+            (ref) => Stream<List<Song>>.error(Exception('offline')),
+          ),
+        ],
+        child: const MaterialApp(home: CanonicalBrowseScreen()),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'hey');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.textContaining('Could not load your songs.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Add'), findsNothing);
+  });
 }

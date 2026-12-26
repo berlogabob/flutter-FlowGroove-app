@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/canonical_song.dart';
-import '../../models/song.dart';
 import '../../providers/data/data_providers.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/canonical_import.dart';
@@ -12,6 +11,7 @@ import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/error_banner.dart';
 import '../../widgets/standard_screen_scaffold.dart';
 
 /// Browse the shared canonical catalog and copy songs into the personal
@@ -174,16 +174,28 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
     }
     // Until the library has loaded, Add could make a second copy.
     final library = ref.watch(songsProvider);
-    final checking = library.isLoading && !library.hasValue;
-    final owned = {
-      for (final song in library.value ?? const <Song>[]) song.canonicalSongId,
-    };
+    final songs = library.value;
+    if (songs == null && library.hasFailed) {
+      return Center(
+        child: ErrorBanner(
+          message: userMessage(
+            library.error!,
+            what: 'Could not load your songs.',
+            stackTrace: library.stackTrace,
+          ),
+          onRetry: () => reloadList(ref, songsProvider),
+          showRetry: true,
+          style: ErrorBannerStyle.card,
+        ),
+      );
+    }
+    final owned = {...?songs?.map((song) => song.canonicalSongId)};
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: MonoPulseSpacing.fabClearance),
       itemCount: _results.length,
       itemBuilder: (context, i) {
         final c = _results[i];
-        final busy = checking || _importing.contains(c.id);
+        final busy = songs == null || _importing.contains(c.id);
         final done = _imported.contains(c.id) || owned.contains(c.id);
         return ListTile(
           title: Text(c.displayTitle),
