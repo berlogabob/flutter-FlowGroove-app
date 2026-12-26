@@ -100,7 +100,8 @@ Defaults: in a column, children fill the width; in a row, they hug.
 | `appbar` | `v` title, `sub`, `back` (default true), `leading` icon, `actions` (icon names or nodes), `style` | AppBar, headlineLarge title |
 | `bottomnav` | `sel` (Home/Songs/Bands/Setlists/More) | AppBottomBar.nav: main shell tab bar (top-level tab screens) |
 | `actionbar` | `primary` label, `icon` | AppBottomBar.actions: pushed screens' bottom bar: Back, primary action, Menu |
-| `sheet` | `c`, `bottom` (default true) | ModalBottomSheet surface |
+| `sheet` | `c`, `bottom` (default true), `close` (default true) | ModalBottomSheet surface. The handle row has the Close button; `close: false` is for content that draws its own |
+| `savebanner` | `state` (`waiting`, `refused`), `v` | OfflineIndicator.banner: a change is on this phone only, or the server refused it (Copy, Try again, Delete) |
 | `dialog` | `title`, `icon`, `c`, `actions` | AlertDialog |
 | `navitem` | `v`, `icon`, `sel` | NavTab |
 | `segment` | `v`, `sel` | ButtonSegment |
@@ -233,7 +234,8 @@ Examples: `examples/modal_dialog.json`, `examples/modal_sheet.json`.
 - **AppBar:** variant Leading (Back, None), Actions slot.
 - **AppBottomBar.actions:** a nested Primary button.
 - **AppCard:** variant Direction, Content slot.
-- **ModalBottomSheet:** variant Docked, Content slot.
+- **ModalBottomSheet:** variant Docked, Content slot. The handle row is 48 px high and holds the Close button.
+- **OfflineIndicator:** variant Lines: Single is a change that waits for the network, Multi one that the server refused.
 - **AlertDialog:** Content and Actions slots.
 - **Song Map:** SongMapPads (`pad`), SectionBlock, PartBlock, Boundary, Playhead, Minimap, Ruler, BeatGrid,
   Breadcrumb, SongMapTransport (`transport`), SongMapOverview (`overview`), SongMapTimeline (`zoomwave`) and Key have Mode (Dark, Light) variants using the

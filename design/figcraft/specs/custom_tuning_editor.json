@@ -5,7 +5,7 @@
   "slot": 0,
   "modal": "sheet",
   "body": [
-    {"t": "sheet", "pad": [16, 20, 24, 20], "gap": 0, "c": [
+    {"t": "sheet", "close": false, "pad": [16, 20, 24, 20], "gap": 0, "c": [
       {"t": "text", "v": "Save preset to", "style": "labelMedium", "color": "textSecondary"},
       {"t": "input", "v": "This device", "trail": "arrow_drop_down"},
       {"t": "row", "main": "spaceBetween", "pad": [16, 16, 4, 16], "c": [

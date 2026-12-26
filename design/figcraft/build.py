@@ -944,13 +944,21 @@ def m_fab(e, n, parent, pdir):
 
 
 def m_sheet(e, n, parent, pdir):
-    """Bottom sheet (docked) or floating panel with a reserved handle slot."""
-    docked = n.get("bottom", True)
-    kids = [{"t": "row", "name": "Handle", "main": "center", "opacity": int(docked),
-             "c": [{"t": "box", "bg": "borderStrong", "w": 36, "h": 4, "radius": 2, "name": "Grabber"}]}]
-    kids.append({"t": "col", "name": "Content", "gap": n.get("gap", 8), "c": n.get("c", [])})
+    """Bottom sheet (docked) or floating panel with a reserved handle slot. The handle row holds the
+    Close button (SheetHandle in lib/widgets/app_sheet.dart); `close: false` is for content with its own."""
+    docked, close = n.get("bottom", True), n.get("close", True)
+    top, right, bottom, left = n.get("pad", [12, 16, 24, 16])
+    grabber = {"t": "box", "bg": "borderStrong", "w": 36, "h": 4, "radius": 2, "name": "Grabber"}
+    content = {"t": "col", "name": "Content", "gap": n.get("gap", 8), "c": n.get("c", [])}
+    handle = {"t": "row", "name": "Handle", "main": "center", "opacity": int(docked), "c": [grabber]}
+    if close:  # 48 px row: the grabber centred between an empty slot and the button
+        handle.update(main="spaceBetween", cross="center", w="fill", h=48, pad=[0, 8, 0, 8],
+                      c=[{"t": "box", "w": 48, "h": 1, "bg": "none"}, grabber,
+                         {"t": "iconbtn", "v": "close", "name": "Close"}])
+        content["pad"] = [0, right, bottom, left]
     d = {"name": n.get("name", "Sheet"), "bg": "surfaceRaised", "radius": [16, 16, 0, 0] if docked else 16,
-         "pad": n.get("pad", [12, 16, 24, 16]), "gap": 8, "c": kids, "border": "borderSubtle",
+         "pad": 0 if close else [top, right, bottom, left], "gap": 0 if close else 8, "c": [handle, content],
+         "border": "borderSubtle",
          "w": n.get("w", "fill" if pdir == "v" else "hug")}
     return m_container("v")(e, d, parent, pdir)
 
@@ -971,6 +979,26 @@ def m_dialog(e, n, parent, pdir):
     d = {"name": n.get("name", "Dialog"), "bg": "surfaceRaised", "radius": 16, "pad": 24, "gap": 16,
          "border": "borderSubtle", "shadow": True, "c": kids, "w": n.get("w", "fill")}
     return m_container("v")(e, d, parent, pdir)
+
+
+SAVE_ACTIONS = ["Copy", "Try again", "Delete"]
+
+
+def m_savebanner(e, n, parent, pdir):
+    """OfflineIndicator.banner: a change is only on this phone (waiting), or the server refused it (refused)."""
+    refused = n.get("state", "waiting") == "refused"
+    ink = "error" if refused else "accentOrange"
+    line = [{"t": "icon", "v": "error" if refused else "cloud_upload_outlined", "size": 20, "color": ink},
+            {"t": "text", "v": n.get("v", "Saved on this phone, not synced yet"), "style": "bodySmall",
+             "color": "error" if refused else "textPrimary", "w": "fill" if refused else "hug", "name": "Message"}]
+    d = {"name": n.get("name", "OfflineIndicator"), "w": "fill"}
+    if refused:
+        d.update(bg="error10", pad=[4, 12, 4, 12], c=[
+            {"t": "row", "gap": 8, "cross": "center", "w": "fill", "c": line},
+            {"t": "row", "c": [{"t": "button", "v": v, "kind": "text", "small": True} for v in SAVE_ACTIONS]}])
+        return m_container("v")(e, d, parent, pdir)
+    d.update(bg="accentOrange10", border="accentOrange", pad=8, gap=8, main="center", cross="center", c=line)
+    return m_container("h")(e, d, parent, pdir)
 
 
 def m_statusbar(e, n, parent, pdir):
@@ -1336,7 +1364,7 @@ MACROS = {
     "progress": m_progress, "section": m_section, "iconbtn": m_iconbtn, "badge": m_badge,
     "appbar": m_appbar, "bottomnav": m_bottomnav, "actionbar": m_actionbar, "fab": m_fab,
     "sheet": m_sheet, "dialog": m_dialog, "raw": m_raw, "tab": m_tab, "segment": m_segment,
-    "navitem": m_navitem, "statusbar": m_statusbar,
+    "navitem": m_navitem, "statusbar": m_statusbar, "savebanner": m_savebanner,
     "pad": m_pad, "secblock": m_secblock, "partblock": m_secblock, "wave": m_wave, "boundary": m_boundary,
     "playhead": m_playhead, "minimap": m_minimap, "ruler": m_ruler, "beatgrid": m_beatgrid,
     "breadcrumb": m_breadcrumb, "transport": m_transport,
@@ -1969,13 +1997,22 @@ comp("AppCard", ["card"], lambda v: {"t": "card", "dir": "h" if v["Direction"] =
 
 
 def i_sheet(n, pdir):
+    if not n.get("close", True) or "pad" in n:
+        raise Unsupported("sheet without the shared Close button, or with its own content padding")
     over = {"Content": {"gap": n["gap"]}} if "gap" in n else {}
-    return dict(v={"Docked": "Bottom" if n.get("bottom", True) else "Floating"}, root=frame_over(n, ("pad",)),
-                over=over, slots={"Content": n.get("c", [])}, w=fill_w(pdir))
+    return dict(v={"Docked": "Bottom" if n.get("bottom", True) else "Floating"}, over=over, slots={"Content": n.get("c", [])}, w=fill_w(pdir))
 
 
 comp("ModalBottomSheet", ["sheet"], lambda v: {"t": "sheet", "bottom": v["Docked"] == "Bottom"}, i_sheet,
      axes={"Docked": ["Bottom", "Floating"]}, slots=[("Content", "Content", "v")], main_w=W)
+
+# Single line = waiting for the network; Multi = refused, with a row of actions under the message.
+comp("OfflineIndicator", ["savebanner"],
+     lambda v: {"t": "savebanner", "state": "refused" if v["Lines"] == "Multi" else "waiting",
+                "v": 'Not saved: Setlist "Friday Night"' if v["Lines"] == "Multi" else "Saved on this phone, not synced yet"},
+     lambda n, pdir: dict(v={"Lines": "Multi" if n.get("state") == "refused" else "Single"},
+                          p={"Message": str(n["v"])}, w="fill"),
+     axes={"Lines": ["Single", "Multi"]}, props=[("Message", "text", "Message", None)], main_w=W)
 
 
 def i_dialog(n, pdir):
@@ -2162,8 +2199,12 @@ CONNECT = {
              'AppCard(variant: AppCardVariant.surface, child: /* {Direction}: Content slot */ const SizedBox())',
              "AppCard: surface, borderSubtle, radius 7 (Radius/card), padding 16. Content is a slot."),
     "ModalBottomSheet": (MAT, "ModalBottomSheet",
-              'showModalBottomSheet(context: context, builder: (context) => /* {Docked}: Content slot */ const SizedBox())',
-              "Bottom sheet surface: surfaceRaised, radius 16 top, grabber. Content is a slot."),
+              'showAppSheet<void>(context: context, builder: (context) => /* {Docked}: Content slot */ const SizedBox())',
+              "Bottom sheet surface: surfaceRaised, radius 16 top, a 48 px row with the grabber and the Close button. Content is a slot."),
+    "OfflineIndicator": (APP + "offline_indicator.dart", "OfflineIndicator.banner",
+              'const OfflineIndicator.banner() /* {Lines}: {Message} */',
+              "Banner on top of a page while a change is not on the server. Single = saved on this phone, waiting for the network; "
+              "Multi = refused by the server, with Copy, Try again and Delete."),
     "AppBadge": (APP + "app_badge.dart", "AppBadge",
               'AppBadge(label: {Label},{Show icon ? " icon: Icons.star /* icon */," : ""})',
               "AppBadge: pill label (band facts, status, offline). 10% tint of its colour, radius 20, 16 px icon."),

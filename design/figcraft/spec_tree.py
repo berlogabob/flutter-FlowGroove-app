@@ -71,6 +71,7 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             "appbar": ("v", "sub"),
             "dialog": ("title",),
             "fab": ("v",),
+            "savebanner": ("v",),
         }
         for field in fields.get(kind, ()):
             value = node.get(field)
@@ -95,6 +96,11 @@ def flatten(spec: dict, icons: set[str]) -> dict:
             actions = node.get("actions") or []
             if node.get("back", True) or any(isinstance(a, str) and a in icons for a in actions):
                 kinds.append("iconbtn")
+        elif kind == "sheet" and node.get("close", True):
+            kinds.append("iconbtn")  # the Close button beside the handle
+        elif kind == "savebanner" and node.get("state") == "refused":
+            kinds.append("button")
+            add(["Copy", "Try again", "Delete"])
         elif kind == "bottomnav":
             add(_BOTTOM_NAV)
         # Song Map nodes, in the order the app lays their texts out (top to bottom, then left to right).

@@ -358,6 +358,13 @@
       "template": "const Icon(Icons.chevron_right)"
     },
     {
+      "component": "Icon/circle",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.circle)"
+    },
+    {
       "component": "Icon/circle_outlined",
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
@@ -384,6 +391,20 @@
       "language": "flutter",
       "name": "Icon",
       "template": "const Icon(Icons.cloud)"
+    },
+    {
+      "component": "Icon/cloud_off",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.cloud_off)"
+    },
+    {
+      "component": "Icon/cloud_upload_outlined",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.cloud_upload_outlined)"
     },
     {
       "component": "Icon/compass_calibration_outlined",
@@ -827,6 +848,13 @@
       "template": "const Icon(Icons.info_outline)"
     },
     {
+      "component": "Icon/key",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.key)"
+    },
+    {
       "component": "Icon/keyboard",
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
@@ -953,6 +981,13 @@
       "template": "const Icon(Icons.menu_book)"
     },
     {
+      "component": "Icon/menu_book_outlined",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.menu_book_outlined)"
+    },
+    {
       "component": "Icon/merge_type",
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
@@ -1035,6 +1070,13 @@
       "language": "flutter",
       "name": "Icon",
       "template": "const Icon(Icons.notes)"
+    },
+    {
+      "component": "Icon/open_in_new",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.open_in_new)"
     },
     {
       "component": "Icon/palette",
@@ -1457,6 +1499,20 @@
       "template": "const Icon(Icons.stop_circle_outlined)"
     },
     {
+      "component": "Icon/swipe_left_outlined",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.swipe_left_outlined)"
+    },
+    {
+      "component": "Icon/system_update",
+      "importPath": "package:flutter/material.dart",
+      "language": "flutter",
+      "name": "Icon",
+      "template": "const Icon(Icons.system_update)"
+    },
+    {
       "component": "Icon/table_rows",
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
@@ -1646,13 +1702,6 @@
       "template": "const Icon(Icons.vpn_key)"
     },
     {
-      "component": "Icon/warning",
-      "importPath": "package:flutter/material.dart",
-      "language": "flutter",
-      "name": "Icon",
-      "template": "const Icon(Icons.warning)"
-    },
-    {
       "component": "Icon/warning_amber",
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
@@ -1748,7 +1797,7 @@
       "importPath": "package:flutter/material.dart",
       "language": "flutter",
       "name": "ModalBottomSheet",
-      "template": "showModalBottomSheet(context: context, builder: (context) => /* {Docked}: Content slot */ const SizedBox())"
+      "template": "showAppSheet<void>(context: context, builder: (context) => /* {Docked}: Content slot */ const SizedBox())"
     },
     {
       "component": "NavTab",
@@ -1756,6 +1805,13 @@
       "language": "flutter",
       "name": "NavTab",
       "template": "NavTab(item: (icon: Icons.home_outlined, selectedIcon: Icons.home, label: {Label}), selected: {State} == NavItemState.selected, onTap: () {})"
+    },
+    {
+      "component": "OfflineIndicator",
+      "importPath": "package:flowgroove/widgets/offline_indicator.dart",
+      "language": "flutter",
+      "name": "OfflineIndicator.banner",
+      "template": "const OfflineIndicator.banner() /* {Lines}: {Message} */"
     },
     {
       "component": "PerformanceSheetView",

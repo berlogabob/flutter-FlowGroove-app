@@ -7,7 +7,7 @@
   "bg": "black",
   "body": [
     {
-      "t": "sheet",
+      "t": "sheet", "close": false,
       "bg": "surface",
       "pad": [8, 16, 16, 16],
       "gap": 0,

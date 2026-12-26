@@ -5,7 +5,7 @@
   "slot": 25,
   "modal": "sheet",
   "body": [
-    {"t": "sheet", "gap": 0, "c": [
+    {"t": "sheet", "close": false, "gap": 0, "c": [
       {"t": "box", "w": 40, "h": 4, "bg": "borderDefault", "radius": 8},
       {"t": "row", "pad": [16, 16, 4, 16], "gap": 8, "main": "spaceBetween", "cross": "center", "c": [
         {"t": "text", "v": "Songs & Setlists", "style": "headlineSmall", "w": "fill"},

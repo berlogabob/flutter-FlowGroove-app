@@ -113,6 +113,17 @@ class FlattenTest(unittest.TestCase):
         flat = flatten({"body": [{"t": "row", "c": [{"t": "text", "v": "X"}, choice("Mode", "Loop"), choice("Q", "Bar")]}]}, set())
         self.assertEqual(["X", "Mode", "Loop", "Q", "Bar"], flat["texts"])
 
+    def test_a_sheet_has_its_close_button_unless_the_content_draws_one(self):
+        sheet = {"t": "sheet", "c": [{"t": "text", "v": "More"}]}
+        self.assertEqual(["iconbtn"], flatten({"body": [sheet]}, set())["kinds"])
+        self.assertEqual([], flatten({"body": [dict(sheet, close=False)]}, set())["kinds"])
+
+    def test_save_banner_shows_its_actions_when_the_server_refused(self):
+        waiting = flatten({"body": [{"t": "savebanner", "v": "Not synced"}]}, set())
+        self.assertEqual((["Not synced"], []), (waiting["texts"], waiting["kinds"]))
+        refused = flatten({"body": [{"t": "savebanner", "state": "refused", "v": "Not saved"}]}, set())
+        self.assertEqual((["Not saved", "Copy", "Try again", "Delete"], ["button"]), (refused["texts"], refused["kinds"]))
+
 
 if __name__ == "__main__":
     unittest.main()
