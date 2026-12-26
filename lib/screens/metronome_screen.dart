@@ -515,7 +515,7 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
     String? bandId,
     String uid,
   ) async {
-    List<Song> songs;
+    List<Song>? songs;
     try {
       songs =
           await (bandId != null
@@ -527,10 +527,10 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
           ? bandSongsProvider(bandId)
           : songsProvider;
       songs = _container.exists(onPhone)
-          ? _container.read(onPhone).value ?? const []
-          : const [];
+          ? _container.read(onPhone).value
+          : null;
     }
-    return songs.where((song) => song.id == id).firstOrNull;
+    return songs?.where((song) => song.id == id).firstOrNull;
   }
 
   /// A save writes a new commit; the loaded copy must carry its id or the next
