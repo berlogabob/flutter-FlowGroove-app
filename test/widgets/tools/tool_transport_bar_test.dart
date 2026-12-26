@@ -5,6 +5,40 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('ToolTransportBar', () {
+    testWidgets('each button has a name and is large enough to hit', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ToolTransportBar(
+              isPlaying: false,
+              onPlayPause: _noOp,
+              onPrevious: _noOp,
+              onNext: _noOp,
+              showNavigation: true,
+            ),
+          ),
+        ),
+      );
+
+      for (final (icon, label) in [
+        (Icons.play_arrow, 'Play'),
+        (Icons.skip_previous, 'Previous'),
+        (Icons.skip_next, 'Next'),
+      ]) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        final button = tester.getSize(
+          find
+              .ancestor(of: find.byIcon(icon), matching: find.byType(Container))
+              .first,
+        );
+        expect(button.shortestSide, greaterThanOrEqualTo(48), reason: label);
+      }
+      semantics.dispose();
+    });
+
     testWidgets('renders with required parameters', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
