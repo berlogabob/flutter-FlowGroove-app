@@ -8,11 +8,8 @@ import '../audio_sink.dart';
 
 /// [AudioSink] implementation backed by `flutter_soloud`'s buffer-stream API.
 ///
-/// Mirrors the buffer-stream usage already proven in
-/// `PcmTimelineMetronomePlaybackClient` (see
-/// `lib/providers/metronome_runtime_providers.dart`), but implements the
-/// `AudioSink` contract (Task 1) and adds [recover], which moves SoLoud to the
-/// current default output device and rebuilds this sink's stream.
+/// [recover] moves SoLoud to the current default output device and rebuilds
+/// this sink's stream.
 ///
 /// The SoLoud engine is shared with the tuner tone, drums and MIDI, so this
 /// sink never calls `deinit()`: it only stops and frees its own stream.

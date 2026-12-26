@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show
@@ -11,9 +10,7 @@ import 'package:flutter/foundation.dart'
         kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_soloud/flutter_soloud.dart';
 
-import '../config/metronome_feature_flags.dart';
 import '../models/beat_mode.dart';
 import '../models/metronome_state.dart';
 import '../services/audio/backing_engine.dart';
@@ -88,8 +85,8 @@ class AudioEngineMetronomeAudioClient implements MetronomeAudioClient {
 
 /// Web metronome audio client backed by the browser Web Audio API.
 ///
-/// On web, `flutter_soloud` (used by [AudioEngineMetronomeAudioClient] and the
-/// PCM timeline client) is unreliable and produces no sound without a dedicated
+/// On web, `flutter_soloud` (used by [AudioEngineMetronomeAudioClient]) is
+/// unreliable and produces no sound without a dedicated
 /// SoLoud web worker setup. This client routes clicks through the lightweight,
 /// browser-safe [AudioEngine] instead, which lazily creates an `AudioContext`
 /// on the first click (after a user gesture).
@@ -261,200 +258,6 @@ class MetronomePlaybackTick {
   final double frequency;
   final double gain;
   final bool isCountIn;
-}
-
-class PcmTimelineMetronomePlaybackClient implements MetronomePlaybackClient {
-  PcmTimelineMetronomePlaybackClient({required this.fallback});
-
-  static const int _sampleRate = 44100;
-  static const int _chunkMilliseconds = 1000;
-  static const int _clickSamples = 1764;
-
-  final MetronomePlaybackClient fallback;
-  final WallClockScheduler _uiScheduler = WallClockScheduler();
-
-  MetronomePlaybackConfig? _config;
-  MetronomePlaybackTickCallback? _onTick;
-  VoidCallback? _onStopped;
-  AudioSource? _stream;
-  SoundHandle? _handle;
-  Timer? _feedTimer;
-  int _audioTick = -1;
-  int _uiTick = -1;
-  int _countInTicksRemaining = 0;
-  int _uiCountInTicksRemaining = 0;
-  int _samplesUntilTick = 0;
-  bool _running = false;
-  bool _usingFallback = false;
-
-  @override
-  Future<void> start(
-    MetronomePlaybackConfig config, {
-    required MetronomePlaybackTickCallback onTick,
-    VoidCallback? onStopped,
-    int initialTick = -1,
-  }) async {
-    await stop();
-    _config = config;
-    _onTick = onTick;
-    _onStopped = onStopped;
-    _audioTick = initialTick;
-    _uiTick = initialTick;
-    _countInTicksRemaining = config.countInBars * config.totalTicks;
-    _uiCountInTicksRemaining = _countInTicksRemaining;
-    _samplesUntilTick = 0;
-    _running = true;
-
-    try {
-      await MetronomeAudioEngine.instance.init();
-      _stream = SoLoud.instance.setBufferStream(
-        maxBufferSizeDuration: const Duration(seconds: 30),
-        bufferingType: BufferingType.released,
-        bufferingTimeNeeds: 0.15,
-        sampleRate: _sampleRate,
-      );
-      _appendChunk();
-      _appendChunk();
-      _handle = SoLoud.instance.play(_stream!);
-      _feedTimer = Timer.periodic(
-        const Duration(milliseconds: 500),
-        (_) => _appendChunk(),
-      );
-      _uiScheduler.start(config.interval, _handleUiTick);
-    } catch (error) {
-      debugPrint('[MetronomePlayback] PCM timeline failed: $error');
-      _usingFallback = true;
-      await fallback.start(
-        config,
-        onTick: onTick,
-        onStopped: onStopped,
-        initialTick: initialTick,
-      );
-    }
-  }
-
-  @override
-  Future<void> update(MetronomePlaybackConfig config) async {
-    _config = config;
-    if (_usingFallback) {
-      await fallback.update(config);
-      return;
-    }
-    if (_running) _uiScheduler.start(config.interval, _handleUiTick);
-  }
-
-  @override
-  Future<void> resetPhase(MetronomePlaybackConfig config) async {
-    if (!_running) return;
-    final onTick = _onTick;
-    await start(config, onTick: onTick ?? (_) {}, onStopped: _onStopped);
-  }
-
-  @override
-  Future<void> stop() async {
-    final wasRunning = _running;
-    _running = false;
-    _feedTimer?.cancel();
-    _feedTimer = null;
-    _uiScheduler.stop();
-    if (_usingFallback) await fallback.stop();
-    _usingFallback = false;
-    final handle = _handle;
-    _handle = null;
-    if (handle != null && SoLoud.instance.isInitialized) {
-      await SoLoud.instance.stop(handle);
-    }
-    final stream = _stream;
-    _stream = null;
-    if (stream != null && SoLoud.instance.isInitialized) {
-      await SoLoud.instance.disposeSource(stream);
-    }
-    _onTick = null;
-    if (wasRunning) _onStopped = null;
-  }
-
-  @override
-  void dispose() {
-    unawaited(stop());
-    _uiScheduler.dispose();
-    fallback.dispose();
-  }
-
-  void _appendChunk() {
-    if (!_running || _usingFallback || _stream == null) return;
-    final config = _config;
-    if (config == null) return;
-    final samples = Int16List(_sampleRate * _chunkMilliseconds ~/ 1000);
-    final intervalSamples = max(
-      1,
-      (_sampleRate * config.interval.inMicroseconds / 1000000).round(),
-    );
-
-    var cursor = 0;
-    while (cursor < samples.length) {
-      if (_samplesUntilTick > 0) {
-        final advance = min(_samplesUntilTick, samples.length - cursor);
-        cursor += advance;
-        _samplesUntilTick -= advance;
-        continue;
-      }
-      _audioTick = (_audioTick + 1) % config.totalTicks;
-      final tick = config.tickForIndex(_audioTick);
-      final isCountIn = _countInTicksRemaining > 0;
-      if (isCountIn) _countInTicksRemaining--;
-      if (tick.shouldPlay) {
-        _mixClick(
-          samples,
-          cursor,
-          isCountIn ? 2100 : tick.frequency,
-          isCountIn
-              ? min(1, config.volume + 0.15)
-              : (config.volume * tick.gain).clamp(0.0, 1.0),
-        );
-      }
-      _samplesUntilTick = intervalSamples;
-    }
-    SoLoud.instance.addAudioDataStream(_stream!, samples.buffer.asUint8List());
-  }
-
-  void _mixClick(Int16List output, int start, double frequency, double volume) {
-    final count = min(_clickSamples, output.length - start);
-    for (var index = 0; index < count; index++) {
-      final time = index / _sampleRate;
-      final envelope = index < 44
-          ? index / 44
-          : exp(-4 * (index - 44) / max(1, count - 44));
-      final value = sin(2 * pi * frequency * time) * envelope * volume;
-      output[start + index] = (value * 32767).round().clamp(-32768, 32767);
-    }
-  }
-
-  void _handleUiTick() {
-    final config = _config;
-    final onTick = _onTick;
-    if (!_running || config == null || onTick == null) return;
-    // Stall-skipped ticks are not replayed by the scheduler; advance by them
-    // so the beat index stays true to the audio (see the Flutter client).
-    final skipped = _uiScheduler.lastSkippedTicks;
-    _uiTick = (_uiTick + 1 + skipped) % config.totalTicks;
-    final base = config.tickForIndex(_uiTick);
-    final isCountIn = _uiCountInTicksRemaining > 0;
-    if (isCountIn) {
-      _uiCountInTicksRemaining = (_uiCountInTicksRemaining - (1 + skipped))
-          .clamp(0, 1 << 30);
-    }
-    onTick(
-      MetronomePlaybackTick(
-        index: base.index,
-        beatIndex: base.beatIndex,
-        subdivisionIndex: base.subdivisionIndex,
-        isMainBeat: base.isMainBeat,
-        shouldPlay: base.shouldPlay,
-        frequency: base.frequency,
-        isCountIn: isCountIn,
-      ),
-    );
-  }
 }
 
 class MetronomePlaybackConfig {
@@ -1143,11 +946,8 @@ final metronomePlaybackClientProvider = Provider<MetronomePlaybackClient>((
     return client;
   }
 
-  // Unified engine branch. Checked first (even ahead of the web branch's
-  // fallback construction)
-  // so the legacy `FlutterMetronomePlaybackClient` fallback is never
-  // needlessly allocated when the unified engine is active.
-  if (!kIsWeb && MetronomeFeatureFlags.enableUnifiedEngine) {
+  // iOS, macOS and other desktops: the engine that renders the click ahead.
+  if (!kIsWeb) {
     final c = UnifiedEnginePlaybackClient(
       haptics: ref.read(metronomeHapticsProvider),
       // Same rate as the shared engine, so the click is not resampled.
@@ -1157,31 +957,19 @@ final metronomePlaybackClientProvider = Provider<MetronomePlaybackClient>((
     return c;
   }
 
-  // Web: the flutter_soloud PCM timeline and the Android platform channel are
-  // both unavailable. Schedule clicks ahead on the AudioContext clock.
-  if (kIsWeb) {
-    final webAudio = ref.read(metronomeAudioClientProvider);
-    final MetronomePlaybackClient client =
-        webAudio is WebAudioMetronomeAudioClient
-        ? WebAudioLookaheadPlaybackClient(
-            webAudioClient: webAudio,
-            hapticsClient: ref.read(metronomeHapticsProvider),
-          )
-        : FlutterMetronomePlaybackClient(
-            audioClient: webAudio,
-            hapticsClient: ref.read(metronomeHapticsProvider),
-          );
-    ref.onDispose(client.dispose);
-    return client;
-  }
-  final fallback = FlutterMetronomePlaybackClient(
-    audioClient: ref.read(metronomeAudioClientProvider),
-    hapticsClient: ref.read(metronomeHapticsProvider),
-  );
-  final legacy = PlatformMetronomePlaybackClient(fallback: fallback);
-  final client = MetronomeFeatureFlags.enablePcmTimelineEngine
-      ? PcmTimelineMetronomePlaybackClient(fallback: legacy)
-      : legacy;
+  // Web: flutter_soloud and the Android platform channel are both
+  // unavailable. Schedule clicks ahead on the AudioContext clock.
+  final webAudio = ref.read(metronomeAudioClientProvider);
+  final MetronomePlaybackClient client =
+      webAudio is WebAudioMetronomeAudioClient
+      ? WebAudioLookaheadPlaybackClient(
+          webAudioClient: webAudio,
+          hapticsClient: ref.read(metronomeHapticsProvider),
+        )
+      : FlutterMetronomePlaybackClient(
+          audioClient: webAudio,
+          hapticsClient: ref.read(metronomeHapticsProvider),
+        );
   ref.onDispose(client.dispose);
   return client;
 });
