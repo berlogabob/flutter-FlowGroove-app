@@ -43,7 +43,6 @@ class SongFormState {
     this.isSaving = false,
     this.isLoading = false,
     this.selectedSuggestion,
-    this.isUsingSuggestion = false,
   });
 
   factory SongFormState.initial() => SongFormState(formData: SongFormData());
@@ -59,7 +58,6 @@ class SongFormState {
 
   // Autocomplete fields
   final SongSuggestion? selectedSuggestion;
-  final bool isUsingSuggestion;
 
   SongFormState copyWith({
     SongFormData? formData,
@@ -69,7 +67,6 @@ class SongFormState {
     bool? isSaving,
     bool? isLoading,
     SongSuggestion? selectedSuggestion,
-    bool? isUsingSuggestion,
   }) {
     return SongFormState(
       formData: formData ?? this.formData,
@@ -79,7 +76,6 @@ class SongFormState {
       isSaving: isSaving ?? this.isSaving,
       isLoading: isLoading ?? this.isLoading,
       selectedSuggestion: selectedSuggestion ?? this.selectedSuggestion,
-      isUsingSuggestion: isUsingSuggestion ?? this.isUsingSuggestion,
     );
   }
 }
@@ -443,18 +439,12 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
   void selectSuggestion(SongSuggestion suggestion) {
     state = state.copyWith(
       selectedSuggestion: suggestion,
-      isUsingSuggestion: true,
       formData: state.formData.copyWith(
         title: suggestion.title,
         artist: suggestion.artist,
       ),
     );
     markAsChanged();
-  }
-
-  /// Clear selected suggestion and allow manual editing.
-  void clearSuggestion() {
-    state = state.copyWith(isUsingSuggestion: false);
   }
 
   /// Replace the selected suggestion's external metadata with better values,
@@ -597,8 +587,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     List<Song> songsToCheck;
     if (bandId != null) {
       // Get band's songs from repository
-      final bandSongs = await songRepo.getBandSongs(bandId);
-      songsToCheck = bandSongs.map((s) => s).toList();
+      songsToCheck = await songRepo.getBandSongs(bandId);
     } else {
       // Get user's personal songs
       songsToCheck = await songRepo.getSongs(uid);
@@ -606,6 +595,8 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
 
     // Check each song for similarity
     for (final song in songsToCheck) {
+      // The auto-save may have stored this very song already.
+      if (song.id == _draftId) continue;
       // Skip if this is the same song (editing)
       if (state.selectedSuggestion != null &&
           state.selectedSuggestion!.id == song.id) {
@@ -639,22 +630,31 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     bool isEditing = false,
     Song? existingSong,
   }) async {
+    // A second press while the first one is still checking or saving.
+    if (state.isSaving) return false;
+
     // Duplicate detection only applies when adding a new song. When editing an
     // existing song it would match the song against itself and falsely block
     // the save with a "Similar Song Exists" warning.
-    final duplicate = isEditing
-        ? null
-        : await checkForDuplicates(
-            songRepo: songRepo,
-            uid: uid,
-            bandId: bandId,
-          );
-
-    // If duplicate found and not already using suggestion, show warning
-    if (duplicate != null && !state.isUsingSuggestion) {
-      final proceed = await _showDuplicateWarning(context, duplicate);
-      if (!proceed) {
-        return false; // User cancelled
+    if (!isEditing) {
+      Song? duplicate;
+      setSaving(true);
+      try {
+        duplicate = await checkForDuplicates(
+          songRepo: songRepo,
+          uid: uid,
+          bandId: bandId,
+        );
+      } catch (e) {
+        // Saved without the check is better than not saved.
+        debugPrint('Duplicate check skipped: $e');
+      }
+      setSaving(false);
+      // The user left meanwhile: leaving saves the song.
+      if (!context.mounted) return false;
+      if (duplicate != null) {
+        final proceed = await _showDuplicateWarning(context, duplicate);
+        if (!proceed || !context.mounted) return false;
       }
     }
 
