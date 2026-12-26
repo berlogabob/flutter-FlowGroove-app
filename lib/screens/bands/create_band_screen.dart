@@ -40,6 +40,10 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
   ApiError? _currentError;
   bool _hasUnsavedChanges = false;
 
+  /// The new band, once a first try to save it was made. That try may still be
+  /// waiting on this phone, so the next one saves the same band, not another.
+  Band? _created;
+
   bool get _isEditing => widget.band != null;
 
   void _markAsChanged() {
@@ -100,7 +104,7 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
           // copyWith, not a fresh Band: a rebuilt one has no tags and no
           // picture, and saving it cleared both for every member.
           ? existing.copyWith(name: name, description: description)
-          : Band(
+          : (_created ??= Band(
               id: const Uuid().v4(),
               name: name,
               description: description,
@@ -119,7 +123,7 @@ class _CreateBandScreenState extends ConsumerState<CreateBandScreen> {
               // ponytail: drop-and-retry only if band count ever nears birthday-collision range.
               inviteCode: Band.generateUniqueInviteCode(),
               createdAt: DateTime.now(),
-            );
+            )).copyWith(name: name, description: description);
 
       await (existing == null
           ? service.saveBandBatch(band, uid: user.uid)
