@@ -251,6 +251,7 @@ class _TunerScreenState extends ConsumerState<TunerScreen>
               constraints: const BoxConstraints(minHeight: 44),
               child: const DetectionModeToggle(),
             ),
+            const ManualStringPicker(),
             // Mic-privacy copy lives in Settings only (Mono Pulse: "main window
             // stays clean") — it was duplicated here.
             if (state.errorMessage != null) ...[

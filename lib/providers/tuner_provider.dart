@@ -119,7 +119,9 @@ class TunerState {
     // Below the noise floor but with audible input → ask for a louder note
     // rather than implying nothing is heard.
     TunerSignalState.noSignal =>
-      inputLevelDb > -70 ? 'Too quiet — play one note louder' : 'Play a note',
+      inputLevelDb > -70
+          ? 'Too quiet — play one note louder'
+          : 'Play ${manualTargetNote ?? 'a note'}',
     TunerSignalState.unstable => 'Let the note ring',
     _ => 'Tap the microphone to start',
   };
@@ -388,6 +390,7 @@ class TunerNotifier extends Notifier<TunerState> {
         customTunings: customTunings,
         customTuningScopes: customScopes,
       );
+      _targetFirstString();
       final pendingPresetId = _pendingPresetId;
       if (pendingPresetId != null) selectPresetById(pendingPresetId);
       unawaited(loadContextPresets());
@@ -793,6 +796,7 @@ class TunerNotifier extends Notifier<TunerState> {
       selectedTuning: tuning,
       manualTargetStringIndex: null,
     );
+    _targetFirstString();
     _applyDetectionRange();
     _rememberPreset(instrument, tuning);
   }
@@ -833,6 +837,7 @@ class TunerNotifier extends Notifier<TunerState> {
       referenceA4: preset?.referenceHz,
       centsTolerance: preset?.centsTolerance,
     );
+    _targetFirstString();
     if (preset != null) {
       unawaited(_preferences.saveReferenceHz(preset.referenceHz));
       unawaited(_preferences.saveTolerance(preset.centsTolerance));
@@ -873,6 +878,8 @@ class TunerNotifier extends Notifier<TunerState> {
               selectedTuning: tuning,
               manualTargetStringIndex: null,
             );
+            _targetFirstString();
+            _applyDetectionRange();
             _rememberPreset(instrument, tuning);
             return true;
           }
@@ -916,7 +923,10 @@ class TunerNotifier extends Notifier<TunerState> {
           ? null
           : state.manualTargetStringIndex,
     );
-    if (selectionGone) _applyDetectionRange();
+    if (selectionGone) {
+      _targetFirstString();
+      _applyDetectionRange();
+    }
   }
 
   Future<void> loadContextPresets({String? bandId, String? songId}) async {
@@ -968,12 +978,25 @@ class TunerNotifier extends Notifier<TunerState> {
   }
 
   void setDetectionMode(DetectionMode mode) {
-    state = state.copyWith(
-      detectionMode: mode,
-      manualTargetStringIndex: mode == DetectionMode.auto
-          ? null
-          : state.manualTargetStringIndex,
-    );
+    if (mode == state.detectionMode) return;
+    state = state.copyWith(detectionMode: mode, manualTargetStringIndex: null);
+    _restartPitch();
+    _targetFirstString();
+  }
+
+  /// Manual always has a target, also right after the tuning changed.
+  void _targetFirstString() {
+    if (state.detectionMode == DetectionMode.manual) {
+      setManualTargetStringIndex(0);
+    }
+  }
+
+  /// Forgets the last pitch: it was measured against another target.
+  void _restartPitch() {
+    _resetStability();
+    if (state.isListening) {
+      state = state.copyWith(signalState: TunerSignalState.noSignal, cents: 0);
+    }
   }
 
   void toggleDetectionMode() {
@@ -992,7 +1015,7 @@ class TunerNotifier extends Notifier<TunerState> {
       note: tuning.notes[index],
       cents: 0,
     );
-    _resetStability();
+    _restartPitch();
   }
 
   void setTargetNoteByIndex(int chromaticIndex) {

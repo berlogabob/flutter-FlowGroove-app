@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/instrument.dart';
 import '../../providers/tuner_provider.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../app_filter_chip.dart';
 
 /// Detection Mode Toggle - Auto/Manual pill toggle.
 ///
@@ -55,6 +56,59 @@ class DetectionModeToggle extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One chip per string of the tuning, shown under the toggle in Manual.
+class ManualStringPicker extends ConsumerWidget {
+  const ManualStringPicker({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(tunerProvider);
+    final notes = state.selectedTuning?.notes ?? const <String>[];
+
+    return AnimatedSize(
+      duration: MonoPulseAnimation.durationMedium,
+      curve: MonoPulseAnimation.curveCustom,
+      child: state.detectionMode == DetectionMode.auto
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: MonoPulseSpacing.sm),
+              child: SizedBox(
+                height: MonoPulseSpacing.massive,
+                child: Center(
+                  child: notes.isEmpty
+                      ? Text(
+                          'This tuning has no strings to pick',
+                          style: MonoPulseTypography.bodySmall.copyWith(
+                            color: context.mp.textTertiary,
+                          ),
+                        )
+                      : SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            spacing: MonoPulseSpacing.sm,
+                            children: [
+                              for (final (index, note) in notes.indexed)
+                                AppFilterChip(
+                                  label: note,
+                                  selected:
+                                      index == state.manualTargetStringIndex,
+                                  onSelected: (_) {
+                                    HapticFeedback.selectionClick();
+                                    ref
+                                        .read(tunerProvider.notifier)
+                                        .setManualTargetStringIndex(index);
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+            ),
     );
   }
 }
