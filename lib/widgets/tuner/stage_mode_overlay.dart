@@ -215,6 +215,9 @@ class _LargeCentsIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final centsColor = isInTune
+        ? MonoPulseColors.accentOrange
+        : context.mp.textSecondary;
     final sign = cents > 0 ? '+' : '';
     final displayText = isInTune ? '✓ In Tune' : '$sign$cents cents';
 
@@ -226,9 +229,7 @@ class _LargeCentsIndicator extends StatelessWidget {
         style: TextStyle(
           fontSize: 48,
           fontWeight: MonoPulseTypography.semibold,
-          color: isInTune
-              ? MonoPulseColors.accentOrange
-              : context.mp.textSecondary,
+          color: centsColor,
           letterSpacing: -1,
         ),
       ),
