@@ -639,13 +639,6 @@
     "spec": "design/figcraft/specs/practice_regions_fine_tune.json"
   },
   {
-    "key": "practice_regions_screen._leaveWithCandidate",
-    "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2133",
-    "widget": "_leaveWithCandidate",
-    "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
-  },
-  {
     "key": "practice_regions_save_new_section_map",
     "kind": "state",
     "source": "lib/screens/practice_regions_screen.dart:2133",
@@ -653,11 +646,11 @@
     "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
   },
   {
-    "key": "practice_regions_screen.ConfirmationDialog#2",
+    "key": "practice_regions_screen._leaveWithCandidate",
     "kind": "dialog",
-    "source": "lib/screens/practice_regions_screen.dart:2286",
-    "widget": "ConfirmationDialog",
-    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
+    "source": "lib/screens/practice_regions_screen.dart:2134",
+    "widget": "_leaveWithCandidate",
+    "spec": "design/figcraft/specs/practice_regions_save_new_section_map.json"
   },
   {
     "key": "practice_regions_replace_n_sections",
@@ -667,17 +660,24 @@
     "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
   },
   {
-    "key": "practice_regions_screen._playbackOptions",
-    "kind": "sheet",
-    "source": "lib/screens/practice_regions_screen.dart:2995",
-    "widget": "_playbackOptions",
-    "spec": "design/figcraft/specs/practice_regions_speed_n.json"
+    "key": "practice_regions_screen.ConfirmationDialog#2",
+    "kind": "dialog",
+    "source": "lib/screens/practice_regions_screen.dart:2287",
+    "widget": "ConfirmationDialog",
+    "spec": "design/figcraft/specs/practice_regions_replace_n_sections.json"
   },
   {
     "key": "practice_regions_speed_n",
     "kind": "state",
     "source": "lib/screens/practice_regions_screen.dart:2995",
     "widget": "Practice regions: Speed N%",
+    "spec": "design/figcraft/specs/practice_regions_speed_n.json"
+  },
+  {
+    "key": "practice_regions_screen._playbackOptions",
+    "kind": "sheet",
+    "source": "lib/screens/practice_regions_screen.dart:2996",
+    "widget": "_playbackOptions",
     "spec": "design/figcraft/specs/practice_regions_speed_n.json"
   },
   {
