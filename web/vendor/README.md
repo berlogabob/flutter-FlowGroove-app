@@ -27,6 +27,9 @@ Source: <https://github.com/zhuker/lamejs> — a JavaScript port of
 3. **"Release modifications back to the LAME project"** — we make none. The
    file is byte-for-byte `@breezystack/lamejs@1.2.7`'s `dist/lamejs.iife.js`.
 
+The licence itself, LGPL version 3 as the package declares, is in
+`lamejs.COPYING.LESSER`. It builds on the GPL version 3, in `lamejs.COPYING`.
+
 ### Updating
 
 Replace with a newer `dist/lamejs.iife.js` from the same package. Don't patch it
