@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 import 'package:http/http.dart' as http;
@@ -59,8 +60,30 @@ final pendingStorageDeletesProvider = Provider<PendingStorageDeletes>((ref) {
 final audioBytesFetcherProvider = Provider<Future<Uint8List> Function(String)>((
   ref,
 ) {
-  return (url) => http.readBytes(Uri.parse(url));
+  return (url) => readAudioBytes(Uri.parse(url));
 });
+
+/// Reads [url]. No limit on the whole download, a long take on a slow line is
+/// fine; it fails when nothing arrives for [stall].
+@visibleForTesting
+Future<Uint8List> readAudioBytes(
+  Uri url, {
+  http.Client? client,
+  Duration stall = const Duration(seconds: 30),
+}) async {
+  final http.Client connection = client ?? http.Client();
+  try {
+    final response = await connection
+        .send(http.Request('GET', url))
+        .timeout(stall);
+    if (response.statusCode >= 400) {
+      throw http.ClientException('Status ${response.statusCode}', url);
+    }
+    return await http.ByteStream(response.stream.timeout(stall)).toBytes();
+  } finally {
+    connection.close();
+  }
+}
 
 /// Provider for the SongRepository.
 ///

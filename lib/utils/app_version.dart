@@ -2,8 +2,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'web_version_loader_export.dart';
 
-/// Resolves the displayed app version string ("1.2.3+45"), with a last-resort
-/// hardcoded fallback. Shared by the Profile and Settings screens.
+/// Resolves the displayed app version string ("1.2.3+45"), or 'unknown'
+/// when it cannot be read. Shared by the Profile and Settings screens.
 Future<String> loadAppVersionString() async {
   try {
     final (version, buildNumber) = await _loadVersion();
@@ -12,7 +12,7 @@ Future<String> loadAppVersionString() async {
     }
     return version;
   } catch (e) {
-    return '0.13.1+146';
+    return 'unknown';
   }
 }
 

@@ -132,6 +132,10 @@ flutter:
     # PDF exports (Apache 2.0, licence next to the files).
     - assets/fonts/Roboto-Regular.ttf
     - assets/fonts/Roboto-Bold.ttf
+    # Shown on the licences page (lib/main.dart).
+    - assets/fonts/LICENSE-roboto.txt
+    - assets/fonts/OFL-marcellus.txt
+    - assets/fonts/OFL-sourceserif4.txt
 
   # Brand fonts, bundled (OFL, licences next to the files). Family names must
   # equal MonoPulseTypography.fontFamily / fontFamilyDisplay.
