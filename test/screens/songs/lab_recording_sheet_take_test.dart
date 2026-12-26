@@ -2,6 +2,7 @@
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
@@ -11,6 +12,7 @@ import 'package:flowgroove/screens/songs/components/lab_recording_sheet.dart';
 import 'package:flowgroove/services/audio/unsent_takes.dart';
 import 'package:flowgroove/services/idea_recorder.dart';
 import 'package:flowgroove/widgets/custom_button.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +127,69 @@ Future<void> _open(WidgetTester tester, {UnsentTakes? store}) async {
   );
   await tester.tap(find.text('Capture'));
   await tester.pumpAndSettle();
+}
+
+/// A 21 minute WAV, kept small by its rate: loud, but for 10 s of silence
+/// after ten minutes.
+Uint8List _longTake() {
+  const rate = 100;
+  const seconds = 21 * 60;
+  final data = ByteData(44 + seconds * rate * 2);
+  void tag(int offset, String text) {
+    for (var i = 0; i < 4; i++) {
+      data.setUint8(offset + i, text.codeUnitAt(i));
+    }
+  }
+
+  tag(0, 'RIFF');
+  data.setUint32(4, data.lengthInBytes - 8, Endian.little);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  data
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 1, Endian.little)
+    ..setUint16(22, 1, Endian.little)
+    ..setUint32(24, rate, Endian.little)
+    ..setUint32(28, rate * 2, Endian.little)
+    ..setUint16(32, 2, Endian.little)
+    ..setUint16(34, 16, Endian.little);
+  tag(36, 'data');
+  data.setUint32(40, seconds * rate * 2, Endian.little);
+  for (var i = 0; i < seconds * rate; i++) {
+    final quiet = i >= 600 * rate && i < 610 * rate;
+    data.setInt16(44 + i * 2, quiet ? 0 : 9000, Endian.little);
+  }
+  return data.buffer.asUint8List();
+}
+
+/// The system's codec as the app calls it: the copy has as many frames as the
+/// WAV is long, and reading it back gives the sound of that WAV.
+class _Codec {
+  Int16List _pcm = Int16List(0);
+  int _rate = 1;
+
+  Future<Object?> call(MethodCall call) async {
+    final args = call.arguments as Map<Object?, Object?>;
+    if (call.method == 'toAac') {
+      final wav = File(args['in']! as String).readAsBytesSync();
+      final header = ByteData.sublistView(wav);
+      final channels = header.getUint16(22, Endian.little);
+      _rate = header.getUint32(24, Endian.little);
+      _pcm = Int16List.fromList([
+        for (var i = 44; i < wav.length; i += 2 * channels)
+          header.getInt16(i, Endian.little),
+      ]);
+      final frames = (_pcm.length * 44100 / _rate / 1024).ceil();
+      File(args['out']! as String)
+          .writeAsBytesSync([for (var i = 0; i < frames; i++) ..._frame]);
+      return null;
+    }
+    final rate = args['sampleRate']! as int;
+    return Int16List.fromList([
+      for (var i = 0; i < _pcm.length * rate ~/ _rate; i++)
+        _pcm[i * _rate ~/ rate],
+    ]).buffer.asUint8List();
+  }
 }
 
 /// Not pumpAndSettle: the running timer never settles. Cancelling a stream
@@ -332,6 +397,53 @@ void main() {
     await _tap(tester, 'Attach file');
     await _tap(tester, 'Discard');
     expect(find.textContaining('other.aac · '), findsOneWidget);
+  });
+
+  testWidgets('a long file is offered in parts, on every device', (
+    tester,
+  ) async {
+    const codec = MethodChannel('com.flowgroove/audio');
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final dir = Directory.systemTemp.createTempSync('long_take');
+    messenger
+      ..setMockMethodCallHandler(codec, _Codec().call)
+      ..setMockMethodCallHandler(paths, (_) async => dir.path);
+    addTearDown(() {
+      messenger
+        ..setMockMethodCallHandler(codec, null)
+        ..setMockMethodCallHandler(paths, null);
+      dir.deleteSync(recursive: true);
+    });
+    picker.bytes = _longTake();
+    // One test and no variants: the app's copier lives as long as the run,
+    // and would leave a second test waiting on the clock of the first.
+    try {
+      for (final platform in [
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      ]) {
+        debugDefaultTargetPlatformOverride = platform;
+        await _open(tester);
+
+        await _tap(tester, 'Attach file');
+        final review = find.text('Long recording');
+        for (var i = 0; i < 200 && review.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+
+        expect(review, findsOneWidget, reason: '$platform');
+        expect(find.textContaining('Part 1 '), findsOneWidget);
+        expect(find.textContaining('Part 2 '), findsOneWidget);
+        expect(find.byType(Checkbox), findsNWidgets(2));
+        await _close(tester);
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('a busy microphone gives a message', (tester) async {

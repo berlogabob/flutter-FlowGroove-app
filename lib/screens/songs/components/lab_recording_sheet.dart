@@ -390,12 +390,8 @@ class _LabRecordingSheetState extends State<LabRecordingSheet> {
         ];
       });
       final copy = _bytes;
-      // The review of a long take is Android's, as before the copier: on a
-      // Mac or an iPad it would be a new step (the owner's call), and a
-      // browser cannot read audio at 2 kHz to find the gaps.
-      final reviewsParts =
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-      if (reviewsParts &&
+      // A browser cannot read audio at 2 kHz to find the gaps.
+      if (!kIsWeb &&
           copy != null &&
           copyMs != null &&
           copyMs > 20 * 60 * 1000) {
