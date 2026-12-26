@@ -343,9 +343,9 @@ class SongSuggestion extends Equatable {
   /// Get formatted duration (e.g., "3:45")
   String? get formattedDuration {
     if (durationMs == null) return null;
-    final minutes = durationMs! ~/ 60000;
-    final seconds = ((durationMs! % 60000) / 1000).round();
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+    final total = (durationMs! / 1000).round();
+    final seconds = total % 60;
+    return '${total ~/ 60}:${seconds.toString().padLeft(2, '0')}';
   }
 
   /// Get display subtitle with source info
