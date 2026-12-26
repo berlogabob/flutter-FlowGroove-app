@@ -776,14 +776,14 @@
     "kind": "dialog",
     "source": "lib/screens/profile_screen.dart:668",
     "widget": "ConfirmationDialog",
-    "spec": "design/figcraft/specs/confirmation_dialog.json"
+    "spec": "design/figcraft/specs/profile_sign_out.json"
   },
   {
     "key": "profile_screen._confirmAndDeleteAccount",
     "kind": "dialog",
     "source": "lib/screens/profile_screen.dart:703",
     "widget": "_confirmAndDeleteAccount",
-    "spec": null,
+    "spec": "design/figcraft/specs/profile_delete_account.json",
     "sources": [
       "lib/screens/profile_screen.dart:703",
       "lib/screens/profile_screen.dart:730"
