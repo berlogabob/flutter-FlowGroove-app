@@ -45,7 +45,7 @@
 - `test/services/connectivity_service_test.dart` is restored from quarantine and green
 - `test/widgets/offline_indicator_test.dart` now explicitly overrides `offlineProvider` and is green against the current widget contract
 - Metronome runtime now uses injectable audio/haptics/wakelock boundaries instead of constructing platform services inside `MetronomeNotifier`
-- Canonical metronome BPM behavior is normalized to `10-260` across provider logic and user-facing metronome inputs
+- Canonical metronome BPM behavior is normalized to `1-400` (`MetronomeTempoRange`) across provider logic and user-facing metronome inputs
 - `test/services/metronome_service_test.dart`, `test/providers/metronome_provider_test.dart`, `test/widgets/tap_bpm_widget_test.dart`, and `test/widgets/metronome/bpm_controls_widget_test.dart` are green in the active fast path
 - Auth/list screen tests now use a routed widget harness instead of plain `MaterialApp`
 - `test/screens/login_screen_test.dart`, `test/screens/register_screen_test.dart`, and `test/screens/bands/my_bands_screen_test.dart` are restored from quarantine
@@ -112,4 +112,4 @@ Luna lane authorized: Hermes CLI gpt-6-luna per-call, fix/luna-ux isolated workt
 
 Luna pilot verified: UX-002-R draft 35.040 s, UX-008-R draft 75.644 s; exact same Hermes session resumed. Assigned file calls only; both reports pending parent review in fix/luna-ux, no production changes. Personal memory excluded, no global config changed. Parent now owns timed-out Homework slice. See PARALLEL-LANES.md; full checks/Graphify batched at integration points, targeted tests retained.
 
-Queue owner: native supervisor 748ba92c74d8, every 3m, script-gated; instructions ~/MyHermes/FlowGrooveStatus/QUEUE-SUPERVISOR.md. Foreground must not compete for leased files or start duplicate workers. UX-009-I Luna CLI disconnected: retain lease and inspect gateway session local-9e1843ff439773d2b421186920ec607d6c4e9732aec159ebf453a8a830d43e66 before redispatch, never resend work. Current reports/reviews/next ready steps must be advanced by controller, not wait for chat. Status job stays 10m. Release hold unchanged.
+Queue owner: native supervisor 748ba92c74d8, every 3m, script-gated; instructions <checkpoints>/FlowGrooveStatus/QUEUE-SUPERVISOR.md. Foreground must not compete for leased files or start duplicate workers. UX-009-I Luna CLI disconnected: retain lease and inspect gateway session local-9e1843ff439773d2b421186920ec607d6c4e9732aec159ebf453a8a830d43e66 before redispatch, never resend work. Current reports/reviews/next ready steps must be advanced by controller, not wait for chat. Status job stays 10m. Release hold unchanged.

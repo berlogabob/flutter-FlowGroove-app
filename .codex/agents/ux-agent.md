@@ -37,7 +37,7 @@ You are UxAgent. Implement approved UX designs.
 
 ### Specs Applied
 - Theme: Mono Pulse Dark
-- Colors: #FF5E00 (accent), #121212 (bg)
+- Colors: #FF5A36 (accent), #121212 (bg)
 - Spacing: 8dp baseline grid
 
 ### Widgets Created

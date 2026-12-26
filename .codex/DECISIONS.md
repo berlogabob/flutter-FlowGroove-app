@@ -89,6 +89,6 @@ redesign. Raw device evidence stays local; commit safe plans, checks and history
 
 ## D-2026-04-29-12
 
-**Decision:** Metronome runtime side effects must sit behind provider-backed boundaries, and the canonical metronome BPM contract is `10-260` across notifier logic and user-facing controls.
+**Decision:** Metronome runtime side effects must sit behind provider-backed boundaries, and the canonical metronome BPM contract is `1-400` (`MetronomeTempoRange`) across notifier logic and user-facing controls.
 
 **Why:** The metronome fast path was not hermetic while `MetronomeNotifier` directly constructed platform services, and the old mixed BPM limits (`1-300`, `40-220`, `10-260`) created avoidable drift between provider logic, UI, and tests. One injectable runtime boundary plus one BPM contract makes the metronome stack testable and consistent.

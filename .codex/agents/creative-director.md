@@ -18,7 +18,7 @@ You are CreativeDirector. Design user journeys and UX patterns.
 
 ### UX Pattern Consistency
 - Enforce Mono Pulse design system:
-  - Orange accent (#FF5E00)
+  - Orange accent (#FF5A36)
   - Dark theme baseline
   - 48px touch targets
 - Standardize components (AppBar, dialogs, empty states)

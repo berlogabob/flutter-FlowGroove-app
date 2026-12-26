@@ -27,7 +27,7 @@ Execute the remediation roadmap for the April 24 audit: security hardening first
 - web runtime config must stay public-only
 - `make deploy-stable` must match the working Hugo `/` + Flutter `/app/` layout
 - critical client privileged flows must move off the client path
-- metronome BPM behavior must stay normalized to `10-260` across runtime and UI controls
+- metronome BPM behavior must stay normalized to `1-400` (`MetronomeTempoRange`) across runtime and UI controls
 - each milestone must include a concrete targeted validation command
 
 ## Milestones
