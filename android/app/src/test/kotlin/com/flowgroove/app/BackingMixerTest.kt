@@ -6,6 +6,7 @@ import kotlin.math.min
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,6 +68,23 @@ class BackingMixerTest {
         backing.mix(left, 0, bpm, 0, ticks, interval, right)
         assertEquals(1500.0 / 32768, left[0], 1e-10)
         assertEquals(-1500.0 / 32768, right[0], 1e-10)
+    }
+
+    @Test
+    fun aRefusedLoadLeavesWhatIsPlaying() {
+        val backing = BackingMixer(sampleRate)
+        backing.load(mapOf("old" to ShortArray(8) { 1000 }), bpm, ticks, interval)
+        launch(backing)
+        render(backing, DoubleArray(1), 0)
+        val refused = listOf<() -> Unit>(
+            { backing.load(mapOf("new" to ShortArray(8)), bpm, ticks, interval, barStarts = doubleArrayOf(0.0, 2.0, 1.0)) },
+            { backing.load(mapOf("old" to ShortArray(8)), bpm, 0, interval, mapOf("old" to 2)) }
+        )
+        for (load in refused) assertThrows(IllegalArgumentException::class.java) { load() }
+        backing.setGain("old", 1.0)
+        val out = DoubleArray(1)
+        render(backing, out, 1)
+        assertEquals(1000.0 / 32768, out[0], 1e-10)
     }
 
     @Test
