@@ -57,54 +57,25 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
   bool _loading = true;
   bool _canRetry = false;
 
+  /// The newest load decides what is shown.
+  int _loads = 0;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // The link may have ended while the page was in the background.
+    _lifecycle = AppLifecycleListener(onShow: _load);
     if (widget.token != null && widget.token!.isNotEmpty) {
       AnalyticsService.logEventLinkOpened();
     }
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final view = await ref
-          .read(eventShareServiceProvider)
-          .getEventView(
-            token: widget.token,
-            bandId: widget.bandId,
-            ownerUid: widget.ownerUid,
-            setlistId: widget.setlistId,
-          );
-      if (!mounted) return;
-      setState(() {
-        _view = view;
-        _loading = false;
-      });
-    } catch (e, stack) {
-      CrashReporting.record(e, stack);
-      if (!mounted) return;
-      // What the server says when it refuses the link itself; see
-      // functions/src/events.js. Anything else may work on a second try.
-      final refused =
-          e is FirebaseFunctionsException &&
-          const {
-            'permission-denied',
-            'not-found',
-            'invalid-argument',
-          }.contains(e.code);
-      setState(() {
-        _canRetry = !refused;
-        _error = refused
-            ? 'This link is not valid any more. Ask the band for a new one.'
-            : 'Could not open this event. Check your internet connection and try again.';
-        _loading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   /// Via the app's own auth provider, not FirebaseAuth.instance: this page is
@@ -152,6 +123,52 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
       if (mounted) {
         showAppSnackBar(context, 'Could not send that: please try again.');
       }
+    }
+  }
+
+  /// Reads the event again. Until the answer comes the page stays as it is.
+  Future<void> _load() async {
+    final load = ++_loads;
+    setState(() {
+      _loading = _view == null;
+      _error = null;
+    });
+    try {
+      final view = await ref
+          .read(eventShareServiceProvider)
+          .getEventView(
+            token: widget.token,
+            bandId: widget.bandId,
+            ownerUid: widget.ownerUid,
+            setlistId: widget.setlistId,
+          );
+      if (!mounted || load != _loads) return;
+      setState(() {
+        _view = view;
+        _loading = false;
+      });
+    } catch (e, stack) {
+      CrashReporting.record(e, stack);
+      if (!mounted || load != _loads) return;
+      // What the server says when it refuses the link itself; see
+      // functions/src/events.js. Anything else may work on a second try.
+      final refused =
+          e is FirebaseFunctionsException &&
+          const {
+            'permission-denied',
+            'not-found',
+            'invalid-argument',
+          }.contains(e.code);
+      setState(() {
+        if (refused) _view = null;
+        _canRetry = !refused;
+        _error = refused
+            ? 'This link is not valid any more. Ask the band for a new one.'
+            : _view != null
+            ? 'Could not load the latest version. This page may be out of date.'
+            : 'Could not open this event. Check your internet connection and try again.';
+        _loading = false;
+      });
     }
   }
 
@@ -302,7 +319,7 @@ class _EventShareScreenState extends ConsumerState<EventShareScreen> {
         child: ListView(
           padding: const EdgeInsets.all(MonoPulseSpacing.lg),
           children: [
-            if (view.copyNote case final note?)
+            if (_error ?? view.copyNote case final note?)
               Padding(
                 padding: const EdgeInsets.only(bottom: MonoPulseSpacing.md),
                 child: ErrorBanner(

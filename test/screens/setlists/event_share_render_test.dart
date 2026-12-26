@@ -223,7 +223,10 @@ void main() {
   });
 
   testWidgets('the time is shown only when the gig has one', (tester) async {
-    await pump(tester, _view(access: const {'eventInfo': 'view'}));
+    await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
     expect(find.text('21/8/2026 at 20:00'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -240,6 +243,66 @@ void main() {
     );
     expect(find.text('21/8/2026'), findsOneWidget);
     expect(find.textContaining('00:00'), findsNothing);
+  });
+
+  testWidgets('a refused refresh empties the page', (tester) async {
+    final fake = await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
+    expect(find.text('Sputnik Bar, Lisbon'), findsOneWidget);
+    fake.failLoad = true;
+    tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show()
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(find.text('Sputnik Bar, Lisbon'), findsNothing);
+    expect(find.textContaining('This link is not valid'), findsOneWidget);
+  });
+
+  testWidgets('a refresh without an answer keeps the event and says so', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
+    fake
+      ..failLoad = true
+      ..loadError = StateError('offline');
+    tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show()
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(find.text('Sputnik Bar, Lisbon'), findsOneWidget);
+    expect(find.textContaining('may be out of date'), findsOneWidget);
+    fake.failLoad = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('may be out of date'), findsNothing);
+  });
+
+  testWidgets('the page checks the link again when it comes back to front', (
+    tester,
+  ) async {
+    final fake = await pump(
+      tester,
+      _view(access: const {EventArea.eventInfo: EventAccessLevel.view}),
+    );
+    fake.failLoad = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(fake.loads, 2);
+    expect(find.text('Sputnik Bar, Lisbon'), findsNothing);
   });
 
   testWidgets('Join live appears only for a live event', (tester) async {
