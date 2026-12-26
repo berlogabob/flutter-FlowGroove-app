@@ -26,6 +26,11 @@ const canonical = require("./src/canonical");
 exports.ensureCanonicalSong = canonical.ensureCanonicalSong;
 exports.updateCanonicalSong = canonical.updateCanonicalSong;
 
+// Firestore does not cascade: a deleted song would leave its Song Lab behind.
+const songCleanup = require("./src/song_cleanup");
+exports.onUserSongWritten = songCleanup.onUserSongWritten;
+exports.onBandSongWritten = songCleanup.onBandSongWritten;
+
 const metadataCallable = require("./src/metadata/callable");
 exports.lookupTrackMetadata = metadataCallable.lookupTrackMetadata;
 
