@@ -27,29 +27,30 @@ describe("Storage rules: band lab audio", function () {
   const ref = (uid, token) =>
     env.authenticatedContext(uid, token).storage().ref("lab_audio/band/b1/s1/a.m4a");
   const bytes = new Uint8Array([1, 2, 3]);
+  const aac = { contentType: "audio/aac" };
   const seed = (path) => env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.storage().ref(path).put(bytes);
   });
 
   for (const uid of ["editor", "admin"]) {
     it(`${uid} can write, overwrite and delete`, async () => {
-      await assertSucceeds(ref(uid).put(bytes));
-      await assertSucceeds(ref(uid).put(bytes));
+      await assertSucceeds(ref(uid).put(bytes, aac));
+      await assertSucceeds(ref(uid).put(bytes, aac));
       await assertSucceeds(ref(uid).delete());
     });
   }
   it("a member who is not an editor can read but not write, overwrite or delete", async () => {
-    await assertFails(ref("member").parent.child("new.m4a").put(bytes));
+    await assertFails(ref("member").parent.child("new.m4a").put(bytes, aac));
     await seed("lab_audio/band/b1/s1/a.m4a");
     await assertSucceeds(ref("member").getMetadata());
-    await assertFails(ref("member").put(bytes));
+    await assertFails(ref("member").put(bytes, aac));
     await assertFails(ref("member").delete());
   });
   it("a band without role lists lets members read only", async () => {
     await seed("lab_audio/band/old/s1/a.m4a");
     const old = env.authenticatedContext("member").storage().ref("lab_audio/band/old/s1/a.m4a");
     await assertSucceeds(old.getMetadata());
-    await assertFails(old.put(bytes));
+    await assertFails(old.put(bytes, aac));
   });
 
   describe("the demo account", () => {
@@ -62,8 +63,8 @@ describe("Storage rules: band lab audio", function () {
         const storage = env.authenticatedContext("demo", token).storage();
         const jpeg = { contentType: "image/jpeg" };
         for (const [path, meta] of [
-          ["lab_audio/band/b1/s1/demo.m4a"],
-          ["lab_audio/user/demo/s1/a.m4a"],
+          ["lab_audio/band/b1/s1/demo.m4a", aac],
+          ["lab_audio/user/demo/s1/a.m4a", aac],
           ["profile_pictures/demo.jpg", jpeg],
         ]) {
           await assertFails(storage.ref(path).put(bytes, meta));
@@ -77,7 +78,7 @@ describe("Storage rules: band lab audio", function () {
       for (const token of [{ email: "someone@example.com" }, {}]) {
         const own = env.authenticatedContext("solo", token).storage()
           .ref("lab_audio/user/solo/s1/a.m4a");
-        await assertSucceeds(own.put(bytes));
+        await assertSucceeds(own.put(bytes, aac));
         await assertSucceeds(own.delete());
       }
     });
@@ -103,15 +104,26 @@ describe("Storage rules: band lab audio", function () {
   });
 
   it("only members can read and list", async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref("lab_audio/band/b1/s1/a.m4a").put(bytes); });
+    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref("lab_audio/band/b1/s1/a.m4a").put(bytes, aac); });
     await assertSucceeds(ref("member").getMetadata());
     await assertFails(ref("outsider").getMetadata());
     await assertFails(ref("outsider").parent.listAll());
   });
 
   it("non-member cannot write or delete", async () => {
-    await assertFails(ref("outsider").put(bytes));
-    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref("lab_audio/band/b1/s1/a.m4a").put(bytes); });
+    await assertFails(ref("outsider").put(bytes, aac));
+    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref("lab_audio/band/b1/s1/a.m4a").put(bytes, aac); });
     await assertFails(ref("outsider").delete());
+  });
+
+  it("accepts only audio as a recording", async () => {
+    for (const path of ["lab_audio/band/b1/s1/x.m4a", "lab_audio/user/editor/s1/x.m4a"]) {
+      const file = env.authenticatedContext("editor").storage().ref(path);
+      await assertFails(file.put(bytes, { contentType: "application/zip" }));
+      await assertFails(file.put(bytes));
+      for (const contentType of ["audio/mp4", "audio/aac", "audio/wav", "audio/midi", "audio/mpeg"]) {
+        await assertSucceeds(file.put(bytes, { contentType }));
+      }
+    }
   });
 });

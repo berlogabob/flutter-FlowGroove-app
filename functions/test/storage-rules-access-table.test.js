@@ -11,6 +11,7 @@ const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const rules = read("storage.rules");
 const bytes = new Uint8Array([1, 2, 3]);
 const jpeg = { contentType: "image/jpeg" };
+const aac = { contentType: "audio/aac" };
 
 async function allowed(attempt) {
   try {
@@ -61,15 +62,16 @@ describe("Access table: files", function () {
         for (const self of [...ROLES, "signedOut"]) {
           const target = pathFor(row.path, self);
           const file = clients[self].ref(target);
+          const meta = target.startsWith("lab_audio/") ? aac : jpeg;
           const attempts = {
             read: () => file.getMetadata(),
             list: () => file.parent.listAll(),
-            create: () => file.put(bytes, jpeg),
-            change: () => file.put(bytes, jpeg),
+            create: () => file.put(bytes, meta),
+            change: () => file.put(bytes, meta),
             delete: () => file.delete(),
           };
           for (const op of OPS) {
-            await server.ref(target).put(bytes, jpeg);
+            await server.ref(target).put(bytes, meta);
             if (op === "create") await server.ref(target).delete();
             const expected = row.may[op].includes(self);
             // The app never lists files: only a refusal is a promise.

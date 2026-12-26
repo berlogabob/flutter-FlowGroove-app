@@ -295,7 +295,12 @@ service cloud.firestore {
       match /players/{uid} {
         allow read: if isAuthenticated();
         allow create, update: if request.auth.uid == uid &&
-          request.resource.data.keys().hasOnly(['name', 'role', 'updatedAt']);
+          request.resource.data.keys().hasOnly(['name', 'role', 'updatedAt']) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() <= 200 &&
+          request.resource.data.role is string &&
+          request.resource.data.role.size() <= 40 &&
+          exists(/databases/$(database)/documents/liveSessions/$(sessionId));
         allow delete: if request.auth.uid == uid;
       }
     }

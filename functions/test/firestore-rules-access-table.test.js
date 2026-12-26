@@ -143,6 +143,8 @@ describe("Access table: database", function () {
       writes.push(db.doc(`${owner}/setlists/setlistId`).set(setlist()));
       writes.push(db.doc(`${owner}/setlists/setlistId/grants/guest`).set(grant("guest")));
     }
+    // A jam part is written only under a session that exists.
+    writes.push(db.doc(`liveSessions/${OTHER}`).set({ hostUid: OTHER, status: "active" }));
     await Promise.all(writes);
   }
 

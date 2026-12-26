@@ -94,6 +94,22 @@ describe("Live session Firestore rules", function () {
     );
   });
 
+  it("denies a jam part on a session that does not exist", async () => {
+    await assertFails(
+      as("stranger").doc("liveSessions/nowhere/players/stranger").set({ name: "S", role: "Keys" }),
+    );
+  });
+
+  it("denies a jam part with a name or role that is not a short string", async () => {
+    const ref = playerRef(as("stranger"), "stranger");
+    await assertFails(ref.set({ name: 7, role: "Keys" }));
+    await assertFails(ref.set({ name: "n".repeat(201), role: "Keys" }));
+    await assertFails(ref.set({ name: "S", role: "r".repeat(41) }));
+    await assertFails(ref.set({ name: "S", role: ["Keys"] }));
+    await assertFails(ref.set({ role: "Keys" }));
+    await assertSucceeds(ref.set({ name: "", role: "Vocals" }));
+  });
+
   it("lets the host set their jam part on the session", async () => {
     await assertSucceeds(sessionRef(as("host")).update({ hostRole: "Keys" }));
   });
