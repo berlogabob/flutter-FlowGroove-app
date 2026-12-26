@@ -41,6 +41,7 @@ function deps(overrides = {}) {
       return { ...RESOLVED, ...overrides };
     },
     spotifyCredentials: () => ({ clientId: "a", clientSecret: "b" }),
+    takeCall: async () => null,
   };
 }
 
@@ -54,6 +55,21 @@ describe("lookupTrackMetadata", () => {
       .map((s) => s.key)
       .sort();
     assert.deepEqual(keys, ["SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"]);
+  });
+
+  it("a user with too many lookups in a minute is refused, and nothing is asked", async () => {
+    const d = deps();
+    const counted = [];
+    d.takeCall = async (_db, uid, _now, counter) => {
+      counted.push([uid, counter]);
+      return { error: "too many calls", status: 429 };
+    };
+    await assert.rejects(
+      handleLookup(authed({ title: "Song" }), d),
+      (e) => e.code === "resource-exhausted" && e.message === "too many calls",
+    );
+    assert.deepEqual(counted, [["u1", "lookups"]]);
+    assert.equal(d.calls.length, 0);
   });
 
   it("rejects an unauthenticated caller", async () => {

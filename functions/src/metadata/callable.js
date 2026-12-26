@@ -11,10 +11,8 @@
  * so the client needs no URL, no dart-define, and no entry in web/config.js —
  * and Firebase attaches the caller's identity for free.
  *
- * ponytail: no per-user rate limiting here. The resolver's per-host gate keeps a
- * single instance inside MusicBrainz's 1 req/sec, and the Firestore cache in
- * Stage 7 is the real fix for scale. Add a token bucket keyed by uid only if
- * abuse shows up in the logs.
+ * A user has as many lookups a minute as an AI client has calls. The demo
+ * account is one user, so its visitors share them.
  */
 
 const functions = require("firebase-functions");
@@ -23,6 +21,7 @@ const admin = require("firebase-admin");
 const { resolveTrack } = require("./resolver");
 const { spotifyCredentials, spotifySecrets } = require("./credentials");
 const { firestoreCache } = require("./cache");
+const { takeCall } = require("../mcp/tools");
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -48,6 +47,12 @@ async function handleLookup(request, deps = {}) {
       "invalid-argument",
       "title is required.",
     );
+  }
+
+  const full = await (deps.takeCall || takeCall)(
+    admin.firestore(), request.auth.uid, Date.now(), "lookups");
+  if (full) {
+    throw new functions.https.HttpsError("resource-exhausted", full.error);
   }
 
   const resolve = deps.resolveTrack || resolveTrack;
