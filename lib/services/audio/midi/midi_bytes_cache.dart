@@ -49,7 +49,11 @@ Future<Uint8List> cachedMidiBytes(
     file = File('${dir.path}/${midiCacheName(url)}.mid');
     if (await file.exists()) {
       final hit = await file.readAsBytes();
-      if (_looksLikeMidi(hit)) return hit;
+      if (_looksLikeMidi(hit)) {
+        // Pruning drops the oldest first, so a file in use must look new.
+        await file.setLastModified(DateTime.now()).catchError((Object _) {});
+        return hit;
+      }
       await file.delete();
     }
   } on Object catch (error) {

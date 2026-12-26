@@ -67,6 +67,14 @@ void main() {
     );
   });
 
+  test('a song opened again counts as recently used', () async {
+    await cachedMidiBytes('u', (_) async => bytes, cacheDir: dirFn);
+    final file = File('${dir.path}/${midiCacheName('u')}.mid');
+    await file.setLastModified(DateTime(2020));
+    await cachedMidiBytes('u', (_) async => bytes, cacheDir: dirFn);
+    expect(file.lastModifiedSync().year, greaterThan(2020));
+  });
+
   test('different urls get different files', () {
     expect(midiCacheName('a'), isNot(midiCacheName('b')));
     expect(midiCacheName('a'), midiCacheName('a'));
