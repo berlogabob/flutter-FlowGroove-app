@@ -9,6 +9,7 @@ import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/tuner_provider.dart';
 import 'package:flowgroove/repositories/tuner_preset_repository.dart';
+import 'package:flowgroove/services/audio/pitch_analysis.dart';
 import 'package:flowgroove/services/audio/pitch_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,14 @@ class _Microphone implements AudioInput {
   Future<void> dispose() => stop();
 }
 
+/// Waits until the notifier has its instruments, however slow the machine is.
+Future<void> _loaded(ProviderContainer container) async {
+  while (container.read(tunerProvider).instruments.isEmpty) {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+  }
+  await pumpEventQueue();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -115,6 +124,48 @@ void main() {
     expect((restored.hapticEnabled, restored.stageModeEnabled), (false, true));
     expect(restored.stageModeActive, isFalse);
   });
+
+  // Expected values from the equal-temperament table, not from the app's code.
+  for (final (frequency, note, cents) in [
+    (445.0, 'A4', 20),
+    (430.0, 'A4', -40),
+    (82.0, 'E2', -9),
+    (270.0, 'C#4', -45),
+    (1000.0, 'B5', 21),
+  ]) {
+    test('$frequency Hz is $note, $cents cents', () async {
+      SharedPreferences.setMockInitialValues({});
+      final detector = PitchDetector(
+        audioInput: _Microphone()..permission = TunerPermissionState.granted,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          tunerProvider.overrideWith(
+            () => TunerNotifier(pitchDetector: detector),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(tunerProvider.notifier);
+      expect(notifier.frequencyToNote(frequency).displayName, note);
+      expect(notifier.calculateCents(frequency), cents);
+
+      await notifier.startListening();
+      for (var i = 0; i < 2; i++) {
+        detector.onSample!(
+          PitchSample(
+            signalState: TunerSignalState.detected,
+            frequencyHz: frequency,
+            confidence: 1,
+            rmsDb: -20,
+          ),
+        );
+      }
+      final state = container.read(tunerProvider);
+      expect(state.note, note);
+      expect(state.cents, cents);
+    });
+  }
 
   group('Microphone', () {
     late _Microphone microphone;
@@ -221,7 +272,7 @@ void main() {
       );
       addTearDown(container.dispose);
       final notifier = container.read(tunerProvider.notifier);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _loaded(container);
       await expectLater(
         notifier.addCustomTuning(
           const Tuning(id: 'test', name: 'Test', notes: ['E2']),
@@ -255,7 +306,7 @@ void main() {
     );
     addTearDown(container.dispose);
     final notifier = container.read(tunerProvider.notifier);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await _loaded(container);
     await notifier.addCustomTuning(
       const Tuning(id: 'test', name: 'Test', notes: ['E2']),
       scope: TunerPresetScope.account,
@@ -311,7 +362,7 @@ void main() {
       container.listen(bandsProvider, (_, _) {});
       container.read(appUserProvider);
       notifier = container.read(tunerProvider.notifier);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _loaded(container);
     });
 
     for (final denied in [
@@ -859,8 +910,7 @@ void main() {
 
         final state = container.read(tunerProvider);
         expect(state.frequency, 523.25);
-        // Note should be updated based on frequency
-        expect(state.note, isNotEmpty);
+        expect(state.note, 'C5');
       });
 
       test('multiple frequency updates work correctly', () {
