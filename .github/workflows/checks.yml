@@ -79,6 +79,13 @@ jobs:
           RENDER_OUT: design/render
         run: flutter test --exclude-tags firebase-emulator
 
+      # config-only writes android/gradlew, which is not in the repo.
+      - name: Android unit tests
+        run: |
+          flutter build apk --config-only --debug
+          cd android
+          ./gradlew :app:testDebugUnitTest
+
       - name: Design parity
         run: python3 design/figcraft/parity_check.py
 
