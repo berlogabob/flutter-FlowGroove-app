@@ -195,6 +195,28 @@ void main() {
       expect(kept!.map((s) => s.id), ['1', '2']);
     });
 
+    testWidgets('of two old sections with one id only one is deleted', (
+      tester,
+    ) async {
+      List<Section>? kept;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SongConstructor(
+              initialSections: [
+                Section(id: '1', name: 'Intro'),
+                Section(id: '1', name: 'Verse'),
+              ],
+              onChange: (sections) => kept = sections,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('section_delete_1')).last);
+      await tester.pumpAndSettle();
+      expect(kept!.map((s) => s.name), ['Intro']);
+    });
+
     testWidgets('a swipe left deletes with Undo, a swipe right edits', (
       tester,
     ) async {

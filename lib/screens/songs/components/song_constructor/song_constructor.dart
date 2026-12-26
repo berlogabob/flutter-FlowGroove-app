@@ -113,12 +113,13 @@ class _SongConstructorState extends State<SongConstructor> {
 
   void _deleteSection(Section section) {
     // ponytail: single-level undo via snackbar; editor undo stack only if beta asks
-    final index = _sections.indexWhere((s) => s.id == section.id);
+    // Not by id: older songs can hold two sections with the same one.
+    final index = _sections.indexWhere((s) => identical(s, section));
     if (index == -1) return;
 
     final deletedSection = _sections[index];
     setState(() {
-      _sections = _sections.where((s) => s.id != section.id).toList();
+      _sections = [..._sections]..removeAt(index);
     });
     _notifyChange();
 
