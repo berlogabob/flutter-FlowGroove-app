@@ -82,7 +82,7 @@ describe("MCP gateway", function () {
     // invalid BPM rejected
     let res = mockRes();
     await gateway.handle(
-      mockReq(token, "create_song", { song: { title: "Bad", ourBPM: 5 } }),
+      mockReq(token, "create_song", { song: { title: "Bad", ourBPM: 500 } }),
       res,
     );
     assert.equal(res._j.error, "invalid");
@@ -150,7 +150,7 @@ describe("MCP gateway", function () {
 
   it("a refused song is an error answer that says what is wrong", async () => {
     const token = await seedKey("u3", "write");
-    const out = await send(token, "create_song", { song: { title: "Bad", ourBPM: 5 } });
+    const out = await send(token, "create_song", { song: { title: "Bad", ourBPM: 500 } });
     assert.equal(out.status, 400);
     assert.equal(out.body.error, "invalid");
     assert.match(out.body.errors.join(" "), /ourBPM/);
