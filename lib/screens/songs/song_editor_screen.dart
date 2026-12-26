@@ -153,10 +153,13 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
       builder: (_) =>
           ImportLyricsDialog(seedTitle: meta.title, seedArtist: meta.artist),
     );
-    if (imported == null || imported.sections.isEmpty || !mounted) return;
+    if (imported == null || !mounted) return;
 
-    var mode = ImportMode.replace;
-    if (_sync.sections.isNotEmpty) {
+    // A paste with details only adds no sections and leaves the map alone.
+    var mode = imported.sections.isEmpty
+        ? ImportMode.append
+        : ImportMode.replace;
+    if (imported.sections.isNotEmpty && _sync.sections.isNotEmpty) {
       final choice = await showDialog<ImportMode>(
         context: context,
         builder: (dctx) => AlertDialog(

@@ -2,6 +2,7 @@ import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/screens/songs/components/import_lyrics_dialog.dart';
 import 'package:flowgroove/screens/songs/components/song_constructor/widgets/section_card.dart';
 import 'package:flowgroove/screens/songs/song_editor_screen.dart';
+import 'package:flowgroove/widgets/custom_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,5 +115,30 @@ void main() {
     await tester.tap(card('Verse'));
     await tester.pumpAndSettle();
     expect(find.text('[Am]one [Dm]typed'), findsOneWidget);
+  });
+
+  testWidgets('a paste with details only lands, the map stays', (tester) async {
+    await openEditor(tester);
+
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import lyrics & chords'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).last,
+      '{title: New name}\n{key: Dm}\n{tempo: 99}',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(CustomButton, 'Import'));
+    await tester.pumpAndSettle();
+
+    // Nothing to replace: no question about the map.
+    expect(find.text('You already have a song map'), findsNothing);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(result!.title, 'New name');
+    expect(result!.ourKey, 'Dm');
+    expect(result!.ourBpm, 99);
+    expect(result!.sections.map((s) => s.id), ['v', 'c']);
   });
 }

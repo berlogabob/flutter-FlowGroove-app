@@ -146,7 +146,8 @@ class ChordProSyncController extends ChangeNotifier {
 
   /// Apply pre-built [incoming] sections either replacing or appending, then
   /// re-render the text. Callers pass sections with unique ids. On [replace],
-  /// optional [meta] (title/key/tempo/time from the pasted doc) is adopted too.
+  /// and when there are no sections to add, optional [meta]
+  /// (title/key/tempo/time from the pasted doc) is adopted too.
   void applyImport(
     List<Section> incoming,
     ImportMode mode, {
@@ -156,7 +157,7 @@ class ChordProSyncController extends ChangeNotifier {
     _sections = mode == ImportMode.replace
         ? List.of(incoming)
         : [..._sections, ...incoming];
-    if (meta != null && mode == ImportMode.replace) {
+    if (meta != null && (mode == ImportMode.replace || incoming.isEmpty)) {
       _title = meta.title ?? _title;
       _artist = meta.artist ?? _artist;
       _ourKey = meta.ourKey ?? _ourKey;
