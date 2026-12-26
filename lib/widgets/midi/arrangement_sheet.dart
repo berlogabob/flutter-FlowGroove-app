@@ -2,15 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/midi_song.dart';
+import '../../models/section.dart';
 import '../../models/section_span.dart';
 import '../../models/song_lab.dart';
+import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/data/midi_song_provider.dart';
 import '../../providers/permissions_provider.dart';
 import '../../services/audio/midi/midi_song_facts.dart';
+import '../../services/save_state.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/split_bars.dart';
-import '../../utils/confirmed_write.dart';
+import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../app_dropdown_field.dart';
 import '../../widgets/field_label.dart';
@@ -30,7 +33,10 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
   late int _startBar;
   late bool _useFileTempo;
   late String _endBehavior;
-  List<int>? _bars;
+
+  final _bars = <String, int>{};
+  late final _saveId =
+      'arrangement-${widget.entry.id}-${identityHashCode(this)}';
   bool _saving = false;
   String? _error;
 
@@ -66,19 +72,23 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
         endBehavior: _endBehavior,
       ),
     );
-    try {
-      final repo = ref.read(labRepositoryProvider);
-      await awaitServerAck(
-        repo.saveChanges(widget.entry, updated, bandId: _bandId),
-      );
-      if (mounted) Navigator.of(context).pop(updated);
-    } catch (error, stack) {
-      if (!mounted) return;
+    final result = await _store(ref, _saveId, widget.entry, updated, _bandId);
+    if (!mounted) return;
+    if (result.state == SaveState.notSaved) {
       setState(() {
         _saving = false;
-        _error = userMessage(error, what: 'Could not save.', stackTrace: stack);
+        _error = userMessage(
+          result.error!,
+          what: 'Could not save.',
+          stackTrace: result.stackTrace,
+        );
       });
+      return;
     }
+    if (result.state == SaveState.onThisPhone) {
+      showAppSnackBar(context, result.message);
+    }
+    Navigator.of(context).pop(updated);
   }
 
   Widget _stepper(String label, int value, ValueChanged<int>? onChanged) => Row(
@@ -133,14 +143,7 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
     final sections = song.sections;
     final songBpm = song.ourBPM ?? song.originalBPM;
     final prefill = splitBars(facts.bars, sections.length);
-    _bars ??= [
-      for (var i = 0; i < sections.length; i++)
-        widget.entry.midiSong!.sectionMap
-                .where((span) => span.sectionId == sections[i].id)
-                .firstOrNull
-                ?.bars ??
-            (prefill.isEmpty ? 0 : prefill[i]),
-    ];
+    _fillBars(_bars, sections, widget.entry.midiSong!, prefill);
     final editable = canEdit && !_saving;
 
     return DraggableScrollableSheet(
@@ -186,8 +189,10 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
             for (var i = 0; i < sections.length; i++)
               _stepper(
                 '${sections[i].name} bars',
-                _bars![i],
-                editable ? (value) => setState(() => _bars![i] = value) : null,
+                _bars[sections[i].id]!,
+                editable
+                    ? (value) => setState(() => _bars[sections[i].id] = value)
+                    : null,
               ),
             LabeledField(
               label: 'At end of file',
@@ -222,14 +227,15 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
                         var start = 0;
                         final spans = <SectionSpan>[];
                         for (var i = 0; i < sections.length; i++) {
+                          final bars = _bars[sections[i].id]!;
                           spans.add(
                             SectionSpan(
                               sectionId: sections[i].id,
                               startBar: start,
-                              bars: _bars![i],
+                              bars: bars,
                             ),
                           );
-                          start += _bars![i];
+                          start += bars;
                         }
                         _save(spans);
                       }
@@ -239,6 +245,48 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Saves what changed; reports where it is after 10 seconds at most. At the
+/// end of the file: design specs anchor to line numbers above.
+Future<SaveResult> _store(
+  WidgetRef ref,
+  String id,
+  SongLabEntry before,
+  SongLabEntry after,
+  String? bandId,
+) {
+  final repo = ref.read(labRepositoryProvider);
+  final name = 'Arrangement of "${before.title ?? 'MIDI song'}"';
+  return ref
+      .read(savesProvider.notifier)
+      .save(
+        account: ref.read(currentUserProvider).value?.uid ?? '',
+        id: id,
+        what: name,
+        text: name,
+        write: () => repo.saveChanges(before, after, bandId: bandId),
+      );
+}
+
+/// Gives each section without a draft its saved length, or a share of the file.
+void _fillBars(
+  Map<String, int> bars,
+  List<Section> sections,
+  MidiSongMeta meta,
+  List<int> prefill,
+) {
+  for (var i = 0; i < sections.length; i++) {
+    bars.putIfAbsent(
+      sections[i].id,
+      () =>
+          meta.sectionMap
+              .where((span) => span.sectionId == sections[i].id)
+              .firstOrNull
+              ?.bars ??
+          (prefill.isEmpty ? 0 : prefill[i]),
     );
   }
 }
