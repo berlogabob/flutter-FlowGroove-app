@@ -75,3 +75,4 @@ for f in FLOWS:
         except Exception: pass
     r["duration_s"] = round(time.time() - t, 1); res.append(r); print(r, flush=True)
 if not want: json.dump(res, open(f"{R}/flows-results.json", "w"), indent=1)
+sys.exit(0 if res and all(r["passed"] for r in res) else 1)

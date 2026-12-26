@@ -12,16 +12,22 @@ PROJECT=repsync-app-8685c
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 CHROMEDRIVER_PORT=4444
 STARTED=()
+OWN_EMULATORS=''
 cleanup() {
   for pid in "${STARTED[@]:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; done
   # the emulator jars outlive the firebase CLI and would hold the ports for the next run
-  pkill -f cloud-firestore-emulator 2>/dev/null || true; pkill -f cloud-storage-rules 2>/dev/null || true; sleep 2
+  if [ -n "$OWN_EMULATORS" ]; then
+    pkill -f cloud-firestore-emulator 2>/dev/null || true; pkill -f cloud-storage-rules 2>/dev/null || true; sleep 2
+  fi
 }
 trap cleanup EXIT
 
 # --- emulators (need JDK 21+) ---
 if ! curl -s localhost:8080 >/dev/null || ! curl -s localhost:5001 >/dev/null; then
-  pkill -f 'firebase emulators' 2>/dev/null || true; pkill -f cloud-firestore-emulator 2>/dev/null || true; sleep 2
+  if curl -s localhost:8080 >/dev/null || curl -s localhost:5001 >/dev/null; then
+    echo "check_run: emulators are partly running on 8080/5001; stop them and run again" >&2; exit 1
+  fi
+  OWN_EMULATORS=1
   export JAVA_HOME="$(/usr/libexec/java_home -v 21+)" PATH="$(/usr/libexec/java_home -v 21+)/bin:$PATH"
   mkdir -p build/check
   CONFIG=firebase.json
