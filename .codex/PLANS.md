@@ -1,5 +1,8 @@
 # PLANS
 
+> **Historical (April 2026).** Kept as a record; it does not describe the current
+> code, branch or plan. The current rules are in the root `AGENTS.md`.
+
 ## Active plan — 2026-10-23
 
 `docs/plans/systemic-ux/PLAN.md` is the current execution contract;

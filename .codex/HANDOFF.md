@@ -1,5 +1,8 @@
 # HANDOFF
 
+> **Historical (April 2026).** Kept as a record; it does not describe the current
+> code, branch or plan. The current rules are in the root `AGENTS.md`.
+
 ## Current handoff — 2026-10-24
 
 Read `docs/plans/systemic-ux/PLAN.md`, `activity.json`, `HISTORY.md`, then BASELINE.md

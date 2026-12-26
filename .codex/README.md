@@ -1,5 +1,8 @@
 # Codex Workspace Mirror
 
+> **Historical (April 2026).** Kept as a record; it does not describe the current
+> code, branch or plan. The current rules are in the root `AGENTS.md`.
+
 This directory is the active Codex workspace for the imported project context.
 
 Its source material came from the legacy Qwen layout and the protected root memory bank:

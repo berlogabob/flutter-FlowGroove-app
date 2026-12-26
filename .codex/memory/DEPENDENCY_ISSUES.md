@@ -1,5 +1,7 @@
 # 📦 DEPENDENCY ISSUES
 
+> **Out of date:** `flutter_sound` is no longer a dependency; do not add the pin below.
+
 **Purpose:** Track dependency conflicts, upgrades, and solutions
 **Last Updated:** April 24, 2026
 **Version:** 0.13.4+183

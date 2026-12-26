@@ -1,5 +1,9 @@
 # 🔴 CRITICAL PROBLEMS - NEVER AGAIN
 
+> **Out of date in places:** web config is read with `dart:js_interop`
+> (`lib/services/api/web_config.web.dart`), not `dart:js`; the app is deployed to
+> Firebase Hosting (`make deploy-app-hosting`), not by FTP.
+
 **Rule:** Read before ANY code change!
 **Last Updated:** April 24, 2026
 **Branch:** second01

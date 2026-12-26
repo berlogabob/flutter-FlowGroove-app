@@ -1,5 +1,8 @@
 # STATUS
 
+> **Historical (April 2026).** Kept as a record; it does not describe the current
+> code, branch or plan. The current rules are in the root `AGENTS.md`.
+
 ## Current checkpoint — 2026-10-24
 
 - Active registry: `docs/plans/systemic-ux/activity.json`; 33 open records,
