@@ -1,6 +1,8 @@
 import 'package:flowgroove/services/audio/wall_clock_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fake_stopwatch.dart';
+
 void main() {
   group('WallClockScheduler', () {
     test('fires callback at approximately correct intervals', () async {
@@ -98,6 +100,32 @@ void main() {
       scheduler.stop();
       expect(scheduler.tickCount, greaterThanOrEqualTo(4));
       expect(scheduler.tickCount, lessThanOrEqualTo(6));
+    });
+
+    testWidgets('a restart from inside a tick keeps one beat running', (
+      tester,
+    ) async {
+      final from = tester.binding.clock.now();
+      final scheduler = WallClockScheduler(
+        stopwatch: FakeStopwatch(
+          () => tester.binding.clock.now().difference(from).inMicroseconds,
+        ),
+      );
+      const interval = Duration(milliseconds: 100);
+      var ticks = 0;
+      scheduler.start(interval, () => scheduler.start(interval, () => ticks++));
+
+      await tester.pump(const Duration(milliseconds: 1150));
+      expect(ticks, 10);
+
+      // No timer of the first beat is left to tick into the next one.
+      ticks = 0;
+      scheduler.start(interval, () => ticks++);
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(ticks, 0);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(ticks, 1);
+      scheduler.stop();
     });
   });
 }
