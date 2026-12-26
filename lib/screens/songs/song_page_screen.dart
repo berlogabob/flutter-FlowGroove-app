@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../models/section.dart';
 import '../../models/song.dart';
@@ -11,9 +12,11 @@ import '../../providers/auth/auth_provider.dart';
 import '../../providers/data/data_providers.dart';
 import '../../providers/permissions_provider.dart';
 import '../../providers/song_form_provider.dart';
+import '../../repositories/doc_patch.dart' show changedFields;
 import '../../services/export/chordpro_export.dart';
 import '../../services/export/pdf_service.dart';
 import '../../services/export/setlist_export_sheet.dart';
+import '../../services/save_state.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/chordpro.dart';
 import '../../utils/snackbar.dart';
@@ -21,6 +24,7 @@ import '../../utils/song_tags.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/error_banner.dart' show ErrorBanner;
 import '../../widgets/menu_items_scope.dart';
 import '../../widgets/performance_sheet_view.dart';
 import '../../widgets/route_load_error.dart';
@@ -101,17 +105,37 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
     }
   }
 
+  /// The song as the library last had it.
+  Song? _lastSeen;
+
+  /// The library is loaded and the song is not in it.
+  bool _gone = false;
+
+  /// Its deletion here waits for the server; the page closes after that.
+  bool _deleting = false;
+
   Song? _liveSong() {
     final async = widget.bandId == null
         ? ref.watch(songsProvider)
         : ref.watch(bandSongsProvider(widget.bandId!));
-    final songs = async.value;
-    if (songs != null) {
+    _gone = false;
+    if (async.value case final songs?) {
       for (final s in songs) {
-        if (s.id == widget.songId) return s;
+        if (s.id == widget.songId) return _lastSeen = s;
       }
     }
-    return widget.initialSong;
+    final known = _lastSeen?.id == widget.songId
+        ? _lastSeen
+        : widget.initialSong;
+    if (!async.hasValue || async.isLoading || async.hasError || _deleting) {
+      return known;
+    }
+    _gone = true;
+    // The Edit tab holds typed text: it stays, under a message.
+    final typed =
+        _visited.contains(_SongTab.edit) &&
+        ref.watch(songFormStateProvider.select((f) => f.hasUnsavedChanges));
+    return typed ? known : null;
   }
 
   void _selectTab(_SongTab t) {
@@ -157,6 +181,12 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
       showAppSnackBar(context, 'Save or discard your Edit changes first');
       return;
     }
+    final uid = ref.read(currentUserProvider).value?.uid;
+    if (uid == null) return;
+    // Read now: this page may be gone when the editor closes.
+    final repo = ref.read(songRepositoryProvider);
+    final saves = ref.read(savesProvider.notifier);
+    final bandId = widget.bandId;
     // rootNavigator: full-screen editor with its own bottom bar over the
     // shell (the double-bar bug).
     final result = await Navigator.of(context, rootNavigator: true)
@@ -172,27 +202,32 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
             ),
           ),
         );
-    if (result == null || !mounted) return;
+    if (result == null) return;
     // A bandmate may have saved while the editor was open: only what was
     // changed in it is saved.
     final updated = applyEditorResult(result, opened: song, latest: song);
-    try {
-      final repo = ref.read(songRepositoryProvider);
-      final write = repo.saveSongEdit(
-        updated,
-        original: song,
-        uid: ref.read(currentUserProvider).value?.uid,
-        bandId: widget.bandId,
-      );
-      await awaitServerAck(write);
-      if (mounted) setState(() => _editEpoch++);
-    } catch (e, stack) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        userMessage(e, what: 'Could not save the song.', stackTrace: stack),
+    if (changedFields(song.toJson(), updated.toJson()).isEmpty) return;
+    final saved = await saves.save(
+      account: uid,
+      id: const Uuid().v4(),
+      what: 'Song "${updated.title}"',
+      text: songToChordPro(updated),
+      write: () =>
+          repo.saveSongEdit(updated, original: song, uid: uid, bandId: bandId),
+    );
+    if (saved.state != SaveState.synced) {
+      showGlobalSnackBar(
+        saved.message,
+        error: saved.state == SaveState.notSaved,
       );
     }
+    // A form with typed text is not replaced; its save joins the two edits.
+    if (saved.state == SaveState.notSaved ||
+        !mounted ||
+        ref.read(songFormStateProvider).hasUnsavedChanges) {
+      return;
+    }
+    setState(() => _editEpoch++);
   }
 
   Future<void> _exportPdf(Song song) async {
@@ -265,6 +300,7 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
     if (!confirmed || !mounted || !_canEditSongNow()) return;
     final user = ref.read(currentUserProvider).value;
     if (user == null) return;
+    _deleting = true;
     try {
       final repo = ref.read(songRepositoryProvider);
       final bandId = widget.bandId;
@@ -282,6 +318,7 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
         context.goNamed('band-songs', pathParameters: {'id': bandId});
       }
     } catch (e, stack) {
+      _deleting = false;
       if (!mounted) return;
       showAppSnackBar(
         context,
@@ -494,6 +531,12 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_gone)
+                const ErrorBanner(
+                  message:
+                      'This song was deleted or you no longer have access. '
+                      'What you typed cannot be saved: copy what you need.',
+                ),
               _header(song, activeTab),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -586,8 +629,8 @@ Song applyEditorResult(
     sections: encoded(result.sections) == encoded(opened.sections)
         ? null
         : result.sections,
-    title: changed(text(result.title), opened.title),
-    artist: changed(text(result.artist), opened.artist),
+    title: changed(text(result.title), text(opened.title)),
+    artist: changed(text(result.artist), text(opened.artist)),
     ourKey: changed(result.ourKey, opened.ourKey) ?? latest.ourKey,
     ourBPM:
         changed(result.ourBpm, opened.ourBPM ?? opened.originalBPM) ??
