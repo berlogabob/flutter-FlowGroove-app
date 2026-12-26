@@ -30,6 +30,10 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
   List<CanonicalSong> _results = const [];
   bool _loading = false;
   bool _searched = false;
+  String? _error;
+
+  /// Only the answer to the latest text may change the list.
+  int _request = 0;
   final _importing = <String>{};
   final _imported = <String>{};
 
@@ -41,16 +45,20 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
   }
 
   void _onQueryChanged(String q) {
+    _request++;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () => _search(q));
   }
 
   Future<void> _search(String q) async {
+    final request = ++_request;
     final query = q.trim();
     if (query.length < 2) {
       setState(() {
         _results = const [];
+        _loading = false;
         _searched = false;
+        _error = null;
       });
       return;
     }
@@ -58,23 +66,25 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
     try {
       final repo = ref.read(canonicalSongRepositoryProvider);
       final results = await repo.search(query: query);
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _results = results;
         _loading = false;
         _searched = true;
+        _error = null;
       });
     } catch (e, stack) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      showAppSnackBar(
-        context,
-        userMessage(
+      if (!mounted || request != _request) return;
+      setState(() {
+        _results = const [];
+        _loading = false;
+        _searched = true;
+        _error = userMessage(
           e,
           what: 'Could not search the catalog.',
           stackTrace: stack,
-        ),
-      );
+        );
+      });
     }
   }
 
@@ -143,6 +153,13 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
         hint:
             'Search songs other FlowGroove users have added, and copy one '
             'into your library — key, BPM and structure included.',
+      );
+    }
+    if (_error != null && !_loading) {
+      return EmptyState(
+        icon: Icons.error_outline,
+        message: 'Search failed',
+        hint: _error,
       );
     }
     if (_results.isEmpty && !_loading) {
