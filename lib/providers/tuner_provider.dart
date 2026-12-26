@@ -18,7 +18,9 @@ import '../services/analytics_service.dart';
 import '../services/audio/pitch_analysis.dart';
 import '../services/audio/pitch_detector.dart';
 import '../services/audio/tone_generator.dart';
+import '../services/save_state.dart';
 import '../services/tuner_preferences.dart';
+import '../utils/snackbar.dart';
 
 enum TunerMode { generate, listen }
 
@@ -922,6 +924,11 @@ class TunerNotifier extends Notifier<TunerState> {
       for (final preset in _customPresetsById.values)
         if (preset.scope != TunerPresetScope.local && gone(preset)) preset.id,
     };
+    _removePresets(ids);
+  }
+
+  /// Takes these presets out of the list, and out of the selection.
+  void _removePresets(Set<String> ids) {
     if (ids.isEmpty) return;
     ids.forEach(_customPresetsById.remove);
     final selectionGone = ids.contains(state.selectedTuning?.id);
@@ -951,10 +958,12 @@ class TunerNotifier extends Notifier<TunerState> {
     final uid = _presetsUid;
     // A preset saved while the answer is on its way is not in that answer.
     final known = _customPresetsById.keys.toSet();
+    final failed = <TunerPresetScope>{};
     try {
       final presets = await _presetRepository.loadSynced(
         bandId: bandId,
         songId: songId,
+        onFailed: failed.add,
       );
       if (!ref.mounted || uid != _presetsUid) return;
       final loaded = {for (final preset in presets) preset.id};
@@ -962,6 +971,7 @@ class TunerNotifier extends Notifier<TunerState> {
         (preset) =>
             known.contains(preset.id) &&
             !loaded.contains(preset.id) &&
+            !failed.contains(preset.scope) &&
             switch (preset.scope) {
               TunerPresetScope.band => preset.bandId == bandId,
               TunerPresetScope.song => preset.songId == songId,
@@ -1126,7 +1136,26 @@ class TunerNotifier extends Notifier<TunerState> {
       updatedAt: now,
     );
     _requirePresetAuthority(preset);
-    await _presetRepository.save(preset);
+    if (uid == null) {
+      await _presetRepository.save(preset);
+    } else {
+      final repository = _presetRepository;
+      final result = await ref
+          .read(savesProvider.notifier)
+          .save(
+            account: uid,
+            id: preset.id,
+            what: 'Tuning "${preset.name}"',
+            text: '${preset.name}: ${tuning.notes.join(' ')}',
+            write: () => repository.save(preset),
+          );
+      if (result.state == SaveState.notSaved) {
+        Error.throwWithStackTrace(result.error!, result.stackTrace!);
+      }
+      if (result.state == SaveState.onThisPhone) {
+        showGlobalSnackBar(result.message);
+      }
+    }
     if (!ref.mounted) return;
     if (uid != null && _syncedPresetUid() != uid) {
       throw StateError('Account changed while saving the preset');
@@ -1167,22 +1196,29 @@ class TunerNotifier extends Notifier<TunerState> {
       final uid = preset.scope == TunerPresetScope.local
           ? null
           : _syncedPresetUid();
-      await _presetRepository.delete(preset);
+      final write = _presetRepository.delete(preset);
+      // Offline the delete is never answered: it stays queued on the phone.
+      await awaitServerAck(
+        write,
+        onLate: (error, _) {
+          if (error == null) return;
+          showGlobalSnackBar(
+            'The tuning "${preset.name}" was not deleted.',
+            error: true,
+          );
+          if (!ref.mounted) return;
+          unawaited(
+            loadContextPresets(bandId: preset.bandId, songId: preset.songId),
+          );
+        },
+      );
       if (!ref.mounted) return;
       if (uid != null && _syncedPresetUid() != uid) {
         throw StateError('Account changed while deleting the preset');
       }
       _requirePresetAuthority(preset);
     }
-    _customPresetsById.remove(tuningId);
-    state = state.copyWith(
-      customTunings: state.customTunings
-          .where((value) => value.id != tuningId)
-          .toList(),
-      customTuningScopes: Map<String, TunerPresetScope>.from(
-        state.customTuningScopes,
-      )..remove(tuningId),
-    );
+    _removePresets({tuningId});
   }
 
   void toggleStageModeEnabled() {

@@ -33,12 +33,18 @@ class _Presets extends TunerPresetRepository {
   bool fail = false;
   Completer<void>? pending;
   Completer<void>? loading;
+  Set<TunerPresetScope> failed = {};
   @override
   Future<List<TunerPreset>> loadLocal() async => [];
   @override
-  Future<List<TunerPreset>> loadSynced({String? bandId, String? songId}) async {
+  Future<List<TunerPreset>> loadSynced({
+    String? bandId,
+    String? songId,
+    void Function(TunerPresetScope scope)? onFailed,
+  }) async {
     final result = loaded;
     await loading?.future;
+    failed.forEach((scope) => onFailed?.call(scope));
     return result;
   }
 
@@ -342,6 +348,52 @@ void main() {
     expect(container.read(tunerProvider).customTunings.single.id, 'test');
   });
 
+  testWidgets('a save and a delete that get no answer end in time', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = _Presets()..pending = Completer();
+    final auth = MockFirebaseAuth();
+    final user = MockUser();
+    when(user.uid).thenReturn('u1');
+    when(auth.currentUser).thenReturn(user);
+    final container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        appUserProvider.overrideWith(
+          () => _Identity(
+            AsyncValue.data(AppUser(uid: 'u1', createdAt: DateTime(2026))),
+          ),
+        ),
+        tunerProvider.overrideWith(
+          () => TunerNotifier(presetRepository: repository),
+        ),
+      ],
+    );
+    final notifier = container.read(tunerProvider.notifier);
+
+    var saved = false;
+    unawaited(
+      notifier
+          .addCustomTuning(
+            const Tuning(id: 'test', name: 'Test', notes: ['E2']),
+            scope: TunerPresetScope.account,
+          )
+          .then((_) => saved = true),
+    );
+    await tester.pump(const Duration(seconds: 11));
+    expect(saved, isTrue);
+
+    var deleted = false;
+    unawaited(notifier.removeCustomTuning('test').then((_) => deleted = true));
+    await tester.pump(const Duration(seconds: 11));
+    expect(deleted, isTrue);
+    expect(container.read(tunerProvider).customTunings, isEmpty);
+
+    container.dispose();
+    await tester.pumpAndSettle();
+  });
+
   group('Preset write authority', () {
     late _Presets repository;
     late _Identity identity;
@@ -512,6 +564,47 @@ void main() {
         },
       );
     }
+
+    TunerPreset synced(TunerPresetScope scope) => TunerPreset(
+      id: tuning.id,
+      name: tuning.name,
+      instrumentType: InstrumentType.custom,
+      tuningNotes: [],
+      scope: scope,
+      ownerId: 'u1',
+      songId: scope == TunerPresetScope.song ? 's1' : null,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    test('a tuning whose question failed stays in the list', () async {
+      repository.loaded = [synced(TunerPresetScope.song)];
+      await notifier.loadContextPresets(songId: 's1');
+
+      repository
+        ..loaded = []
+        ..failed = {TunerPresetScope.song};
+      await notifier.loadContextPresets(songId: 's1');
+
+      expect(container.read(tunerProvider).customTunings.single.id, tuning.id);
+    });
+
+    test('deleting the chosen tuning falls back to the standard one', () async {
+      await _loaded(container);
+      await notifier.addCustomTuning(tuning);
+      notifier.selectTuning(tuning);
+
+      await notifier.removeCustomTuning(tuning.id);
+
+      expect(container.read(tunerProvider).selectedTuning?.id, 'standard');
+    });
+
+    test('a song linked to the removed sitar tuning still finds it', () async {
+      await _loaded(container);
+
+      expect(notifier.selectPresetById('sitar:standard_sitar'), isTrue);
+      expect(container.read(tunerProvider).selectedInstrument?.id, 'sitar');
+    });
 
     test(
       'band authority uses live arrays and rejects retained loading/error',

@@ -86,6 +86,7 @@ class _Presets extends TunerPresetRepository {
   Future<List<TunerPreset>> loadSynced({
     String? bandId,
     String? songId,
+    void Function(TunerPresetScope scope)? onFailed,
   }) async => [
     TunerPreset(
       id: owner,

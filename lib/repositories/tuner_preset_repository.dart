@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/tuner_preset.dart';
@@ -26,30 +27,50 @@ class TunerPresetRepository {
   Future<List<TunerPreset>> loadLocal() async {
     final preferences = await SharedPreferences.getInstance();
     final encoded = preferences.getStringList(_localPresetsKey) ?? const [];
-    return encoded
-        .map(
-          (value) => TunerPreset.fromJson(
-            Map<String, dynamic>.from(jsonDecode(value) as Map),
-          ),
-        )
-        .toList();
+    return [for (final value in encoded) ?_decodeLocal(value)];
+  }
+
+  TunerPreset? _decodeLocal(String value) {
+    try {
+      return _decode(Map<String, dynamic>.from(jsonDecode(value) as Map));
+    } catch (error) {
+      debugPrint('Skipping a damaged tuner preset: $error');
+      return null;
+    }
+  }
+
+  TunerPreset? _decode(Map<String, dynamic> data) {
+    try {
+      return TunerPreset.fromJson(data);
+    } catch (error) {
+      debugPrint('Skipping a damaged tuner preset: $error');
+      return null;
+    }
+  }
+
+  /// Puts [preset] in the place of [id], or takes [id] out. Entries that do not
+  /// decode are written back as they are.
+  Future<void> _writeLocal(String id, TunerPreset? preset) async {
+    final preferences = await SharedPreferences.getInstance();
+    final stored = preferences.getStringList(_localPresetsKey) ?? const [];
+    var added = preset == null;
+    final result = <String>[];
+    for (final value in stored) {
+      if (_decodeLocal(value)?.id != id) {
+        result.add(value);
+      } else if (!added) {
+        result.add(jsonEncode(preset!.toJson()));
+        added = true;
+      }
+    }
+    if (!added) result.add(jsonEncode(preset!.toJson()));
+    await preferences.setStringList(_localPresetsKey, result);
   }
 
   Future<void> save(TunerPreset preset) async {
     _validate(preset);
     if (preset.scope == TunerPresetScope.local) {
-      final presets = await loadLocal();
-      final index = presets.indexWhere((value) => value.id == preset.id);
-      if (index < 0) {
-        presets.add(preset);
-      } else {
-        presets[index] = preset;
-      }
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setStringList(
-        _localPresetsKey,
-        presets.map((value) => jsonEncode(value.toJson())).toList(),
-      );
+      await _writeLocal(preset.id, preset);
       return;
     }
 
@@ -67,13 +88,7 @@ class TunerPresetRepository {
 
   Future<void> delete(TunerPreset preset) async {
     if (preset.scope == TunerPresetScope.local) {
-      final presets = await loadLocal()
-        ..removeWhere((value) => value.id == preset.id);
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setStringList(
-        _localPresetsKey,
-        presets.map((value) => jsonEncode(value.toJson())).toList(),
-      );
+      await _writeLocal(preset.id, null);
       return;
     }
     if (!_hasFirebase) {
@@ -82,68 +97,49 @@ class TunerPresetRepository {
     await _firestore.collection('tunerPresets').doc(preset.id).delete();
   }
 
-  Future<List<TunerPreset>> loadSynced({String? bandId, String? songId}) async {
+  Future<List<TunerPreset>> loadSynced({
+    String? bandId,
+    String? songId,
+    void Function(TunerPresetScope scope)? onFailed,
+  }) async {
     if (!_hasFirebase) return const [];
     final uid = _auth.currentUser?.uid;
     if (uid == null) return const [];
-    final queries = <Future<QuerySnapshot<Map<String, dynamic>>>>[
-      _firestore
-          .collection('tunerPresets')
-          .where('ownerId', isEqualTo: uid)
-          .where('scope', isEqualTo: TunerPresetScope.account.name)
-          .get(),
-      if (bandId != null)
-        _firestore
+    // Each question names what the rules check, and fails on its own.
+    Future<List<TunerPreset>> query(
+      TunerPresetScope scope,
+      Map<String, String> filters,
+    ) async {
+      try {
+        Query<Map<String, dynamic>> query = _firestore
             .collection('tunerPresets')
-            .where('bandId', isEqualTo: bandId)
-            .where('scope', isEqualTo: TunerPresetScope.band.name)
-            .get(),
-      if (songId != null)
-        _firestore
-            .collection('tunerPresets')
-            .where('songId', isEqualTo: songId)
-            .where('scope', isEqualTo: TunerPresetScope.song.name)
-            .get(),
-    ];
-    final snapshots = await Future.wait(queries);
-    final byId = <String, TunerPreset>{};
-    for (final snapshot in snapshots) {
-      for (final document in snapshot.docs) {
-        final preset = TunerPreset.fromJson(document.data());
-        byId[preset.id] = preset;
+            .where('scope', isEqualTo: scope.name);
+        for (final MapEntry(:key, :value) in filters.entries) {
+          query = query.where(key, isEqualTo: value);
+        }
+        final snapshot = await query.get();
+        return [
+          for (final document in snapshot.docs) ?_decode(document.data()),
+        ];
+      } catch (error) {
+        debugPrint('Unable to load ${scope.name} tuner presets: $error');
+        onFailed?.call(scope);
+        return const [];
       }
     }
-    return byId.values.toList();
-  }
 
-  Stream<List<TunerPreset>> watchAccountPresets() {
-    if (!_hasFirebase) return Stream.value(const []);
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) return Stream.value(const []);
-    return _firestore
-        .collection('tunerPresets')
-        .where('ownerId', isEqualTo: uid)
-        .where('scope', isEqualTo: TunerPresetScope.account.name)
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map((document) => TunerPreset.fromJson(document.data()))
-              .toList(),
-        );
-  }
-
-  Stream<List<TunerPreset>> watchBandPresets(String bandId) {
-    if (!_hasFirebase) return Stream.value(const []);
-    return _firestore
-        .collection('tunerPresets')
-        .where('bandId', isEqualTo: bandId)
-        .where('scope', isEqualTo: TunerPresetScope.band.name)
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map((document) => TunerPreset.fromJson(document.data()))
-              .toList(),
-        );
+    final answers = await Future.wait([
+      query(TunerPresetScope.account, {'ownerId': uid}),
+      if (bandId != null) query(TunerPresetScope.band, {'bandId': bandId}),
+      if (songId != null)
+        query(TunerPresetScope.song, {'songId': songId, 'ownerId': uid}),
+      if (songId != null && bandId != null)
+        query(TunerPresetScope.song, {'songId': songId, 'bandId': bandId}),
+    ]);
+    return {
+      for (final answer in answers)
+        for (final preset in answer) preset.id: preset,
+    }.values.toList();
   }
 
   void _validate(TunerPreset preset) {
