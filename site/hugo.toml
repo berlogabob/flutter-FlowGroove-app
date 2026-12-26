@@ -85,14 +85,14 @@ Auto BPM & key detection. Works offline. Stage-ready dark mode. **Free for indie
   # Label (top bar)
   [params.label]
     text = "FlowGroove"
-    icon = "images/favicon.svg"
+    icon = "landing/flowgroove-favicon.svg"
     iconHeight = 24
 
   # Assets — disable what we don't need
   [params.assets]
     disableHLJS = true
     disableFingerprinting = false
-    favicon = "images/favicon.svg"
+    favicon = "landing/flowgroove-favicon.svg"
     favicon16x16 = "favicon-16x16.png"
     favicon32x32 = "favicon-32x32.png"
     apple_touch_icon = "apple-touch-icon.png"

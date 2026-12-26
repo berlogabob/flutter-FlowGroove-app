@@ -48,6 +48,17 @@ for file in root.rglob('*.html'):
             if reference.startswith('/') and (key == 'src' or tag == 'link' and attrs.get('rel') in ('stylesheet', 'icon', 'apple-touch-icon')):
                 errors.append(f'{relative}: root-absolute asset: {reference}')
 
+# llms.txt is plain text, so the loop above does not see its links.
+for link in re.findall(r'\((' + re.escape(base) + r'[^)]*)\)', (root / 'llms.txt').read_text()):
+    if not (root / urlsplit(link).path[len(base_url.path):] / 'index.html').is_file():
+        errors.append(f'llms.txt: dead link: {link}')
+# The app opens the invite screen only on /join; /main/join-band is a login page for a new visitor.
+if '/#/main/join-band' in (root / 'join/index.html').read_text():
+    errors.append('join/index.html: does not forward to the invite screen')
+for file in (*root.rglob('*.html'), root / 'index.xml'):
+    if re.search(r'\b0001-01-01|Jan 0001', file.read_text()):
+        errors.append(f'{file.relative_to(root)}: a date of the year 1')
+
 # Nothing is requested from the statistics services before the visitor says "Yes".
 consent_harness = """
 const assert = require('node:assert/strict');

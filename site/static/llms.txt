@@ -25,11 +25,10 @@ builds it and Ko-fi tips keep the servers running.
 - [Profile](https://flowgroove.app/wiki/profile/): account and personal settings
 
 ## Devlog (selected posts)
-- [Free is a feature](https://flowgroove.app/blog/free-is-a-feature/): why the core stays free
-- [Real-time sync on bad WiFi](https://flowgroove.app/blog/real-time-sync-on-bad-wifi/): how sync survives flaky venues
-- [Concert mode](https://flowgroove.app/blog/concert-mode/): designing the on-stage view
-- [The demo account that's actually real](https://flowgroove.app/blog/the-demo-account-thats-actually-real/): try it without signing up
-- [One codebase, three screens](https://flowgroove.app/blog/one-codebase-three-screens/): one Flutter build for web, iOS, Android
+- [Why I built FlowGroove](https://flowgroove.app/blog/post-001-why-i-built-flowgroove/): ten years of rehearsal chaos
+- [5 problems cover bands face](https://flowgroove.app/blog/post-002-5-problems-cover-bands-face/): and what the app does about each
+- [In-app help that follows the screen](https://flowgroove.app/blog/in-app-help-that-follows-the-screen-you-re-on/): one source for help and wiki
+- [2nd place on TinyLaunch](https://flowgroove.app/blog/second-place-on-tinylaunch/): what a launch taught a solo developer
 - [All posts](https://flowgroove.app/blog/)
 
 ## Try it / contact

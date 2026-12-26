@@ -247,7 +247,9 @@ hugo-build-prod:
 	@echo "╚═══════════════════════════════════════════════════════════╝"
 	@echo ""
 	@./scripts/fetch-roadmap.sh || echo "⚠️  roadmap refresh skipped"
-	@cd site && hugo --minify --baseURL "https://flowgroove.app/"
+	@cd site && hugo --minify --cleanDestinationDir --baseURL "https://flowgroove.app/"
+	@python3 site/scripts/check-flowgroove.py site/public
+	@node site/scripts/test-flowgroove.cjs
 	@echo "✅ Hugo production build complete"
 	@echo ""
 
