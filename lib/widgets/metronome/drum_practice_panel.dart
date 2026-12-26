@@ -422,13 +422,13 @@ class _DrumPracticePanelState extends ConsumerState<DrumPracticePanel> {
                 onToggleMute: _practice.toggleMute,
                 onToggleSolo: _practice.toggleSolo,
               ),
-            if (_error != null)
+            if (_error ?? state.error case final message?)
               Padding(
                 padding: const EdgeInsets.only(bottom: MonoPulseSpacing.sm),
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    _error!,
+                    message,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),

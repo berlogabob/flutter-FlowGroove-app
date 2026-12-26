@@ -13,6 +13,7 @@ import '../../../providers/permissions_provider.dart';
 import '../../../services/analytics_service.dart';
 import '../../../services/audio/midi/drum_map.dart';
 import '../../../theme/mono_pulse_theme.dart';
+import '../../../utils/snackbar.dart';
 import '../../../utils/user_message.dart';
 import '../../../widgets/custom_text_field.dart';
 
@@ -213,6 +214,9 @@ class _DrumGridEditorState extends ConsumerState<DrumGridEditor> {
     final currentStep = ref.watch(
       drumPracticeProvider.select((s) => s.currentStep),
     );
+    ref.listen(drumPracticeProvider.select((s) => s.error), (_, error) {
+      if (error != null) showAppSnackBar(context, error);
+    });
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
