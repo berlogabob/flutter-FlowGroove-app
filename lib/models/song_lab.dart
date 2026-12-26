@@ -48,9 +48,15 @@ enum SongTaskStatus {
   );
 }
 
+/// A stored name this build does not know (a newer app wrote it), kept so
+/// that saving the item again does not change it.
+String? _unknownName(List<Enum> known, String? v) =>
+    known.any((e) => e.name == v) ? null : v;
+
 DateTime _parseDate(dynamic v) =>
     v is String ? (DateTime.tryParse(v) ?? DateTime.now()) : DateTime.now();
-DateTime? _parseDateOrNull(dynamic v) => v is String ? DateTime.tryParse(v) : null;
+DateTime? _parseDateOrNull(dynamic v) =>
+    v is String ? DateTime.tryParse(v) : null;
 
 MidiSongMeta? _parseMidiSong(Object? v) {
   if (v is! Map<String, dynamic>) return null;
@@ -72,6 +78,7 @@ class SongLabEntry {
     required this.authorId,
     required this.createdAt,
     required this.updatedAt,
+    this.rawType,
     this.bandId,
     this.title,
     this.body,
@@ -95,6 +102,7 @@ class SongLabEntry {
     songId: json['songId'] as String? ?? '',
     bandId: json['bandId'] as String?,
     type: LabEntryType.parse(json['type'] as String?),
+    rawType: _unknownName(LabEntryType.values, json['type'] as String?),
     title: json['title'] as String?,
     body: json['body'] as String?,
     sectionId: json['sectionId'] as String?,
@@ -123,6 +131,7 @@ class SongLabEntry {
     notes:
         (json['notes'] as List?)
             ?.whereType<Map<String, dynamic>>()
+            .where((n) => n['ms'] is num && n['text'] is String)
             .map(
               (n) => (ms: (n['ms'] as num).toInt(), text: n['text'] as String),
             )
@@ -142,6 +151,9 @@ class SongLabEntry {
   /// Duplicated on band-song entries for band-wide collection-group queries.
   final String? bandId;
   final LabEntryType type;
+
+  /// The stored type when it is not one of [LabEntryType]; [type] is then note.
+  final String? rawType;
   final String? title;
   final String? body;
 
@@ -190,7 +202,7 @@ class SongLabEntry {
     'id': id,
     'songId': songId,
     if (bandId != null) 'bandId': bandId,
-    'type': type.name,
+    'type': rawType ?? type.name,
     if (title != null) 'title': title,
     if (body != null) 'body': body,
     if (sectionId != null) 'sectionId': sectionId,
@@ -235,6 +247,7 @@ class SongLabEntry {
     songId: songId,
     bandId: bandId,
     type: type,
+    rawType: rawType,
     title: title ?? this.title,
     body: body ?? this.body,
     sectionId: sectionId,
@@ -266,6 +279,7 @@ class SongTask {
     this.bandId,
     this.assignedToUserId,
     this.status = SongTaskStatus.todo,
+    this.rawStatus,
     this.sectionId,
     this.dueAt,
     this.priority = 0,
@@ -278,6 +292,7 @@ class SongTask {
     assignedToUserId: json['assignedToUserId'] as String?,
     title: json['title'] as String? ?? '',
     status: SongTaskStatus.parse(json['status'] as String?),
+    rawStatus: _unknownName(SongTaskStatus.values, json['status'] as String?),
     sectionId: json['sectionId'] as String?,
     dueAt: _parseDateOrNull(json['dueAt']),
     priority: (json['priority'] as num?)?.toInt() ?? 0,
@@ -291,6 +306,9 @@ class SongTask {
   final String? assignedToUserId;
   final String title;
   final SongTaskStatus status;
+
+  /// The stored status when it is not one of [SongTaskStatus].
+  final String? rawStatus;
   final String? sectionId;
   final DateTime? dueAt;
   final int priority;
@@ -308,7 +326,7 @@ class SongTask {
     if (bandId != null) 'bandId': bandId,
     if (assignedToUserId != null) 'assignedToUserId': assignedToUserId,
     'title': title,
-    'status': status.name,
+    'status': rawStatus ?? status.name,
     if (sectionId != null) 'sectionId': sectionId,
     if (dueAt != null) 'dueAt': dueAt!.toIso8601String(),
     'priority': priority,
@@ -328,6 +346,7 @@ class SongTask {
     assignedToUserId: assignedToUserId ?? this.assignedToUserId,
     title: title ?? this.title,
     status: status ?? this.status,
+    rawStatus: status == null ? rawStatus : null,
     sectionId: sectionId,
     dueAt: dueAt ?? this.dueAt,
     priority: priority,

@@ -22,6 +22,7 @@ import '../../repositories/firestore_lab_repository.dart';
 import '../../services/audio/midi/midi_song_meta_builder.dart';
 import '../../services/audio/midi/note_edit.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/confirmed_write.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../app_badge.dart';
@@ -100,7 +101,9 @@ class _LaunchpadViewState extends ConsumerState<LaunchpadView> {
     _saveDebounce!.cancel();
     _saveDebounce = null;
     final repo = ref.read(labRepositoryProvider);
-    unawaited(_edits.save(repo, _working, bandId: _working.bandId));
+    unawaited(
+      awaitServerAck(_edits.save(repo, _working, bandId: _working.bandId)),
+    );
   }
 
   Future<void> _reRender(SongLabEntry updated) async {

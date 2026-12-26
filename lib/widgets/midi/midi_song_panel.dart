@@ -8,6 +8,7 @@ import '../../providers/data/midi_song_practice_provider.dart';
 import '../../providers/permissions_provider.dart';
 import '../../repositories/firestore_lab_repository.dart';
 import '../../theme/mono_pulse_theme.dart';
+import '../../utils/confirmed_write.dart';
 
 // Load once per sheet entry, after the widget tree finishes building.
 final _loadMidiSongProvider = FutureProvider.autoDispose
@@ -25,7 +26,9 @@ final _loadMidiSongProvider = FutureProvider.autoDispose
               : ref.read(canEditBandProvider(bandId));
           if (!canEdit) return;
           final repo = ref.read(labRepositoryProvider);
-          await edits.save(repo, _withMix(entry, updated), bandId: bandId);
+          await awaitServerAck(
+            edits.save(repo, _withMix(entry, updated), bandId: bandId),
+          );
         },
       );
     });

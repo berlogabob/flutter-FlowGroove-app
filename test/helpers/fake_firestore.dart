@@ -65,6 +65,10 @@ class _Collection extends Fake implements CollectionReference<_Json> {
   DocumentReference<_Json> doc([String? path]) =>
       _Doc(db, '${this.path}/${path ?? 'auto-${db._nextId++}'}');
 
+  /// The order is the one the documents were stored in.
+  @override
+  Query<_Json> orderBy(Object field, {bool descending = false}) => this;
+
   /// Only used by the repository to look documents up by id; the caller picks
   /// what it needs from the result.
   @override
@@ -225,8 +229,9 @@ class _Batch extends Fake implements WriteBatch {
       _writes.add(() => (document as _Doc).write(data as _Json, options));
 
   @override
-  void update<T>(DocumentReference<T> document, T data) =>
-      _writes.add(() => (document as _Doc).change(data as _Json));
+  void update<T>(DocumentReference<T> document, T data) => _writes.add(
+    () => (document as _Doc).change(data as Map<Object, Object?>),
+  );
 
   @override
   Future<void> commit() {

@@ -44,6 +44,31 @@ void main() {
       expect(SongTaskStatus.parse('later'), SongTaskStatus.todo);
     });
 
+    test('a type or status from a newer app survives an edit', () {
+      final entry = SongLabEntry.fromJson({'id': 'e', 'type': 'hologram'});
+      expect(entry.type, LabEntryType.note);
+      expect(entry.copyWith(title: 'Renamed').toJson()['type'], 'hologram');
+
+      final task = SongTask.fromJson({'id': 't', 'status': 'later'});
+      expect(task.copyWith(title: 'Renamed').toJson()['status'], 'later');
+      expect(
+        task.copyWith(status: SongTaskStatus.done).toJson()['status'],
+        'done',
+      );
+    });
+
+    test('a damaged note on a recording is left out', () {
+      final entry = SongLabEntry.fromJson({
+        'id': 'e',
+        'notes': [
+          {'ms': 5},
+          {'text': 'no time'},
+          {'ms': 7, 'text': 'good'},
+        ],
+      });
+      expect(entry.notes, [(ms: 7, text: 'good')]);
+    });
+
     test('SongTask round-trips and knows openness', () {
       final task = SongTask(
         id: 't1',

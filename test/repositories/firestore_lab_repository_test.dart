@@ -54,6 +54,9 @@ class _PendingDeletes extends PendingStorageDeletes {
   Future<void> enqueue(String url) async => calls.add(url);
 
   @override
+  Future<void> cancel(String url) async => calls.remove(url);
+
+  @override
   Future<void> flushAfter(String url, Duration grace) async =>
       calls.add((url, grace));
 }
@@ -162,9 +165,8 @@ void main() {
     when(doc.get(any)).thenAnswer((_) async => snapshot);
     when(snapshot.metadata).thenReturn(_Metadata());
     when(snapshot.exists).thenReturn(true);
-    when(
-      snapshot.data(),
-    ).thenReturn({'id': 'entry', 'songId': 'song', 'type': 'recording'});
+    when(snapshot.data())
+        .thenReturn({'id': 'entry', 'songId': 'song', 'type': 'recording'});
 
     final entry = await repository.readEntryFromServer(
       'song',
@@ -248,12 +250,10 @@ void main() {
       matches = MockQuerySnapshot<Map<String, dynamic>>();
       confirmed = MockDocumentSnapshot<Map<String, dynamic>>();
       when(firestore.collectionGroup('labEntries')).thenReturn(collection);
-      when(
-        collection.where('attachmentIds', arrayContains: url),
-      ).thenReturn(collection);
-      when(
-        collection.where('midiSong.fileUrl', isEqualTo: url),
-      ).thenReturn(collection);
+      when(collection.where('attachmentIds', arrayContains: url))
+          .thenReturn(collection);
+      when(collection.where('midiSong.fileUrl', isEqualTo: url))
+          .thenReturn(collection);
       when(collection.get(any)).thenAnswer((_) async => matches);
       when(matches.metadata).thenReturn(_Metadata());
       when(matches.docs).thenReturn([]);
@@ -264,9 +264,8 @@ void main() {
 
     test('server absence permits cleanup', () async {
       expect(await repository.isStorageUrlReferenced(url), isFalse);
-      final options = verify(
-        collection.get(captureAny),
-      ).captured.cast<GetOptions>();
+      final options = verify(collection.get(captureAny)).captured
+          .cast<GetOptions>();
       expect(options, hasLength(2));
       expect(options.every((o) => o.source == Source.server), isTrue);
     });
@@ -299,9 +298,8 @@ void main() {
     });
 
     test('query failure cannot authorize deletion', () async {
-      when(
-        collection.get(any),
-      ).thenAnswer((_) async => throw StateError('denied'));
+      when(collection.get(any))
+          .thenAnswer((_) async => throw StateError('denied'));
       await expectLater(
         repository.isStorageUrlReferenced(url),
         throwsStateError,
@@ -386,7 +384,8 @@ void main() {
 
     final result = repository.deleteEntry('song', 'entry', bandId: 'band');
     await started.future;
-    expect(pending.calls, isEmpty);
+    // Queued for the sweep, not deleted yet.
+    expect(pending.calls, [url]);
 
     deletion.complete();
     await result;

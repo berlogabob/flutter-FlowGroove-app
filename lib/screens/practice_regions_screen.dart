@@ -27,6 +27,7 @@ import '../providers/data/metronome_provider.dart';
 import '../providers/permissions_provider.dart';
 import '../providers/practice_stats_provider.dart';
 import '../repositories/firestore_lab_repository.dart';
+import '../repositories/firestore_timeout.dart';
 import '../repositories/metronome_session_repository.dart';
 import '../services/audio/audio_analysis.dart';
 import '../services/audio/audio_file_cache.dart';
@@ -38,6 +39,7 @@ import '../services/audio/song_peaks.dart';
 import '../services/audio/song_structure.dart' show SongStructure;
 import '../theme/mono_pulse_theme.dart';
 import '../utils/play_mode.dart';
+import '../utils/confirmed_write.dart';
 import '../utils/snackbar.dart';
 import '../utils/user_message.dart';
 import '../widgets/app_sheet.dart';
@@ -526,7 +528,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
     if (!requireSuccess) setState(() => _entry = updated);
     try {
       // Only this edit: a band mate may have the same recording open.
-      await _edits.save(_lab, updated, bandId: widget.bandId);
+      final write = _edits.save(_lab, updated, bandId: widget.bandId);
+      // Still queued is not "Couldn't save".
+      if (requireSuccess) {
+        await write;
+      } else {
+        await awaitServerAck(write);
+      }
       if (requireSuccess && mounted) {
         setState(() {
           if (_url != updated.attachmentIds.firstOrNull) _mapCandidate = null;

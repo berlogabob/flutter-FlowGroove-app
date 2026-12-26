@@ -383,6 +383,7 @@ SongLabEntry linkedEntry(
   songId: songId,
   bandId: bandId,
   type: idea.type,
+  rawType: idea.rawType,
   title: idea.title,
   body: idea.body,
   sectionId: idea.sectionId,

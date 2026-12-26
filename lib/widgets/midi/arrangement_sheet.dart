@@ -10,6 +10,7 @@ import '../../providers/permissions_provider.dart';
 import '../../services/audio/midi/midi_song_facts.dart';
 import '../../theme/mono_pulse_theme.dart';
 import '../../utils/split_bars.dart';
+import '../../utils/confirmed_write.dart';
 import '../../utils/user_message.dart';
 import '../app_dropdown_field.dart';
 import '../../widgets/field_label.dart';
@@ -67,7 +68,9 @@ class _ArrangementSheetState extends ConsumerState<ArrangementSheet> {
     );
     try {
       final repo = ref.read(labRepositoryProvider);
-      await repo.saveChanges(widget.entry, updated, bandId: _bandId);
+      await awaitServerAck(
+        repo.saveChanges(widget.entry, updated, bandId: _bandId),
+      );
       if (mounted) Navigator.of(context).pop(updated);
     } catch (error, stack) {
       if (!mounted) return;

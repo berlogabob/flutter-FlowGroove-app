@@ -320,7 +320,9 @@ extension _RecordingFileActions on _PracticeRegionsScreenState {
       if (!mounted) return;
       showAppSnackBar(context, 'Split — the rest is a new recording');
     } catch (e, stack) {
-      if (newEntryId != null) {
+      // A queued first half still needs the second half, so keep that one.
+      final firstQueued = e is WriteStillWaiting && unused.length == 2;
+      if (newEntryId != null && !firstQueued) {
         // Not awaited: without a connection the delete is queued.
         unawaited(
           lab
