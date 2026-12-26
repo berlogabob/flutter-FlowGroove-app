@@ -87,7 +87,7 @@ functions/migration-reports/
 /dev/integration_tests/**/xcuserdata
 /dev/integration_tests/**/Pods
 /packages/flutter/coverage/
-version
+/version
 analysis_benchmark.json
 
 # packages file containing multi-root paths
@@ -183,7 +183,8 @@ app.*.symbols
 !**/ios/**/default.pbxuser
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
-!/dev/ci/**/Gemfile.lock.docs-archive/
+!/dev/ci/**/Gemfile.lock
+docs-archive/
 /flutter_metronome_app/
 
 # End of gitignore
@@ -193,11 +194,11 @@ main.dart.js
 flutter.js
 flutter_bootstrap.js
 flutter_service_worker.js
-manifest.json
-version.json
-script.html
+/manifest.json
+/version.json
+/script.html
 canvaskit/
-index.html
+/index.html
 # ...but the bare rule above is for Flutter web build output; Hugo blog pages
 # under docs/ are the GitHub Pages deploy and MUST be tracked, or posts 404.
 !docs/blog/**/index.html
