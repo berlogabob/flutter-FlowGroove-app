@@ -15,7 +15,11 @@ import 'data/backing_transport_provider.dart';
 import 'data/data_providers.dart';
 import 'data/metronome_provider.dart';
 
-final serverClockProvider = Provider<ServerClock>((ref) => ServerClock());
+final serverClockProvider = Provider<ServerClock>((ref) {
+  final clock = ServerClock();
+  ref.onDispose(clock.dispose);
+  return clock;
+});
 
 final liveHostControllerProvider =
     NotifierProvider<LiveHostController, String?>(LiveHostController.new);
@@ -32,6 +36,7 @@ class LiveHostController extends Notifier<String?> {
   bool _hasSetlist = false;
   bool _songDirty = false;
   late ServerClock _clock;
+  bool _clockHeld = false;
   int _offset = 0;
   int _latency = 0;
   int _lastBarWallMs = 0;
@@ -60,6 +65,8 @@ class LiveHostController extends Notifier<String?> {
       if (uid == null) throw UserStateError('Sign in to host a live session');
       final repository = ref.read(liveSessionRepositoryProvider);
       _clock = ref.read(serverClockProvider);
+      _clock.addListener(_onClock);
+      _clockHeld = true;
       _offset = await _clock.offsetMs();
       final prefs = await SharedPreferences.getInstance();
       _latency = LatencyCalibration(prefs: prefs).userOffsetMs;
@@ -171,7 +178,17 @@ class LiveHostController extends Notifier<String?> {
       return id;
     } finally {
       _starting = false;
+      if (ref.mounted && state == null) _releaseClock();
     }
+  }
+
+  /// What is published from now on uses the newest offset; a failed
+  /// measurement keeps the last one.
+  void _onClock() => _offset = _clock.offset ?? _offset;
+
+  void _releaseClock() {
+    if (_clockHeld) _clock.removeListener(_onClock);
+    _clockHeld = false;
   }
 
   LiveTransport _transport() {
@@ -282,6 +299,7 @@ class LiveHostController extends Notifier<String?> {
     _metronomeSub?.close();
     _backingSub = null;
     _metronomeSub = null;
+    _releaseClock();
   }
 }
 

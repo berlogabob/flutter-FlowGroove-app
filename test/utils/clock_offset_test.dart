@@ -22,4 +22,13 @@ void main() {
       expect(() => pickOffset(const []), throwsArgumentError);
     });
   });
+
+  test('steadyClock does not follow a changed wall clock', () {
+    var wall = DateTime(2026, 12, 26, 20);
+    final now = steadyClock(wall: () => wall);
+    final start = now();
+    expect(start, closeTo(wall.millisecondsSinceEpoch, 1000));
+    wall = wall.add(const Duration(hours: 1));
+    expect(now(), inInclusiveRange(start, start + 1000));
+  });
 }

@@ -270,4 +270,50 @@ void main() {
     expect(find.text('Current section'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a clock that cannot be read is said, and it recovers', (
+    tester,
+  ) async {
+    final sessions = StreamController<LiveSession?>();
+    final runtime = MetronomeTestRuntime();
+    addTearDown(() async {
+      await runtime.dispose();
+      await sessions.close();
+    });
+    int? serverMs;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...runtime.overrides,
+          liveSessionProvider('s1').overrideWith((ref) => sessions.stream),
+          serverClockProvider.overrideWithValue(
+            ServerClock(
+              fetchServerMs: () async =>
+                  serverMs ?? (throw StateError('offline')),
+              now: () => _now,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: MonoPulseTheme.theme,
+          home: const LiveFollowScreen(sessionId: 's1'),
+        ),
+      ),
+    );
+    sessions.add(_session(status: 'live', playing: true));
+    await tester.pump(const Duration(milliseconds: 50));
+    final warning = find.textContaining('May be out of time');
+    expect(warning, findsOneWidget);
+    expect(find.textContaining('in 8 bars'), findsOneWidget);
+
+    // Two bars of 2 seconds have passed by the shared clock.
+    serverMs = _now + 4000;
+    await tester.pump(ServerClock.retryAfter);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(warning, findsNothing);
+    expect(find.text('Live · following host'), findsOneWidget);
+    expect(find.textContaining('in 6 bars'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }

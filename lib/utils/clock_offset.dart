@@ -17,13 +17,24 @@ class ClockSample {
 
   /// Round-trip time: the local receive minus the local send.
   int get rttMs => receivedMs - sentMs;
+
+  /// Add this to the local ms to get the server ms.
+  int get offsetMs => serverMs - (sentMs + receivedMs) ~/ 2;
 }
 
-/// Returns the clock offset derived from the sample with the smallest rttMs.
-///
-/// Add the result to the local wall-clock ms to get the server ms.
-int pickOffset(List<ClockSample> samples) {
+/// The sample with the smallest rttMs: its offset is the most exact one.
+ClockSample pickSample(List<ClockSample> samples) {
   if (samples.isEmpty) throw ArgumentError('Clock samples must not be empty');
-  final best = samples.reduce((a, b) => b.rttMs < a.rttMs ? b : a);
-  return best.serverMs - (best.sentMs + best.receivedMs) ~/ 2;
+  return samples.reduce((a, b) => b.rttMs < a.rttMs ? b : a);
+}
+
+/// The offset of [pickSample].
+int pickOffset(List<ClockSample> samples) => pickSample(samples).offsetMs;
+
+/// A clock in ms that starts at the wall clock and from then on only counts:
+/// when the phone corrects its time or the user changes it, it does not jump.
+int Function() steadyClock({DateTime Function() wall = DateTime.now}) {
+  final startMs = wall().millisecondsSinceEpoch;
+  final watch = Stopwatch()..start();
+  return () => startMs + watch.elapsedMilliseconds;
 }
