@@ -1,7 +1,7 @@
 {
   "name": "Performer sheet: Link to band member",
   "page": "Sheets & Dialogs",
-  "source": "lib/screens/setlists/performer_sheet.dart:103",
+  "source": "lib/screens/setlists/performer_sheet.dart:119",
   "slot": 2,
   "modal": "sheet",
   "body": [

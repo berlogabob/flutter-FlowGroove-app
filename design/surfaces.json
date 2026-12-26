@@ -775,70 +775,77 @@
   {
     "key": "create_setlist_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:588",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:591",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/create_setlist_discard_changes.json"
   },
   {
     "key": "create_setlist_screen._pickTime",
     "kind": "system",
-    "source": "lib/screens/setlists/create_setlist_screen.dart:646",
+    "source": "lib/screens/setlists/create_setlist_screen.dart:649",
     "widget": "_pickTime",
     "spec": null
   },
   {
     "key": "event_kit_editor_screen.ShareInventory",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:112",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:123",
     "widget": "ShareInventory",
     "spec": "design/figcraft/specs/event_kit_editor_dialog_l103.json"
   },
   {
     "key": "event_kit_editor_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1460",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:1528",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/event_kit_editor_revoke_share_link.json"
   },
   {
     "key": "event_kit_editor_screen._addToZone",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:206",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:239",
     "widget": "_addToZone",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l154.json"
   },
   {
     "key": "event_kit_editor_screen._addPerson",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:232",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:265",
     "widget": "_addPerson",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l181.json"
   },
   {
     "key": "event_kit_editor_screen._editPerson",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:241",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:274",
     "widget": "_editPerson",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l191.json"
   },
   {
+    "key": "event_kit_editor_screen._share",
+    "kind": "sheet",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:315",
+    "widget": "_share",
+    "spec": null
+  },
+  {
     "key": "event_kit_editor_screen._addRiderItem",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:310",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:347",
     "widget": "_addRiderItem",
     "spec": "design/figcraft/specs/event_kit_editor_sheet_l256.json"
   },
   {
     "key": "event_kit_editor_screen._editBrand",
     "kind": "dialog",
-    "source": "lib/screens/setlists/event_kit_editor_screen.dart:765",
+    "source": "lib/screens/setlists/event_kit_editor_screen.dart:833",
     "widget": "_editBrand",
     "spec": "design/figcraft/specs/event_kit_editor_brand_optional.json"
   },
   {
     "key": "event_share_screen._suggest",
     "kind": "sheet",
-    "source": "lib/screens/setlists/event_share_screen.dart:128",
+    "source": "lib/screens/setlists/event_share_screen.dart:123",
     "widget": "_suggest",
     "spec": "design/figcraft/specs/event_share_sheet_l106.json"
   },
@@ -852,14 +859,14 @@
   {
     "key": "performer_sheet._linkToMember",
     "kind": "sheet",
-    "source": "lib/screens/setlists/performer_sheet.dart:105",
+    "source": "lib/screens/setlists/performer_sheet.dart:119",
     "widget": "_linkToMember",
     "spec": "design/figcraft/specs/performer_sheet_link_to_band_member.json"
   },
   {
     "key": "performer_sheet.AppSheet",
     "kind": "sheet",
-    "source": "lib/screens/setlists/performer_sheet.dart:35",
+    "source": "lib/screens/setlists/performer_sheet.dart:39",
     "widget": "AppSheet",
     "spec": "design/figcraft/specs/performer_sheet_sheet_l32.json"
   },

@@ -439,18 +439,21 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
       members: _bandMembers,
       songNumber: songNumber + 1,
       songTitle: _songsById[item.songId]?.title ?? 'Unavailable song',
+      everySongIds: _selectedItems
+          .where((i) => !i.isBreak)
+          .map((i) => i.performerIds.toSet())
+          .reduce((a, b) => a.intersection(b)),
     );
     if (result == null || !mounted) return;
     setState(() {
       _eventKit = result.kit;
       _selectedItems[index] = item.copyWith(performerIds: result.performerIds);
-      if (result.allSongIds.isNotEmpty) {
-        for (var i = 0; i < _selectedItems.length; i++) {
-          final other = _selectedItems[i];
-          if (other.isBreak) continue;
-          final ids = {...other.performerIds, ...result.allSongIds};
-          _selectedItems[i] = other.copyWith(performerIds: ids.toList());
-        }
+      for (var i = 0; i < _selectedItems.length; i++) {
+        final other = _selectedItems[i];
+        if (other.isBreak) continue;
+        final ids = {...other.performerIds, ...result.allSongIds};
+        if (i != index) ids.removeAll(result.notAllSongIds);
+        _selectedItems[i] = other.copyWith(performerIds: ids.toList());
       }
       _markAsChanged();
     });
