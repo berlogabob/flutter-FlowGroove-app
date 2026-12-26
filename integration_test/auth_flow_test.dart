@@ -145,7 +145,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Wrong email or password. Please try again.'),
+        find.text('Incorrect password. Please try again.'),
         findsOneWidget,
       );
       expect(harness.auth.currentUser, isNull);

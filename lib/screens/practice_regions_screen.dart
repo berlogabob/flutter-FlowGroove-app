@@ -1660,6 +1660,7 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
               ? 'Merged ${selected.length} pads'
               : '${remove ? 'Removed cut' : 'Cut'} at bar $bar',
         ),
+        behavior: SnackBarBehavior.floating,
         persist: false,
         duration: const Duration(seconds: 5),
         action: SnackBarAction(
