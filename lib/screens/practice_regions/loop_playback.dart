@@ -135,14 +135,25 @@ extension _LoopPlayback on _PracticeRegionsScreenState {
         await prefs.setBool('practice_setup_seen_${_entry.id}', true);
       }
     } catch (e, stack) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          userMessage(e, what: "Couldn't load the audio.", stackTrace: stack),
-          error: true,
-        );
+      if (!mounted) return;
+      final message = userMessage(
+        e,
+        what: "Couldn't load the audio.",
+        stackTrace: stack,
+      );
+      if (_loaded) {
+        showAppSnackBar(context, message, error: true);
+      } else {
+        _update(() => _loadError = message);
       }
     }
+  }
+
+  /// Play is off until the recording is loaded.
+  void _retryLoad() {
+    _update(() => _loadError = null);
+    unawaited(_load());
+    unawaited(_backfillPeaks());
   }
 
   String? _loopLabel() {

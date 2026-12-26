@@ -206,11 +206,16 @@ class _FakeAudioPlayer extends AudioPlayerPlatform {
 }
 
 class _FakeJustAudio extends JustAudioPlatform {
+  _FakeJustAudio({this.refused});
+
+  /// What a new player refuses, see [_FakeAudioPlayer.refused].
+  final Set<String> Function()? refused;
   final players = <String, _FakeAudioPlayer>{};
 
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async =>
-      players[request.id] = _FakeAudioPlayer(request.id);
+      players[request.id] = _FakeAudioPlayer(request.id)
+        ..refused.addAll(refused?.call() ?? const {});
 
   @override
   Future<DisposePlayerResponse> disposePlayer(
@@ -2164,6 +2169,30 @@ void main() {
     await settleAudio(tester);
     expect(engine.loads, hasLength(1));
     expect(decodes, 1);
+  });
+
+  testWidgets('a recording that did not load can be loaded with Retry', (
+    tester,
+  ) async {
+    var broken = true;
+    audioFileCache = (_, _) async => null;
+    JustAudioPlatform.instance = audio = _FakeJustAudio(
+      refused: () => broken ? {'load'} : {},
+    );
+    await pump(tester, _entry());
+    FilledButton play() =>
+        tester.widget<FilledButton>(find.byKey(const ValueKey('play')));
+    expect(play().onPressed, isNull);
+    expect(find.textContaining("Couldn't load the audio."), findsOneWidget);
+
+    broken = false;
+    for (final player in audio.players.values) {
+      player.refused.clear();
+    }
+    await tester.tap(find.text('Retry'));
+    await settleAudio(tester);
+    expect(find.text('Retry'), findsNothing);
+    expect(play().onPressed, isNotNull);
   });
 
   testWidgets('Play asks again for a zoom wave that did not download', (

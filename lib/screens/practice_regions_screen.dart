@@ -44,6 +44,7 @@ import '../utils/snackbar.dart';
 import '../utils/user_message.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/confirmation_dialog.dart';
+import '../widgets/error_banner.dart';
 import '../widgets/offline_indicator.dart';
 import '../widgets/stable_slot_text.dart';
 import 'practice_regions/auto_slice_sheet.dart';
@@ -131,6 +132,9 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
   Duration _position = Duration.zero;
   bool _playing = false;
   bool _loaded = false;
+
+  /// Why the recording could not be loaded when the page opened.
+  String? _loadError;
   bool _editing = false;
   bool? _notesExpanded;
   bool _editingTitle = false;
@@ -667,6 +671,13 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
                 ),
               ))
                 const OfflineIndicator.banner(),
+              if (_loadError case final message?)
+                ErrorBanner(
+                  message: message,
+                  style: ErrorBannerStyle.inline,
+                  showRetry: true,
+                  onRetry: _retryLoad,
+                ),
               if (editing &&
                   regions.any(
                     (region) => region.name.isEmpty || _isShort(region),
