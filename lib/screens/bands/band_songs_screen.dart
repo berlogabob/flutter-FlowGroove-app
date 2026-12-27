@@ -146,6 +146,7 @@ class _BandSongsScreenState extends ConsumerState<BandSongsScreen>
             ? FloatingActionButton(
                 heroTag: 'band_songs_fab',
                 onPressed: () => _addSongToBand(context, ref),
+                tooltip: 'Add song',
                 child: const Icon(Icons.add),
               )
             : null,

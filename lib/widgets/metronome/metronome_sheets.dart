@@ -469,33 +469,37 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.xs),
-      child: Row(
-        children: [
-          Container(
-            color: value ? MonoPulseColors.stone : null,
-            child: Icon(
-              icon,
-              size: 20,
-              color: value ? MonoPulseColors.charcoal : context.mp.textTertiary,
-            ),
-          ),
-          const SizedBox(width: MonoPulseSpacing.md),
-          Expanded(
-            child: Text(
-              label,
-              style: MonoPulseTypography.bodyMedium.copyWith(
-                color: context.mp.textHighEmphasis,
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Container(
+              color: value ? MonoPulseColors.stone : null,
+              child: Icon(
+                icon,
+                size: 20,
+                color: value
+                    ? MonoPulseColors.charcoal
+                    : context.mp.textTertiary,
               ),
             ),
-          ),
-          Switch(
-            value: value,
-            onChanged: (v) {
-              onChanged(v);
-              HapticFeedback.selectionClick();
-            },
-          ),
-        ],
+            const SizedBox(width: MonoPulseSpacing.md),
+            Expanded(
+              child: Text(
+                label,
+                style: MonoPulseTypography.bodyMedium.copyWith(
+                  color: context.mp.textHighEmphasis,
+                ),
+              ),
+            ),
+            Switch(
+              value: value,
+              onChanged: (v) {
+                onChanged(v);
+                HapticFeedback.selectionClick();
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
