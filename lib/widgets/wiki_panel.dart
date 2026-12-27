@@ -14,7 +14,7 @@ import 'wiki_content.dart';
 /// nothing to them.
 const _guestPaths = {'/event', '/live', '/join', '/join-welcome'};
 
-/// On desktop, render the app in a fixed 480px phone-width column with the
+/// On desktop, render the app in a phone-width column ([desktopAppWidth]) with the
 /// wiki panel on the right. [app] is the root navigator (the builder's
 /// `child`), so all its dialogs/menus/overlays stay inside the left column.
 /// Guest pages have no panel: the column stands in the middle.
@@ -70,9 +70,9 @@ class _DesktopWikiState extends State<DesktopWiki> {
           children: [
             // First with and without the panel, so the app keeps its state.
             SizedBox(
-              width: 480,
+              width: desktopAppWidth,
               child: MediaQuery(
-                data: mq.copyWith(size: Size(480, mq.size.height)),
+                data: mq.copyWith(size: Size(desktopAppWidth, mq.size.height)),
                 child: widget.app,
               ),
             ),
