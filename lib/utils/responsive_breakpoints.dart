@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/mono_pulse_theme.dart';
 
 /// Screen breakpoint categories for responsive design.
 enum ScreenBreakpoint { mobile, tablet, desktop }
+
+/// Width of the app beside the help panel on a desktop: that of a wide phone.
+const double desktopAppWidth = 480;
 
 /// Determines the current screen breakpoint based on width.
 ScreenBreakpoint getBreakpoint(double width) {

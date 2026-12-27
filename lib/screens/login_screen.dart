@@ -122,12 +122,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _onEmailChanged(String value) {
     setState(() {
       _email = Email.dirty(value);
+      _currentError = null;
     });
   }
 
   void _onPasswordChanged(String value) {
     setState(() {
       _password = Password.dirty(value);
+      _currentError = null;
     });
   }
 
@@ -370,7 +372,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   const Text("Don't have an account?"),
                   TextButton(
-                    onPressed: () => context.goNamed('register'),
+                    onPressed: () => context.goNamed(
+                      'register',
+                      extra: _emailController.text.trim(),
+                    ),
                     child: const Text('Sign Up'),
                   ),
                 ],

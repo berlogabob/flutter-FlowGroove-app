@@ -1052,13 +1052,13 @@ const MAX_CALLS_PER_WINDOW = 60;
 
 /**
  * Counts one call of this user, over all keys and both servers. Returns null, or
- * an error when the minute is full.
+ * an error when the minute is full. `counter` names what is counted.
  *
  * The count is under users/{uid}, so it goes with the account. No Firestore rule
  * names it: only the server can read or change it.
  */
-async function takeCall(db, uid, now = Date.now()) {
-  const ref = db.collection("users").doc(uid).collection("mcpUsage").doc("calls");
+async function takeCall(db, uid, now = Date.now(), counter = "calls") {
+  const ref = db.collection("users").doc(uid).collection("mcpUsage").doc(counter);
   return db.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     const { windowStart, count } = doc.exists ? doc.data() : {};

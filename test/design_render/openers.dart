@@ -7,6 +7,7 @@ import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
 import 'package:flowgroove/widgets/live/live_share_sheet.dart';
 import 'package:flowgroove/screens/bands/band_members_screen.dart';
 import 'package:flowgroove/models/audio_region.dart';
+import 'package:flowgroove/screens/practice_regions/auto_slice_sheet.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/event_kit.dart';
 import 'package:flowgroove/models/instrument.dart';
@@ -53,6 +54,7 @@ import 'package:flowgroove/screens/songs/components/song_form.dart';
 import 'package:flowgroove/screens/songs/models/song_form_data.dart';
 import 'package:flowgroove/screens/songs/song_editor_screen.dart';
 import 'package:flowgroove/screens/update_required_screen.dart';
+import 'package:flowgroove/services/audio/audio_scan.dart';
 import 'package:flowgroove/services/audio/pitch_analysis.dart';
 import 'package:flowgroove/services/event_share_service.dart';
 import 'package:flowgroove/services/export/setlist_export_sheet.dart';
@@ -197,6 +199,99 @@ Opener _bandMember({bool remove = false}) => Opener(
   },
 );
 
+/// Finds the frame's tempo in any recording.
+class _FrameScan extends AudioScan {
+  @override
+  Future<TempoScan> tempo(Int16List pcm, {double? hintBpm}) async =>
+      (tempo: (bpm: 92.3, firstDownbeatMs: 0), envelope: const <double>[]);
+}
+
+Opener _shareLinks({String second = 'Test Member Two', bool revoke = false}) =>
+    Opener(
+      (context, _, _) {
+        final user = MockUser();
+        when(user.uid).thenReturn('test-user-id');
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ProviderScope(
+              overrides: [
+                currentUserProvider.overrideWithValue(AsyncData(user)),
+                canEditBandProvider('band1').overrideWith((ref) => true),
+                eventShareServiceProvider.overrideWithValue(
+                  EventShareService(
+                    invoker: (_, _) async => {
+                      'shares': [
+                        for (final (id, name, role, access, date) in [
+                          (
+                            'share1',
+                            'Test User',
+                            'venue',
+                            {'stage': 'view', 'rider': 'view'},
+                            '2024-05-12T00:00:00.000Z',
+                          ),
+                          (
+                            'share2',
+                            second,
+                            'sound_engineer',
+                            {'stage': 'edit'},
+                            '2024-05-11T00:00:00.000Z',
+                          ),
+                          (
+                            'share3',
+                            'Test Member Three',
+                            'client',
+                            {'runningOrder': 'view'},
+                            '2024-05-10T00:00:00.000Z',
+                          ),
+                        ])
+                          {
+                            'tokenId': id,
+                            'participantId': id,
+                            'name': name,
+                            'role': role,
+                            'access': access,
+                            'state': 'active',
+                            'createdAt': date,
+                            'expiresAt': null,
+                          },
+                      ],
+                      'hasMore': true,
+                      'nextCursor': 'share3',
+                    },
+                  ),
+                ),
+              ],
+              child: EventKitEditorScreen(
+                setlist: MockDataHelper.createMockSetlist(
+                  id: 'setlist1',
+                  bandId: 'band1',
+                  name: 'Gig Setlist',
+                ),
+                bandId: 'band1',
+              ),
+            ),
+          ),
+        );
+        tapWhenBuilt(
+          find.widgetWithText(
+            ActionChip,
+            'Share links inventory',
+            skipOffstage: false,
+          ),
+          (element) {
+            expect(
+              find.byType(EventKitEditorScreen, skipOffstage: false),
+              findsOneWidget,
+            );
+            (element.widget as ActionChip).onPressed!();
+          },
+        );
+      },
+      then: (tester) async {
+        if (revoke) await tester.tap(find.byTooltip('Revoke $second'));
+      },
+    );
+
 Opener _instrumentPicker({bool band = false, bool delete = false}) => Opener(
   (context, _, _) => showAppSheet<void>(
     context: context,
@@ -312,6 +407,7 @@ final kOpeners = <String, Opener>{
   'delay_sheet_web': _soundDelay(),
   'live_follow': _liveFollow(),
   'live_follow_jam': _liveFollow(click: false),
+  'live_follow_jam_light': _liveFollow(click: false),
   'live_follow_nearly': _liveFollow(),
   'live_follow_out': _liveFollow(),
   'live_follow_reconnecting': _liveFollow(),
@@ -939,85 +1035,11 @@ final kOpeners = <String, Opener>{
       await tester.pumpAndSettle();
     },
   ),
-  'event_kit_editor_dialog_l103': Opener((context, _, _) {
-    final user = MockUser();
-    when(user.uid).thenReturn('test-user-id');
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ProviderScope(
-          overrides: [
-            currentUserProvider.overrideWithValue(AsyncData(user)),
-            canEditBandProvider('band1').overrideWith((ref) => true),
-            eventShareServiceProvider.overrideWithValue(
-              EventShareService(
-                invoker: (_, _) async => {
-                  'shares': [
-                    for (final (id, name, role, access, date) in [
-                      (
-                        'share1',
-                        'Test User',
-                        'venue',
-                        {'stage': 'view', 'rider': 'view'},
-                        '2024-05-12T00:00:00.000Z',
-                      ),
-                      (
-                        'share2',
-                        'Test Member Two',
-                        'sound_engineer',
-                        {'stage': 'edit'},
-                        '2024-05-11T00:00:00.000Z',
-                      ),
-                      (
-                        'share3',
-                        'Test Member Three',
-                        'client',
-                        {'runningOrder': 'view'},
-                        '2024-05-10T00:00:00.000Z',
-                      ),
-                    ])
-                      {
-                        'tokenId': id,
-                        'participantId': id,
-                        'name': name,
-                        'role': role,
-                        'access': access,
-                        'state': 'active',
-                        'createdAt': date,
-                        'expiresAt': null,
-                      },
-                  ],
-                  'hasMore': true,
-                  'nextCursor': 'share3',
-                },
-              ),
-            ),
-          ],
-          child: EventKitEditorScreen(
-            setlist: MockDataHelper.createMockSetlist(
-              id: 'setlist1',
-              bandId: 'band1',
-              name: 'Gig Setlist',
-            ),
-            bandId: 'band1',
-          ),
-        ),
-      ),
-    );
-    tapWhenBuilt(
-      find.widgetWithText(
-        ActionChip,
-        'Share links inventory',
-        skipOffstage: false,
-      ),
-      (element) {
-        expect(
-          find.byType(EventKitEditorScreen, skipOffstage: false),
-          findsOneWidget,
-        );
-        (element.widget as ActionChip).onPressed!();
-      },
-    );
-  }),
+  'event_kit_editor_dialog_l103': _shareLinks(),
+  'event_kit_editor_revoke_share_link': _shareLinks(
+    second: 'Dave the Sound Engineer',
+    revoke: true,
+  ),
   'event_share': Opener((context, tester, _) {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
@@ -1473,6 +1495,25 @@ final kOpeners = <String, Opener>{
         )
         .onSelected!(LabEntryType.note);
   }, route: '/main/songs/song1/lab'),
+  'song_lab_sheet_l332': Opener(
+    (_, _, _) {},
+    then: (tester) => tester.tap(find.byTooltip('Save version')),
+    route: '/main/songs/song1/lab',
+  ),
+  'auto_slice_sheet_sheet_l31': Opener((context, _, _) {
+    final scan = audioScan;
+    audioScan = _FrameScan();
+    addTearDown(() => audioScan = scan);
+    showAutoSliceSheet(
+      context,
+      grid: null,
+      ensurePcm: () async => Int16List(1),
+      songBpm: () => null,
+      durationMs: () => 204000,
+      snap: () => true,
+      time: (_) => '0:00',
+    );
+  }),
   'song_lab_sheet_l664': Opener((_, tester, _) {
     // _composeTask: switch to the Tasks segment, then the 'Add task' chip once
     // the tasks stream has delivered (a few frames).
@@ -1670,6 +1711,7 @@ final kOpeners = <String, Opener>{
   }),
   'live_share_sheet': _liveShare,
   'live_share_sheet_jam': _liveShare,
+  'live_share_sheet_jam_light': _liveShare,
   'band_about_sheet_l519': _bandMember(),
   'band_about_remove_member': _bandMember(remove: true),
   'color_picker_dialog': Opener(

@@ -176,3 +176,9 @@ band_about_remove_member
 color_picker_dialog
 live_share_sheet
 live_share_sheet_jam
+live_follow_jam_light
+live_share_sheet_jam_light
+auto_slice_sheet_sheet_l31
+event_kit_editor_revoke_share_link
+join_deeplink
+song_lab_sheet_l332
