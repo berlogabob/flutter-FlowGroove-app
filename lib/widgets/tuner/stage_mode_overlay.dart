@@ -90,7 +90,8 @@ class _StageModeOverlayState extends ConsumerState<StageModeOverlay> {
     );
 
     return GestureDetector(
-      // Reset timer on any tap/drag
+      // Only resets the timer: nothing here for a screen reader to press.
+      excludeFromSemantics: true,
       onTap: state.stageModeActive ? _exitStageMode : _onInteraction,
       onPanDown: (_) => _onInteraction(),
       child: Stack(
@@ -100,7 +101,13 @@ class _StageModeOverlayState extends ConsumerState<StageModeOverlay> {
 
           // Stage mode overlay (shown when active)
           if (state.stageModeActive)
-            Positioned.fill(child: _StageModeContent(onExit: _exitStageMode)),
+            Positioned.fill(
+              child: Semantics(
+                button: true,
+                label: 'Leave stage mode',
+                child: _StageModeContent(onExit: _exitStageMode),
+              ),
+            ),
         ],
       ),
     );

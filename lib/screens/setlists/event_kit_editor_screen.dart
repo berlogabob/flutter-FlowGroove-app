@@ -673,32 +673,35 @@ class _EventKitEditorScreenState extends ConsumerState<EventKitEditorScreen> {
             border: Border.all(color: context.mp.borderDefault),
             borderRadius: BorderRadius.circular(MonoPulseRadius.xsmall),
           ),
-          child: Wrap(
-            spacing: 2,
-            runSpacing: 2,
-            children: [
-              if (placements.isEmpty)
-                Icon(Icons.add, size: 14, color: context.mp.textTertiary),
-              for (final p in placements)
-                GestureDetector(
-                  onLongPress: _canEdit(EventArea.stage)
-                      ? () => _removeFromZone(zoneId, p)
-                      : null,
-                  child: Chip(
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    avatar: Text(
-                      p.icon ?? StageGear.iconFor(p.label, kind: p.kind),
-                      style: MonoPulseTypography.labelSmall,
-                    ),
-                    label: Text(
-                      p.displayLabel,
-                      style: MonoPulseTypography.labelSmall,
-                      overflow: TextOverflow.ellipsis,
+          child: Semantics(
+            label: stageZoneLabel(zoneId),
+            child: Wrap(
+              spacing: 2,
+              runSpacing: 2,
+              children: [
+                if (placements.isEmpty)
+                  Icon(Icons.add, size: 14, color: context.mp.textTertiary),
+                for (final p in placements)
+                  GestureDetector(
+                    onLongPress: _canEdit(EventArea.stage)
+                        ? () => _removeFromZone(zoneId, p)
+                        : null,
+                    child: Chip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      avatar: Text(
+                        p.icon ?? StageGear.iconFor(p.label, kind: p.kind),
+                        style: MonoPulseTypography.labelSmall,
+                      ),
+                      label: Text(
+                        p.displayLabel,
+                        style: MonoPulseTypography.labelSmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -203,15 +203,18 @@ class _SongMapTimelineState extends State<SongMapTimeline> {
             children: [
               Column(
                 children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapUp: widget.onSeek == null
-                        ? null
-                        : (details) => widget.onSeek!(
-                            _ms(details.localPosition.dx, width),
-                          ),
-                    child: RepaintBoundary(
-                      child: _waveform(context.mp, width, waveformHeight),
+                  Semantics(
+                    label: 'Waveform',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: widget.onSeek == null
+                          ? null
+                          : (details) => widget.onSeek!(
+                              _ms(details.localPosition.dx, width),
+                            ),
+                      child: RepaintBoundary(
+                        child: _waveform(context.mp, width, waveformHeight),
+                      ),
                     ),
                   ),
                   _lane(context, width, section, parts, hasGrid ? grid : null),

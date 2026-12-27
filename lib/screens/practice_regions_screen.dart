@@ -512,19 +512,21 @@ class _PracticeRegionsScreenState extends ConsumerState<PracticeRegionsScreen> {
             : null,
         actions: [
           if (displayedBpm != null && displayedBpm.isFinite && displayedBpm > 0)
-            GestureDetector(
-              key: const ValueKey('tempo-chip'),
-              behavior: HitTestBehavior.opaque,
-              onTap: canEdit ? () => unawaited(_openTempoSheet()) : null,
-              child: Chip(
-                label: Text(
-                  // Musicians count whole BPM; the grid keeps the fraction.
-                  '${displayedBpm.round()} BPM',
+            MergeSemantics(
+              child: GestureDetector(
+                key: const ValueKey('tempo-chip'),
+                behavior: HitTestBehavior.opaque,
+                onTap: canEdit ? () => unawaited(_openTempoSheet()) : null,
+                child: Chip(
+                  label: Text(
+                    // Musicians count whole BPM; the grid keeps the fraction.
+                    '${displayedBpm.round()} BPM',
+                  ),
+                  backgroundColor: stretchTarget != null && !_stretched
+                      ? MonoPulseColors.warning5
+                      : context.mp.surfaceRaised,
+                  visualDensity: VisualDensity.compact,
                 ),
-                backgroundColor: stretchTarget != null && !_stretched
-                    ? MonoPulseColors.warning5
-                    : context.mp.surfaceRaised,
-                visualDensity: VisualDensity.compact,
               ),
             ),
           if (editing)

@@ -268,6 +268,11 @@ void main() {
               }
             }
             expect(find.byType(ErrorWidget), findsNothing);
+            // A screen reader says 'button' and nothing more for one without a name.
+            await expectLater(
+              tester,
+              meetsGuideline(labeledTapTargetGuideline),
+            );
             if (spec['modal'] != null) {
               // A modal spec renders a sheet or dialog over its backdrop; an opener
               // whose trigger silently did nothing would otherwise pass (F111).
