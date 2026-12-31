@@ -19,7 +19,7 @@ class RenderConfig {
     this.waveType = 'sine',
   });
 
-  final int bpm;
+  final num bpm;
   final int beats; // beats per bar
   final int subdivisions; // per beat
   final List<List<BeatMode>> beatModes;

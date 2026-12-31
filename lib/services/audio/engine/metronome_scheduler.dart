@@ -1,11 +1,21 @@
 import 'dart:async';
+import 'dart:collection';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
+import '../click/fallback_client.dart' show renumberedTick;
 import 'audio_sink.dart';
 import 'pcm_click_renderer.dart';
 import 'render_config.dart';
 
+/// Ticks [first] up to [end] (open for the running one) of one tempo and bar.
+/// Tick n is at frame [epoch] + n * the gap.
+typedef _Grid = ({RenderConfig config, double epoch, int first, int? end});
+
+/// Renders the click ahead of time. Frames count from the start of the
+/// session, and a change goes on from the tick that is next, where it was.
 class MetronomeScheduler {
   MetronomeScheduler({
     required this._sink,
@@ -14,15 +24,17 @@ class MetronomeScheduler {
     this._sampleRate = 48000,
     this._testMode = false,
     this._clockMicros,
-  }) {
-    _sub = _sink.events.listen(_onSinkEvent);
-  }
+    this.onOutputLost,
+  });
 
   final AudioSink _sink;
   final PcmClickRenderer _renderer;
   final Duration chunk;
   final int _sampleRate;
   final bool _testMode;
+
+  /// The output is gone and could not be opened again.
+  final void Function()? onOutputLost;
 
   /// Injectable monotonic clock (microseconds). Tests drive it directly; in
   /// production it is [_stopwatch]. The feeder is anchored to the SAME Dart
@@ -32,9 +44,19 @@ class MetronomeScheduler {
   final int Function()? _clockMicros;
   final Stopwatch _stopwatch = Stopwatch();
 
-  late final StreamSubscription<SinkEvent> _sub;
-  RenderConfig? _config;
+  StreamSubscription<SinkEvent>? _sub;
+
+  /// The running grid is last; the ones before it still ring out.
+  final _grids = <_Grid>[];
+
+  /// Ticks that are rendered and not taken yet, oldest first.
+  final _ticks = ListQueue<({int frame, int number})>();
+  int _nextTick = 0;
   int _frame = 0;
+  int _startMicros = 0;
+
+  /// Changes with every start and stop.
+  int _session = 0;
   bool _running = false;
   bool _recovering = false;
   Timer? _pump;
@@ -75,7 +97,29 @@ class MetronomeScheduler {
   int get _chunkFrames => (_sampleRate * chunk.inMilliseconds / 1000).round();
   int get _lookaheadFrames => _lookaheadChunks * _chunkFrames;
 
-  int _nowMicros() => _clockMicros?.call() ?? _stopwatch.elapsedMicroseconds;
+  int _nowMicros() =>
+      (_clockMicros?.call() ?? _stopwatch.elapsedMicroseconds) - _startMicros;
+
+  int get _elapsedFrames => (_nowMicros() * _sampleRate) ~/ 1000000;
+
+  /// Time until the oldest tick that is not taken is heard.
+  Duration? get untilNextTick => _ticks.isEmpty
+      ? null
+      : Duration(
+          microseconds:
+              (_ticks.first.frame * 1000000 / _sampleRate).ceil() -
+              _nowMicros(),
+        );
+
+  /// The number of the tick that is heard now, or null if it was taken
+  /// before. After a stall only the current one is given, never a burst.
+  int? takeHeardTick() {
+    int? heard;
+    while (_ticks.isNotEmpty && untilNextTick! <= Duration.zero) {
+      heard = _ticks.removeFirst().number;
+    }
+    return heard;
+  }
 
   int get starvationEvents => _starvationEvents;
   int get droppedFrames => _droppedFrames;
@@ -108,26 +152,129 @@ class MetronomeScheduler {
     _recoverAttempts = 0;
   }
 
-  Future<void> start(RenderConfig config) async {
-    _config = config;
+  /// Plays from tick [firstTick] at once. False when the output does not
+  /// open, or when a stop or another start came first.
+  Future<bool> start(RenderConfig config, {int firstTick = 0}) async {
+    final session = ++_session;
+    _grids
+      ..clear()
+      ..add((
+        config: config,
+        epoch: -firstTick * _renderer.framesPerTick(config),
+        first: firstTick,
+        end: null,
+      ));
+    _ticks.clear();
+    _nextTick = firstTick;
     _frame = 0;
     _running = true;
+    _recovering = false;
     _resetStats();
     await _sink.open(sampleRate: _sampleRate, channels: 1);
+    if (session != _session) return false;
+    if (!_sink.isOpen) {
+      await stop();
+      return false;
+    }
+    unawaited(_sub?.cancel());
+    _sub = _sink.events.listen(_onSinkEvent);
     // Clock starts AFTER open(): SoLoud init can take 100ms+, and counting it
     // as elapsed playback would drop that much audio on the very first pump.
     _stopwatch
       ..reset()
       ..start();
+    _startMicros = 0;
+    _startMicros = _nowMicros();
     // The prime is just "hit the target at t≈0" — one code path, so the
     // catch-up arithmetic is exercised from the first pump.
     _pumpToTarget();
     if (!_testMode) {
+      _pump?.cancel();
       _pump = Timer.periodic(chunk, (_) => _pumpToTarget());
+    }
+    return true;
+  }
+
+  /// Goes on with [config] from the next tick, which stays where it was. With
+  /// [newBar] a bar starts at once instead.
+  void update(RenderConfig config, {bool newBar = false}) {
+    if (!_running || _grids.isEmpty) return;
+    final queued = _framesQueued();
+    // Nothing plays while the output is being opened again. Else a rewrite can
+    // lose one block of the device to silence: the clock wins, or many tempo
+    // changes in a row would make the sound later and later.
+    final now = _elapsedFrames;
+    final from = _recovering ? now : min(max(now, _frame - queued), _frame);
+    while (_ticks.isNotEmpty && _ticks.last.frame >= from) {
+      _nextTick = _ticks.removeLast().number;
+    }
+    final old = _grids.removeLast();
+    if (_nextTick > old.first) {
+      _grids.add((
+        config: old.config,
+        epoch: old.epoch,
+        first: old.first,
+        end: _nextTick,
+      ));
+    }
+    final at = newBar
+        ? from.toDouble()
+        : old.epoch + _nextTick * _renderer.framesPerTick(old.config);
+    _nextTick = newBar
+        ? 0
+        : renumberedTick(
+            _nextTick,
+            from: old.config.totalTicks,
+            to: config.totalTicks,
+          );
+    _grids.add((
+      config: config,
+      epoch: at - _nextTick * _renderer.framesPerTick(config),
+      first: _nextTick,
+      end: null,
+    ));
+    if (_recovering || !_sink.isOpen) return;
+    _sink.replaceQueued(_render(from, _frame - from));
+  }
+
+  int _framesQueued() {
+    // A sink must never be able to break playback.
+    try {
+      return _sink.framesQueued;
+    } on Object {
+      return 0;
     }
   }
 
-  void update(RenderConfig config) => _config = config;
+  Float32List _render(int start, int count) {
+    final out = Float32List(count);
+    // A replaced grid is done when its last click has rung out.
+    _grids.removeWhere(
+      (g) =>
+          g.end != null &&
+          _renderer.frameForTick(g.config, g.end! - 1, epoch: g.epoch) +
+                  _renderer.voiceFrames <
+              start,
+    );
+    for (final g in _grids) {
+      _renderer.renderChunk(
+        config: g.config,
+        startFrame: start,
+        frameCount: count,
+        epoch: g.epoch,
+        firstTick: g.first,
+        endTick: g.end,
+        into: out,
+      );
+    }
+    final g = _grids.last;
+    while (true) {
+      final at = _renderer.frameForTick(g.config, _nextTick, epoch: g.epoch);
+      if (at >= start + count) break;
+      _ticks.add((frame: at, number: _nextTick++));
+    }
+    return out;
+  }
 
   /// Render forward until the buffer holds [_lookaheadFrames] beyond *now*.
   ///
@@ -138,18 +285,10 @@ class MetronomeScheduler {
   /// callback count.
   void _pumpToTarget() {
     if (!_running || _recovering) return;
-    final c = _config;
-    if (c == null) return;
     _pumpCount++;
 
-    final elapsedFrames = (_nowMicros() * _sampleRate) ~/ 1000000;
-
-    // Diagnostics only, and a sink must never be able to break playback.
-    try {
-      _lastQueuedFrames = _sink.framesQueued;
-    } on Object {
-      _lastQueuedFrames = 0;
-    }
+    final elapsedFrames = _elapsedFrames;
+    _lastQueuedFrames = _framesQueued();
 
     // Resync: frames behind the play head are already in the past — the device
     // emitted silence for exactly that span while we were stalled. Rendering
@@ -180,12 +319,7 @@ class MetronomeScheduler {
         _cappedPumps++;
         break;
       }
-      final frames = _renderer.renderChunk(
-        config: c,
-        startFrame: _frame,
-        frameCount: _chunkFrames,
-      );
-      _sink.pushFrames(frames);
+      _sink.pushFrames(_render(_frame, _chunkFrames));
       _frame += _chunkFrames;
       chunks++;
       _pushedChunks++;
@@ -199,23 +333,31 @@ class MetronomeScheduler {
     // Re-entrancy guard: pushFrames emits `error` on every failed push (5/s at
     // the default chunk), so without this a broken sink stampedes recovery.
     if (_recovering || !_running) return;
-    if (_recoverAttempts >= _maxRecoverAttempts) {
-      _recoverGiveUps++;
-      return;
-    }
-    _recoverAttempts++;
-    _recoverCount++;
+    final session = _session;
     _recovering = true;
     try {
-      if (_recoverAttempts > 1) {
-        await Future<void>.delayed(
-          _recoverBackoffBase * (_recoverAttempts - 1),
-        );
-      }
-      await _sink.recover(atFrame: _frame);
+      do {
+        if (_recoverAttempts >= _maxRecoverAttempts) {
+          _recoverGiveUps++;
+          onOutputLost?.call();
+          return;
+        }
+        _recoverAttempts++;
+        _recoverCount++;
+        if (_recoverAttempts > 1) {
+          await Future<void>.delayed(
+            _recoverBackoffBase * (_recoverAttempts - 1),
+          );
+          if (session != _session) return;
+        }
+        await _sink.recover(atFrame: _frame);
+        if (session != _session) return;
+      } while (!_sink.isOpen);
     } finally {
-      _recovering = false;
+      if (session == _session) _recovering = false;
     }
+    // The new stream plays from now, not from where the old one was filled.
+    _frame = _elapsedFrames;
     _pumpToTarget();
   }
 
@@ -249,10 +391,14 @@ class MetronomeScheduler {
     if (_pumpCount > 0) {
       debugPrint('[MetronomeScheduler] session ${debugStats()}');
     }
+    _session++;
     _running = false;
     _stopwatch.stop();
     _pump?.cancel();
-    await _sub.cancel();
+    _ticks.clear();
+    // Not awaited: a second stop or a start would come in between.
+    unawaited(_sub?.cancel());
+    _sub = null;
     await _sink.close();
   }
 }

@@ -45,18 +45,7 @@ const _known = <String, Map<String, String>>{
   'fallback': {},
   'web': {},
   'android': {},
-  'ios': {
-    'a tempo with decimals': 'C13',
-    'the count-in is heard': 'C13',
-    'a tempo change keeps the place in the bar': 'C13',
-    'a new volume and accent are heard on the next click': 'C13',
-    'a phase reset starts the bar over without a count-in': 'C13',
-    _reported: 'C13',
-    _silentReported: 'C13',
-    _reason: 'C13',
-    _grid: 'C13',
-    _delay: 'C13',
-  },
+  'ios': {_grid: 'C13', _delay: 'C13'},
   'sequencer': {
     'a tempo with decimals': 'C13',
     _reason: 'C13',
@@ -378,6 +367,9 @@ class _Speaker extends FakeAudioSink implements NativeSoLoudSink {
 
   final bool broken;
 
+  @override
+  bool get isOpen => !broken;
+
   // As the real sink: it does not throw, it reports.
   @override
   Future<void> open({required int sampleRate, required int channels}) async {
@@ -396,7 +388,8 @@ class _IosRig extends _Rig {
 
   static const rate = 44100;
 
-  late final _speaker = _Speaker(broken: broken);
+  late final _speaker = _Speaker(broken: broken)
+    ..played = () => micros() * rate ~/ 1000000;
   @override
   late final client = UnifiedEnginePlaybackClient(
     sink: _speaker,

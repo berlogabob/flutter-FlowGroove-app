@@ -6,7 +6,7 @@ import 'render_config.dart';
 /// `regularBeats` -> `subdivisions` (per beat).
 RenderConfig renderConfigFromPlayback(MetronomePlaybackConfig c) =>
     RenderConfig(
-      bpm: c.bpm,
+      bpm: c.exactBpm ?? c.bpm,
       beats: c.accentBeats,
       subdivisions: c.regularBeats,
       beatModes: c.beatModes,
