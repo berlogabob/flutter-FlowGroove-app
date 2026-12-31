@@ -30,6 +30,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/song_suggestion.dart';
 import '../providers/song_autocomplete_provider.dart';
 import '../theme/mono_pulse_theme.dart';
+import 'custom_text_field.dart';
 import 'suggestion_card.dart';
 
 /// Autocomplete TypeAhead widget for song search.
@@ -272,7 +273,7 @@ class _AutocompleteTypeAheadState extends ConsumerState<AutocompleteTypeAhead> {
               _selectSuggestion(state.suggestions[state.selectedIndex]);
             }
           },
-        ),
+        ).namedByHint,
       ),
     );
   }

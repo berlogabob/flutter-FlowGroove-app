@@ -1,0 +1,12 @@
+# Features with a map of what a person expects, and those still to be mapped.
+features:
+  - {id: songs, mapped: true, frames: [songs_list, song_page, add_song, song_editor, paste_list_input, paste_list_review]}
+  - {id: setlists, mapped: true, frames: [setlists_list, create_setlist, setlist_view, setlist_edit]}
+  - {id: live_session, mapped: true, frames: [home_live_now, live_share_sheet, live_follow, live_follow_out, live_follow_reconnecting, live_follow_host_offline]}
+  - {id: bands, mapped: false}
+  - {id: rehearsals, mapped: false}
+  - {id: practice, mapped: false}
+  - {id: tuner, mapped: false}
+  - {id: metronome, mapped: false}
+  - {id: recorder, mapped: false}
+  - {id: event_kit, mapped: false}

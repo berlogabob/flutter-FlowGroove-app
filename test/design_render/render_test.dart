@@ -60,6 +60,48 @@ Future<void> pumpRender(WidgetTester tester, String key) async {
   }
 }
 
+/// Opens the page or sheet [key] with its made-up data; [overrides] come after
+/// that data, so they win. [route] is the page's, from its spec.
+Future<void> openRender(
+  WidgetTester tester,
+  String key, {
+  String? route,
+  List<Object> overrides = const [],
+  ThemeMode themeMode = ThemeMode.dark,
+  double textScale = 1,
+  Key? boundaryKey,
+}) async {
+  final opener = kOpeners[key];
+  final router = await pumpRoutedTestApp(
+    tester,
+    initialLocation: fillRoute(opener?.route ?? route!),
+    overrides: {
+      for (final o in [...renderOverrides(key: key), ...overrides])
+        (o as dynamic).origin: o,
+    }.values.toList(),
+    themeMode: themeMode,
+    textScale: textScale,
+    productionRoutes: true,
+    boundaryKey: boundaryKey,
+  );
+  await pumpRender(tester, key);
+  if (opener == null) return;
+  opener.open(hostContext(tester), tester, router);
+  // Show helpers that await platform or IO futures first (power family, song
+  // fetch) need real time before the modal exists.
+  for (var i = 0; opener.realAsync && i < 3; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+  await pumpRender(tester, key);
+  if (opener.then != null) {
+    await opener.then!(tester);
+    await pumpRender(tester, key);
+  }
+}
+
 void main() {
   practiceFixture = PracticeRegionsScreenFixture(
     duration: const Duration(seconds: 204),
@@ -194,36 +236,16 @@ void main() {
                 if (route == null && opener == null) {
                   fail('no opener for $key');
                 }
-                final router = await pumpRoutedTestApp(
+                await openRender(
                   tester,
-                  initialLocation: fillRoute(opener?.route ?? route!),
-                  overrides: renderOverrides(key: key),
+                  key,
+                  route: route,
                   themeMode: theme == 'light'
                       ? ThemeMode.light
                       : ThemeMode.dark,
                   textScale: scale,
-                  productionRoutes: true,
                   boundaryKey: boundaryKey,
                 );
-                await pumpRender(tester, key);
-                if (opener != null) {
-                  opener.open(hostContext(tester), tester, router);
-                  // Show helpers that await platform or IO futures first (power
-                  // family, song fetch) need real time before the modal exists.
-                  for (var i = 0; opener.realAsync && i < 3; i++) {
-                    await tester.runAsync(
-                      () => Future<void>.delayed(
-                        const Duration(milliseconds: 20),
-                      ),
-                    );
-                    await tester.pump();
-                  }
-                  await pumpRender(tester, key);
-                  if (opener.then != null) {
-                    await opener.then!(tester);
-                    await pumpRender(tester, key);
-                  }
-                }
               }
               final output = Platform.environment['RENDER_OUT'];
               if (output != null) {

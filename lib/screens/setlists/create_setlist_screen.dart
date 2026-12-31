@@ -1350,7 +1350,7 @@ class _SongPickerSheetState extends State<_SongPickerSheet> {
               prefixIcon: Icon(Icons.search),
             ),
             onChanged: (v) => setState(() => _searchQuery = v),
-          ),
+          ).namedByHint,
         ),
         ListTile(
           leading: const Icon(Icons.content_paste),

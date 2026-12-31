@@ -15,6 +15,7 @@ import '../app_dropdown_field.dart';
 import '../app_sheet.dart';
 import '../../widgets/field_label.dart';
 import '../custom_button.dart';
+import '../custom_text_field.dart';
 
 /// Custom Tuning Editor - Bottom sheet for creating custom tunings.
 ///
@@ -203,7 +204,7 @@ class _CustomTuningEditorState extends ConsumerState<CustomTuningEditor> {
                 ),
               ),
               textCapitalization: TextCapitalization.words,
-            ),
+            ).namedByHint,
           ),
 
           // String editors

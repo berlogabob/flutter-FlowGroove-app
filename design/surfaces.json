@@ -303,14 +303,14 @@
   {
     "key": "band_about_screen.MemberActions",
     "kind": "sheet",
-    "source": "lib/screens/bands/band_about_screen.dart:466",
+    "source": "lib/screens/bands/band_about_screen.dart:467",
     "widget": "MemberActions",
     "spec": "design/figcraft/specs/band_about_sheet_l519.json"
   },
   {
     "key": "band_about_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/bands/band_about_screen.dart:608",
+    "source": "lib/screens/bands/band_about_screen.dart:609",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/band_about_remove_member.json"
   },
@@ -338,7 +338,7 @@
   {
     "key": "rehearsal_detail_screen._suggestTime",
     "kind": "dialog",
-    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:148",
+    "source": "lib/screens/bands/rehearsals/rehearsal_detail_screen.dart:149",
     "widget": "_suggestTime",
     "spec": "design/figcraft/specs/rehearsal_detail_suggest_a_different_time.json"
   },
@@ -480,7 +480,7 @@
   {
     "key": "metronome_screen.BackingSheet",
     "kind": "sheet",
-    "source": "lib/screens/metronome_screen.dart:775",
+    "source": "lib/screens/metronome_screen.dart:776",
     "widget": "BackingSheet",
     "spec": "design/figcraft/specs/backing_sheet.json"
   },
@@ -760,33 +760,33 @@
   {
     "key": "profile_screen.PhotoOptions",
     "kind": "sheet",
-    "source": "lib/screens/profile_screen.dart:189",
+    "source": "lib/screens/profile_screen.dart:190",
     "widget": "PhotoOptions",
     "spec": "design/figcraft/specs/profile_currently_using.json"
   },
   {
     "key": "profile_screen.CustomButton",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:328",
+    "source": "lib/screens/profile_screen.dart:329",
     "widget": "CustomButton",
     "spec": "design/figcraft/specs/profile_link_telegram.json"
   },
   {
     "key": "profile_screen.ConfirmationDialog",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:668",
+    "source": "lib/screens/profile_screen.dart:669",
     "widget": "ConfirmationDialog",
     "spec": "design/figcraft/specs/profile_sign_out.json"
   },
   {
     "key": "profile_screen._confirmAndDeleteAccount",
     "kind": "dialog",
-    "source": "lib/screens/profile_screen.dart:703",
+    "source": "lib/screens/profile_screen.dart:704",
     "widget": "_confirmAndDeleteAccount",
     "spec": "design/figcraft/specs/profile_delete_account.json",
     "sources": [
-      "lib/screens/profile_screen.dart:703",
-      "lib/screens/profile_screen.dart:730"
+      "lib/screens/profile_screen.dart:704",
+      "lib/screens/profile_screen.dart:731"
     ]
   },
   {
@@ -1048,7 +1048,7 @@
   {
     "key": "section_picker.ColorPickerDialog",
     "kind": "dialog",
-    "source": "lib/screens/songs/components/song_constructor/widgets/section_picker.dart:257",
+    "source": "lib/screens/songs/components/song_constructor/widgets/section_picker.dart:258",
     "widget": "ColorPickerDialog",
     "spec": "design/figcraft/specs/color_picker_dialog.json"
   },
@@ -1469,7 +1469,7 @@
   {
     "key": "tag_input_dialog.TagInputDialog",
     "kind": "sheet",
-    "source": "lib/widgets/tag_input_dialog.dart:27",
+    "source": "lib/widgets/tag_input_dialog.dart:28",
     "widget": "TagInputDialog",
     "spec": "design/figcraft/specs/tag_input_dialog.json"
   },

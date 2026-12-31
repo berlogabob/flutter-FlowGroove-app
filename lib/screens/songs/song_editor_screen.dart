@@ -319,7 +319,7 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
                       hintText: '{title: …}\n{key: …}\n{start_of_verse: Verse 1}\n[Am]…\n{end_of_verse}',
                       alignLabelWithHint: true,
                     ),
-                  ),
+                  ).named('Lyrics and chords'),
                 ),
               ),
             ],

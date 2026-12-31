@@ -141,11 +141,11 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/button_walk"
-      ref: "2cdf0f75f85a4fdbf89e0c11480c4b1097fbceda"
-      resolved-ref: "2cdf0f75f85a4fdbf89e0c11480c4b1097fbceda"
+      ref: ad9d24003a72731cc20a44e9a7511b1f9aac75b3
+      resolved-ref: ad9d24003a72731cc20a44e9a7511b1f9aac75b3
       url: "https://github.com/anthorum/anthorum"
     source: git
-    version: "0.1.0"
+    version: "0.2.0"
   cached_network_image:
     dependency: "direct main"
     description:

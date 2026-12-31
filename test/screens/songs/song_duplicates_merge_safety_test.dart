@@ -257,4 +257,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No duplicate songs found.'), findsOneWidget);
   });
+
+  testWidgets('"Try again" after the page has closed does nothing', (
+    tester,
+  ) async {
+    store.unreadable.add('duplicate_dismissals');
+    await open(tester, setlists: () => const Stream.empty());
+    final again = tester.widget<SnackBarAction>(find.byType(SnackBarAction));
+    await tester.pumpWidget(const SizedBox());
+    again.onPressed();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 }

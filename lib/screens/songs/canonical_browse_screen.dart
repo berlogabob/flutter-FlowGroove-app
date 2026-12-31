@@ -10,6 +10,7 @@ import '../../utils/canonical_import.dart';
 import '../../utils/snackbar.dart';
 import '../../utils/user_message.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/custom_text_field.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/standard_screen_scaffold.dart';
@@ -137,7 +138,7 @@ class _CanonicalBrowseScreenState extends ConsumerState<CanonicalBrowseScreen> {
               ),
               textInputAction: TextInputAction.search,
               onSubmitted: _search,
-            ),
+            ).namedByHint,
           ),
           if (_loading) const LinearProgressIndicator(),
           Expanded(child: _body()),

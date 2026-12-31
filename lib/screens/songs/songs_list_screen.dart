@@ -685,7 +685,7 @@ class _SongsListScreenState extends ConsumerState<SongsListScreen>
               // Trigger a refresh by re-watching the provider
               ref.invalidate(songsProvider);
             },
-            showRetry: error.isNetwork,
+            showRetry: true,
             style: ErrorBannerStyle.card,
           ),
         ),

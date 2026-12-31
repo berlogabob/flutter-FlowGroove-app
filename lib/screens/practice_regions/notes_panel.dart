@@ -39,7 +39,7 @@ extension _RecordingNotes on _PracticeRegionsScreenState {
             border: OutlineInputBorder(),
           ),
           onSubmitted: (v) => Navigator.pop(dialogContext, v),
-        ),
+        ).namedByHint,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -107,7 +107,7 @@ extension _RecordingNotes on _PracticeRegionsScreenState {
       ),
       onSubmitted: (_) => _saveTitle(),
       onTapOutside: (_) => _titleFocus.unfocus(),
-    );
+    ).namedByHint;
   }
 
   Widget _collapsedNotes(int count) => ListTile(

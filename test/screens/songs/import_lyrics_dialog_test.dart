@@ -40,7 +40,17 @@ void main() {
   }
 
   group('ImportLyricsDialog JSON paste (#73)', () {
-    testWidgets('valid Song JSON parses to sections + metadata', (
+    testWidgets('the field keeps its name once text is pasted', (tester) async {
+    await pumpAndOpen(tester);
+    await tester.enterText(find.byType(TextField), 'Porch light');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byType(EditableText)).label,
+      contains('Lyrics and chords'),
+    );
+  });
+
+  testWidgets('valid Song JSON parses to sections + metadata', (
       tester,
     ) async {
       await pumpAndOpen(tester);

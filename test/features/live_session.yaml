@@ -1,0 +1,26 @@
+# What a person expects of a live session, as the one who leads it or as one
+# who follows, written before looking at the code.
+id: live_session
+title: Live session
+flows:
+  - {id: LIVE-START, verb: add, expect: Go live, on: [metronome]}
+  - {id: LIVE-INVITE, verb: add, why: the others need a way in, expect: Copy link, on: [live_share_sheet]}
+  - {id: LIVE-INVITE-LATER, verb: add, why: someone comes late, expect: Live link, on: [metronome (live)]}
+  - {id: LIVE-JOIN, verb: view, why: the band already plays, expect: Join, on: [home_live_now]}
+  - {id: LIVE-FOLLOW, verb: view, why: see that it is the host's song, expect: following host, on: [live_follow]}
+  - {id: LIVE-WHO, verb: view, why: start when everyone is there, expect: Who, on: [live_share_sheet]}
+  - {id: LIVE-WHO-JAM, verb: view, why: a jam starts with who plays what, expect: Who plays what, on: [live_share_sheet_jam]}
+  - {id: LIVE-LEAVE, verb: remove, expect: Leave, on: [live_follow]}
+  - {id: LIVE-END, verb: remove, expect: End, on: [metronome (live)]}
+  - {id: LIVE-END-ALL, verb: remove, expect: Stop session, on: [live_share_sheet]}
+  - {id: LIVE-REJOIN, verb: undo, why: left by mistake, expect: Join, on: [home_live_now]}
+  - {id: LIVE-END-UNDO, verb: undo, why: one wrong tap ends it for the whole band, expect: Undo, on: [metronome (live, ended)]}
+  - {id: LIVE-WAIT, verb: empty, why: the host has not begun, expect: Waiting for the host to start, on: [live_follow]}
+  - {id: LIVE-OFFLINE, verb: error, expect: Reconnecting, on: [live_follow_reconnecting]}
+  - {id: LIVE-HOST-GONE, verb: error, expect: Host is offline, on: [live_follow_host_offline]}
+  - {id: LIVE-OUT-OF-TIME, verb: error, why: the click must not mislead, expect: May be out of time, on: [live_follow_out]}
+known_gaps:
+  LIVE-WHO: missing
+  LIVE-END-UNDO: missing
+not_needed:
+  edit: the host changes the song or the speed and everyone follows

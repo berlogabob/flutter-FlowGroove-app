@@ -235,6 +235,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _currentError = null;
     });
 
+    authScreenNavigating = true;
     try {
       final authNotifier = ref.read(appUserProvider.notifier);
       await authNotifier.signInWithEmailAndPassword(
@@ -244,8 +245,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
       await ref.read(analyticsClientProvider).logDemoLogin();
 
+      // The demo account may follow a live session. Band invites and event
+      // links refuse it, so those stay for the person's own account.
+      final liveSession = await ref
+          .read(pendingLiveSessionStoreProvider)
+          .getAndClearPendingLiveSession();
       if (mounted) {
-        context.go('/main/home');
+        context.go(
+          liveSession == null
+              ? '/main/home'
+              : '/live?s=${Uri.encodeQueryComponent(liveSession)}',
+        );
       }
     } on ApiError catch (e) {
       _handleError(e);
@@ -253,6 +263,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final error = ApiError.fromException(e, stackTrace: stackTrace);
       _handleError(error);
     } finally {
+      authScreenNavigating = false;
       if (mounted) {
         setState(() {
           _isLoading = false;

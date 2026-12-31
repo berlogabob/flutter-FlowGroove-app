@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flowgroove/models/section.dart';
 import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/screens/songs/song_cluster_merge_screen.dart';
@@ -101,5 +103,21 @@ void main() {
     expect(merged!.originalKey, 'Em');
     expect(merged!.ourBPM, 96);
     expect(merged!.sections.single.chordChart, '[Em]La');
+  });
+
+  testWidgets('a screen reader hears which version is picked', (tester) async {
+    await _pump(tester, [_song('1', bpm: 101), _song('2', bpm: 102)]);
+    bool picked(String bpm) =>
+        tester
+            .getSemantics(find.textContaining(bpm))
+            .flagsCollection
+            .isSelected ==
+        Tristate.isTrue;
+    final before = picked('101');
+    expect(picked('102'), !before);
+    await tester.tap(find.textContaining(before ? '102' : '101'));
+    await tester.pumpAndSettle();
+    expect(picked('101'), !before);
+    expect(picked('102'), before);
   });
 }

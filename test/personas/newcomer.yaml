@@ -1,0 +1,8 @@
+# Role 3 of docs/testing/live-jam-test-roles.md. A role, not a real person.
+id: newcomer
+who: >-
+  A guitarist who was asked today to play along and got a link in a chat. Has
+  never used the app, has no account and is not in the band. Knows everyday
+  music words (song, chorus, chord, tempo), but no word that only this app or
+  a recording program uses. Leaves when it is not clear what to do.
+words_to_avoid: [canonical, repository, payload, token, session id, sync state, metadata, MIDI, API, MCP, PPQ, BPM override, quantize, launchpad, event kit]

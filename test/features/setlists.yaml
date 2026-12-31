@@ -1,0 +1,22 @@
+# What a person expects to do with setlists, written before looking at the code.
+id: setlists
+title: Setlists
+flows:
+  - {id: SET-ADD, verb: add, expect: Create Setlist, on: [setlists_list]}
+  - {id: SET-ADD-SONGS, verb: add, why: a setlist is a list of songs, expect: Select Songs, on: [create_setlist_sheet_l350]}
+  - {id: SET-VIEW, verb: view, expect: First Song, on: [setlist_view]}
+  - {id: SET-FIND, verb: view, why: many gigs, expect: Search setlists..., on: [setlists_list]}
+  - {id: SET-EDIT, verb: edit, expect: Edit Setlist, on: [setlist_view (menu)]}
+  - {id: SET-RENAME, verb: edit, expect: Setlist Name, on: [setlist_edit]}
+  - {id: SET-ORDER, verb: edit, why: the order is the point of a setlist, expect: Hold a song to move it, on: [create_setlist, setlist_edit]}
+  - {id: SET-SAVE, verb: edit, expect: Save Changes, on: [setlist_edit]}
+  - {id: SET-REMOVE, verb: remove, why: not everyone finds a swipe and nothing on the page mentions it, expect: Delete, on: [setlists_list (more)]}
+  - {id: SET-REMOVE-SONG, verb: remove, expect: Swipe left to remove it, on: [setlist_edit]}
+  - {id: SET-UNDO, verb: undo, expect: Undo, on: [setlists_list (setlist deleted)]}
+  - {id: SET-UNDO-SONG, verb: undo, expect: Undo, on: [setlist_edit (song removed)]}
+  - {id: SET-EMPTY, verb: empty, expect: No setlists yet, on: [setlists_list (no setlists)]}
+  - {id: SET-ERROR, verb: error, expect: Retry, on: [setlists_list (not loaded)]}
+  - {id: SET-SHARE, verb: scope, why: the band needs it too, expect: Share, on: [setlist_view (menu), setlists_list (more)]}
+  - {id: SET-PLAY, verb: act, why: on stage, expect: Perform, on: [setlist_view]}
+known_gaps:
+  SET-REMOVE: missing

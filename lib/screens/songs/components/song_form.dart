@@ -261,10 +261,13 @@ class SongForm extends StatelessWidget {
             preview: notesController.text.trim().isEmpty
                 ? _previewMuted(context, 'No notes')
                 : _previewMuted(context, notesController.text.trim()),
-            child: TextFormField(
-              controller: notesController,
-              decoration: const InputDecoration(hintText: 'Notes...'),
-              maxLines: 3,
+            child: Semantics(
+              label: 'Notes',
+              child: TextFormField(
+                controller: notesController,
+                decoration: const InputDecoration(hintText: 'Notes...'),
+                maxLines: 3,
+              ),
             ),
           ),
           const SizedBox(height: MonoPulseSpacing.lg),

@@ -235,26 +235,32 @@ class _TranspositionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.sm),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? MonoPulseColors.stone : context.mp.surfaceRaised,
-          borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
-          border: Border.all(
-            color: selected ? context.mp.borderStrong : context.mp.borderSubtle,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.sm),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? MonoPulseColors.stone : context.mp.surfaceRaised,
+            borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+            border: Border.all(
+              color: selected
+                  ? context.mp.borderStrong
+                  : context.mp.borderSubtle,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: MonoPulseTypography.bodyMedium.copyWith(
-            color: selected
-                ? MonoPulseColors.charcoal
-                : context.mp.textSecondary,
-            fontWeight: MonoPulseTypography.medium,
+          child: Text(
+            label,
+            style: MonoPulseTypography.bodyMedium.copyWith(
+              color: selected
+                  ? MonoPulseColors.charcoal
+                  : context.mp.textSecondary,
+              fontWeight: MonoPulseTypography.medium,
+            ),
           ),
         ),
       ),

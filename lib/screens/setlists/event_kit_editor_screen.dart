@@ -853,10 +853,10 @@ class _AddPlacementSheetState extends State<_AddPlacementSheet> {
     final isSelected = _gearPicked(entry);
     return Padding(
       padding: const EdgeInsets.only(bottom: MonoPulseSpacing.xs),
-      child: GestureDetector(
+      child: ChoiceTap(
+        selected: isSelected,
         onTap: () => _toggleGear(entry),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(
             horizontal: MonoPulseSpacing.md,
             vertical: MonoPulseSpacing.sm,
@@ -988,7 +988,7 @@ class _AddPlacementSheetState extends State<_AddPlacementSheet> {
                   // "sandbags<enter>" never needs the tap-the-row detour.
                   onSubmitted: _addCustomGear,
                   textInputAction: TextInputAction.search,
-                ),
+                ).namedByHint,
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.only(top: MonoPulseSpacing.sm),

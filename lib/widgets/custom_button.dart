@@ -233,3 +233,36 @@ enum ButtonSize {
   /// Large button for prominent actions.
   large,
 }
+
+/// Makes [child] a choice to tap: at least 48 high, and a screen reader hears
+/// whether it is chosen. The child draws the chosen look.
+class ChoiceTap extends StatelessWidget {
+  const ChoiceTap({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+    super.key,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: GestureDetector(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: child,
+      ),
+    ),
+  );
+}
+
+extension NamedField on TextField {
+  /// This field, called [name] by a screen reader.
+  Widget named(String name) => Semantics(label: name, child: this);
+}

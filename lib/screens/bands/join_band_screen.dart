@@ -47,7 +47,10 @@ class _JoinBandScreenState extends ConsumerState<JoinBandScreen> {
   }
 
   Future<void> _loadBand() async {
-    if (_codeController.text.trim().isEmpty) return;
+    if (_codeController.text.trim().isEmpty) {
+      _formKey.currentState?.validate();
+      return;
+    }
 
     setState(() {
       _isLoading = true;

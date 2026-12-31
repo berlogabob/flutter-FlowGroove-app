@@ -89,12 +89,15 @@ class _FlowGroove extends WalkApp {
     when(user.email).thenReturn('riley@example.com');
     when(user.displayName).thenReturn('Test User');
     when(user.providerData).thenReturn(const []);
+    final auth = MockFirebaseAuth();
+    when(auth.currentUser).thenReturn(user);
     final band = _songs('band1');
     final all = <Object>[
       ...renderOverrides(key: 'metronome_launchpad'),
       ...kKeyOverrides['recorder']!(),
       ...kKeyOverrides['drum_grid_editor']!(),
       ...buildMetronomeTestOverrides(),
+      firebaseAuthProvider.overrideWithValue(auth),
       currentUserProvider.overrideWith((ref) => AsyncValue.data(user)),
       songsProvider.overrideWith((ref) => Stream.value(_songs(null))),
       bandSongsProvider('band1').overrideWith((ref) => Stream.value(band)),

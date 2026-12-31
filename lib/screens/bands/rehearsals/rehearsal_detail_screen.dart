@@ -20,6 +20,7 @@ import '../../../utils/user_message.dart';
 import '../../../widgets/app_menu_sheet.dart';
 import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/custom_button.dart';
+import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/error_banner.dart' show ErrorBanner, ErrorBannerStyle;
 import '../../../widgets/live/live_now_card.dart';
 import '../../../widgets/loading_indicator.dart';
@@ -153,7 +154,7 @@ class _BodyState extends ConsumerState<_Body> {
           controller: controller,
           autofocus: true,
           decoration: const InputDecoration(hintText: 'e.g. Sunday 18:00?'),
-        ),
+        ).namedByHint,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
