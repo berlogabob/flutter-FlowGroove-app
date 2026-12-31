@@ -20,6 +20,7 @@ class SongFormData {
     this.artist = '',
     this.originalBpm = '',
     this.ourBpm = '',
+    this.capo = 0,
     this.notes = '',
     List<Link>? links,
     List<String>? selectedTags,
@@ -44,6 +45,7 @@ class SongFormData {
       artist: song.artist,
       originalBpm: song.originalBPM?.toString() ?? '',
       ourBpm: song.ourBPM?.toString() ?? '',
+      capo: song.capo ?? 0,
       notes: song.notes ?? '',
       links: List.from(song.links),
       selectedTags: List.from(song.tags),
@@ -77,6 +79,9 @@ class SongFormData {
 
   /// The "our" BPM value as a string.
   String ourBpm;
+
+  /// The fret the capo sits on; 0 without one.
+  int capo;
 
   /// The notes field.
   String notes;
@@ -120,6 +125,7 @@ class SongFormData {
     String? artist,
     String? originalBpm,
     String? ourBpm,
+    int? capo,
     String? notes,
     List<Link>? links,
     List<String>? selectedTags,
@@ -138,6 +144,7 @@ class SongFormData {
       artist: artist ?? this.artist,
       originalBpm: originalBpm ?? this.originalBpm,
       ourBpm: ourBpm ?? this.ourBpm,
+      capo: capo ?? this.capo,
       notes: notes ?? this.notes,
       links: links ?? List.from(this.links),
       selectedTags: selectedTags ?? List.from(this.selectedTags),
@@ -224,6 +231,7 @@ class SongFormData {
     artist = '';
     originalBpm = '';
     ourBpm = '';
+    capo = 0;
     notes = '';
     links.clear();
     selectedTags.clear();
@@ -256,6 +264,7 @@ class SongFormData {
       originalBPM: _parseBpm(originalBpm),
       ourKey: ourKey.isNotEmpty ? ourKey : null,
       ourBPM: _parseBpm(ourBpm),
+      capo: capoOrNull(capo),
       links: links,
       notes: notes.trim().isNotEmpty ? notes.trim() : null,
       tags: selectedTags,

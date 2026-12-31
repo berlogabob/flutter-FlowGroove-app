@@ -284,6 +284,7 @@ class FirestoreSongRepository implements SongRepository {
     'originalBPM': 'original tempo',
     'ourKey': 'key',
     'ourBPM': 'tempo',
+    'capo': 'capo',
     'spotifyUrl': 'Spotify link',
     'accentBeats': 'beat',
     'regularBeats': 'beat',

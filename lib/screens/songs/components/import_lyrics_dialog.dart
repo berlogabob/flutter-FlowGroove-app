@@ -24,6 +24,7 @@ class ImportedSong {
     this.artist,
     this.ourKey,
     this.ourBpm,
+    this.capo,
     this.timeTop,
     this.tags = const [],
     this.notes,
@@ -35,6 +36,7 @@ class ImportedSong {
   final String? artist;
   final String? ourKey;
   final int? ourBpm;
+  final int? capo;
   final int? timeTop;
   final List<String> tags;
   final String? notes;
@@ -42,22 +44,25 @@ class ImportedSong {
   /// What the pasted text holds that is not imported, in words for the user.
   final List<String> leftOut;
 
-  ImportedSong withExtras(Iterable<String> tags, String? notes) => ImportedSong(
-    sections: sections,
-    title: title,
-    artist: artist,
-    ourKey: ourKey,
-    ourBpm: ourBpm,
-    timeTop: timeTop,
-    tags: tags.toList(),
-    notes: notes,
-  );
+  ImportedSong withExtras(Iterable<String> tags, String? notes, int? capo) =>
+      ImportedSong(
+        sections: sections,
+        title: title,
+        artist: artist,
+        ourKey: ourKey,
+        ourBpm: ourBpm,
+        capo: capo,
+        timeTop: timeTop,
+        tags: tags.toList(),
+        notes: notes,
+      );
 
   bool get hasMeta =>
       title != null ||
       artist != null ||
       ourKey != null ||
       ourBpm != null ||
+      capo != null ||
       timeTop != null ||
       tags.isNotEmpty ||
       notes != null;
@@ -135,6 +140,7 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
         artist: p.song.artist.isNotEmpty ? p.song.artist : null,
         ourKey: p.song.ourKey,
         ourBpm: p.song.ourBPM,
+        capo: p.song.capo,
         timeTop: hasTime ? p.song.accentBeats : null,
       );
     }
@@ -175,6 +181,7 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
       artist: s.artist.isNotEmpty ? s.artist : null,
       ourKey: s.ourKey ?? s.originalKey,
       ourBpm: s.ourBPM ?? s.originalBPM,
+      capo: s.capo,
       // The codec fills in 4 when the answer says nothing.
       timeTop: json.contains('"accentBeats"') ? s.accentBeats : null,
       tags: s.tags,
@@ -213,6 +220,7 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
     if (p.artist != null) p.artist!,
     if (p.ourKey != null) '${p.ourKey} · ${keyToScale(p.ourKey!).quality}',
     if (p.ourBpm != null) '${p.ourBpm} BPM',
+    if (p.capo != null) 'Capo ${p.capo}',
     if (p.timeTop != null) '${p.timeTop}/4',
     if (p.tags.isNotEmpty) p.tags.join(', '),
     if (p.notes != null) 'notes: ${p.notes}',

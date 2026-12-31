@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
@@ -25,7 +26,9 @@ class NativeSoLoudSink implements AudioSink {
   SoundHandle? _handle;
   int _sampleRate = 48000;
   int _channels = 1;
-  int _pushedFrames = 0;
+
+  /// A close or a newer open leaves an older one that still waits behind.
+  int _session = 0;
   bool _open = false;
 
   @override
@@ -38,10 +41,10 @@ class NativeSoLoudSink implements AudioSink {
   Future<void> open({required int sampleRate, required int channels}) async {
     _sampleRate = sampleRate;
     _channels = channels;
-    // A new stream restarts SoLoud's consumed-time counter at 0.
-    _pushedFrames = 0;
+    final session = ++_session;
     try {
       await SoLoudHost.ensureInit();
+      if (session != _session) return;
       _stream = SoLoud.instance.setBufferStream(
         maxBufferSizeDuration: const Duration(seconds: 30),
         // `released` frees already-played samples so the buffer stays bounded
@@ -62,6 +65,9 @@ class NativeSoLoudSink implements AudioSink {
   }
 
   @override
+  bool get isOpen => _open;
+
+  @override
   void pushFrames(Float32List pcm) {
     if (!_open || _stream == null) return;
     final pcm16 = Int16List(pcm.length);
@@ -70,23 +76,31 @@ class NativeSoLoudSink implements AudioSink {
     }
     try {
       SoLoud.instance.addAudioDataStream(_stream!, pcm16.buffer.asUint8List());
-      _pushedFrames += pcm.length ~/ _channels;
     } catch (e) {
       _events.add(SinkEvent(SinkEventType.error, e));
     }
   }
 
   @override
+  void replaceQueued(Float32List pcm) {
+    // Nothing between reading the depth and emptying the stream: what is
+    // played in between would be heard twice.
+    final played = max(0, pcm.length ~/ _channels - framesQueued);
+    try {
+      if (_open) SoLoud.instance.resetBufferStream(_stream!);
+    } catch (e) {
+      _events.add(SinkEvent(SinkEventType.error, e));
+      return;
+    }
+    pushFrames(Float32List.sublistView(pcm, played * _channels));
+  }
+
+  @override
   int get framesQueued {
     if (!_open || _stream == null) return 0;
     try {
-      // RELEASED-buffer-only API — this sink always uses BufferingType.released
-      // (see open()). It throws if that ever changes, or if SoLoud is torn
-      // down mid-call, so swallow: 0 means "unknown" and nothing gates on it.
-      final consumed = SoLoud.instance.getStreamTimeConsumed(_stream!);
-      final consumedFrames = consumed.inMicroseconds * _sampleRate ~/ 1000000;
-      final queued = _pushedFrames - consumedFrames;
-      return queued > 0 ? queued : 0;
+      // Bytes; SoLoud keeps every sample as a 32-bit float.
+      return SoLoud.instance.getBufferSize(_stream!) ~/ 4 ~/ _channels;
     } on Object {
       return 0;
     }
@@ -95,6 +109,7 @@ class NativeSoLoudSink implements AudioSink {
   @override
   Future<void> recover({required int atFrame}) async {
     _open = false;
+    final session = _session;
     final handle = _handle;
     final stream = _stream;
     _handle = null;
@@ -112,6 +127,7 @@ class NativeSoLoudSink implements AudioSink {
       if (SoLoud.instance.isInitialized) {
         await SoLoud.instance.changeDevice();
       }
+      if (session != _session) return;
       await open(sampleRate: _sampleRate, channels: _channels);
       // `open()` swallows its own failures (sets `_open = false` and emits
       // `SinkEventType.error`) instead of throwing, so this await never
@@ -133,6 +149,7 @@ class NativeSoLoudSink implements AudioSink {
   @override
   Future<void> close() async {
     _open = false;
+    _session++;
     final handle = _handle;
     final stream = _stream;
     _handle = null;

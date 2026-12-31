@@ -44,6 +44,8 @@ class MetronomeAudioEngine {
   /// Whether [init] has been called and completed successfully.
   bool get isInitialized => _initialized;
 
+  Future<void>? _starting;
+
   // Pre-generated WAV samples (PCM 16-bit mono).
   Uint8List? _accentSample;
   Uint8List? _regularSample;
@@ -75,9 +77,16 @@ class MetronomeAudioEngine {
     int bufferSize = 512,
     double accentFrequency = _defaultAccentFrequency,
     double regularFrequency = _defaultRegularFrequency,
-  }) async {
-    if (_initialized) return;
+  }) {
+    if (_initialized) return Future.value();
+    // Two callers at once must not load the clicks twice.
+    return _starting ??= _load(
+      accentFrequency,
+      regularFrequency,
+    ).whenComplete(() => _starting = null);
+  }
 
+  Future<void> _load(double accentFrequency, double regularFrequency) async {
     // The shared engine has one fixed format; [bufferSize] no longer applies.
     await SoLoudHost.ensureInit();
 

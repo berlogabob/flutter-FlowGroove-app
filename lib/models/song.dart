@@ -16,6 +16,13 @@ class _Sentinel {
   String toString() => '_sentinel';
 }
 
+/// The highest fret the app offers for a capo.
+const maxCapoFret = 12;
+
+/// [fret] when a capo can sit there, else null: no capo.
+int? capoOrNull(num? fret) =>
+    fret != null && fret >= 1 && fret <= maxCapoFret ? fret.toInt() : null;
+
 @JsonSerializable()
 class Song {
   Song({
@@ -28,6 +35,7 @@ class Song {
     this.originalBPM,
     this.ourKey,
     this.ourBPM,
+    this.capo,
     this.links = const [],
     this.notes,
     this.tags = const [],
@@ -72,6 +80,10 @@ class Song {
   final int? originalBPM;
   final String? ourKey;
   final int? ourBPM;
+
+  /// The fret the capo sits on; null without one. The chords stay as written.
+  @JsonKey(fromJson: _capoFromJson)
+  final int? capo;
   @JsonKey(defaultValue: [], fromJson: _linksFromJson, toJson: _linksToJson)
   final List<Link> links;
   final String? notes;
@@ -162,6 +174,7 @@ class Song {
     Object? originalBPM = _sentinel,
     Object? ourKey = _sentinel,
     Object? ourBPM = _sentinel,
+    Object? capo = _sentinel,
     List<Link>? links,
     Object? notes = _sentinel,
     List<String>? tags,
@@ -208,6 +221,7 @@ class Song {
           : originalBPM as int?,
       ourKey: ourKey == _sentinel ? this.ourKey : ourKey as String?,
       ourBPM: ourBPM == _sentinel ? this.ourBPM : ourBPM as int?,
+      capo: capo == _sentinel ? this.capo : capo as int?,
       links: links ?? this.links,
       notes: notes == _sentinel ? this.notes : notes as String?,
       tags: tags ?? this.tags,
@@ -301,6 +315,8 @@ DateTime? _parseNullableDateTime(dynamic value) {
   if (value is Timestamp) return value.toDate();
   return DateTime.parse(value as String);
 }
+
+int? _capoFromJson(dynamic value) => capoOrNull(value is num ? value : null);
 
 String? _dateTimeToJson(DateTime? value) => value?.toIso8601String();
 

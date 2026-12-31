@@ -10,6 +10,7 @@ import 'song.dart';
 class SongDeltaField {
   static const ourKey = 'ourKey';
   static const ourBPM = 'ourBPM';
+  static const capo = 'capo';
   static const notes = 'notes';
   static const tags = 'tags';
   static const links = 'links';
@@ -43,6 +44,7 @@ class SongDeltaField {
     variantOf,
     ourKey,
     ourBPM,
+    capo,
     notes,
     tags,
     links,
@@ -94,6 +96,7 @@ class SongDelta extends Equatable {
     own(SongDeltaField.originalKey, song.originalKey, canonical.baseKey);
     own(SongDeltaField.originalBPM, song.originalBPM, canonical.baseBpm);
     // The catalog has no value for these.
+    own(SongDeltaField.capo, song.capo, null);
     own(SongDeltaField.spotifyUrl, song.spotifyUrl, null);
     own(SongDeltaField.deezerId, song.deezerId, null);
     own(SongDeltaField.variantType, song.variantType, null);
@@ -167,6 +170,7 @@ class SongDelta extends Equatable {
 
   String? get ourKey => values[SongDeltaField.ourKey] as String?;
   int? get ourBPM => values[SongDeltaField.ourBPM] as int?;
+  int? get capo => capoOrNull(values[SongDeltaField.capo] as num?);
   String? get notes => values[SongDeltaField.notes] as String?;
 
   List<String>? get tags {
@@ -248,6 +252,7 @@ class SongDelta extends Equatable {
       variantOf: variantOf,
       ourKey: has(SongDeltaField.ourKey) ? ourKey : canonical.baseKey,
       ourBPM: has(SongDeltaField.ourBPM) ? ourBPM : canonical.baseBpm,
+      capo: capo,
       links: links ?? canonical.baseLinks,
       notes: has(SongDeltaField.notes) ? notes : null,
       defaultTuningPresetId: has(SongDeltaField.defaultTuningPresetId)

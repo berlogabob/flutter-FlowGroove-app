@@ -144,6 +144,15 @@ void main() {
       expect(c.sections.map((s) => s.id).toSet(), hasLength(2));
     });
 
+    test('a capo typed in the text is kept when the map changes', () {
+      final c = editor([]);
+      expect(c.capo, isNull);
+      type(c, '{capo: 5}');
+      c.updateFromMap([Section(id: 'v', name: 'Verse')]);
+      expect(c.capo, 5);
+      expect(c.text, contains('{capo: 5}'));
+    });
+
     test('a rename in the text keeps the section', () {
       final c = editor([
         Section(id: 'v', name: 'Verse', chordChart: '[Am]v'),

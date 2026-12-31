@@ -384,6 +384,7 @@ class _SongPageScreenState extends ConsumerState<SongPageScreen>
       if (song.artist.trim().isNotEmpty) song.artist.trim(),
       if (song.ourKey ?? song.originalKey case final k? when k.isNotEmpty) k,
       if (song.ourBPM ?? song.originalBPM case final b?) '$b BPM',
+      if (activeTab == _SongTab.sheet && song.capo != null) 'Capo ${song.capo}',
     ].join(' · ');
 
     return Padding(
@@ -635,6 +636,7 @@ Song applyEditorResult(
     ourBPM:
         changed(result.ourBpm, opened.ourBPM ?? opened.originalBPM) ??
         latest.ourBPM,
+    capo: result.capo ?? latest.capo,
     accentBeats: changed(result.timeTop, opened.accentBeats),
     tags: result.tags.isEmpty
         ? null

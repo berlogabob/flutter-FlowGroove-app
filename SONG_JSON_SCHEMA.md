@@ -34,6 +34,7 @@ best-effort import, not a failure.
 | `artist` | string | optional |
 | `originalKey`, `ourKey` | string | matches `^[A-G][#b]?m?$` — e.g. `C`, `G#`, `Am`, `Bbm`; invalid → field error |
 | `originalBPM`, `ourBPM` | integer | 1–400; invalid → field error |
+| `capo` | integer | the fret the capo sits on, 0–12; 0 means no capo; the chords stay as written |
 | `notes` | string | free text |
 | `tags` | string[] | non-strings dropped |
 | `spotifyUrl` | string | must be a valid URL |

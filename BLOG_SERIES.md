@@ -187,8 +187,6 @@ until the launch run.*
   first step toward AI/MCP import. *(devlog; source: #56 paste import)*
 - ✏️ **S8E6 — The Cyrillic song that gate-crashed my search** — one search source skipped
   the scoring rules; the fix was deleting a special case. *(war-story; source: #75)*
-- ✏️ **S8E7 — Autofill that actually fills** — Spotify fills BPM/key on search; why I
-  didn't seed a 5,000-song catalog (the data wasn't in it). *(devlog; source: #76)*
 - ✏️ **S8E8 — A song format worth agreeing on** — a documented, versioned Song JSON +
   copy-a-prompt so any AI can write an importable song. *(devlog; source: #71/#73)*
 - ✏️ **S8E9 — Connect your own AI, and I don't pay for it** — the MCP endpoint: your agent,

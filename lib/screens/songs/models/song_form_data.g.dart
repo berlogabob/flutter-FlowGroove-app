@@ -11,6 +11,7 @@ SongFormData _$SongFormDataFromJson(Map<String, dynamic> json) => SongFormData(
   artist: json['artist'] as String? ?? '',
   originalBpm: json['originalBpm'] as String? ?? '',
   ourBpm: json['ourBpm'] as String? ?? '',
+  capo: (json['capo'] as num?)?.toInt() ?? 0,
   notes: json['notes'] as String? ?? '',
   links: (json['links'] as List<dynamic>?)
       ?.map((e) => Link.fromJson(e as Map<String, dynamic>))
@@ -43,6 +44,7 @@ Map<String, dynamic> _$SongFormDataToJson(SongFormData instance) =>
       'artist': instance.artist,
       'originalBpm': instance.originalBpm,
       'ourBpm': instance.ourBpm,
+      'capo': instance.capo,
       'notes': instance.notes,
       'links': instance.links,
       'selectedTags': instance.selectedTags,

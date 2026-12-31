@@ -64,6 +64,14 @@ int gridTickNear({
   (elapsed / interval).ceil(),
 ].reduce(max);
 
+/// [tick] when bars get [to] ticks in place of [from]: the same place in the
+/// same bar, or the next bar when that place is gone.
+int renumberedTick(int tick, {required int from, required int to}) {
+  final place = tick % from;
+  final bar = tick ~/ from;
+  return place < to ? bar * to + place : (bar + 1) * to;
+}
+
 /// The click timed in Dart, and what the browser's click shares with it.
 ///
 /// Ticks are numbered through the bars, `bar * totalTicks + place in the bar`.
@@ -176,7 +184,11 @@ class FlutterMetronomePlaybackClient implements MetronomePlaybackClient {
   @protected
   void change(MetronomePlaybackConfig old, MetronomePlaybackConfig config) {
     final due = scheduler.untilNext;
-    nextTick = renumbered(nextTick, old, config);
+    nextTick = renumberedTick(
+      nextTick,
+      from: old.totalTicks,
+      to: config.totalTicks,
+    );
     // Swap interval in place: restarting the scheduler here reset the phase, so
     // the next click fired a full interval after any button tap — an audible
     // pause (worst at slow tempos) that read as playback "freezing".
@@ -195,21 +207,6 @@ class FlutterMetronomePlaybackClient implements MetronomePlaybackClient {
     final onStopped = _onStopped;
     unawaited(stop());
     onStopped?.call(reason);
-  }
-
-  /// [tick] when bars have another length: the same place in the same bar, or
-  /// the next bar when that place is gone.
-  @protected
-  static int renumbered(
-    int tick,
-    MetronomePlaybackConfig old,
-    MetronomePlaybackConfig config,
-  ) {
-    final place = tick % old.totalTicks;
-    final bar = tick ~/ old.totalTicks;
-    return place < config.totalTicks
-        ? bar * config.totalTicks + place
-        : (bar + 1) * config.totalTicks;
   }
 
   @protected

@@ -177,6 +177,8 @@ void main() {
               ourBpmController: TextEditingController(),
               onOriginalKeyChanged: _noopKey,
               onOurKeyChanged: _noopKey,
+              capo: 0,
+              onCapoChanged: (_) {},
             ),
           ),
         ),
@@ -198,6 +200,50 @@ void main() {
     });
   });
 
+  testWidgets('the capo row moves the capo and stops at both ends', (
+    tester,
+  ) async {
+    var capo = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => KeyBpmGrid(
+              originalBase: '',
+              originalModifier: '',
+              ourBase: '',
+              ourModifier: '',
+              originalBpmController: TextEditingController(),
+              ourBpmController: TextEditingController(),
+              onOriginalKeyChanged: _noopKey,
+              onOurKeyChanged: _noopKey,
+              capo: capo,
+              onCapoChanged: (fret) => setState(() => capo = fret),
+            ),
+          ),
+        ),
+      ),
+    );
+    final plus = find.byTooltip('Capo up');
+    final place = tester.getTopLeft(plus);
+    expect(find.text('No capo'), findsOneWidget);
+    await tester.tap(find.byTooltip('Capo down'));
+    expect(capo, 0);
+    for (var i = 0; i <= maxCapoFret; i++) {
+      await tester.tap(plus);
+      await tester.pump();
+    }
+    expect(find.text('Fret $maxCapoFret'), findsOneWidget);
+    expect(tester.getTopLeft(plus), place);
+  });
+
+  test('the capo survives the form, and 0 saves as none', () {
+    final form = _formFor('C')..capo = 3;
+    expect(SongFormData.fromSong(_saved(form)).capo, 3);
+    expect(_saved(form.copyWith(capo: 0)).capo, isNull);
+    expect(Song.fromJson({..._saved(form).toJson(), 'capo': 99}).capo, isNull);
+  });
+
   group('KeyBpmGrid defaults', () {
     test('modifier list covers every combination _parseKey can emit', () {
       // Guards against someone trimming the list back to ['', '#', 'b', 'm'],
@@ -211,6 +257,8 @@ void main() {
         ourBpmController: TextEditingController(),
         onOriginalKeyChanged: _noopKey,
         onOurKeyChanged: _noopKey,
+        capo: 0,
+        onCapoChanged: (_) {},
       );
       expect(grid.keyModifiers, containsAll(['#m', 'bm']));
       expect(grid.keyBases, contains(''));

@@ -58,9 +58,9 @@ void main() {
   testWidgets('a new delay while it plays: every click stays, its tick waits', (
     tester,
   ) async {
-    final speaker = _Speaker();
     final from = tester.binding.clock.now();
     int micros() => tester.binding.clock.now().difference(from).inMicroseconds;
+    final speaker = _Speaker()..played = () => micros() * 48 ~/ 1000;
     final client = UnifiedEnginePlaybackClient(
       sink: speaker,
       clockMicros: micros,
@@ -90,10 +90,48 @@ void main() {
     // 120 BPM: a click every 500 ms from the start, none lost or doubled.
     expect(clicks, [for (var i = 0; i < clicks.length; i++) i * 500]);
     expect(clicks.length, greaterThan(7));
-    expect(ticks.take(2), [500, 1000]);
-    expect(ticks[2], inInclusiveRange(1500, 1700));
-    expect(ticks.skip(3).take(3), [2200, 2700, 3200]);
+    expect(ticks.take(3), [0, 500, 1000]);
+    expect(ticks[3], inInclusiveRange(1500, 1700));
+    expect(ticks.skip(4).take(3), [2200, 2700, 3200]);
     expect(ticks.length, after, reason: 'no tick after Stop');
+  });
+
+  testWidgets('through many tempo changes the screen shows every click', (
+    tester,
+  ) async {
+    final from = tester.binding.clock.now();
+    int micros() => tester.binding.clock.now().difference(from).inMicroseconds;
+    final speaker = _Speaker()..played = () => micros() * 48 ~/ 1000;
+    final client = UnifiedEnginePlaybackClient(
+      sink: speaker,
+      clockMicros: micros,
+      uiScheduler: WallClockScheduler(stopwatch: FakeStopwatch(micros)),
+    );
+    final ticks = <({int ms, int index})>[];
+    MetronomePlaybackConfig at(int bpm) => MetronomePlaybackConfig.fromState(
+      MetronomeState.initial().copyWith(bpm: bpm),
+    );
+    await client.start(
+      at(120),
+      onTick: (tick) => ticks.add((ms: micros() ~/ 1000, index: tick.index)),
+    );
+    for (var i = 1; i <= 40; i++) {
+      await tester.pump(Duration(milliseconds: 137 + i));
+      await client.update(at(60 + i * 37 % 180));
+    }
+    await tester.pump(const Duration(seconds: 2));
+    final end = micros() ~/ 1000;
+    final clicks = clicksOf(speaker).where((ms) => ms <= end - 5).toList();
+    unawaited(client.stop());
+    client.dispose();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(ticks.length, clicks.length);
+    final beats = MetronomeState.initial().accentBeats;
+    for (final (i, tick) in ticks.indexed) {
+      expect(tick.ms, closeTo(clicks[i], 1));
+      expect(tick.index, i % beats, reason: 'no beat is skipped or repeated');
+    }
   });
 
   testWidgets('a start while it plays leaves one click', (tester) async {

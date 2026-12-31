@@ -54,6 +54,7 @@ class SongCsvSchema {
 
   static const String originalBPM = 'originalBPM';
   static const String ourBPM = 'ourBPM';
+  static const String capo = 'capo';
   static const String spotifyUrl = 'spotifyUrl';
   static const String notes = 'notes';
   static const String bandId = 'bandId';
@@ -116,6 +117,7 @@ class SongCsvSchema {
     ourKeyScale,
     originalBPM,
     ourBPM,
+    capo,
     spotifyUrl,
     notes,
     bandId,

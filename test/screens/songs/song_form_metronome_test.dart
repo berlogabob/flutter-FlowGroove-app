@@ -32,6 +32,8 @@ void main() {
                   ourKeyModifier: '',
                   onOriginalKeyChanged: (_, _) {},
                   onOurKeyChanged: (_, _) {},
+                  capo: 0,
+                  onCapoChanged: (_) {},
                   onAddLink: (_) {},
                   onRemoveLink: (_) {},
                   onTagChanged: (_, _) {},

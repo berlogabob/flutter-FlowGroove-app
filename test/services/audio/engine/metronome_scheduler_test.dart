@@ -41,6 +41,12 @@ class _ClickFrames extends FakeAudioSink {
   }
 }
 
+/// Can be opened again after a close.
+class _Reopened extends FakeAudioSink {
+  @override
+  Future<void> close() async {}
+}
+
 const int kSampleRate = 48000;
 const int kChunkFrames = 9600; // 200ms
 const int kLookaheadFrames = 3 * kChunkFrames; // 600ms
@@ -242,6 +248,69 @@ void main() {
       expect(t.sink.recoverCount, 4);
     },
   );
+
+  test('an output that does not come back is tried three times', () async {
+    final sink = _Reopened()..isOpen = true;
+    var lost = 0;
+    final s = MetronomeScheduler(
+      sink: sink,
+      renderer: PcmClickRenderer(sampleRate: kSampleRate),
+      testMode: true,
+      clockMicros: () => 0,
+      onOutputLost: () => lost++,
+    );
+    await s.start(cfg());
+    sink
+      ..isOpen = false
+      ..emit(const SinkEvent(SinkEventType.error));
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(sink.recoverCount, 3);
+    expect(lost, 1);
+  });
+
+  test(
+    'a sound that fell behind the clock is back on it at the next change',
+    () async {
+      final t = build();
+      await t.s.start(cfg());
+      t.advanceMs(300);
+      // The device played 20 ms of silence of its own meanwhile.
+      t.sink.drain(280 * kSampleRate ~/ 1000);
+      t.s.update(cfg(bpm: 100));
+      expect(t.sink.framesQueued, kLookaheadFrames - 300 * kSampleRate ~/ 1000);
+    },
+  );
+
+  test('a changed output is followed after Stop and Play too', () async {
+    final sink = _Reopened();
+    final s = MetronomeScheduler(
+      sink: sink,
+      renderer: PcmClickRenderer(sampleRate: kSampleRate),
+      testMode: true,
+      clockMicros: () => 0,
+    );
+    await s.start(cfg());
+    await s.stop();
+    await s.start(cfg());
+    sink.emit(const SinkEvent(SinkEventType.deviceChanged));
+    await pumpEventQueue();
+    expect(sink.recoverCount, 1);
+  });
+
+  test('Stop while the output opens leaves nothing playing', () async {
+    final sink = _Reopened()..openGate = Completer<void>();
+    final s = MetronomeScheduler(
+      sink: sink,
+      renderer: PcmClickRenderer(sampleRate: kSampleRate),
+      testMode: true,
+      clockMicros: () => 0,
+    );
+    final started = s.start(cfg());
+    await s.stop();
+    sink.openGate!.complete();
+    expect(await started, isFalse);
+    expect(sink.pushed, isEmpty);
+  });
 
   test('nothing is pumped while recovering', () async {
     final t = build();

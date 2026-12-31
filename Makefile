@@ -1,7 +1,6 @@
 # FlowGroove App - Deployment Makefile
 # =====================================
 # Quick Start:
-#   make deploy-pages                → GitHub Pages (Flutter app)
 #   make release                     → Build Android APK + GitHub Release
 #   make deploy-stable               → Hugo on FTP, app on Firebase Hosting
 #
@@ -22,7 +21,7 @@ release-check:
 
 .DEFAULT_GOAL := help
 
-.PHONY: help deploy-functions test-fast test-firebase-emulator deploy-rules deploy-stable deploy-hugo deploy-app-hosting build-web-hosting ftp-upload-hugo ftp-upload-app-redirect backup-production-hugo deploy-test release release-all build-all bump-version build-appbundle build-release-artifacts build-github-pages build-web build-web-github package-github-pages build-android hugo-build-prod check-env check-env-test check-env-prod preflight-prod help-env clean-exports
+.PHONY: help deploy-functions test-fast test-firebase-emulator deploy-rules deploy-stable deploy-hugo deploy-app-hosting build-web-hosting ftp-upload-hugo ftp-upload-app-redirect backup-production-hugo release release-all build-all bump-version build-appbundle build-release-artifacts build-github-pages build-web build-web-github package-github-pages build-android hugo-build-prod check-env check-env-test check-env-prod preflight-prod help-env clean-exports
 
 .PHONY: design design-check design-parity stable-layout-check design-metrics design-guard design-render design-diff design-watch-install design-watch-uninstall
 design:
@@ -125,8 +124,7 @@ help:
 	@echo "🚀 Quick Start:"
 	@echo ""
 	@echo "  make build-all       # Build all 3 release artifacts (Firebase Hosting + Pages + Android), no deploy"
-	@echo "  make release-all     # Deploy production + GitHub Pages + Android release"
-	@echo "  make deploy-pages    # GitHub Pages (Flutter app)"
+	@echo "  make release-all     # Deploy production + Android release"
 	@echo "  make release         # Build Android APK + GitHub Release"
 	@echo "  make build-release-artifacts # Build GitHub Pages web + Android APK"
 	@echo "  make deploy-stable   # Hugo on FTP, app on Firebase Hosting (app.flowgroove.app)"
@@ -136,11 +134,10 @@ help:
 	@echo "📦 Combined (all three release types):"
 	@echo ""
 	@echo "  make build-all       - Build Firebase Hosting web + GitHub Pages web + Android APK/AAB (no deploy)"
-	@echo "  make release-all     - Deploy Hugo via FTP + Firebase Hosting + GitHub Pages + Android release (outward-facing!)"
+	@echo "  make release-all     - Deploy Hugo via FTP + Firebase Hosting + Android release (outward-facing!)"
 	@echo ""
 	@echo "📋 All Commands:"
 	@echo ""
-	@echo "  make deploy-test     - Deploy Flutter-only build to GitHub Pages"
 	@echo "  make deploy-stable   - Deploy Hugo to FTP, app to Firebase Hosting (app.flowgroove.app)"
 	@echo "  make deploy-hugo     - Deploy ONLY Hugo site/blog/wiki to FTP (no app rebuild)"
 	@echo "  make release         - Build Android APK + AAB + GitHub Release"
@@ -195,49 +192,8 @@ preflight-prod:
 check-env-prod: preflight-prod
 	@./scripts/generate-web-config.sh
 
-# =============================================================================
-# TEST DEPLOYMENT - GitHub Pages (second01 branch)
-# =============================================================================
-
-deploy-test: check-env-test
-	@echo ""
-	@echo "╔═══════════════════════════════════════════════════════════╗"
-	@echo "║  ⚠️  This copies the app over docs/ (GitHub Pages).        ║"
-	@echo "║  Same as deploy-pages, with a confirmation.               ║"
-	@echo "╚═══════════════════════════════════════════════════════════╝"
-	@echo ""
-	@read -p "Continue? (y/N): " confirm && [ "$$confirm" = "y" ] || (echo "Aborted."; exit 1)
-	@$(MAKE) deploy-pages
-
 push-verified:
 	bash scripts/push_verified.sh $(REV) $(BRANCH)
-
-# Non-interactive Pages deploy (#149): Flutter app at docs/ root — the layout
-# github.io actually serves (Pages source = second01/docs). release-all uses
-# THIS.
-deploy-pages: check-env-test build-web-github
-	@echo ""
-	@echo "╔═══════════════════════════════════════════════════════════╗"
-	@echo "║      Deploying to GitHub Pages (second01 branch)          ║"
-	@echo "╚═══════════════════════════════════════════════════════════╝"
-	@echo ""
-	@echo "📦 Copying to docs/..."
-	@# Copy over the old build, never empty docs/ first: it also holds hand-written files (plans, handoff, testing).
-	@# shortcut: files a newer build no longer ships stay in docs/, clear them by hand if they add up.
-	@cp -r build/web/* docs/
-	@echo "✅ Files copied to docs/"
-	@echo ""
-	@echo "📝 Committing changes..."
-	@git add docs/
-	@if git diff --cached --quiet; then echo "No changes to commit"; else git commit -m "docs: Deploy test build $$(cat web/version.json | grep version | head -1)"; fi
-	@echo ""
-	@echo "🚀 Pushing to second01 branch..."
-	@bash scripts/push_verified.sh HEAD second01
-	@echo ""
-	@echo "✅ GitHub Pages deployment complete!"
-	@echo "🌐 Test URL: https://berlogabob.github.io/flutter-FlowGroove-app/"
-	@echo "⏱️  GitHub Pages build: 1-2 minutes"
-	@echo ""
 
 # =============================================================================
 # PRODUCTION HUGO BUILD
@@ -510,7 +466,7 @@ build-all: build-web-hosting
 	@echo "📱 Android APK:      build/app/outputs/flutter-apk/app-release.apk"
 	@echo "📦 Android AAB:      build/app/outputs/bundle/release/app-release.aab"
 	@echo ""
-	@echo "ℹ️  Nothing was deployed. To publish all three, run: make release-all"
+	@echo "ℹ️  Nothing was deployed. To publish, run: make release-all"
 	@echo ""
 
 # Deploy Firestore + Storage security rules and Firestore indexes to Firebase.
@@ -558,9 +514,8 @@ deploy-rules:
 #   0. Rules   → Firestore + Storage security rules (deployed FIRST)
 #   0b. Functions → Cloud Functions (tests first; before the web app that calls them)
 #   1. Production → Hugo on FTP, app on Firebase Hosting (app.flowgroove.app)
-#   2. Pages   → GitHub Pages (Flutter app), git commit + push
-#   3. Android → version bump + git tag + push + GitHub Release (APK + AAB)
-# Bump ONCE up front so every channel (Firebase Hosting, GitHub Pages, Android) ships the
+#   2. Android → version bump + git tag + push + GitHub Release (APK + AAB)
+# Bump ONCE up front so every channel (Firebase Hosting, Android) ships the
 # SAME build number. The bump must run before deploy-stable builds the web app,
 # so deploy-rules/deploy-stable are invoked in the recipe (not as prerequisites,
 # which Make would run before the bump). release is told to skip its own bump.
@@ -578,7 +533,6 @@ release-all:
 	@$(MAKE) test-fast
 	@./scripts/bump-build-number.sh $(LEVEL)
 	@$(MAKE) deploy-rules deploy-functions deploy-stable
-	@$(MAKE) deploy-pages
 	@$(MAKE) release SKIP_BUMP=1
 	@echo ""
 	@echo "╔═══════════════════════════════════════════════════════════╗"
@@ -587,7 +541,6 @@ release-all:
 	@echo ""
 	@echo "🌐 Hugo (FTP):   https://flowgroove.app/"
 	@echo "🌐 App:          https://app.flowgroove.app/ (Firebase Hosting)"
-	@echo "🌐 GitHub Pages: https://berlogabob.github.io/flutter-FlowGroove-app/"
 	@echo "📱 Android:      see GitHub Releases"
 	@echo ""
 
@@ -747,8 +700,6 @@ help-env:
 	@echo ""
 	@echo "📋 PREVIEW / DEFAULT:"
 	@echo ""
-	@echo "  make deploy-pages  → GitHub Pages publish"
-	@echo "  make deploy-test   → GitHub Pages Flutter-only publish"
 	@echo "  make build-android → Android APK (demo config)"
 	@echo "  make build-web     → Web build (demo config)"
 	@echo ""

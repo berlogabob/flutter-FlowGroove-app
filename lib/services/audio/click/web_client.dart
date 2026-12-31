@@ -193,7 +193,7 @@ class WebAudioLookaheadPlaybackClient extends FlutterMetronomePlaybackClient {
       _tickIntervalSeconds = interval;
       _ticksPerBar = config.totalTicks;
       _moveNextTick(
-        FlutterMetronomePlaybackClient.renumbered(nextTick, old, config),
+        renumberedTick(nextTick, from: old.totalTicks, to: config.totalTicks),
         at,
       );
     }

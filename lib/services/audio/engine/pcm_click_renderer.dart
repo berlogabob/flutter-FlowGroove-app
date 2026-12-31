@@ -6,10 +6,10 @@ import 'render_config.dart';
 
 class PcmClickRenderer {
   PcmClickRenderer({required this.sampleRate})
-    : _voiceLen = (sampleRate * 0.04).round();
+    : voiceFrames = (sampleRate * 0.04).round();
 
   final int sampleRate;
-  final int _voiceLen; // 40ms
+  final int voiceFrames; // 40ms, one click
 
   /// Output gain applied before clamping so a full-scale click is perceptibly
   /// loud at volume 1.0 (a bare decaying sine peaks at 1.0 only momentarily and
@@ -17,11 +17,12 @@ class PcmClickRenderer {
   static const double _outputGain = 2.2;
 
   /// Not rounded: a rounded gap adds its error at every tick.
-  double _framesPerTick(RenderConfig c) =>
+  double framesPerTick(RenderConfig c) =>
       60.0 / c.bpm.clamp(1, 600) / c.safeSubdivisions * sampleRate;
 
-  int frameForTick(RenderConfig c, int tickIndex) =>
-      (tickIndex * _framesPerTick(c)).round();
+  /// [epoch] is the frame of tick 0, not rounded.
+  int frameForTick(RenderConfig c, int tickIndex, {double epoch = 0}) =>
+      (epoch + tickIndex * framesPerTick(c)).round();
 
   /// Oscillator sample at [phase] radians for the given [waveType].
   double _oscillator(String waveType, double phase) {
@@ -48,14 +49,14 @@ class PcmClickRenderer {
     String waveType,
   ) {
     final start = max(0, at);
-    final count = min(_voiceLen, out.length - start);
-    if (count <= 0) return;
     final skip = start - at; // when click began before this chunk
+    final count = min(voiceFrames - skip, out.length - start);
+    if (count <= 0) return;
     for (var i = 0; i < count; i++) {
       final k = i + skip;
       final env = k < 44
           ? k / 44.0
-          : exp(-4.0 * (k - 44) / max(1, _voiceLen - 44));
+          : exp(-4.0 * (k - 44) / max(1, voiceFrames - 44));
       final phase = 2 * pi * frequency * k / sampleRate;
       final v = _oscillator(waveType, phase) * env * volume * _outputGain;
       final s = out[start + i] + v;
@@ -70,7 +71,7 @@ class PcmClickRenderer {
     required double volume,
     required String waveType,
   }) {
-    final out = Float32List(_voiceLen);
+    final out = Float32List(voiceFrames);
     _mixVoice(out, 0, frequency, volume, waveType);
     return out;
   }
@@ -82,20 +83,25 @@ class PcmClickRenderer {
     return BeatMode.normal;
   }
 
+  /// Ticks from [firstTick] up to [endTick] on a grid whose tick 0 is at
+  /// [epoch]. With [into], the clicks are added to that chunk.
   Float32List renderChunk({
     required RenderConfig config,
     required int startFrame,
     required int frameCount,
+    double epoch = 0,
+    int firstTick = 0,
+    int? endTick,
+    Float32List? into,
   }) {
-    final out = Float32List(frameCount);
-    final total = config.totalTicks;
-    if (total <= 0) return out;
-    final tickFrames = _framesPerTick(config);
+    final out = into ?? Float32List(frameCount);
+    final tickFrames = framesPerTick(config);
 
     // Range of absolute tick indices whose mix position can land in this chunk.
-    final firstTick = ((startFrame - _voiceLen) / tickFrames).floor();
-    final lastTick = ((startFrame + frameCount) / tickFrames).ceil();
-    for (var n = max(0, firstTick); n <= lastTick; n++) {
+    final from = ((startFrame - epoch - voiceFrames) / tickFrames).floor();
+    final to = ((startFrame - epoch + frameCount) / tickFrames).ceil();
+    for (var n = max(firstTick, from); n <= to; n++) {
+      if (endTick != null && n >= endTick) break;
       final beat = (n ~/ config.safeSubdivisions) % config.safeBeats;
       final sub = n % config.safeSubdivisions;
       final mode = _modeFor(config, beat, sub);
@@ -114,7 +120,7 @@ class PcmClickRenderer {
         accentEnabled: config.accentEnabled,
         subdivisionGain: config.subdivisionGain,
       );
-      final mixAt = frameForTick(config, n) - startFrame;
+      final mixAt = frameForTick(config, n, epoch: epoch) - startFrame;
       if (mixAt > frameCount) continue;
       _mixVoice(
         out,

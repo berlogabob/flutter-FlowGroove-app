@@ -326,6 +326,7 @@ String songToChordPro(Song song) {
   directive('title', song.title);
   directive('artist', song.artist);
   directive('key', song.ourKey);
+  directive('capo', song.capo);
   directive('tempo', song.ourBPM);
   // The model carries no time-signature denominator; songs are treated as x/4.
   // ponytail: emit the numerator only; add a real denominator if 6/8 etc. matters.
@@ -597,6 +598,10 @@ ChordProParse chordProToSong(String text, {required Song base}) {
     artist: dir['artist'] ?? base.artist,
     ourKey: dir['key'] ?? base.ourKey,
     ourBPM: int.tryParse(dir['tempo'] ?? '') ?? base.ourBPM,
+    capo: switch (int.tryParse(dir['capo'] ?? '')) {
+      null => base.capo,
+      final fret => capoOrNull(fret),
+    },
     originalKey: dir['x_flowgroove_original_key'] ?? base.originalKey,
     accentBeats:
         int.tryParse((dir['time'] ?? '').split('/').first.trim()) ??

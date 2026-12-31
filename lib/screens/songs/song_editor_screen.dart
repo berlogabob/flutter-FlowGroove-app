@@ -102,7 +102,7 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
 
   void _close() {
     _sync.flushPending();
-    Navigator.pop(context, _result().withExtras(_tags, _notes));
+    Navigator.pop(context, _result().withExtras(_tags, _notes, _sync.capo));
   }
 
   Future<void> _editSection(Section s) async {
@@ -196,6 +196,7 @@ class _SongEditorScreenState extends State<SongEditorScreen> {
         artist: imported.artist,
         ourKey: imported.ourKey,
         ourBpm: imported.ourBpm,
+        capo: imported.capo,
         timeTop: imported.timeTop,
       ),
     );

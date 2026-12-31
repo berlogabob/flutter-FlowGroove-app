@@ -219,6 +219,7 @@ class SongMergeResolver {
       originalBPM: fillInt(librarySong.originalBPM, imported.originalBPM),
       ourKey: fillString(librarySong.ourKey, imported.ourKey),
       ourBPM: fillInt(librarySong.ourBPM, imported.ourBPM),
+      capo: fillInt(librarySong.capo, imported.capo),
       notes: fillString(librarySong.notes, imported.notes),
       spotifyUrl: fillString(librarySong.spotifyUrl, imported.spotifyUrl),
       spotifyId: fillString(librarySong.spotifyId, imported.spotifyId),

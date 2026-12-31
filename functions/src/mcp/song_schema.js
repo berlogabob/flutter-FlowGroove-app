@@ -14,12 +14,13 @@ const SCHEMA_VERSION = 1;
 const KEY_RE = /^([A-G])([#b]?)(m?)$/i;
 const KNOWN = new Set([
   "id", "title", "artist", "originalKey", "ourKey", "originalBPM", "ourBPM",
+  "capo",
   "notes", "tags", "spotifyUrl", "links", "youtubeUrl", "sections",
   "spotifyId", "musicbrainzId", "isrc", "album", "durationMs",
   "accentBeats", "regularBeats", "beatModes", "deezerId",
   "defaultTuningPresetId", "variantType", "variantOf",
 ]);
-const LIMITS = { bpm: [1, 400], beats: [1, 64] };
+const LIMITS = { bpm: [1, 400], beats: [1, 64], capo: [0, 12] };
 const BEAT_MODES = ["normal", "accent", "silent"]; // lib/models/beat_mode.dart
 
 // NaN for anything that is not a number or a number written as text: Number()
@@ -109,6 +110,7 @@ function validateSong(raw) {
   const ourKey = key("ourKey");
   const originalBPM = whole("originalBPM", LIMITS.bpm);
   const ourBPM = whole("ourBPM", LIMITS.bpm);
+  const capo = whole("capo", LIMITS.capo);
   const accentBeats = whole("accentBeats", LIMITS.beats);
   const regularBeats = whole("regularBeats", LIMITS.beats);
   const beatModes = beatPattern(raw.beatModes);
@@ -171,6 +173,7 @@ function validateSong(raw) {
   if (ourKey) song.ourKey = ourKey;
   if (originalBPM != null) song.originalBPM = originalBPM;
   if (ourBPM != null) song.ourBPM = ourBPM;
+  if (capo != null) song.capo = capo;
   if (str("notes")) song.notes = raw.notes;
   if (tags.length) song.tags = tags;
   if (str("spotifyUrl")) song.spotifyUrl = raw.spotifyUrl;

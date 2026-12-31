@@ -711,6 +711,12 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     return result ?? false;
   }
 
+  /// Update form field: capo; 0 takes it off.
+  void updateCapo(int fret) {
+    state = state.copyWith(formData: state.formData.copyWith(capo: fret));
+    markAsChanged();
+  }
+
   Future<String?> _canonicalSongIdFor(SongSuggestion? suggestion) async {
     if (suggestion == null) return null;
 
@@ -743,6 +749,7 @@ class SongFormStateNotifier extends Notifier<SongFormState> {
     'originalBPM',
     'ourKey',
     'ourBPM',
+    'capo',
     'links',
     'notes',
     'tags',
