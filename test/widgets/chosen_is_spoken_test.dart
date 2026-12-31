@@ -1,4 +1,6 @@
 // A choice that is only a colour is no choice for a screen reader.
+import 'dart:ui' show Tristate;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,4 +30,20 @@ void main() {
       expect(tester.getSemantics(find.text(choice).last), chosen(true));
     });
   }
+
+  testWidgets('the arrow beside the setlist name keeps its state to itself', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    await openRender(tester, 'create_setlist');
+    final name = tester.getSemantics(find.byType(EditableText).first);
+    expect(name.label, 'Setlist Name, required');
+    expect(name.flagsCollection.isExpanded, Tristate.none);
+    expect(name.rect.width, lessThan(350));
+    final arrow = tester.getSemantics(find.byTooltip('Show event details'));
+    expect(arrow.flagsCollection.isExpanded, Tristate.isFalse);
+  });
 }

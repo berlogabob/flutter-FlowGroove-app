@@ -15,6 +15,8 @@ import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
 import 'package:flowgroove/providers/data/metronome_provider.dart';
 import 'package:flowgroove/providers/live_session_providers.dart';
+import 'package:flowgroove/providers/permissions_provider.dart'
+    show demoAccountEmail;
 import 'package:flowgroove/providers/song_autocomplete_provider.dart';
 import 'package:flowgroove/screens/live/live_follow_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -242,7 +244,14 @@ class _Auth extends Fake implements FirebaseAuth {
   Future<UserCredential> signInWithEmailAndPassword({
     required String email,
     required String password,
-  }) async => throw FirebaseAuthException(code: 'invalid-credential');
+  }) async {
+    if (email != demoAccountEmail) {
+      throw FirebaseAuthException(code: 'invalid-credential');
+    }
+    signedIn = true;
+    _changes.add(_user);
+    return createMockUserCredential();
+  }
 }
 
 /// Sends the list again after every change, as Firestore does.
