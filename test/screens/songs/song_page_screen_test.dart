@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flowgroove/models/band.dart';
 import 'package:flowgroove/models/section.dart';
+import 'package:flowgroove/models/song.dart';
 import 'package:flowgroove/models/user.dart';
 import 'package:flowgroove/providers/auth/auth_provider.dart';
 import 'package:flowgroove/providers/data/data_providers.dart';
@@ -94,6 +95,17 @@ void main() {
     },
   );
 
+  test('song editor result keeps a capo a bandmate moved meanwhile', () {
+    final opened = MockDataHelper.createMockSong(id: 's1').copyWith(capo: 2);
+    Song saved(int? capo) => applyEditorResult(
+      ImportedSong(sections: const [], capo: capo),
+      opened: opened,
+      latest: opened.copyWith(capo: 4),
+    );
+    expect(saved(5).capo, 5);
+    expect(saved(null).capo, 4);
+  });
+
   group('SongPageScreen', () {
     late MockFirebaseAuth mockAuth;
 
@@ -105,9 +117,10 @@ void main() {
     List<Override> overrides({
       List<Section> sections = const [],
       AppUserNotifier? appUserNotifier,
+      int? capo,
     }) {
       final song = MockDataHelper.createMockSong(id: 's1')
-          .copyWith(sections: sections);
+          .copyWith(sections: sections, capo: capo);
       return [
         firebaseAuthProvider.overrideWith((ref) => mockAuth),
         appUserProvider.overrideWith(
@@ -150,6 +163,16 @@ void main() {
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.byType(AddSongScreen), findsOneWidget);
+    });
+
+    testWidgets('the capo is named on the Sheet tab only', (tester) async {
+      await pumpAppWidget(tester, page(), overrides: overrides(capo: 2));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(' · Capo 2'), findsOneWidget);
+
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('· Capo 2'), findsNothing);
     });
 
     testWidgets('explicit initialTab edit opens Edit', (tester) async {

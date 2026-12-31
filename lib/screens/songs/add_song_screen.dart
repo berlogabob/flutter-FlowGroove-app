@@ -490,6 +490,7 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
     if (imported.ourBpm != null) {
       _ourBpmController.text = imported.ourBpm.toString();
     }
+    if (imported.capo != null) notifier.updateCapo(imported.capo!);
     if (imported.ourKey != null && imported.ourKey!.isNotEmpty) {
       final k = imported.ourKey!;
       notifier.updateOurKey(
@@ -662,6 +663,10 @@ class _AddSongScreenState extends ConsumerState<AddSongScreen>
                               .read(songFormStateProvider.notifier)
                               .markAsChanged();
                         },
+                        capo: formData.capo,
+                        onCapoChanged: ref
+                            .read(songFormStateProvider.notifier)
+                            .updateCapo,
                         onAddLink: (link) {
                           ref
                               .read(songFormStateProvider.notifier)

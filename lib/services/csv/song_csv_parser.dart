@@ -304,6 +304,13 @@ class SongCsvParser {
       }
     }
 
+    final capo = _getIntValue(songData, SongCsvSchema.capo, errors, lineNumber);
+    if (capo != null && (capo < 0 || capo > maxCapoFret)) {
+      errors.add(
+        'Invalid capo at line $lineNumber: $capo (expected 0-$maxCapoFret)',
+      );
+    }
+
     final spotifyUrl = _getStringValue(
       songData,
       SongCsvSchema.spotifyUrl,
@@ -416,6 +423,7 @@ class SongCsvParser {
         originalBPM: originalBPM,
         ourKey: ourKey,
         ourBPM: ourBPM,
+        capo: capoOrNull(capo),
         links: links,
         notes: notes,
         tags: tags,

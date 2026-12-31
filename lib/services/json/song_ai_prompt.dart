@@ -1,4 +1,5 @@
 import '../../models/metronome_tempo_range.dart';
+import '../../models/song.dart';
 import 'song_json_codec.dart';
 
 /// Ready-made prompt that tells a user's own AI (ChatGPT / Claude / Gemini) to
@@ -25,6 +26,7 @@ Song fields:
 - "title" (required), "artist"
 - "originalKey", "ourKey" — like "C", "G#", "Am", "Bbm"
 - "originalBPM", "ourBPM" — integers ${MetronomeTempoRange.minimum}–${MetronomeTempoRange.maximum}
+- "capo" — the fret the capo sits on, integer 1–$maxCapoFret; omit without one
 - "accentBeats" — beats per bar, integer
 - "tags" — array of strings; "notes" — string
 - "sections" — array of { "name", "duration" (bars, int), "notes",

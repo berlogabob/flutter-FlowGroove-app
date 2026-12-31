@@ -284,6 +284,17 @@ void main() {
       expect(repository.updatedBandSong!.ourBPM, 140);
     });
 
+    test('a capo set here is saved, one a bandmate set survives', () async {
+      notifier.updateTitle('My title');
+      expect(await save(opened.copyWith(capo: 4)), isTrue);
+      expect(repository.updatedBandSong!.capo, 4);
+
+      notifier.initFromSong(opened);
+      notifier.updateCapo(2);
+      expect(await save(opened), isTrue);
+      expect(repository.updatedBandSong!.capo, 2);
+    });
+
     test(
       'the same field changed by both is refused, not overwritten',
       () async {

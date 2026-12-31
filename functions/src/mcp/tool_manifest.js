@@ -142,7 +142,7 @@ const TOOLS = [
   {
     name: "update_band_song",
     description:
-      "Fill in / update an EXISTING band song (admin/editor only). `id` comes from list_band_songs. `song` is a PARTIAL FlowGroove Song JSON — send only what changes: ourKey (e.g. \"Em\"), ourBPM, originalKey, originalBPM, spotifyUrl, notes, tags, links, and sections[] where each part is { name, chordChart } with lyrics+chords in ChordPro (\"[Am]lyric [F]line\"). On a song linked to the shared catalog, title/artist/album/isrc and the other ids are not changed; `warnings` names what was not saved.",
+      "Fill in / update an EXISTING band song (admin/editor only). `id` comes from list_band_songs. `song` is a PARTIAL FlowGroove Song JSON — send only what changes: ourKey (e.g. \"Em\"), ourBPM, capo (the fret, 0 for none), originalKey, originalBPM, spotifyUrl, notes, tags, links, and sections[] where each part is { name, chordChart } with lyrics+chords in ChordPro (\"[Am]lyric [F]line\"). On a song linked to the shared catalog, title/artist/album/isrc and the other ids are not changed; `warnings` names what was not saved.",
     schema: { bandId: "string", id: "string", song: { type: "record", describe: "A song object in FlowGroove Song JSON (see the schema)." } },
     annotations: { readOnlyHint: false, destructiveHint: true },
   },

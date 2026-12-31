@@ -16,6 +16,7 @@ Song _$SongFromJson(Map<String, dynamic> json) => Song(
   originalBPM: (json['originalBPM'] as num?)?.toInt(),
   ourKey: json['ourKey'] as String?,
   ourBPM: (json['ourBPM'] as num?)?.toInt(),
+  capo: _capoFromJson(json['capo']),
   links: json['links'] == null ? [] : _linksFromJson(json['links']),
   notes: json['notes'] as String?,
   tags:
@@ -60,6 +61,7 @@ Map<String, dynamic> _$SongToJson(Song instance) => <String, dynamic>{
   'originalBPM': instance.originalBPM,
   'ourKey': instance.ourKey,
   'ourBPM': instance.ourBPM,
+  'capo': instance.capo,
   'links': _linksToJson(instance.links),
   'notes': instance.notes,
   'tags': instance.tags,

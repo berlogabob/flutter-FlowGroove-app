@@ -97,6 +97,8 @@ class SongCsvSerializer {
         return song.originalBPM?.toString();
       case SongCsvSchema.ourBPM:
         return song.ourBPM?.toString();
+      case SongCsvSchema.capo:
+        return song.capo?.toString();
       case SongCsvSchema.spotifyUrl:
         return song.spotifyUrl;
       case SongCsvSchema.notes:

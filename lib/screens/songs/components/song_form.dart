@@ -41,6 +41,8 @@ class SongForm extends StatelessWidget {
     required this.ourKeyModifier,
     required this.onOriginalKeyChanged,
     required this.onOurKeyChanged,
+    required this.capo,
+    required this.onCapoChanged,
     required this.onAddLink,
     required this.onRemoveLink,
     required this.onTagChanged,
@@ -102,6 +104,12 @@ class SongForm extends StatelessWidget {
 
   /// Callback when "our" key changes.
   final void Function(String, String) onOurKeyChanged;
+
+  /// The fret the capo sits on; 0 without one.
+  final int capo;
+
+  /// Callback when the capo moves.
+  final ValueChanged<int> onCapoChanged;
 
   /// Callback when a link is added.
   final void Function(Link) onAddLink;
@@ -201,6 +209,7 @@ class SongForm extends StatelessWidget {
               ourBase: ourKeyBase,
               ourModifier: ourKeyModifier,
               ourBpm: ourBpmController.text,
+              capo: capo,
             ),
             child: KeyBpmGrid(
               originalBase: originalKeyBase,
@@ -211,6 +220,8 @@ class SongForm extends StatelessWidget {
               ourModifier: ourKeyModifier,
               ourBpmController: ourBpmController,
               onOurKeyChanged: onOurKeyChanged,
+              capo: capo,
+              onCapoChanged: onCapoChanged,
             ),
           ),
           const SizedBox(height: MonoPulseSpacing.lg),
@@ -400,6 +411,7 @@ Widget _keyBpmPreview({
   required String ourBase,
   required String ourModifier,
   required String ourBpm,
+  required int capo,
 }) {
   final origKey = '$originalBase$originalModifier';
   final ourKey = '$ourBase$ourModifier';
@@ -410,6 +422,7 @@ Widget _keyBpmPreview({
   final parts = <String>[
     if (key.isEmpty) 'Not set' else key,
     if (bpm.isNotEmpty) '$bpm BPM',
+    if (capo > 0) 'Capo $capo',
   ];
   return _previewAccent(parts.join('  ·  '));
 }

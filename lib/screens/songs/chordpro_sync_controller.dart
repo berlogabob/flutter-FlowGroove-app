@@ -17,6 +17,7 @@ class ChordProSyncMeta {
     this.artist,
     this.ourKey,
     this.ourBpm,
+    this.capo,
     this.timeTop,
   });
 
@@ -24,6 +25,7 @@ class ChordProSyncMeta {
   final String? artist;
   final String? ourKey;
   final int? ourBpm;
+  final int? capo;
   final int? timeTop;
 }
 
@@ -54,7 +56,11 @@ class ChordProSyncController extends ChangeNotifier {
   String? _artist;
   String? _ourKey;
   int? _ourBpm;
+  int? _capo;
   int? _timeTop;
+
+  /// The capo given in the text; null when it says nothing about one.
+  int? get capo => _capo;
 
   List<Section> get sections => List.unmodifiable(_sections);
   String get text => _text;
@@ -72,6 +78,7 @@ class ChordProSyncController extends ChangeNotifier {
     artist: _artist ?? '',
     ourKey: _ourKey,
     ourBPM: _ourBpm,
+    capo: _capo,
     accentBeats: _timeTop ?? 4,
     sections: _sections,
     createdAt: DateTime(2000),
@@ -126,6 +133,7 @@ class ChordProSyncController extends ChangeNotifier {
     if (s.artist.isNotEmpty) _artist = s.artist;
     _ourKey = s.ourKey ?? _ourKey;
     _ourBpm = s.ourBPM ?? _ourBpm;
+    _capo = s.capo;
     // accentBeats always has a value; only adopt when the text actually had {time}.
     if (RegExp(r'\{\s*time\b', caseSensitive: false).hasMatch(source)) {
       _timeTop = s.accentBeats;
@@ -162,6 +170,7 @@ class ChordProSyncController extends ChangeNotifier {
       _artist = meta.artist ?? _artist;
       _ourKey = meta.ourKey ?? _ourKey;
       _ourBpm = meta.ourBpm ?? _ourBpm;
+      _capo = meta.capo ?? _capo;
       _timeTop = meta.timeTop ?? _timeTop;
     }
     _text = _render();

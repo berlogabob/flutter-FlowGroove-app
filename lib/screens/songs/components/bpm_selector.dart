@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../models/song.dart';
 import '../../../theme/mono_pulse_theme.dart';
 import '../../../widgets/custom_text_field.dart';
+import '../../../widgets/stable_slot_text.dart';
 
 /// A widget for entering BPM (Beats Per Minute) value.
 ///
@@ -54,6 +56,8 @@ class KeyBpmGrid extends StatelessWidget {
     required this.ourModifier,
     required this.ourBpmController,
     required this.onOurKeyChanged,
+    required this.capo,
+    required this.onCapoChanged,
     super.key,
     this.keyBases = const ['', 'C', 'D', 'E', 'F', 'G', 'A', 'B'],
     // '#m' and 'bm' are required, not decorative: a single mutually-exclusive
@@ -71,6 +75,10 @@ class KeyBpmGrid extends StatelessWidget {
   final String ourModifier;
   final TextEditingController ourBpmController;
   final void Function(String base, String modifier) onOurKeyChanged;
+
+  /// The fret the capo sits on; 0 without one.
+  final int capo;
+  final ValueChanged<int> onCapoChanged;
 
   final List<String> keyBases;
   final List<String> keyModifiers;
@@ -96,6 +104,30 @@ class KeyBpmGrid extends StatelessWidget {
           ourModifier,
           ourBpmController,
           onOurKeyChanged,
+        ),
+        const SizedBox(height: MonoPulseSpacing.sm),
+        Row(
+          children: [
+            const Text('Capo', style: MonoPulseTypography.labelLarge),
+            const Spacer(),
+            IconButton(
+              onPressed: capo > 0 ? () => onCapoChanged(capo - 1) : null,
+              icon: const Icon(Icons.remove),
+              tooltip: 'Capo down',
+            ),
+            StableSlotText(
+              capo > 0 ? 'Fret $capo' : 'No capo',
+              sample: 'No capo',
+              style: MonoPulseTypography.labelLarge,
+            ),
+            IconButton(
+              onPressed: capo < maxCapoFret
+                  ? () => onCapoChanged(capo + 1)
+                  : null,
+              icon: const Icon(Icons.add),
+              tooltip: 'Capo up',
+            ),
+          ],
         ),
       ],
     );

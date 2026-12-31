@@ -2,7 +2,8 @@
   "about": "The one list of song fields. Every field of lib/models/song.dart is either in 'kept' or in 'appOnly'. A kept field, shown here with an example value, survives JSON, CSV, the AI connector and a catalog link. test/services/song_fields_test.dart and functions/test/mcp-song-fields.test.js fail when a field is missing somewhere.",
   "limits": {
     "bpm": [1, 400],
-    "beats": [1, 64]
+    "beats": [1, 64],
+    "capo": [0, 12]
   },
   "kept": {
     "title": "Full song",
@@ -11,6 +12,7 @@
     "originalBPM": 320,
     "ourKey": "F#m",
     "ourBPM": 35,
+    "capo": 2,
     "links": [
       { "type": "youtube_original", "url": "https://example.com/1", "title": "One" },
       { "type": "tabs", "url": "https://example.com/2", "title": "Two" },

@@ -124,7 +124,7 @@ function exportShape(id, data) {
   // MusicBrainz / Spotify / YouTube / chord-search urls. Omitting it from the
   // export made get_song and export_song silently drop links that were stored
   // on the doc — a one-way round trip.
-  for (const f of ["originalKey", "ourKey", "originalBPM", "ourBPM", "notes",
+  for (const f of ["originalKey", "ourKey", "originalBPM", "ourBPM", "capo", "notes",
     "tags", "spotifyUrl", "links", "album", "spotifyId", "musicbrainzId", "isrc",
     "durationMs", "accentBeats", "regularBeats", "beatModes", "deezerId",
     "defaultTuningPresetId", "variantType", "variantOf"]) {
@@ -265,7 +265,7 @@ async function getBandSong(db, uid, bandId, id) {
 // there and never from `materialized`, so it is not written and the caller is
 // told. The app also lets people override title and artist; that stays theirs.
 const DELTA_FIELDS = [
-  "ourKey", "ourBPM", "notes", "tags", "links", "sections",
+  "ourKey", "ourBPM", "capo", "notes", "tags", "links", "sections",
   "originalKey", "originalBPM", "spotifyUrl",
   "accentBeats", "regularBeats", "beatModes", "deezerId",
   "defaultTuningPresetId", "variantType", "variantOf",
