@@ -1,0 +1,22 @@
+# What a person expects to do with songs, written before looking at the code.
+id: songs
+title: Songs
+flows:
+  - {id: SONG-ADD, verb: add, expect: Add song, on: [songs_list]}
+  - {id: SONG-ADD-SAVE, verb: add, why: typing a song ends with saving it, expect: Save Song, on: [add_song]}
+  - {id: SONG-ADD-LIST, verb: add, why: a band has its songs in a list already, expect: Paste one song per line, on: [paste_list_input]}
+  - {id: SONG-VIEW, verb: view, why: chords and lyrics to play from, expect: Verse 1, on: [song_page]}
+  - {id: SONG-FIND, verb: view, why: a long library, expect: Search..., on: [songs_list]}
+  - {id: SONG-EDIT, verb: edit, expect: Edit, on: [song_page]}
+  - {id: SONG-EDIT-SAVE, verb: edit, expect: Save Changes, on: [song_editor]}
+  - {id: SONG-REMOVE, verb: remove, why: not everyone finds a swipe, expect: Delete, on: [songs_list (more)]}
+  - {id: SONG-REMOVE-INSIDE, verb: remove, why: the song to remove is the one that is open, expect: Delete, on: [song_page (menu)]}
+  - {id: SONG-UNDO, verb: undo, why: a slip of the thumb takes a song away, expect: Undo, on: [songs_list (song deleted)]}
+  - {id: SONG-EMPTY, verb: empty, expect: No songs yet, on: [songs_list (no songs)]}
+  - {id: SONG-ERROR, verb: error, why: nothing on the page helps when the songs do not come, expect: Retry, on: [songs_list (not loaded)]}
+  - {id: SONG-NOT-SAVED, verb: error, why: a change that did not reach the server, expect: Try again, on: [songs_list_not_saved]}
+  - {id: SONG-BAND, verb: scope, why: one's own song goes to the band, expect: Add to band…, on: [songs_list (more), song_page (menu)]}
+  - {id: SONG-PLAY, verb: act, why: practise at the song's own speed, expect: Metronome, on: [songs_list, song_page (menu)]}
+  - {id: SONG-TRANSPOSE, verb: act, why: the singer needs another key, expect: Transpose up, on: [song_page]}
+known_gaps:
+  SONG-REMOVE-INSIDE: missing

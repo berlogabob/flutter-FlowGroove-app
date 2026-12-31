@@ -314,6 +314,7 @@ Future<GoRouter> pumpRoutedTestApp(
   double textScale = 1.0,
   Key? boundaryKey,
   bool productionRoutes = false,
+  Widget Function(Widget app)? around,
 }) async {
   // The menu registry is process-global; wipe it so a previous test's
   // published items (with closures over disposed containers) can't leak in.
@@ -355,9 +356,8 @@ Future<GoRouter> pumpRoutedTestApp(
   if (boundaryKey != null) {
     app = RepaintBoundary(key: boundaryKey, child: app);
   }
-  await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: app),
-  );
+  app = UncontrolledProviderScope(container: container, child: app);
+  await tester.pumpWidget(around?.call(app) ?? app);
   await tester.pump();
 
   return router;

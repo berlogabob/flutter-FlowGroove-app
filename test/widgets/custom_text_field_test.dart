@@ -202,4 +202,41 @@ void main() {
       controller.dispose();
     });
   });
+
+  testWidgets('a field with only a hint keeps its name once filled', (
+    tester,
+  ) async {
+    final text = TextEditingController();
+    addTearDown(text.dispose);
+    await pumpAppWidget(
+      tester,
+      CustomTextField(hint: 'Search songs', controller: text),
+    );
+    String label() => tester.getSemantics(find.byType(EditableText)).label;
+    expect(label(), 'Search songs');
+    text.text = 'Harbour';
+    await tester.pumpAndSettle();
+    expect(label(), 'Search songs');
+  });
+
+  testWidgets('a plain field named by its hint keeps the name once filled', (
+    tester,
+  ) async {
+    final text = TextEditingController();
+    addTearDown(text.dispose);
+    await pumpAppWidget(
+      tester,
+      Scaffold(
+        body: TextField(
+          controller: text,
+          decoration: const InputDecoration(hintText: 'Tag name'),
+        ).namedByHint,
+      ),
+    );
+    String label() => tester.getSemantics(find.byType(EditableText)).label;
+    expect(label(), 'Tag name');
+    text.text = 'slow';
+    await tester.pumpAndSettle();
+    expect(label(), 'Tag name');
+  });
 }

@@ -138,45 +138,49 @@ class _SongClusterMergeScreenState extends State<SongClusterMergeScreen> {
   Widget _valueBlock(ClusterField f, int index) {
     final selected = _picks[f] == index;
     final song = widget.songs[index];
-    return InkWell(
-      onTap: () => setState(() => _picks[f] = index),
-      borderRadius: BorderRadius.circular(MonoPulseRadius.small),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(MonoPulseSpacing.md),
-        decoration: BoxDecoration(
-          color: selected ? MonoPulseColors.stone : context.mp.surface,
-          border: Border.all(
-            color: selected
-                ? context.mp.borderStrong
-                : context.mp.borderDefault,
-            width: MonoPulseBorder.bold,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: () => setState(() => _picks[f] = index),
+        borderRadius: BorderRadius.circular(MonoPulseRadius.small),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(MonoPulseSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? MonoPulseColors.stone : context.mp.surface,
+            border: Border.all(
+              color: selected
+                  ? context.mp.borderStrong
+                  : context.mp.borderDefault,
+              width: MonoPulseBorder.bold,
+            ),
+            borderRadius: BorderRadius.circular(MonoPulseRadius.small),
           ),
-          borderRadius: BorderRadius.circular(MonoPulseRadius.small),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              index == _keeperIndex
-                  ? 'Version ${index + 1} · keeper'
-                  : 'Version ${index + 1}',
-              style: MonoPulseTypography.bodySmall.copyWith(
-                color: selected
-                    ? MonoPulseColors.charcoal
-                    : context.mp.textTertiary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                index == _keeperIndex
+                    ? 'Version ${index + 1} · keeper'
+                    : 'Version ${index + 1}',
+                style: MonoPulseTypography.bodySmall.copyWith(
+                  color: selected
+                      ? MonoPulseColors.charcoal
+                      : context.mp.textTertiary,
+                ),
               ),
-            ),
-            const SizedBox(height: MonoPulseSpacing.xxs),
-            Text(
-              _valueFor(f, song),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: MonoPulseTypography.bodyMedium.copyWith(
-                color: selected ? MonoPulseColors.charcoal : null,
+              const SizedBox(height: MonoPulseSpacing.xxs),
+              Text(
+                _valueFor(f, song),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: MonoPulseTypography.bodyMedium.copyWith(
+                  color: selected ? MonoPulseColors.charcoal : null,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

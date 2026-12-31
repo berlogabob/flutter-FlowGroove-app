@@ -926,6 +926,7 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                     children: [
                       Expanded(
                         child: Semantics(
+                          container: true, // the arrow beside it is not part
                           label: 'Setlist Name, required',
                           child: CustomTextField(
                             controller: _nameController,
@@ -938,20 +939,22 @@ class _CreateSetlistScreenState extends ConsumerState<CreateSetlistScreen> {
                           ),
                         ),
                       ),
-                      Semantics(
-                        expanded: _showEventDetails,
-                        child: IconButton(
-                          tooltip: _showEventDetails
-                              ? 'Hide event details'
-                              : 'Show event details',
-                          icon: Icon(
-                            _showEventDetails
-                                ? Icons.expand_less
-                                : Icons.expand_more,
-                            color: context.mp.textSecondary,
-                          ),
-                          onPressed: () => setState(
-                            () => _showEventDetails = !_showEventDetails,
+                      MergeSemantics(
+                        child: Semantics(
+                          expanded: _showEventDetails,
+                          child: IconButton(
+                            tooltip: _showEventDetails
+                                ? 'Hide event details'
+                                : 'Show event details',
+                            icon: Icon(
+                              _showEventDetails
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                              color: context.mp.textSecondary,
+                            ),
+                            onPressed: () => setState(
+                              () => _showEventDetails = !_showEventDetails,
+                            ),
                           ),
                         ),
                       ),
@@ -1350,7 +1353,7 @@ class _SongPickerSheetState extends State<_SongPickerSheet> {
               prefixIcon: Icon(Icons.search),
             ),
             onChanged: (v) => setState(() => _searchQuery = v),
-          ),
+          ).namedByHint,
         ),
         ListTile(
           leading: const Icon(Icons.content_paste),

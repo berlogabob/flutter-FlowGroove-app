@@ -1,0 +1,732 @@
+{
+ "D3-ERROR|BandSongsScreen|Could not open WhatsApp.": {
+  "verdict": "real",
+  "why": "the message has no next step",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|ConcertModeScreen|Could not go live. Please try again.": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|EventKitEditorScreen|Couldn't update — try again": {
+  "verdict": "real",
+  "why": "does not say what failed",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|ProfileScreen|Dialog": {
+  "verdict": "false",
+  "why": "made-up test data or the walk's own way in; the app does not get there",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|SongClusterMergeScreen|Could not load the songs marked \"Not duplicates\". Please try": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|SongDuplicatesScreen|Could not load the songs marked \"Not duplicates\". Please try": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|SongDuplicatesScreen|Could not save that. Please try again.": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|SongsListScreen|Could not open WhatsApp.": {
+  "verdict": "real",
+  "why": "the message has no next step",
+  "date": "2026-12-31"
+ },
+ "D3-ERROR|TheBandScreen|Could not open WhatsApp.": {
+  "verdict": "real",
+  "why": "the message has no next step",
+  "date": "2026-12-31"
+ },
+ "D4-COST|EditSectionDialog|": {
+  "verdict": "real",
+  "why": "none of the four lengths looks unchosen",
+  "date": "2026-12-31"
+ },
+ "D4-SIZE|_ShareInventoryDialog|Alert": {
+  "verdict": "real",
+  "why": "the dialog keeps its height for a two-line error",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|BandSongsScreen|Could not open WhatsApp.": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|CreateSetlistScreen|No songs added": {
+  "verdict": "real",
+  "why": "the empty list does not point at Add",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|PracticeRegionsScreen|Analyze song": {
+  "verdict": "real",
+  "why": "nothing says that the audio is not loaded",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|PracticeRegionsScreen|No waveform for this take — tap or drag to seek.": {
+  "verdict": "real",
+  "why": "nothing says that the audio is not loaded",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|ProfileScreen|Dialog": {
+  "verdict": "false",
+  "why": "made-up test data or the walk's own way in; the app does not get there",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|RehearsalsListScreen|Test Rehearsal  proposed times": {
+  "verdict": "false",
+  "why": "made-up test data or the walk's own way in; the app does not get there",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|TagInputDialog|Suggestions:": {
+  "verdict": "real",
+  "why": "heading over nothing when all suggestions are used",
+  "date": "2026-12-31"
+ },
+ "D4-STATES|TheBandScreen|Could not open WhatsApp.": {
+  "verdict": "real",
+  "why": "the message has no next step",
+  "date": "2026-12-31"
+ },
+ "D4-STATES||FlowGroove .. Powered by Flutter": {
+  "verdict": "false",
+  "why": "made-up test data or the walk's own way in; the app does not get there",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|HomeScreen|Menu (⋯) in the bottom bar opens the current screen's action": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|ProfileScreen|Dialog": {
+  "verdict": "false",
+  "why": "made-up test data or the walk's own way in; the app does not get there",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|RehearsalDetailScreen|Waiting on: Test User, Test Member Two, Test Member Three": {
+  "verdict": "false",
+  "why": "made-up test data or the walk's own way in; the app does not get there",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|RolePickerDialog|🎸 Guitarist": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|TagInputDialog|to learn": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|TunerScreen|Tuning dial -- Tap the microphone to start": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|_CountInSheet|Off": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D4-WHO|_SoundSheet|Sine": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|BandSetlistsScreen|Dialog": {
+  "verdict": "false",
+  "why": "made-up test data or the walk's own way in; the app does not get there",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|BandSetlistsScreen|Edit setlist": {
+  "verdict": "real",
+  "why": "does not say which setlist",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|ColorPickerDialog|Close": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|ConfirmationDialog|Revoke sk_fa…? Any AI using it loses access.": {
+  "verdict": "real",
+  "why": "the key has a name, the question shows only its code",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|ImportLyricsDialog|Cancel": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|JoinWelcomeScreen|·  members · by Test User": {
+  "verdict": "real",
+  "why": "the line starts with a stray dot",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|LabRecordingSheet|Close": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|RolePickerDialog|Popular roles:": {
+  "verdict": "real",
+  "why": "heading over no match",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|SetlistsListScreen|Quick action…": {
+  "verdict": "false",
+  "why": "the dots say that a choice follows",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|SongImportDialog|Cancel": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|_AddPlacementSheet|Cancel": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|_AddPlacementSheet|Close": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|_ComposeTaskSheet|Close": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|_RampSheet|Advance every": {
+  "verdict": "real",
+  "why": "Every and Advance every name the same thing",
+  "date": "2026-12-31"
+ },
+ "D4-WHY|_SaveVersionSheet|Close": {
+  "verdict": "false",
+  "why": "decided: every sheet has a Close button, also beside Cancel",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|ApiAccessScreen|dialog": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|DelaySheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|GigOverrideSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|ImportLyricsDialog|dialog": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|PasteListInputSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|ProfileScreen|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|ReviewPastedSongsSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_AddPersonSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_AddPlacementSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_AddRiderSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_ComposeTaskSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_CountInSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_CreateKeySheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_PickSongFirstSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_RampSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_SoundSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CLOSE|_TempoInputSheet|sheet": {
+  "verdict": "false",
+  "why": "the sheet frame or the dialog has a Close button outside the measured content",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|AddSongScreen|Delete": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|BandAboutScreen|Invite: INVITE": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|BandAboutScreen|T": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|BandAboutScreen|funk": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|BandAboutScreen|members": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|BandAboutScreen|original": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|BandAboutScreen|rock": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|BandSongsScreen|Could not open WhatsApp.": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|ConcertModeScreen|Manual": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|CreateSetlistScreen|Break": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|CreateSetlistScreen|Encore": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|CreateSetlistScreen|Section": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|DesignSystemScreen|Setlist / Lisbon": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|DesignSystemScreen|Source Serif  keeps song details and supporting copy warm a": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|HomeScreen|Home": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|HomeScreen|R": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|MyBandsScreen|Bands": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|MyBandsScreen|R": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PerformanceSheetScreen|Manual": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeRegionsScreen|%": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeRegionsScreen|Click": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeRegionsScreen|Could not share the recording. Check your internet connectio": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeRegionsScreen|Drums": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeScreen|Metronome": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeScreen|R": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeScreen|Recorder": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|PracticeScreen|Tuner": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|ProfileScreen|?": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|ProfileScreen|Delete": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|ProfileScreen|More": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|RehearsalDetailScreen|Delete rehearsal": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|RehearsalsListScreen|Voting": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|RolePickerDialog|🎤": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|RolePickerDialog|🎸": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SetlistsListScreen|R": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SetlistsListScreen|Setlists": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongClusterMergeScreen|Could not load the songs marked \"Not duplicates\". Please try": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongClusterMergeScreen|Try again": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongDuplicatesScreen|Could not load the songs marked \"Not duplicates\". Please try": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongDuplicatesScreen|Could not save that. Please try again.": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongDuplicatesScreen|Try again": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongExportDialog|Export failed. Please try again.": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongLabScreen|Delete": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongPageScreen|Manual": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongsListScreen|R": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|SongsListScreen|Songs": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|TheBandScreen|Could not open WhatsApp.": {
+  "verdict": "real",
+  "why": "colour of the design; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|TunerScreen|cents": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_AddPersonSheet|Venue": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_BrandDialog|DW": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_BrandDialog|Gretsch": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_BrandDialog|Ludwig": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_BrandDialog|Pearl": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_BrandDialog|Sonor": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_BrandDialog|Tama": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_BrandDialog|Yamaha": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_CountInSheet|Off": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CONTRAST|_SoundSheet|Sine": {
+  "verdict": "false",
+  "why": "small letters photographed as blocks by the test font; the colours pass",
+  "date": "2026-12-31"
+ },
+ "M-CUT|BandSetlistsScreen|Search band setlists...": {
+  "verdict": "false",
+  "why": "fits with the font of a phone, the test font is wider",
+  "date": "2026-12-31"
+ },
+ "M-CUT|EventKitEditorScreen|Share links inventory": {
+  "verdict": "false",
+  "why": "fits with the font of a phone, the test font is wider",
+  "date": "2026-12-31"
+ },
+ "M-CUT|MyBandsScreen|A group of friends playing songs together.": {
+  "verdict": "false",
+  "why": "fits with the font of a phone, the test font is wider",
+  "date": "2026-12-31"
+ },
+ "M-CUT|RolePickerDialog|Search or type new role...": {
+  "verdict": "real",
+  "why": "the hint is longer than the field",
+  "date": "2026-12-31"
+ },
+ "M-MENU|TunerScreen|menu": {
+  "verdict": "real",
+  "why": "twelve entries; to be decided on the board",
+  "date": "2026-12-31"
+ },
+ "M-NAME|_AddLinkDialog|button": {
+  "verdict": "false",
+  "why": "the outer box of a dropdown; the control inside it has the name",
+  "date": "2026-12-31"
+ },
+ "M-NAME|_SongLibrarySheet|button": {
+  "verdict": "false",
+  "why": "the outer box of a dropdown; the control inside it has the name",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|PracticeRegionsScreen|Chorus idea": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|RolePickerDialog|Delete": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|RolePickerDialog|🎤 Vocalist": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|RolePickerDialog|🎸 Guitarist": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|SongEditorScreen|/": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|TunerSettingsSheet|Bb": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|TunerSettingsSheet|C": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|TunerSettingsSheet|Eb": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|TunerSettingsSheet|F": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|_AddPlacementSheet|Delete": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|_TempoInputSheet|Enter BPM": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-SIZE|_TempoInputSheet|Tap Tempo": {
+  "verdict": "real",
+  "why": "a little under 48; changing it changes the look, so the owner decides",
+  "date": "2026-12-31"
+ },
+ "M-WORD||api": {
+  "verdict": "false",
+  "why": "the page is about this, the word is needed",
+  "date": "2026-12-31"
+ },
+ "M-WORD||event kit": {
+  "verdict": "false",
+  "why": "the page is about this, the word is needed",
+  "date": "2026-12-31"
+ },
+ "M-WORD||mcp": {
+  "verdict": "false",
+  "why": "the page is about this, the word is needed",
+  "date": "2026-12-31"
+ },
+ "M-WORD||midi": {
+  "verdict": "false",
+  "why": "the page is about this, the word is needed",
+  "date": "2026-12-31"
+ },
+ "PR-SECRET|ApiAccessScreen|sk_facebdac": {
+  "verdict": "false",
+  "why": "a new key is shown this once, to be copied",
+  "date": "2026-12-31"
+ },
+ "Q1-EMPTY|CreateSetlistScreen|No songs added": {
+  "verdict": "real",
+  "why": "the empty list does not point at Add",
+  "date": "2026-12-31"
+ },
+ "Q1-LONG|PracticeRegionsScreen|Needs a whole-number BPM grid": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "Q3-LANG|JoinWelcomeScreen|🎸": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ },
+ "Q3-LANG|RehearsalEditScreen|No setlist": {
+  "verdict": "false",
+  "why": "the test draws this text or sign as blocks for want of the font; a phone shows it",
+  "date": "2026-12-31"
+ }
+}

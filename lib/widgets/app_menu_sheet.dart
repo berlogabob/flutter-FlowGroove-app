@@ -156,7 +156,7 @@ class _AppMenuRow extends StatelessWidget {
         ? context.mp.textHighEmphasis
         : context.mp.textTertiary;
 
-    return ListTile(
+    final row = ListTile(
       enabled: enabled,
       leading: Icon(
         item.icon,
@@ -180,6 +180,8 @@ class _AppMenuRow extends StatelessWidget {
               WidgetsBinding.instance.addPostFrameCallback((_) => onTap());
             },
     );
+    // One control for a screen reader: the switch takes the row's name.
+    return hasTrailing ? MergeSemantics(child: row) : row;
   }
 }
 

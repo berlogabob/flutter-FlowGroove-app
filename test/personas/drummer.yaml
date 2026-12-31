@@ -1,0 +1,8 @@
+# Role 2 of docs/testing/live-jam-test-roles.md. A role, not a real person.
+id: drummer
+who: >-
+  Plays drums in the same band and is a member of it in the app. Did not set
+  anything up and does not know where things are. The phone stands on a music
+  stand an arm's length away; there is one free hand between two songs, sticks
+  in the other. Wants the beat, the next part and the next song, nothing else.
+words_to_avoid: [canonical, repository, payload, token, session id, sync state, metadata, MIDI channel, PPQ]

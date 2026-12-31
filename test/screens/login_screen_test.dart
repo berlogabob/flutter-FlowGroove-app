@@ -330,6 +330,35 @@ void main() {
       expect(analytics.demoLoginCount, 1);
     });
 
+    testWidgets('demo login opens the live link it came from', (tester) async {
+      when(
+        mockAuth.signInWithEmailAndPassword(
+          email: 'demo@flowgroove.app',
+          password: 'demo1234',
+        ),
+      ).thenAnswer((_) async => createMockUserCredential());
+
+      await pumpRoutedTestApp(
+        tester,
+        initialLocation: '/login',
+        overrides: {
+          for (final o in [
+            ...overrides(),
+            pendingLiveSessionStoreProvider.overrideWithValue(
+              FakePendingLiveSessionStore('abc'),
+            ),
+          ])
+            (o as dynamic).origin: o,
+        }.values.toList(),
+      );
+      await tester.ensureVisible(find.text('Try Demo Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Try Demo Account'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('uri:/live?s=abc'), findsOneWidget);
+    });
+
     testWidgets('displays auth error messages', (tester) async {
       when(
         mockAuth.signInWithEmailAndPassword(

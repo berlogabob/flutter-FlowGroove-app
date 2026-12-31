@@ -108,7 +108,7 @@ dev_dependencies:
     git:
       url: https://github.com/anthorum/anthorum
       path: packages/button_walk
-      ref: 2cdf0f75f85a4fdbf89e0c11480c4b1097fbceda
+      ref: ad9d24003a72731cc20a44e9a7511b1f9aac75b3
   integration_test:
     sdk: flutter
   json_serializable: ^6.13.0

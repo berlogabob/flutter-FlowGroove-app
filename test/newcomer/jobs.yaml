@@ -1,0 +1,44 @@
+# What a newcomer is asked to do, in a person's words. Never the app's own
+# word for a place or a button ("setlist", "live", "metronome"): with a hint
+# the player finds everything. test/newcomer_test.dart says where each job
+# starts and when it is reached. The kinds of people come with button_walk.
+jobs:
+  - id: add
+    goal: >-
+      You learned the song "Harbour Lights" by The Paper Boats today. You want
+      it in {app}, so that you don't forget it.
+  - id: setlist
+    goal: >-
+      You play in a bar on Friday. You want to have in {app} which songs you
+      play that evening and in which order: first "Third Song", then "First
+      Song". Both songs are in {app} already.
+  - id: live
+    goal: >-
+      Your band is playing together right now, and one of them has it running in
+      {app}. You are in the same band there. You want to see on your phone what
+      they are playing at this moment.
+  - id: link
+    goal: >-
+      Your friends are playing together right now. One of them sent you a link in
+      a chat, so that you can see on your phone what they are playing. You tapped
+      the link, and this came up. You have no account anywhere here. Your email
+      is robin@example.com. You want to see what they are playing.
+  - id: beat
+    goal: >-
+      You want to practise "First Song" at home and hear a steady tick at the
+      speed of that song while you play. The song is in {app} already.
+types:
+  # The package's own knows the words of notes apps.
+  - id: versed
+    knows: true
+    from: >-
+      a control, not a newcomer in kind: someone who has used two apps of this sort
+    steps: 40
+    how: >-
+      You have used two apps of this sort for years (apps for bands and for
+      practising), so you know their words: a setlist is the order of songs for
+      a gig, a chord chart shows chords over the words, a key can be transposed,
+      a click or metronome runs at a tempo in BPM, sections are the parts of a
+      song, a session is shared from one phone to the others. This app itself is
+      new to you. You open settings and menus without fear, press and hold, and
+      try the usual places first.

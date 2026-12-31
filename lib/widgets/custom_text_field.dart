@@ -98,7 +98,8 @@ class CustomTextField extends StatelessWidget {
   /// Overrides the input text style.
   final TextStyle? style;
 
-  /// Announced label when the field has no visible [label] (hint only).
+  /// Announced label when the field has no visible [label] (default: [hint],
+  /// once the [controller] has text).
   final String? semanticsLabel;
 
   /// Replaces the character counter (pass an empty string to hide it).
@@ -233,7 +234,30 @@ class CustomTextField extends StatelessWidget {
     final text = label == null
         ? semanticsLabel
         : (required ? '$label *' : label);
-    if (text == null) return field;
-    return Semantics(label: text, child: field);
+    if (text != null) return Semantics(label: text, child: field);
+    return hint == null ? field : _namedByHint(field, controller, hint!);
   }
+}
+
+/// The hint names an empty field by itself; once filled it is gone, and a
+/// screen reader would say only what was typed.
+Widget _namedByHint(
+  Widget field,
+  TextEditingController? controller,
+  String hint,
+) => controller == null
+    ? Semantics(label: hint, child: field)
+    : ListenableBuilder(
+        listenable: controller,
+        builder: (context, child) => Semantics(
+          label: controller.text.isEmpty ? null : hint,
+          child: child,
+        ),
+        child: field,
+      );
+
+extension NamedByHint on TextField {
+  /// This field, for a screen reader also named by its hint once it is filled.
+  Widget get namedByHint =>
+      _namedByHint(this, controller, decoration!.hintText!);
 }

@@ -109,4 +109,13 @@ void main() {
     expect(find.textContaining('Anyone with this code can join'), findsOne);
     expect(find.textContaining('up to 7 days'), findsOne);
   });
+
+  testWidgets('Find Band without a code says what is missing', (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: JoinBandScreen())),
+    );
+    await tester.tap(find.text('Find Band'));
+    await tester.pump();
+    expect(find.text('Enter 6-char code'), findsOneWidget);
+  });
 }

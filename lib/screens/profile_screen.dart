@@ -26,6 +26,7 @@ import '../utils/snackbar.dart';
 import '../utils/user_message.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/confirmation_dialog.dart';
+import '../widgets/custom_text_field.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -575,7 +576,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   ),
                                   autofocus: true,
                                   onSubmitted: (_) => _saveDisplayName(),
-                                ),
+                                ).namedByHint,
                               ),
                               IconButton(
                                 tooltip: 'Save name',

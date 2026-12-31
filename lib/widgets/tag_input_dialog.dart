@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/mono_pulse_theme.dart';
 import 'app_sheet.dart';
 import 'custom_button.dart';
+import 'custom_text_field.dart';
 
 class TagInputDialog extends StatefulWidget {
   const TagInputDialog({
@@ -125,7 +126,7 @@ class _TagInputDialogState extends State<TagInputDialog> {
                   ),
                   textInputAction: TextInputAction.done,
                   onSubmitted: _addTag,
-                ),
+                ).namedByHint,
               ),
               const SizedBox(width: MonoPulseSpacing.sm),
               IconButton(

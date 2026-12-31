@@ -23,6 +23,7 @@ import '../../widgets/menu_items_scope.dart';
 import '../../widgets/role_picker_widget.dart';
 import '../../widgets/share_sheet.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/custom_text_field.dart';
 import 'band_members_screen.dart';
 
 class BandAboutScreen extends ConsumerStatefulWidget {
@@ -267,7 +268,7 @@ class _BandAboutScreenState extends ConsumerState<BandAboutScreen> {
                   hintText: 'Enter band description...',
                   border: OutlineInputBorder(),
                 ),
-              )
+              ).namedByHint
             else
               Text(
                 _band.description?.isNotEmpty == true

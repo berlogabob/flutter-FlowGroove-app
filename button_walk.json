@@ -1,4 +1,15 @@
 {
   "test": "test/every_button_test.dart",
-  "pages": "(Screen|Sheet|Dialog)$"
+  "pages": "(Screen|Sheet|Dialog)$",
+  "roles": {
+    "team": [],
+    "personas": "test/personas",
+    "known": "test/personas/known.json",
+    "about": "FlowGroove, an app for bands: songs, setlists, rehearsals, a metronome and live sessions"
+  },
+  "newcomer": {
+    "test": "test/newcomer_test.dart",
+    "jobs": "test/newcomer/jobs.yaml",
+    "app": "FlowGroove"
+  }
 }

@@ -248,18 +248,21 @@ class _ImportLyricsDialogState extends State<ImportLyricsDialog> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: MonoPulseSpacing.lg),
-            TextField(
-              controller: _controller,
-              decoration: const InputDecoration(
-                hintText:
-                    '{title: Porch Light}\n{artist: The Glass Birds}\n{key: Dm}\n'
-                    '{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]We left the '
-                    'porch light [Gm]on\n{end_of_verse}',
-                border: OutlineInputBorder(),
+            Semantics(
+              label: 'Lyrics and chords',
+              child: TextField(
+                controller: _controller,
+                decoration: const InputDecoration(
+                  hintText:
+                      '{title: Porch Light}\n{artist: The Glass Birds}\n{key: Dm}\n'
+                      '{tempo: 123}\n\n{start_of_verse: Verse 1}\n[Dm]We left the '
+                      'porch light [Gm]on\n{end_of_verse}',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 12,
+                minLines: 5,
+                onChanged: (_) => setState(() {}),
               ),
-              maxLines: 12,
-              minLines: 5,
-              onChanged: (_) => setState(() {}),
             ),
             for (final message in parsed.leftOut) ...[
               const SizedBox(height: MonoPulseSpacing.sm),

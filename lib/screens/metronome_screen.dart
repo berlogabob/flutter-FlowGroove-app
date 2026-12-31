@@ -594,7 +594,8 @@ class _MetronomeScreenState extends ConsumerState<MetronomeScreen>
         ourBpm: state.bpm.toString(),
         accentBeats: state.accentBeats,
         regularBeats: state.regularBeats,
-        beatModes: state.beatModes.map(List.of).toList(growable: false),
+        // The form fills this list itself when the beat is plain.
+        beatModes: state.beatModes.map(List.of).toList(),
       ),
     );
   }

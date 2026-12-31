@@ -89,38 +89,42 @@ class _ModeToggle extends StatelessWidget {
   }) {
     final selected = mode == value;
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(value),
-        child: AnimatedContainer(
-          duration: MonoPulseAnimation.durationShort,
-          curve: MonoPulseAnimation.curveCustom,
-          padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.md),
-          decoration: BoxDecoration(
-            color: selected ? MonoPulseColors.stone : Colors.transparent,
-            borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected
-                    ? MonoPulseColors.charcoal
-                    : context.mp.textSecondary,
-              ),
-              const SizedBox(width: MonoPulseSpacing.sm),
-              Text(
-                label,
-                style: MonoPulseTypography.labelMedium.copyWith(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onChanged(value),
+          child: AnimatedContainer(
+            duration: MonoPulseAnimation.durationShort,
+            curve: MonoPulseAnimation.curveCustom,
+            padding: const EdgeInsets.symmetric(vertical: MonoPulseSpacing.md),
+            decoration: BoxDecoration(
+              color: selected ? MonoPulseColors.stone : Colors.transparent,
+              borderRadius: BorderRadius.circular(MonoPulseRadius.medium),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
                   color: selected
                       ? MonoPulseColors.charcoal
                       : context.mp.textSecondary,
-                  fontWeight: FontWeight.w700,
                 ),
-              ),
-            ],
+                const SizedBox(width: MonoPulseSpacing.sm),
+                Text(
+                  label,
+                  style: MonoPulseTypography.labelMedium.copyWith(
+                    color: selected
+                        ? MonoPulseColors.charcoal
+                        : context.mp.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -167,31 +171,34 @@ class _EnterBpmPanelState extends ConsumerState<_EnterBpmPanel> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
-          controller: _controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: MonoPulseTypography.displayLarge.copyWith(
-            color: context.mp.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: context.mp.surfaceRaised,
-            hintText: 'Any BPM',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(MonoPulseRadius.large),
-              borderSide: BorderSide.none,
+        Semantics(
+          label: 'BPM',
+          child: TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: MonoPulseTypography.displayLarge.copyWith(
+              color: context.mp.textPrimary,
+              fontWeight: FontWeight.w700,
             ),
-            helperText:
-                '${MetronomeTempoRange.minimum}-${MetronomeTempoRange.maximum} BPM',
-            helperStyle: MonoPulseTypography.bodySmall.copyWith(
-              color: context.mp.textTertiary,
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: context.mp.surfaceRaised,
+              hintText: 'Any BPM',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(MonoPulseRadius.large),
+                borderSide: BorderSide.none,
+              ),
+              helperText:
+                  '${MetronomeTempoRange.minimum}-${MetronomeTempoRange.maximum} BPM',
+              helperStyle: MonoPulseTypography.bodySmall.copyWith(
+                color: context.mp.textTertiary,
+              ),
             ),
+            onSubmitted: (_) => _submit(),
           ),
-          onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: MonoPulseSpacing.lg),
         SizedBox(

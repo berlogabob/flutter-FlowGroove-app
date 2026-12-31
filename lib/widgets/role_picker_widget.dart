@@ -244,10 +244,10 @@ class _RolePickerDialogState extends State<RolePickerDialog> {
                   final icon = MusicRoleIcon.getIcon(role);
                   final displayName = MusicRoleIcon.getDisplayName(role);
                   final isSelected = _selectedRoles.contains(role);
-                  return GestureDetector(
+                  return ChoiceTap(
+                    selected: isSelected,
                     onTap: () => _toggleRole(role),
                     child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: MonoPulseSpacing.md,
                         vertical: MonoPulseSpacing.sm,

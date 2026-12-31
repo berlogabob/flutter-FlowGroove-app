@@ -42,6 +42,8 @@ class _SongDuplicatesScreenState extends ConsumerState<SongDuplicatesScreen> {
       SongLibraryMergeService(firestore: ref.read(firebaseFirestoreProvider));
 
   Future<void> _loadDismissals() async {
+    // "Try again" stays on screen after this page has closed.
+    if (!mounted) return;
     final user = ref.read(firebaseAuthProvider).currentUser;
     if (user == null) return;
     try {

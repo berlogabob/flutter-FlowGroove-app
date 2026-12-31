@@ -70,4 +70,34 @@ void main() {
     expect(y, greaterThan(tester.getCenter(find.text('Tuner')).dy));
     expect(y, lessThan(tester.getCenter(find.text('Delete')).dy));
   });
+
+  testWidgets('a switch in a menu row says what it switches', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAppMenuSheet(
+              context,
+              title: 'Metronome',
+              items: [
+                AppMenuItem(
+                  icon: Icons.vibration,
+                  label: 'Haptics',
+                  onTap: () {},
+                  trailing: Switch(value: true, onChanged: (_) {}),
+                ),
+              ],
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byType(Switch)),
+      isSemantics(label: 'Haptics', hasToggledState: true, isToggled: true),
+    );
+  });
 }

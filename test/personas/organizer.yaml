@@ -1,0 +1,8 @@
+# Role 1 of docs/testing/live-jam-test-roles.md. A role, not a real person.
+id: organizer
+who: >-
+  Plays keys and runs a cover band of five. Uses the app every week: keeps the
+  band's songs and setlists in it, plans the rehearsals and starts the live
+  session, so that everyone plays with the same beat. Does this on a phone,
+  five minutes before a rehearsal, with three people talking.
+words_to_avoid: [canonical, repository, payload, token, session id, sync state, metadata]

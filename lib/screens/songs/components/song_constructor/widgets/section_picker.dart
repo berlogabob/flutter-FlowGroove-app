@@ -4,6 +4,7 @@ import '../../../../../models/section.dart';
 import '../../../../../theme/mono_pulse_theme.dart';
 import '../../../../../utils/snackbar.dart' show showGlobalSnackBar;
 import '../../../../../widgets/custom_button.dart';
+import '../../../../../widgets/custom_text_field.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/section_color_manager.dart';
 import 'color_picker_dialog.dart';
@@ -141,7 +142,7 @@ class _SectionPickerState extends State<SectionPicker>
                 widget.onSectionSelected(value.trim());
               }
             },
-          ),
+          ).namedByHint,
         ),
         const SizedBox(width: MonoPulseSpacing.md),
         CustomButton(
