@@ -5,28 +5,9 @@
 
 ## Deployment Modes
 
-There are three distinct deployment paths in this repo.
+There is one deployment path in this repo. GitHub Pages serves `docs/index.html`, a page that leads to `https://app.flowgroove.app/`; the app is not published there any more.
 
-### 1. GitHub Pages Preview
-
-Safe preview path:
-
-```bash
-make deploy-pages
-```
-
-Publishes the Flutter app to `docs/`.
-
-
-### 2. GitHub Pages Flutter-Only Publish
-
-```bash
-make deploy-test
-```
-
-This publishes only the Flutter web app and overwrites `docs/` root output. Use it only when that destructive behavior is intentional.
-
-### 3. Production Deploy
+### Production Deploy
 
 ```bash
 make deploy-stable
@@ -77,12 +58,6 @@ The generated web config is now public-only. For production web it should emit:
 
 ```bash
 make -f Makefile.hugo serve
-```
-
-### Safe GitHub Pages Preview
-
-```bash
-make deploy-pages
 ```
 
 ### Production FTP Publish
@@ -137,14 +112,6 @@ If local `.env` exists, the build script uses it. Otherwise it falls back to the
 
 ## What The Main Targets Do
 
-### `make deploy-pages`
-
-1. Builds Flutter web for `/flutter-FlowGroove-app/` with the demo config
-2. Copies the build over `docs/` (nothing is removed first)
-3. Commits and pushes after CI passes
-
-`make deploy-test` asks for a confirmation and then runs the same.
-
 ### `make deploy-stable`
 
 1. Runs the preflight and production environment check.
@@ -195,11 +162,7 @@ bash test/security/git_audit_test.sh
 
 ## Known Deployment Risks
 
-### Risk 1: Wrong GitHub Pages Command
-
-- GitHub Pages: `make deploy-pages`
-
-### Risk 2: Credential Hygiene Before FTP Deploy
+### Credential Hygiene Before FTP Deploy
 
 If FTP credentials were previously exposed in tracked history or examples, rotate them before using `make deploy-stable`. The preflight gate protects the current tree, but it cannot rotate hosting credentials for you.
 

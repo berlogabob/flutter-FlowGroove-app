@@ -533,21 +533,9 @@ separate proposal-vs-event split.
 
 ## Deployment Topology
 
-### GitHub Pages Preview
+### GitHub Pages
 
-```bash
-make deploy-pages
-```
-
-Result: the Flutter app is copied over `docs/`.
-
-### Flutter-Only GitHub Pages Publish
-
-```bash
-make deploy-test
-```
-
-This is intentionally Flutter-only and overwrites `docs/` root output. It should not be treated as the default preview path.
+`docs/index.html` is a page that leads to `https://app.flowgroove.app/`. The app is not published there any more.
 
 ### Production FTP
 

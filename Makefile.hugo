@@ -6,7 +6,6 @@
 # Quick Start:
 #   make hugo-build    → Build Hugo landing page to docs/
 #   make app-build     → Build Flutter app to docs/app/
-#   To publish to GitHub Pages use `make deploy-pages`.
 #   make serve         → Run Hugo local dev server
 
 .PHONY: help hugo-build app-build serve clean clean-app

@@ -21,23 +21,9 @@ This repository also contains the Hugo marketing site, Firebase functions (inclu
 3. Create a band and add your first song
 4. Invite bandmates; updates sync automatically
 
-### GitHub Pages Preview
+### GitHub Pages
 
-Publishes the Flutter app to `docs/`:
-
-```bash
-make deploy-pages
-```
-
-URL: `https://berlogabob.github.io/flutter-FlowGroove-app/`
-
-### Flutter-Only GitHub Pages Publish
-
-This path publishes only the Flutter app and overwrites `docs/` root output:
-
-```bash
-make deploy-test
-```
+`docs/index.html` is a page that leads to `https://app.flowgroove.app/`. The app is not published there any more.
 
 Use it only when you intentionally want a Flutter-only publish.
 
@@ -145,8 +131,6 @@ Deploy target:
 | Command | Purpose | Notes |
 |---|---|---|
 | `make -f Makefile.hugo serve` | Run Hugo locally | Local landing-page development |
-| `make deploy-pages` | GitHub Pages publish | Flutter app copied over `docs/` |
-| `make deploy-test` | Same, with a confirmation | Copies over `docs/` |
 | `make deploy-stable` | Production deploy | Hugo to `flowgroove.app` via FTP; Flutter web to `app.flowgroove.app` via Firebase Hosting; FTP `/app/` is a redirect page |
 | `make build-android` | Build APK | Demo config by default |
 | `make release` | Build APK + AAB + release flow | Uses current git branch/tag |
